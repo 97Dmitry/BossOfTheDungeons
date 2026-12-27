@@ -2,14 +2,15 @@ namespace BossOfTheDungeons.GUI;
 
 // The stage and the written forecast always use the same projected turn.
 internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats, int target, int[] alive,
-    PlayedTurn? previous)
+    PlayedTurn? previous, bool interrupt)
 {
-    public void Draw(Layout view, Battle? after, Panel written, int commands)
+    public void Draw(Layout view, Forecast? turn, Panel written, int commands)
     {
+        var after = turn?.Next;
         view.Heading(view.Wide && previous != null ? Outcome(previous, view.ResultWidth) : null);
         if (view.Page.Options[view.Choice].Blocked is { } reason)
             written.Insert(0, new Line($"× {reason}", Tone.Red));
-        int y = view.Wide ? Stage(view, after) : Roster(view, after);
+        int y = view.Wide ? Stage(view, turn) : Roster(view, turn);
         string title = view.Choice == commands ? "ЦЕЛЬ" : view.Choice > commands ? "ЖУРНАЛ" : "ПРОГНОЗ";
         var tone = Tone.Copper;
         if (after is { Over: true })
@@ -32,7 +33,8 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         {
             c.Fill(0, y, w, rows + 1, Tone.Slate);
             int count = view.Page.Options.Count;
-            view.Caption(2, y, w - 4, rows >= count ? "ПРИЁМ" : $"ПРИЁМ   {view.Choice + 1}/{count}");
+            string attacks = interrupt ? "АТАКИ СО СРЫВОМ" : "ПРИЁМ";
+            view.Caption(2, y, w - 4, rows >= count ? attacks : $"{attacks}   {view.Choice + 1}/{count}");
             view.Choices(0, y + 1, w, rows, rows >= count * 2 - 1 ? 2 : 1);
             view.Caption(w + 2, y, c.Width - w - 4, title, tone);
             view.Details(w, y + 1, c.Width - w, rows, written);
@@ -101,9 +103,11 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         return string.Join(" · ", parts);
     }
 
-    private int Stage(Layout view, Battle? after)
+    private int Stage(Layout view, Forecast? turn)
     {
+        var after = turn?.Next;
         var c = view.Screen;
+        bool gate = battle.Enemies[target].Boss;
         int left = alive.Length switch { 1 => c.Width / 2, 2 => c.Width / 3, _ => c.Width * 27 / 100 };
         string danger = Danger();
         if (danger.Length > 0) c.Text(0, 1, c.Width, $"◆  {danger}  ◆", Tone.Red, true);
@@ -112,6 +116,7 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         int top = limit < 14 && danger.Length == 0 ? 1 : 2;
         bool illustrate = limit >= top + 12;
         int y = illustrate ? Math.Clamp(view.Bottom - 10, top + 12, 23) : top + 4;
+        if (gate && !illustrate) y++;
         int baseline = y - 2;
         int room = baseline - top - 3;
         int scale = room >= 14 && (c.Width - left) / alive.Length >= 34 && left >= 32 ? 2 : 1;
@@ -131,6 +136,7 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         if (focus.Length > left - 2) focus = $"Ф {battle.Focus}/{stats.Focus}  Б {battle.Barrier}";
         c.Text(1, top + 2, left - 2, focus, Tone.Blue, true);
         c.Text(1, top + 3, left - 2, Labels.ShortEffects(battle.Wounds), Tone.Red, true);
+        if (gate) GuardianMoves.Charge(view, y - 1, left, battle.InterruptSpent, interrupt);
         for (int i = 0; i < alive.Length; i++)
         {
             int slot = alive[i];
@@ -142,14 +148,17 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
             if (active) c.Fill(x, top, w, 1, Tone.Rust);
             c.Text(x, top, w, (active ? "▸ " : "") + enemy.Name + phase, active ? Tone.Gold : Tone.Paper, true);
             Health(c, x + 1, top + 1, w - 2, enemy.Health, enemy.MaxHealth, after?.Enemies[slot].Health, Tone.Red);
-            c.Text(x, top + 2, w, Labels.MoveText(enemy, battle.Wounds, stats.Defense, w), Tone.Red, true);
+            bool stopped = interrupt && active && GuardianMoves.Stopped(turn, slot);
+            string intent = stopped ? "Срыв · урон 0" : Labels.MoveText(battle, slot, stats.Defense, w, after);
+            c.Text(x, top + 2, w, intent, stopped ? Tone.Teal : Tone.Red, true);
             c.Text(x, top + 3, w, Condition(enemy), Tone.Violet, true);
             if (illustrate)
             {
                 Sprites.Monster(enemy.Kind).Paint(c, x + w / 2, baseline, Sprites.Accent(enemy.Kind),
                     enemy.Boss ? Tone.Gold : Tone.Red, scale);
-                if (active) c.Rule(x + 2, baseline + 1, w - 4, Tone.Copper, '━');
+                if (active && !gate) c.Rule(x + 2, baseline + 1, w - 4, Tone.Copper, '━');
             }
+            if (gate) GuardianMoves.Order(c, x, y - 1, w, enemy, slot, turn, active);
         }
         return y;
     }
@@ -198,8 +207,10 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         c.Text(x + length + 1, y, text.Length, text, ink);
     }
 
-    private int Roster(Layout view, Battle? after)
+    private int Roster(Layout view, Forecast? turn)
     {
+        var after = turn?.Next;
+        bool gate = battle.Enemies[target].Boss;
         var c = view.Screen;
         int y = 1;
         string statsLine = $"{battle.Life}/{stats.Life}  Б {battle.Barrier}  Ф {battle.Focus}/{stats.Focus}  ×{battle.Flasks}";
@@ -210,12 +221,14 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         if (battle.Wounds.Active.Count > 0)
             c.Text(1, y++, c.Width - 2, $"Раны: {Labels.ShortEffects(battle.Wounds)}", Tone.Red);
         // Keep the outcome, two choices, forecast heading and two forecast rows visible.
-        int statusRows = view.Bottom - y - alive.Length - 6;
+        int statusRows = view.Bottom - y - alive.Length - 6 - (gate && previous != null ? 1 : 0);
         foreach (int slot in alive)
         {
             var e = battle.Enemies[slot];
             string phase = e.Boss ? e.Enraged ? " II" : " I" : "";
-            string action = Labels.MoveText(e, battle.Wounds, stats.Defense, c.Width - 27);
+            string action = Labels.MoveText(battle, slot, stats.Defense, c.Width - 27, after);
+            if (e.Boss && Intent.IsHeavy(e.Intent))
+                action = GuardianMoves.Stopped(turn, slot) ? "×" + Intent.NameOf(e.Intent) : "!" + action;
             string label = Layout.Clip(e.Name, c.Width - action.Length - phase.Length - 12) + phase;
             if (slot == target) c.Fill(0, y, c.Width, 1, Tone.Rust);
             c.Text(1, y++, c.Width - 2, $"{(slot == target ? "▸" : " ")} {label} {e.Health} → {action}",
@@ -224,13 +237,18 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
             if (condition != "" && (statusRows >= alive.Length || slot == target && statusRows > 0))
                 c.Text(3, y++, c.Width - 4, condition, Tone.Violet);
         }
-        if (previous == null) c.Rule(0, y, c.Width);
-        else
+        if (gate)
+        {
+            const int charge = 13;
+            GuardianMoves.Charge(view, y, charge, battle.InterruptSpent, interrupt);
+            GuardianMoves.Order(c, charge, y++, c.Width - charge, battle.Enemies[target], target, turn, true);
+        }
+        else if (previous == null) c.Rule(0, y++, c.Width);
+        if (previous != null)
         {
             c.Fill(0, y, c.Width, 1, Tone.Slate);
-            c.Text(1, y, c.Width - 2, Outcome(previous, c.Width - 2), Tone.Paper);
+            c.Text(1, y++, c.Width - 2, Outcome(previous, c.Width - 2), Tone.Paper);
         }
-        y++;
         return y;
     }
 }

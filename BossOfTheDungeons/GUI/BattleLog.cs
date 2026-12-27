@@ -49,6 +49,8 @@ internal static class BattleLog
                 EventKind.Leech => ($"Лечение +{n}", Tone.Green),
                 EventKind.Reflection => ($"{name}: −{n} от отражения", Tone.Teal),
                 EventKind.EnemyStrike => ($"{name} наносит вам {n} урона", Tone.Red),
+                EventKind.Interrupted when e.InterruptedMove is { } move =>
+                    ($"{name}: приём «{Intent.NameOf(move)}» сорван.", Tone.Teal),
                 EventKind.EnemyBlocked => ($"{name} блокирует", Tone.Dim),
                 EventKind.EnemyHeal => ($"{name}: лечение +{n}", Tone.Red),
                 EventKind.Enrage => ($"Вторая фаза: {name} · +25% силы", Tone.Red),
@@ -73,17 +75,19 @@ internal static class BattleLog
         }
     }
 
-    public static void EnemyDetails(Panel panel, Enemy enemy, Effects wounds, Defense defense, bool twinGate)
+    public static void EnemyDetails(Panel panel, Enemy enemy, Battle battle, Defense defense)
     {
+        var wounds = battle.Wounds;
         panel.Title(enemy.Name + (enemy.Boss ? enemy.Enraged ? "  ·  Фаза II" : "  ·  Фаза I" : ""));
         var intent = Intent.Read(enemy, wounds);
         string attack = intent.Power == 0 ? "поглотит 65% урона от ударов"
             : $"{intent.Damage(defense, wounds)} урона ({Labels.Damage(intent.Type)})";
         panel.Add($"{intent.Name}: {attack}", Tone.Red);
+        if (enemy.Boss) GuardianMoves.Describe(panel, enemy, battle);
         if (intent.Effect is { } effect) panel.Add($"Наложит: {Labels.StatusName(effect)}", Tone.Red);
         if (enemy.Inherited is { } inherited)
             panel.Add($"Наследие: каждый удар накладывает {Labels.StatusName(inherited)}.", Tone.Red);
-        else if (twinGate && enemy.Type.Legacy is { } legacy)
+        else if (battle.Room.TwinGate && enemy.Type.Legacy is { } legacy)
             panel.Add($"При гибели передаст напарнику: {Labels.StatusName(legacy)}.", Tone.Violet);
         if (enemy.Resonance is { } type) panel.Add($"Резонанс: {Labels.Damage(type)} −50% от ударов.", Tone.Red);
         if (enemy.Stoked) panel.Add("Горн раскалён: +40% силы.", Tone.Red);
@@ -115,7 +119,7 @@ internal static class BattleLog
     public static Panel Inspect(Battle battle, int target, Defense defense)
     {
         var panel = new Panel();
-        EnemyDetails(panel, battle.Enemies[target], battle.Wounds, defense, battle.Room.TwinGate);
+        EnemyDetails(panel, battle.Enemies[target], battle, defense);
         panel.Space();
         panel.Title("Ваша защита");
         panel.Add($"Броня {defense.Armor} · Магия {defense.Magic}% · Хаос {defense.Chaos}%");

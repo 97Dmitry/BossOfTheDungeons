@@ -63,7 +63,7 @@ internal static class DefeatScreen
             var choice = line.First;
             string drink = choice.Flask != null ? "Ф + " : "";
             var action = choice.Move.Command;
-            string target = action.Kind == ActionKind.Attack && choice.Move.Before.Enemies.Count > 1
+            string target = action.TargetsEnemy() && choice.Move.Before.Enemies.Count > 1
                 ? $" · {action.Target + 1}" : "";
             return new Option(drink + Labels.ActionName(action) + target,
                 line.Outcome.Won ? "победа" : $"{line.Outcome.Life} ж.", line.Outcome.Won ? Tone.Gold : Tone.Teal);
@@ -118,7 +118,7 @@ internal static class DefeatScreen
         string drink = choice.Flask == null ? "" : "Фляга → ";
         panel.Add($"{(selected ? "▸" : " ")} {turn.Before.Round}  {drink}{Labels.ActionName(turn.Command)}",
             selected ? Tone.Gold : Tone.Paper);
-        if (turn.Command.Kind == ActionKind.Attack)
+        if (turn.Command.TargetsEnemy())
             panel.Add($"  Цель: {turn.Before.Enemies[turn.Command.Target].Name}");
         panel.Add($"  Жизнь {outcome.Life} · Барьер {outcome.Barrier} · Фокус {outcome.Focus}", Tone.Teal);
     }

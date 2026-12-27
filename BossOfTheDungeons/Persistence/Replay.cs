@@ -7,7 +7,7 @@ namespace BossOfTheDungeons.Persistence;
 // Changing the rules, the random sequence or the contract requires a version bump.
 internal sealed record Replay(int Version, string Name, CharacterClassEnum Class, int Seed, Decision[] Actions)
 {
-    internal const int CurrentVersion = 2;
+    internal const int CurrentVersion = 3;
     private const int MaxActions = 16_384;
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -40,6 +40,7 @@ internal sealed record Replay(int Version, string Name, CharacterClassEnum Class
                 new(typeof(Decision.Learn), "learn"),
                 new(typeof(Decision.Refund), "refund"),
                 new(typeof(Decision.Specialize), "specialize"),
+                new(typeof(Decision.SwitchSkills), "switchSkills"),
                 new(typeof(Decision.SetSkill), "skill"),
                 new(typeof(Decision.Link), "link"),
                 new(typeof(Decision.Unlink), "unlink"),
@@ -53,12 +54,19 @@ internal sealed record Replay(int Version, string Name, CharacterClassEnum Class
         };
     }
 
+    private static int RequiredVersion(Decision decision) => decision switch
+    {
+        Decision.SwitchSkills or Decision.Act { Command.Kind: ActionKind.Interrupt } => 3,
+        Decision.Sign => 2,
+        _ => 1
+    };
+
     public static void Write(Stream output, Campaign run)
     {
         if (run.History.Count > MaxActions)
             throw new InvalidDataException("Достигнут предел размера журнала.");
-        // A run without contracts is still playable by the original release.
-        int version = run.History.Any(d => d is Decision.Sign) ? CurrentVersion : 1;
+        // Peeking at a feature never changes the format of an older recording.
+        int version = run.History.Count == 0 ? 1 : run.History.Max(RequiredVersion);
         var replay = new Replay(version, run.Hero.Name, run.Hero.Class, run.Seed, [.. run.History]);
         JsonSerializer.Serialize(output, replay, Options);
     }
@@ -75,14 +83,14 @@ internal sealed record Replay(int Version, string Name, CharacterClassEnum Class
             throw new InvalidDataException("Неверный формат журнала.", error);
         }
         if (replay == null) throw new InvalidDataException("Пустой журнал.");
-        if (replay.Version is not (1 or CurrentVersion))
+        if (replay.Version is < 1 or > CurrentVersion)
             throw new InvalidDataException($"Версия журнала {replay.Version} несовместима с игрой.");
         if (!Character.ValidName(replay.Name) || !Enum.IsDefined(replay.Class) || replay.Actions.Length > MaxActions)
             throw new InvalidDataException("Некорректные параметры похода.");
 
         var run = Campaign.Start(replay.Name, replay.Class, replay.Seed);
         foreach (var decision in replay.Actions)
-            if (decision is null || replay.Version == 1 && decision is Decision.Sign || !run.Play(decision))
+            if (decision is null || replay.Version < RequiredVersion(decision) || !run.Play(decision))
                 throw new InvalidDataException($"Недопустимое действие №{run.History.Count + 1}.");
         return run;
     }

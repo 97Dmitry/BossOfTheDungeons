@@ -11,7 +11,7 @@ internal sealed class BattleScreen(Session session)
         while (Run.Battle is { } battle && !session.Menu.Exiting)
         {
             var view = new BattleView(Hero, battle, Run.Seed, target, Run.LastAction);
-            selected = session.Menu.Choose(view.Build, selected, view.Adjust);
+            selected = view.Choose(session.Menu, selected);
             if (selected < 0) return false;
             var commands = view.Commands;
             if (selected >= commands.Length)
@@ -38,7 +38,7 @@ internal sealed class BattleScreen(Session session)
             int level = Hero.Level;
             if (!session.Play(new Decision.Act(command))) continue;
             if (Run.LastRewards is { } rewards) Victory(rewards, level);
-            if (command.Kind != ActionKind.Attack) selected = 0;
+            if (!command.TargetsEnemy()) selected = 0;
         }
         return true;
     }
@@ -67,6 +67,8 @@ internal sealed class BattleScreen(Session session)
         }
         if (Hero.Level > previousLevel) summary.Add($"Уровень {Hero.Level}! Очков талантов: {Hero.Points}.", Tone.Teal);
         if (previousLevel < 4 && Hero.Level >= 4) summary.Add("Открыто второе гнездо поддержки.", Tone.Violet);
+        if (previousLevel < SkillSet.UnlockLevel && Hero.CanSwitchSkills)
+            summary.Add("Второй набор умений: F в лагере.", Tone.Violet);
         if (previousLevel < 5 && Hero.Level >= 5) summary.Add("Открыто третье умение.", Tone.Violet);
         foreach (var support in Enum.GetValues<Support>().Where(Skill.IsReaction))
             if (previousLevel < Skill.Unlock(support) && Hero.Level >= Skill.Unlock(support))

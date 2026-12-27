@@ -17,14 +17,15 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         else
         {
             double bonus = state.Guarded && hero.Has(Talent.Riposte) ? 1.7 : 1;
-            Attack(SkillPlan.Build(hero, stats, command.Skill), command.Target, bonus);
+            if (command.Kind == ActionKind.Interrupt) state.InterruptSpent = true;
+            Attack(SkillPlan.Build(hero, stats, command.Skill), command, bonus);
         }
         state.Guarded = command.Kind == ActionKind.Guard;
         if (!state.Over && Reaction.Match(hero, command, state, _events) is { } reaction)
             React(reaction);
 
         TickEnemies();
-        Respond();
+        Respond(command.Kind == ActionKind.Interrupt ? command.Target : -1);
         if (!state.Over)
         {
             HurtHero(state.Wounds.Damage(stats.Defense), EventKind.WoundDamage);
@@ -48,19 +49,19 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         bool affordable = skill.Cost <= state.Focus;
         _events.Add(new(affordable ? EventKind.Reaction : EventKind.ReactionMissed,
             reaction.Target, skill.Cost, Skill: skill.Id));
-        if (affordable) Attack(skill, reaction.Target, 1);
+        if (affordable) Attack(skill, Command.Attack(skill.Id, reaction.Target), 1);
     }
 
-    private void Attack(SkillPlan skill, int target, double multiplier)
+    private void Attack(SkillPlan skill, Command command, double multiplier)
     {
         // Capture conditions once before spending focus, including for echoes and area hits.
         if (skill.Cost > 0 && state.Focus == stats.Focus && hero.Has(Talent.Overload)) multiplier *= 1.6;
-        state.Focus -= skill.Cost;
+        state.Focus -= command.FocusCost(skill);
         state.Life -= skill.LifeCost;
         if (skill.Id == SkillId.Basic) GainFocus(hero.FocusGain);
         for (int i = 0; i < state.Enemies.Count; i++)
         {
-            if (!skill.Area && i != target) continue;
+            if (!skill.Area && i != command.Target) continue;
             var enemy = state.Enemies[i];
             if (!enemy.Alive) continue;
             if (enemy.Resonance == skill.Type) _events.Add(new(EventKind.Resonance, i));
@@ -173,14 +174,15 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
                 _events.Add(new(EventKind.Afflicted, index, Status: Status.Poison));
     }
 
-    private void Respond()
+    private void Respond(int interrupted)
     {
         for (int i = 0; i < state.Enemies.Count && state.Life > 0; i++)
         {
             var enemy = state.Enemies[i];
             if (!enemy.Alive) continue;
             var intent = Intent.Read(enemy, state.Wounds);
-            if (intent.Power == 0) _events.Add(new(EventKind.EnemyBlocked, i));
+            if (i == interrupted) _events.Add(new(EventKind.Interrupted, i, InterruptedMove: intent.Kind));
+            else if (intent.Power == 0) _events.Add(new(EventKind.EnemyBlocked, i));
             else EnemyAttack(i, enemy, intent);
             if (enemy.Alive && enemy.Advance()) _events.Add(new(EventKind.Enrage, i));
         }

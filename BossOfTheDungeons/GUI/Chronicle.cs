@@ -124,7 +124,7 @@ internal static class Chronicle
             var before = turn.Before;
             var after = turn.Result.Next;
             var panel = new Panel();
-            string target = turn.Command.Kind == ActionKind.Attack
+            string target = turn.Command.TargetsEnemy()
                 ? $" → {before.Enemies[turn.Command.Target].Name}" : "";
             panel.Title(Labels.ActionName(turn.Command) + target);
             panel.Add($"Жизнь {before.Life} → {after.Life}  ·  Барьер {before.Barrier} → {after.Barrier}");
@@ -162,12 +162,13 @@ internal static class Chronicle
     private static void CompareFrom(BattleReview review, PlayedTurn turn, Menu menu, Battle before,
         Command initial, Forecast? flask, PlayedTurn? opening)
     {
-        var view = new BattleView(review.Hero, before, review.Seed, initial.Target, review: true);
+        var view = new BattleView(review.Hero, before, review.Seed, initial.Target, review: true,
+            interrupt: initial.Kind == ActionKind.Interrupt);
         var playedOpening = opening == null ? null : review.Turns.Last(t => t.Before.Round == opening.Before.Round);
-        int selected = Array.IndexOf(view.Commands, initial);
+        int selected = view.IndexOfAction(initial);
         while (!menu.Exiting)
         {
-            selected = menu.Choose(view.Build, selected, view.Adjust);
+            selected = view.Choose(menu, selected);
             if (selected < 0) return;
             if (selected == view.Commands.Length)
             {
@@ -203,8 +204,18 @@ internal static class Chronicle
             if (opening != null) panel.Title($"События хода {before.Round} · вариант");
             if (flask != null) BattleLog.Append(panel, flask);
             BattleLog.Append(panel, alternative);
-            menu.Show(opening == null ? "Сравнение  ·  один ход" :
-                $"Сравнение  ·  ходы {opening.Before.Round}–{before.Round}", panel);
+            // Carry this alternative into one more recorded round. A free flask alone
+            // is not a completed round, and neither branch can continue past combat.
+            var followUp = opening == null && !other.Over && !actual.Over
+                ? review.Turns.LastOrDefault(t => t.Before.Round == before.Round + 1 && t.Command.Kind != ActionKind.Flask)
+                : null;
+            string title = opening == null ? "Сравнение  ·  один ход" :
+                $"Сравнение  ·  ходы {opening.Before.Round}–{before.Round}";
+            if (followUp == null)
+                menu.Show(title, panel);
+            else if (menu.Choose(new Page(title, [new("Назад"), new($"Проверить ход {other.Round}", Color: Tone.Teal)],
+                         _ => panel)) == 1)
+                CompareFrom(review, followUp, menu, other, followUp.Command, null, new(before, command, alternative));
         }
     }
 
@@ -212,7 +223,7 @@ internal static class Chronicle
     {
         static string Move(Battle state, Command action) =>
             (state.Drank ? "Фляга → " : "") + Labels.ActionName(action) +
-            (action.Kind == ActionKind.Attack ? $" → {state.Enemies[action.Target].Name}" : "");
+            (action.TargetsEnemy() ? $" → {state.Enemies[action.Target].Name}" : "");
 
         if (opening == null)
         {

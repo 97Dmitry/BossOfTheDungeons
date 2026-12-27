@@ -20,6 +20,11 @@ internal sealed class CampScreen(Session session)
                 if (i == 0) _route = (_route + delta + routes.Length) % routes.Length;
             });
             selected = index;
+            if (key == Key.F)
+            {
+                SkillSets.Open(session);
+                continue;
+            }
             if (key == Key.C)
             {
                 ContractScreen.Open(session);
@@ -65,7 +70,7 @@ internal sealed class CampScreen(Session session)
         Option[] options =
         [
             new("Следующий бой", Labels.Floor(Run.Depth), Tone.Gold),
-            new("Умения и связи", $"{Hero.Skills.Count}/{Hero.SkillSlots}"),
+            new("Умения и связи", Hero.CanSwitchSkills ? SkillSets.Name(Hero.ActiveSet) : $"{Hero.Skills.Count}/{Hero.SkillSlots}"),
             new("Таланты", Hero.Points > 0 ? $"+{Hero.Points}" : "", Hero.Points > 0 ? Tone.Teal : Tone.Paper),
             new("Сумка и кузня", $"{bag.Count}"),
             new("Снаряжение", $"{equipped.Count}/10"),
@@ -83,6 +88,7 @@ internal sealed class CampScreen(Session session)
                 case 0: return Atlas(room);
                 case 1:
                     panel = CharacterSheet.Skills(Hero);
+                    if (Hero.CanSwitchSkills) panel.Insert(0, new Line("F — сравнить и сменить набор.", Tone.Copper));
                     panel.Space();
                     panel.Hint("Enter — сменить умение или поддержку.");
                     break;
@@ -138,12 +144,15 @@ internal sealed class CampScreen(Session session)
             return panel;
         }
         string camp = Run.EnteredEcho ? "Лагерь · Эхо" : "Лагерь";
+        var shortcuts = new List<Key> { Key.E };
+        if (Run.OffersContracts || Run.Contract != null) shortcuts.Add(Key.C);
+        if (Hero.CanSwitchSkills) shortcuts.Add(Key.F);
         return new Page($"{camp} · {Labels.Progress(Run)}", options, Describe)
         {
             Header = Labels.Overview(Hero),
             Draw = layout => CampScene.Draw(layout, Run, entrance),
             Animated = true,
-            Shortcuts = Run.OffersContracts || Run.Contract != null ? [Key.E, Key.C] : [Key.E],
+            Shortcuts = shortcuts,
             Tag = Dungeon.Region(Run.Depth)
         };
     }
@@ -301,7 +310,7 @@ internal sealed class CampScreen(Session session)
         foreach (var enemy in room.Enemies)
         {
             panel.Space();
-            BattleLog.EnemyDetails(panel, enemy, battle.Wounds, defense, room.TwinGate);
+            BattleLog.EnemyDetails(panel, enemy, battle, defense);
         }
         return panel;
     }

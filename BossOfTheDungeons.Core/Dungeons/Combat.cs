@@ -10,7 +10,7 @@ public sealed class Combat(Character hero, Battle battle, int seed)
     {
         flask = null;
         if (battle.Over) return "Бой уже завершён.";
-        if (command.Kind != ActionKind.Attack && (command.Skill != SkillId.Basic || command.Target != 0))
+        if (!command.TargetsEnemy() && (command.Skill != SkillId.Basic || command.Target != 0))
             return "Для этого действия не нужны умение и цель.";
         switch (command.Kind)
         {
@@ -23,12 +23,16 @@ public sealed class Combat(Character hero, Battle battle, int seed)
                 flask = FlaskEffect.Preview(hero, Stats, battle);
                 return flask == null ? "Фляга сейчас ничего не даст." : null;
             case ActionKind.Attack:
+            case ActionKind.Interrupt:
                 if (command.Skill != SkillId.Basic && !hero.Skills.Contains(command.Skill))
                     return "Умение не установлено.";
                 var plan = SkillPlan.Build(hero, Stats, command.Skill);
                 if (command.Target < 0 || command.Target >= battle.Enemies.Count ||
                     !battle.Enemies[command.Target].Alive) return "Выберите живую цель.";
-                if (plan.Cost > battle.Focus) return $"Требуется {plan.Cost} фокуса.";
+                if (command.Kind == ActionKind.Interrupt && !battle.CanInterrupt(command.Target))
+                    return battle.InterruptSpent ? "Срыв уже использован." : "Сорвать можно только тяжёлый приём хранителя.";
+                int price = command.FocusCost(plan);
+                if (price > battle.Focus) return $"Требуется {price} фокуса.";
                 if (plan.LifeCost >= battle.Life) return "Не хватает здоровья.";
                 return null;
             default:

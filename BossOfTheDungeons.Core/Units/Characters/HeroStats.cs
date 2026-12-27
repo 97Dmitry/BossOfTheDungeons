@@ -58,11 +58,13 @@ public sealed record HeroStats(
             + (hero.Path == Ascendancy.Raider ? 15 : 0);
         if (items.Any(i => i.Weapon == WeaponItemTypeEnum.TwoHanded)) hit += Bonus(Talent.Heavy, 28);
         int cost = Bonus(Talent.Overload, 1);
-        if (items.Count(i => i.Weapon == WeaponItemTypeEnum.OneHanded) == 2) cost += Bonus(Talent.TwinBlades, -1);
+        bool dual = items.Count(i => i.Weapon == WeaponItemTypeEnum.OneHanded) == 2;
+        if (dual) cost += Bonus(Talent.TwinBlades, -1);
         int dot = Sum(ItemPropertyType.Affliction) + Bonus(Talent.Blight, 25) + Bonus(Talent.Venom, 15);
         if (aura == Aura.Miasma) dot += 30;
         int crit = 5 + dex + Sum(ItemPropertyType.CriticalChance) + Bonus(Talent.Precision, 12);
+        int multiplier = 160 + Bonus(Talent.Ambush, 60) + (dual && hero.Mastery == Discipline.Paired ? 45 : 0);
         return new HeroStats(hp, mana - reserved, barrier, defense, str, dex, intelligence, power, hit, dot,
-            hero.Has(Talent.Meteor) ? 0 : Math.Min(85, crit), 160 + Bonus(Talent.Ambush, 60), cost, reserved);
+            hero.Has(Talent.Meteor) ? 0 : Math.Min(85, crit), multiplier, cost, reserved);
     }
 }

@@ -74,6 +74,7 @@ public sealed class Campaign
         Decision.Learn d => Hero.Learn(d.Talent),
         Decision.Refund => Hero.Refund(),
         Decision.Specialize d => Hero.Specialize(d.Path, Cleared),
+        Decision.Train d => Hero.Train(d.Choice, Cleared),
         Decision.SwitchSkills => Hero.SwitchSkills(),
         Decision.Shape d => Hero.Level >= Facets.UnlockLevel && Hero.ActiveSet.Shape(d.Skill, d.Facet),
         Decision.Attune d => Hero.Level >= Auras.UnlockLevel && Hero.ActiveSet.Attune(d.Aura),

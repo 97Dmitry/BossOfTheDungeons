@@ -15,7 +15,7 @@ internal static class BattleLog
             {
                 case EventKind.Flask when n > 0: changes.Add(brief ? $"Ж+{n}" : $"жизнь +{n}"); break;
                 case EventKind.Barrier: changes.Add(brief ? $"Б+{n}" : $"барьер +{n}"); break;
-                case EventKind.Focus: changes.Add(brief ? $"Ф+{n}" : $"фокус +{n}"); break;
+                case EventKind.Mana: changes.Add(brief ? $"М+{n}" : $"мана +{n}"); break;
                 case EventKind.Cleanse: changes.Add($"снято {n}"); break;
                 case EventKind.Extinguish: changes.Add($"погашено {group.Count()}"); break;
                 case EventKind.Extend: changes.Add($"продлено {group.Sum(e => e.Amount)}"); break;
@@ -61,11 +61,12 @@ internal static class BattleLog
                 EventKind.WoundDamage => ($"Ваши раны: −{n}", Tone.Red),
                 EventKind.Recharge => ("Фляга: +1 заряд", Tone.Green),
                 EventKind.Guard => ("Вы встали в защиту.", Tone.Teal),
-                EventKind.Reaction => ($"Реакция: {Skill.Get(e.Skill).Name} (−{n} ф.)", Tone.Teal),
-                EventKind.ReactionMissed => ($"Реакция: {Skill.Get(e.Skill).Name} требует {n} ф.", Tone.Red),
+                EventKind.Reaction => ($"Реакция: {Skill.Get(e.Skill).Name} (−{n} м.)", Tone.Teal),
+                EventKind.ReactionMissed => ($"Реакция: {Skill.Get(e.Skill).Name} требует {n} м.", Tone.Red),
                 EventKind.Flask => (n > 0 ? $"Фляга: +{n} здоровья" : "Выпит заряд фляги.", Tone.Green),
                 EventKind.Cleanse => ($"Снято состояний: {n}", Tone.Green),
-                EventKind.Focus => ($"Фокус +{n}", Tone.Teal),
+                EventKind.Mana => ($"Мана +{n}", Tone.Blue),
+                EventKind.Empowered => ($"Усиление класса · {n} х.", Tone.Gold),
                 EventKind.Extinguish => ($"{name}: поджог погашен", Tone.Teal),
                 EventKind.Extend => ($"{name}: продлено состояний: {n}", Tone.Violet),
                 EventKind.Collapse => ("Свод обрушился. Вы погребены под камнями.", Tone.Red),

@@ -99,7 +99,7 @@ internal static class Sanctuary
         var c = view.Screen;
         int floor = offset + panel - 2;
         int maxLife = profiles.Max(hero => hero.Life);
-        int maxFocus = profiles.Max(hero => hero.Focus);
+        int maxMana = profiles.Max(hero => hero.Mana);
         for (int i = 0; i < profiles.Length; i++)
         {
             var kind = (CharacterClassEnum)i;
@@ -114,9 +114,9 @@ internal static class Sanctuary
                 int bar = Math.Min(16, w - 15);
                 int start = x + (w - bar - 10) / 2;
                 c.Text(start, offset + 2, 9, $"Жизнь {stats.Life,3}", Tone.Teal);
-                c.Text(start, offset + 3, 9, $"Фокус {stats.Focus,3}", Tone.Blue);
+                c.Text(start, offset + 3, 9, $"Мана {stats.Mana,4}", Tone.Blue);
                 c.Meter(start + 10, offset + 2, bar, stats.Life, maxLife, Tone.Teal);
-                c.Meter(start + 10, offset + 3, bar, stats.Focus, maxFocus, Tone.Blue);
+                c.Meter(start + 10, offset + 3, bar, stats.Mana, maxMana, Tone.Blue);
             }
             if (panel >= 9 && w >= sprite.Width)
                 sprite.Paint(c, x + w / 2, floor, Sprites.Accent(kind), Tone.Gold, size);

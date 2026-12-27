@@ -128,7 +128,8 @@ internal static class Chronicle
                 ? $" → {before.Enemies[turn.Command.Target].Name}" : "";
             panel.Title(Labels.ActionName(turn.Command) + target);
             panel.Add($"Жизнь {before.Life} → {after.Life}  ·  Барьер {before.Barrier} → {after.Barrier}");
-            panel.Add($"Фокус {before.Focus} → {after.Focus}  ·  Фляги {before.Flasks} → {after.Flasks}");
+            panel.Add($"Мана {before.Mana} → {after.Mana}  ·  Фляги {before.Flasks} → {after.Flasks}");
+            panel.Add($"{Rhythm.For(review.Hero.Class).Resource} {before.Charge} → {after.Charge}  ·  Усиление {after.BuffTurns} х.", Tone.Gold);
             ContractScreen.AppendStatus(panel, after);
             panel.Hint("Enter — сравнить с другими действиями.");
             panel.Space();
@@ -163,7 +164,7 @@ internal static class Chronicle
         Command initial, Forecast? flask, PlayedTurn? opening)
     {
         var view = new BattleView(review.Hero, before, review.Seed, initial.Target, review: true,
-            interrupt: initial.Kind == ActionKind.Interrupt);
+            interrupt: initial.Kind == ActionKind.Interrupt, empower: initial.Kind == ActionKind.Empower);
         var playedOpening = opening == null ? null : review.Turns.Last(t => t.Before.Round == opening.Before.Round);
         int selected = view.IndexOfAction(initial);
         while (!menu.Exiting)
@@ -189,11 +190,11 @@ internal static class Chronicle
             Sequence(panel, "Было", Tone.Dim, playedOpening, turn.Before, turn.Command);
             if (turn.Command.Kind == ActionKind.Flask)
                 panel.Hint("Здесь прервана запись. Враги ещё не ответили.");
-            panel.Add($"Жизнь {actual.Life}  ·  Барьер {actual.Barrier}  ·  Фокус {actual.Focus}");
+            panel.Add($"Жизнь {actual.Life}  ·  Барьер {actual.Barrier}  ·  Мана {actual.Mana}");
             ContractScreen.AppendStatus(panel, actual);
             panel.Space();
             Sequence(panel, "Вариант", Tone.Gold, opening, before, command);
-            panel.Add($"Жизнь {other.Life}  ·  Барьер {other.Barrier}  ·  Фокус {other.Focus}");
+            panel.Add($"Жизнь {other.Life}  ·  Барьер {other.Barrier}  ·  Мана {other.Mana}");
             ContractScreen.AppendStatus(panel, other);
             panel.Space();
             panel.Hint("Жизнь врагов: было → вариант");

@@ -27,6 +27,43 @@ public sealed class ReplayTests
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ChargeAndFreeDrinksRemainDeterministicAcrossVersionFive(bool attune)
+    {
+        var run = EchoCheckpoint.Before(4);
+        if (attune)
+        {
+            Assert.True(run.Play(new Decision.Attune(Aura.Ward)));
+            Assert.Contains("\"Version\":5", Save(run));
+            Assert.True(run.Play(new Decision.SwitchSkills()));
+            Assert.True(run.Play(new Decision.Attune(Aura.Ember)));
+        }
+        Assert.True(run.Play(new Decision.Enter(Route.Boss)));
+        Assert.True(run.Play(new Decision.Act(Command.Guard)));
+        Assert.True(run.Play(new Decision.Act(Command.Attack(SkillId.Basic))));
+        var charged = Reload(run);
+        Assert.True(charged.Battle!.CanEmpower(charged.Hero));
+        if (!attune) Assert.Contains("\"Version\":1", Save(charged));
+        var attack = Command.Empower(SkillId.Basic);
+        var preview = new Combat(charged.Hero, charged.Battle, charged.Seed).Preview(attack)!;
+        Assert.True(charged.Play(new Decision.Act(attack)));
+        Assert.Equal(preview.Events, charged.LastTurn!.Events);
+        Assert.True(charged.Play(new Decision.Act(Command.Flask)));
+        var json = Save(charged);
+        Assert.Contains("\"Version\":5", json);
+        Assert.Throws<InvalidDataException>(() => Load(json.Replace("\"Version\":5", "\"Version\":4")));
+        var restored = Load(json);
+        var review = new BattleReview(restored, 4);
+        Assert.Equal(preview.Events, review.Turns[^2].Result.Events);
+        Assert.Equal(1, restored.Battle!.BuffTurns);
+        Assert.Equal(0, restored.Battle.Charge);
+        Assert.Equal(SkillId.Basic, restored.Battle.LastAttack);
+        Assert.Equal(attune ? Aura.Ember : Aura.None, review.Hero.ActiveSet.Aura);
+        if (attune) Assert.Equal(Aura.Ward, review.Hero.ReserveSet!.Aura);
+    }
+
     [Fact]
     public void TrophySlotAndFacetAreVersionedAndSurviveCombatReplay()
     {
@@ -73,7 +110,7 @@ public sealed class ReplayTests
         Assert.Equal(command, last.Command);
         Assert.Equal(forecast.Events, last.Result.Events);
         Assert.True(last.Result.Next.InterruptSpent);
-        Assert.Equal(forecast.Next.Focus, restored.Battle!.Focus);
+        Assert.Equal(forecast.Next.Mana, restored.Battle!.Mana);
         Assert.True(restored.Battle.InterruptSpent);
         Assert.False(restored.Play(new Decision.Act(command)));
         Assert.Equal(json, Save(restored));
@@ -198,7 +235,7 @@ public sealed class ReplayTests
         Assert.Equal(23, second.Before.Enemies[0].Health);
         Assert.Equal(4, second.Before.Barrier);
         Assert.True(second.Before.Wounds.Has(Status.Poison));
-        Assert.Equal(4, second.Result.Next.Focus);
+        Assert.Equal(4, second.Result.Next.Mana);
         Assert.Equal(54, run.Hero.Gold);
         Assert.Equal(13, run.Hero.Experience);
         Assert.Collection(run.Hero.Inventory.Bag,

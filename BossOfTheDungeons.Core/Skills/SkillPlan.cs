@@ -68,12 +68,12 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, int Hit, int Ailment
     // Resolve the complete set from the conditions before the hit. In particular, reciprocal
     // burn/shock triggers cannot recurse. Only Plague may add a second dose of poison.
     public IEnumerable<Status> Inflicts(Character hero, bool critical = false, bool burning = false,
-        bool fractured = false, IEnumerable<Item>? equipment = null)
+        bool fractured = false, IEnumerable<Item>? equipment = null, bool bleeding = false)
     {
         if (NoEffects) yield break;
         bool Wears(Relic relic) => (equipment ?? hero.Inventory.Equipped.Values).Any(i => i.Relic == relic);
         bool bleed = Effect == Status.Bleed;
-        bool burn = Effect == Status.Burn;
+        bool burn = Effect == Status.Burn || bleeding && hero.ActiveSet.Aura == Aura.Ember;
         bool shock = Effect == Status.Shock || critical && Wears(Relic.Rod) ||
             burning && hero.Has(Talent.Conductivity) && Type == DamageType.MagicalDamage;
         bool poison = Effect == Status.Poison || bleed && Wears(Relic.Salt) ||

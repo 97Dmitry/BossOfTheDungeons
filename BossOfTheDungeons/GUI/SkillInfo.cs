@@ -2,13 +2,13 @@ namespace BossOfTheDungeons.GUI;
 
 internal static class SkillInfo
 {
-    public const string ReactionPrice = "Реакция тратит фокус. Удары и состояния ×0,7 даже при ручном применении.";
+    public const string ReactionPrice = "Реакция тратит ману. Удары и состояния ×0,7 даже при ручном применении.";
 
     public static void Append(Panel panel, Character hero, SkillPlan plan, Support[]? links = null)
     {
         var skill = Skill.Get(plan.Id);
         string area = plan.Area ? "все цели" : "одна цель";
-        string cost = plan.Id == SkillId.Basic ? $"+{hero.FocusGain} ф." : Labels.Cost(plan);
+        string cost = plan.Id == SkillId.Basic ? $"+{hero.ManaGain} м." : Labels.Cost(plan);
         panel.Title($"{skill.Name}  ·  {cost}  ·  {area}");
         string damage = plan.Hits > 1 ? $"{plan.Hits} × {plan.Hit}" : $"{plan.Hit}";
         panel.Add($"Сила удара: {damage} ({Labels.Damage(plan.Type)})");
@@ -31,7 +31,7 @@ internal static class SkillInfo
         if (links.Any(Skill.IsReaction)) panel.Hint(ReactionPrice);
         if (links.Contains(Support.OnCritical) && hero.Has(Talent.Meteor))
             panel.Add("Метеор отключает криты. Искра не сработает.", Tone.Red);
-        if (plan.Cost > stats.Focus) panel.Add("Цена выше максимума фокуса!", Tone.Red);
+        if (plan.Cost > stats.Mana) panel.Add("Цена выше доступного запаса маны!", Tone.Red);
     }
 
     private static void Effects(Panel panel, Character hero, SkillPlan plan, int criticalChance)
@@ -42,6 +42,8 @@ internal static class SkillInfo
             Show("При крите дополнительно", plan.Inflicts(hero, critical: true).Except(normal));
         if (hero.Has(Talent.Conductivity))
             Show("По горящей цели дополнительно", plan.Inflicts(hero, burning: true).Except(normal));
+        if (hero.ActiveSet.Aura == Aura.Ember)
+            Show("По кровоточащей цели дополнительно", plan.Inflicts(hero, bleeding: true).Except(normal));
 
         void Show(string condition, IEnumerable<Status> statuses)
         {

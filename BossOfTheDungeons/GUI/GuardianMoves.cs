@@ -14,7 +14,7 @@ internal static class GuardianMoves
         else
         {
             string limit = battle.Room.TwinGate ? " Один заряд на двоих. Срыв действует только на цель." : " Один раз за бой.";
-            panel.Hint($"! Тяжёлый приём. X добавит срыв к атаке за {Battle.InterruptCost} фокуса.{limit}");
+            panel.Hint($"! Тяжёлый приём. X добавит срыв к атаке за {Battle.InterruptCost} маны.{limit}");
         }
     }
 
@@ -34,7 +34,7 @@ internal static class GuardianMoves
     {
         bool available = view.Page.Shortcuts.Contains(Key.X);
         string status = spent ? "Срыв 0/1" : armed ? "Срыв ВКЛ" :
-            available ? $"X Срыв −{Battle.InterruptCost} ф." : "Срыв 1/1";
+            available ? $"X Срыв −{Battle.InterruptCost} м." : "Срыв 1/1";
         var c = view.Screen;
         c.Fill(0, y, width, 1, armed ? Tone.Rust : Tone.Raised);
         c.Text(0, y, width, status, armed ? Tone.Gold : available ? Tone.Teal : Tone.Dim, true);

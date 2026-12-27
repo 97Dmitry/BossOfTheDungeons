@@ -13,9 +13,11 @@ internal static class SkillScene
         view.Heading();
         string sets = hero.CanSwitchSkills ? " F наборы" : "";
         string facet = hero.Level >= Facets.UnlockLevel && view.Choice < hero.Skills.Count ? " E грань" : "";
+        string aura = hero.Level >= Auras.UnlockLevel ? " C аура" : "";
+        string keys = $"R смена{facet}{aura}{sets}";
         view.Controls = view.Width >= 87
-            ? $"←→ выбор   Enter поддержки   R смена  {facet} {sets}   [ ] текст   ?   Esc назад"
-            : $"Enter связи R смена{facet}{sets}";
+            ? $"←→ выбор   Enter поддержки   {keys}   [ ] текст  ?  Esc назад"
+            : view.Width >= keys.Length + 14 ? $"Enter связи {keys}" : $"{keys} [ ]";
         if (view.Width / view.Page.Options.Count < 21)
         {
             view.ListAndDetails(1, "УМЕНИЯ", "СВОЙСТВА");
@@ -80,7 +82,7 @@ internal static class SkillScene
                 if (active) c.Fill(x, row, w, 1, Tone.Rust);
                 c.Text(x, row, w, active ? $"‹ {name} ›" : name, active ? Tone.Gold : Tone.Paper, true);
             }
-            c.Text(x, row + 1, w, Summary(plan), plan.Cost > stats.Focus ? Tone.Red : Tone.Paper, true);
+            c.Text(x, row + 1, w, Summary(plan), plan.Cost > stats.Mana ? Tone.Red : Tone.Paper, true);
             var links = hero.Supports(id);
             for (int s = 0; s < hero.LinkSlots; s++)
             {

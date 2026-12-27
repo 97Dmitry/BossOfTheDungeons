@@ -8,6 +8,7 @@ public sealed class SkillSet
     private readonly Dictionary<SkillId, Facet> _facets = [];
     public const int UnlockLevel = 4;
     public int Number { get; }
+    public Aura Aura { get; private set; }
     public IReadOnlyList<SkillId> Skills { get; }
     public IReadOnlyDictionary<Support, SkillId> Links { get; }
 
@@ -21,13 +22,20 @@ public sealed class SkillSet
 
     internal SkillSet CreateReserve()
     {
-        var reserve = new SkillSet(2, Skills);
+        var reserve = new SkillSet(2, Skills) { Aura = Aura };
         foreach (var (support, skill) in Links) reserve._links.Add(support, skill);
         foreach (var (skill, facet) in _facets) reserve._facets.Add(skill, facet);
         return reserve;
     }
 
     public Facet FacetOf(SkillId skill) => _facets.GetValueOrDefault(skill);
+
+    internal bool Attune(Aura aura)
+    {
+        if (!Enum.IsDefined(aura) || aura == Aura) return false;
+        Aura = aura;
+        return true;
+    }
 
     internal bool Shape(SkillId skill, Facet facet)
     {

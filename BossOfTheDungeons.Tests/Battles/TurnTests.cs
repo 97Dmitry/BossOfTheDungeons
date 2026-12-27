@@ -26,7 +26,7 @@ public sealed class TurnTests
         Assert.NotSame(first.Next, actual.Next);
         Assert.Equal(first.Events, actual.Events);
         Assert.Equal(first.Next.Life, actual.Next.Life);
-        Assert.Equal(first.Next.Focus, actual.Next.Focus);
+        Assert.Equal(first.Next.Mana, actual.Next.Mana);
         Assert.Equal(first.Next.Enemies[0].Health, actual.Next.Enemies[0].Health);
         Assert.Equal(first.Next.Enemies[0].Effects.Active, actual.Next.Enemies[0].Effects.Active);
     }
@@ -37,12 +37,12 @@ public sealed class TurnTests
         var hero = Hero();
         var enemy = Foe(EnemyKind.Viper);
         var battle = Fight(hero, enemy);
-        battle.Focus = 0;
+        battle.Mana = 0;
         battle.Wounds.Apply(Status.Bleed, 5, 2);
         var turn = Play(hero, battle, Guard);
         int expected = Intent.Read(enemy, battle.Wounds).Damage(hero.Stats().Defense, battle.Wounds, true);
         Assert.Equal(battle.Life - expected - 5, turn.Next.Life);
-        Assert.Equal(hero.FocusGain, turn.Next.Focus);
+        Assert.Equal(hero.ManaGain, turn.Next.Mana);
         Assert.Equal(new Effect(Status.Bleed, 5, 1), Assert.Single(turn.Next.Wounds.Active));
         Assert.Null(new Combat(hero, turn.Next, 17).Preview(Guard));
     }
@@ -108,16 +108,16 @@ public sealed class TurnTests
     }
 
     [Fact]
-    public void InvalidActionsCannotSpendFocusOrSkipAnEnemyTurn()
+    public void InvalidActionsCannotSpendManaOrSkipAnEnemyTurn()
     {
         var hero = Hero();
         var battle = Fight(hero, Foe(), Foe() with { Health = 0 });
-        battle.Focus = 0;
+        battle.Mana = 0;
         var combat = new Combat(hero, battle, 1);
         Command[] invalid = [Attack(SkillId.Sunder), Attack(SkillId.Basic, 1), Attack(SkillId.Basic, -1),
             Attack(SkillId.Storm), new((ActionKind)42), new(ActionKind.Guard, SkillId.FireBall), Flask];
         Assert.All(invalid, command => Assert.Null(combat.Preview(command)));
-        Assert.Equal(0, battle.Focus);
+        Assert.Equal(0, battle.Mana);
         Assert.Equal(1, battle.Round);
         Assert.Equal(0, battle.Enemies[0].Step);
     }

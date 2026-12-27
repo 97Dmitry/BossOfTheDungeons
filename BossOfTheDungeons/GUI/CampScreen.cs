@@ -199,7 +199,7 @@ internal sealed class CampScreen(Session session)
                 panel.Add($"Сейчас: {Labels.Flask(Hero, Hero.Infusion)}");
                 if (id != Hero.Infusion)
                     panel.Add($"Станет: {Labels.Flask(Hero, id)}", Tone.Teal);
-                if (Hero.Wears(Relic.Ink)) panel.Add("Чернильный омут восстановит весь фокус.", Tone.Violet);
+                if (Hero.Wears(Relic.Ink)) panel.Add("Чернильный омут восстановит всю ману.", Tone.Violet);
                 panel.Space();
                 if (id == Hero.Infusion) panel.Hint("Уже во фляге.");
                 else if (options[index].Blocked == null) panel.Hint("Enter — сменить настой бесплатно.");

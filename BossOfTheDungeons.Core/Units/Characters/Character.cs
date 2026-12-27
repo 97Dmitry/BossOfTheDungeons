@@ -38,8 +38,8 @@ public sealed class Character
     public int RefundCost => Level * 3 + 5;
     public int SkillSlots => Trophies.Count >= 2 ? 4 : Level >= 5 ? 3 : 2;
     public int LinkSlots => Level >= 4 ? 2 : 1;
-    public int FocusGain => Path == Ascendancy.Raider ? 5 : 3;
-    public int GuardFocusGain => Has(Talent.Riposte) ? 0 : FocusGain;
+    public int ManaGain => Path == Ascendancy.Raider ? 5 : 3;
+    public int GuardManaGain => Has(Talent.Riposte) ? 0 : ManaGain;
     public int FlaskPercent => HealingWith(Infusion);
 
     public int HealingWith(Infusion infusion) => Has(Talent.Pact) ? 0 :

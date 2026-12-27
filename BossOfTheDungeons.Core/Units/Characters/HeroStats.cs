@@ -3,8 +3,9 @@ namespace BossOfTheDungeons.Units;
 public readonly record struct Defense(int Armor, int Magic, int Chaos);
 
 public sealed record HeroStats(
-    int Life, int Focus, int Barrier, Defense Defense, int Strength, int Dexterity, int Intelligence,
-    int Power, int HitBonus, int DotBonus, int CriticalChance, int CriticalMultiplier, int SkillCostModifier)
+    int Life, int Mana, int Barrier, Defense Defense, int Strength, int Dexterity, int Intelligence,
+    int Power, int HitBonus, int DotBonus, int CriticalChance, int CriticalMultiplier, int SkillCostModifier,
+    int ReservedMana = 0)
 {
     public int BaseDamage(DamageType type) => Power + type switch
     {
@@ -14,8 +15,9 @@ public sealed record HeroStats(
         _ => throw new ArgumentOutOfRangeException(nameof(type))
     };
 
-    public static HeroStats Calculate(Character hero, IEnumerable<Item> equipment)
+    public static HeroStats Calculate(Character hero, IEnumerable<Item> equipment, Aura? selected = null)
     {
+        var aura = selected ?? hero.ActiveSet.Aura;
         var items = equipment.ToArray();
         var modifiers = items.SelectMany(i => i.Affixes.Append(i.Base)).ToLookup(m => m.Stat, m => m.Value);
         int Sum(ItemPropertyType stat) => modifiers[stat].Sum();
@@ -47,8 +49,9 @@ public sealed record HeroStats(
         barrier += hp * (Bonus(Talent.Conduit, 40) + (Wears(Relic.Furnace) ? 30 : 0)) / 100;
         if (hero.Has(Talent.Shieldcraft) && items.Any(i => i.Weapon == WeaponItemTypeEnum.Shield))
             barrier += defense.Armor * 60 / 100;
-        int focus = 7 + intelligence / 4 + Sum(ItemPropertyType.Focus) + Bonus(Talent.Reservoir, 3)
+        int mana = 7 + intelligence / 4 + Sum(ItemPropertyType.Mana) + Bonus(Talent.Reservoir, 3)
             - (Wears(Relic.Bell) ? 2 : 0) + Bonus(Talent.Outbreak, -2);
+        int reserved = Math.Min(mana - 1, Auras.Describe(aura).Reserve);
         int power = 5 + hero.Level + Math.Max(str, Math.Max(dex, intelligence)) / 2 + Sum(ItemPropertyType.Power);
         int hit = Sum(ItemPropertyType.HitDamage) + Bonus(Talent.Edge, 18) + Bonus(Talent.Blood, 8)
             + Bonus(Talent.Distill, -25) + Bonus(Talent.Bastion, -15) - (Wears(Relic.Salt) ? 20 : 0)
@@ -57,8 +60,9 @@ public sealed record HeroStats(
         int cost = Bonus(Talent.Overload, 1);
         if (items.Count(i => i.Weapon == WeaponItemTypeEnum.OneHanded) == 2) cost += Bonus(Talent.TwinBlades, -1);
         int dot = Sum(ItemPropertyType.Affliction) + Bonus(Talent.Blight, 25) + Bonus(Talent.Venom, 15);
+        if (aura == Aura.Miasma) dot += 30;
         int crit = 5 + dex + Sum(ItemPropertyType.CriticalChance) + Bonus(Talent.Precision, 12);
-        return new HeroStats(hp, focus, barrier, defense, str, dex, intelligence, power, hit, dot,
-            hero.Has(Talent.Meteor) ? 0 : Math.Min(85, crit), 160 + Bonus(Talent.Ambush, 60), cost);
+        return new HeroStats(hp, mana - reserved, barrier, defense, str, dex, intelligence, power, hit, dot,
+            hero.Has(Talent.Meteor) ? 0 : Math.Min(85, crit), 160 + Bonus(Talent.Ambush, 60), cost, reserved);
     }
 }

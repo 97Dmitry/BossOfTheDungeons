@@ -60,7 +60,7 @@ internal sealed class TalentScreen(Session session)
             Talent.Needle or Talent.Precision or Talent.Ambush when hero.Has(Talent.Meteor) =>
                 "Метеор отключает критические удары.",
             Talent.Riposte when hero.Links.ContainsKey(Support.OnGuard) =>
-                "Дозору понадобится фокус, оставшийся с прошлого хода.",
+                "Дозору понадобится мана, оставшаяся с прошлого хода.",
             Talent.Shatter when !CanApply(Status.Fracture) => "Текущие удары не накладывают излом. Попробуйте Разлом.",
             Talent.Thirst when !CanApply(Status.Bleed) => "Для кровотечения пригодится Стальной удар.",
             Talent.Corrosion or Talent.Outbreak when !CanApply(Status.Poison) =>

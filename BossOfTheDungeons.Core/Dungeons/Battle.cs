@@ -1,23 +1,24 @@
 namespace BossOfTheDungeons.Dungeons;
 
-public enum ActionKind { Attack, Guard, Flask, Interrupt }
+public enum ActionKind { Attack, Guard, Flask, Interrupt, Empower }
 
 public readonly record struct Command(ActionKind Kind, SkillId Skill = SkillId.Basic, int Target = 0)
 {
     public static Command Attack(SkillId skill, int target = 0) => new(ActionKind.Attack, skill, target);
     public static Command Interrupt(SkillId skill, int target = 0) => new(ActionKind.Interrupt, skill, target);
+    public static Command Empower(SkillId skill, int target = 0) => new(ActionKind.Empower, skill, target);
     public static Command Guard => new(ActionKind.Guard);
     public static Command Flask => new(ActionKind.Flask);
 
-    public bool TargetsEnemy() => Kind is ActionKind.Attack or ActionKind.Interrupt;
-    public int FocusCost(SkillPlan plan) => plan.Cost + (Kind == ActionKind.Interrupt ? Battle.InterruptCost : 0);
+    public bool TargetsEnemy() => Kind is ActionKind.Attack or ActionKind.Interrupt or ActionKind.Empower;
+    public int ManaCost(SkillPlan plan) => plan.Cost + (Kind == ActionKind.Interrupt ? Battle.InterruptCost : 0);
 }
 
 public enum EventKind
 {
     Strike, Ailment, Afflicted, Death, Explosion, Execution, Harvest, Leech, Reflection,
     EnemyStrike, EnemyBlocked, EnemyHeal, Enrage, Resonance, Barrier, Wound, WoundDamage, Recharge, Guard, Flask, Collapse,
-    Reaction, ReactionMissed, Inherit, Cleanse, Focus, Extinguish, Extend, Interrupted
+    Reaction, ReactionMissed, Inherit, Cleanse, Mana, Extinguish, Extend, Interrupted, Empowered
 }
 
 // The subject is the index in the encounter roster. Defeated enemies keep their indices.
@@ -39,7 +40,10 @@ public sealed record Battle
     public EchoContract? Contract { get; internal set; }
     public int Life { get; internal set; }
     public int Barrier { get; internal set; }
-    public int Focus { get; internal set; }
+    public int Mana { get; internal set; }
+    public int Charge { get; internal set; }
+    public int BuffTurns { get; internal set; }
+    public SkillId? LastAttack { get; internal set; }
     public int Flasks { get; internal set; }
     public int KillsToCharge { get; internal set; }
     public int Round { get; internal set; } = 1;
@@ -51,7 +55,9 @@ public sealed record Battle
     public bool Won => Life > 0 && Enemies.All(e => !e.Alive);
     public bool Over => Life == 0 || Won;
 
-    // Both guardians share a single opportunity. Focus is checked separately for each skill.
+    public bool CanEmpower(Character hero) => !Over && BuffTurns == 0 && Charge >= Rhythm.For(hero.Class).Limit;
+
+    // Both guardians share a single opportunity. Mana is checked separately for each skill.
     public bool CanInterrupt(int target) =>
         !InterruptSpent && !Over && target >= 0 && target < Enemies.Count &&
         Enemies[target] is { Alive: true, Boss: true } enemy && Intent.IsHeavy(enemy.Intent);
@@ -65,7 +71,7 @@ public sealed record Battle
             Contract = contract?.Enter(room.Route),
             Life = hero.LifeAt(stats.Life),
             Barrier = stats.Barrier,
-            Focus = room.Hazards.Contains(Hazard.Silence) ? stats.Focus / 2 : stats.Focus,
+            Mana = room.Hazards.Contains(Hazard.Silence) ? stats.Mana / 2 : stats.Mana,
             Flasks = hero.Flasks,
             KillsToCharge = hero.KillsToCharge
         };

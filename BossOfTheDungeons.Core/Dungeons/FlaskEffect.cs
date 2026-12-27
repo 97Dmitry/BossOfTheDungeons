@@ -10,11 +10,11 @@ internal static class FlaskEffect
         int power = stats.Life * hero.FlaskPercent / 100;
         bool convert = hero.Has(Talent.Transfusion);
         int life = convert ? 0 : Math.Min(power, stats.Life - state.Life);
-        int focus = hero.Wears(Relic.Ink) ? stats.Focus - state.Focus : 0;
+        int mana = hero.Wears(Relic.Ink) ? stats.Mana - state.Mana : 0;
         int shield = convert ? power : 0;
         if (state.Wounds.Active.Count > 0)
             events.Add(new(EventKind.Cleanse, Amount: state.Wounds.Active.Count));
-        if (focus > 0) events.Add(new(EventKind.Focus, Amount: focus));
+        if (mana > 0) events.Add(new(EventKind.Mana, Amount: mana));
         if (hero.Infusion != Infusion.None)
             shield += Infuse(hero.Infusion, after, events);
         int barrier = Math.Clamp(stats.Life * 60 / 100 - state.Barrier, 0, shield);
@@ -24,7 +24,7 @@ internal static class FlaskEffect
         after.Flasks--;
         after.Drank = true;
         after.Wounds.Cleanse();
-        after.Focus += focus;
+        after.Mana += mana;
         after.Life += life;
         after.Barrier += barrier;
         events.Insert(0, new(EventKind.Flask, Amount: life));

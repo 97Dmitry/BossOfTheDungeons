@@ -24,6 +24,7 @@ public sealed class Combat(Character hero, Battle battle, int seed)
                 return flask == null ? "Фляга сейчас ничего не даст." : null;
             case ActionKind.Attack:
             case ActionKind.Interrupt:
+            case ActionKind.Empower:
                 if (command.Skill != SkillId.Basic && !hero.Skills.Contains(command.Skill))
                     return "Умение не установлено.";
                 var plan = SkillPlan.Build(hero, Stats, command.Skill);
@@ -31,8 +32,10 @@ public sealed class Combat(Character hero, Battle battle, int seed)
                     !battle.Enemies[command.Target].Alive) return "Выберите живую цель.";
                 if (command.Kind == ActionKind.Interrupt && !battle.CanInterrupt(command.Target))
                     return battle.InterruptSpent ? "Срыв уже использован." : "Сорвать можно только тяжёлый приём хранителя.";
-                int price = command.FocusCost(plan);
-                if (price > battle.Focus) return $"Требуется {price} фокуса.";
+                if (command.Kind == ActionKind.Empower && !battle.CanEmpower(hero))
+                    return "Для усиления нужна полная шкала класса.";
+                int price = command.ManaCost(plan);
+                if (price > Rhythm.OpeningMana(hero, Stats, battle, command)) return $"Требуется {price} маны.";
                 if (plan.LifeCost >= battle.Life) return "Не хватает здоровья.";
                 return null;
             default:

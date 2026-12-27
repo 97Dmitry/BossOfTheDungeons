@@ -81,7 +81,10 @@ internal static class TitleScreen
                 CharacterClassEnum.Shadow => "Наложите несколько доз яда Двойным ударом и соберите оставшийся урон Отсечением.",
                 _ => "Начинает бой с барьером. Грозовая сеть усиливает урон Огненного шара по всей группе."
             });
-            panel.Add($"Жизнь {stats.Life}   Барьер {stats.Barrier}   Фокус {stats.Focus}", Tone.Teal);
+            panel.Add($"Жизнь {stats.Life}   Барьер {stats.Barrier}   Мана {stats.Mana}", Tone.Teal);
+            var rhythm = Rhythm.For(kind);
+            panel.Add($"{rhythm.Resource} → {rhythm.Name}. {rhythm.Builds}", Tone.Gold);
+            panel.Add(rhythm.Effect);
             panel.Add($"Сила {stats.Strength}   Ловкость {stats.Dexterity}   Интеллект {stats.Intelligence}");
             panel.Add("Специализации: " + string.Join(" · ", Talents.Paths(kind).Select(p => Talents.Describe(p).Name)), Tone.Violet);
             panel.Hint("Все умения доступны каждому классу. Можно менять их между боями.");

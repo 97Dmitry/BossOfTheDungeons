@@ -24,18 +24,18 @@ public sealed class ReactionTests
     }
 
     [Fact]
-    public void GuardGainsFocusBeforeReactionAndKeepsItsProtection()
+    public void GuardGainsManaBeforeReactionAndKeepsItsProtection()
     {
         var hero = Hero();
         hero.GainExperience(500);
         Assert.True(hero.Link(Support.OnGuard, SkillId.Sunder));
         var battle = Fight(hero, Foe(EnemyKind.Viper), Foe());
-        battle.Focus = 0;
+        battle.Mana = 0;
         var turn = Play(hero, battle, Guard);
         Assert.Equal(EventKind.Guard, turn.Events[0].Kind);
         Assert.Equal(new BattleEvent(EventKind.Reaction, 0, 3, Skill: SkillId.Sunder), turn.Events[1]);
         Assert.All(turn.Next.Enemies, e => Assert.True(e.Effects.Has(Status.Fracture)));
-        Assert.Equal(0, turn.Next.Focus);
+        Assert.Equal(0, turn.Next.Mana);
         Assert.Empty(turn.Next.Wounds.Active);
         Assert.True(turn.Next.Guarded);
         Assert.Equal(2, turn.Next.Round);
@@ -57,20 +57,20 @@ public sealed class ReactionTests
         var automatic = Play(hero, battle, Guard);
         var manual = Play(hero, battle, Attack(SkillId.SteelStrike));
         Assert.Equal(manual.DamageTo(0), automatic.DamageTo(0));
-        Assert.Equal(manual.Next.Focus, automatic.Next.Focus);
+        Assert.Equal(manual.Next.Mana, automatic.Next.Mana);
     }
 
     [Fact]
-    public void TooLittleFocusSkipsTheWholeReaction()
+    public void TooLittleManaSkipsTheWholeReaction()
     {
         var hero = Hero();
         hero.GainExperience(500);
         Assert.True(hero.Link(Support.OnGuard, SkillId.SteelStrike));
         var battle = Fight(hero, Foe());
-        battle.Focus = 0;
+        battle.Mana = 0;
         var turn = Play(hero, battle, Guard);
         Assert.Equal(4, Assert.Single(turn.Events, e => e.Kind == EventKind.ReactionMissed).Amount);
-        Assert.Equal(hero.GuardFocusGain, turn.Next.Focus);
+        Assert.Equal(hero.GuardManaGain, turn.Next.Mana);
         Assert.Equal(0, turn.DamageTo(0));
     }
 
@@ -96,7 +96,7 @@ public sealed class ReactionTests
         Assert.DoesNotContain(turn.Events, e => e.Kind == EventKind.Ailment);
         Assert.Empty(turn.Next.Enemies[1].Effects.Active);
         Assert.Equal(0, turn.DamageTo(0));
-        Assert.Equal(0, turn.Next.Focus);
+        Assert.Equal(0, turn.Next.Mana);
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public sealed class ReactionTests
         Assert.DoesNotContain(manual.Events, e => e.Kind == EventKind.Reaction);
         var win = Play(hero, Fight(hero, Foe(life: 1)), Attack(SkillId.Basic));
         Assert.True(win.Next.Won);
-        Assert.Equal(hero.Stats().Focus, win.Next.Focus);
+        Assert.Equal(hero.Stats().Mana, win.Next.Mana);
         Assert.DoesNotContain(win.Events, e => e.Kind == EventKind.Reaction);
     }
 

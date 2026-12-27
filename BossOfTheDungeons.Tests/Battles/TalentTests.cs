@@ -60,19 +60,19 @@ public sealed class TalentTests
     }
 
     [Fact]
-    public void RiposteGivesUpFocusForOneEmpoweredActionEvenAfterDrinking()
+    public void RiposteGivesUpManaForOneEmpoweredActionEvenAfterDrinking()
     {
         var hero = Build(Vigor, Plates, Shelter, Riposte, Edge, Heavy, Meteor);
         var start = Fight(hero, Foe(life: 2000, step: 2));
-        start.Focus = 0;
+        start.Mana = 0;
         var guarded = Play(hero, start, Guard).Next;
-        Assert.Equal(0, guarded.Focus);
+        Assert.Equal(0, guarded.Mana);
         var afterFlask = Play(hero, guarded, Flask).Next;
         Assert.True(afterFlask.Guarded);
         int power = SkillPlan.Build(hero, hero.Stats(), SkillId.Basic).Hit;
         var riposte = Play(hero, afterFlask, Attack(SkillId.Basic));
         Assert.Equal(DamageCalculation.Round(power * 1.7), riposte.Events[0].Amount);
-        Assert.Equal(hero.FocusGain, riposte.Next.Focus);
+        Assert.Equal(hero.ManaGain, riposte.Next.Mana);
         Assert.False(riposte.Next.Guarded);
     }
 
@@ -117,7 +117,7 @@ public sealed class TalentTests
     public void OutbreakSpreadsOnlyRemainingDosesBeforeTheNextTick()
     {
         var hero = Build(Blight, Venom, Duration, Outbreak);
-        Assert.Equal(5, hero.Stats().Focus);
+        Assert.Equal(5, hero.Stats().Mana);
         var dying = Foe(life: 1);
         dying.Effects.Apply(Status.Poison, 6, 2);
         dying.Effects.Apply(Status.Burn, 10, 2);
@@ -130,7 +130,7 @@ public sealed class TalentTests
     }
 
     [Fact]
-    public void OverloadChecksFocusOnceAndConductivityNeedsAnExistingBurn()
+    public void OverloadChecksManaOnceAndConductivityNeedsAnExistingBurn()
     {
         var hero = Build(Insight, Reservoir, Conductivity, Overload, Might, Edge, Heavy, Meteor);
         Assert.True(hero.SetSkill(2, SkillId.FireBall));
@@ -143,10 +143,10 @@ public sealed class TalentTests
         Assert.Equal(2, hits.Length);
         Assert.All(hits, e => Assert.Equal(DamageCalculation.Round(skill.Hit * 1.6), e.Amount));
         Assert.True(turn.Next.Enemies[0].Effects.Has(Status.Shock));
-        start.Focus--;
+        start.Mana--;
         Assert.Equal(skill.Hit, Play(hero, start, Attack(SkillId.FireBall)).Events[0].Amount);
         Assert.True(hero.Link(Support.BloodPrice, SkillId.FireBall));
-        start.Focus++;
+        start.Mana++;
         Assert.Equal(skill.Hit, Play(hero, start, Attack(SkillId.FireBall)).Events[0].Amount);
     }
 

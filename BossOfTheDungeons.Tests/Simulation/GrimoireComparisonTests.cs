@@ -67,7 +67,7 @@ public sealed class GrimoireComparisonTests(ITestOutputHelper output)
     {
         var battle = turn.Next;
         string Body(int life, Effects effects) => $"{life}:{string.Join(',', effects.Active.OrderBy(e => e.Kind))}";
-        return $"{Body(battle.Life, battle.Wounds)}:{battle.Focus}:{battle.Barrier}:" +
+        return $"{Body(battle.Life, battle.Wounds)}:{battle.Mana}:{battle.Barrier}:" +
             string.Join(';', battle.Enemies.Select(e => Body(e.Health, e.Effects)));
     }
 }

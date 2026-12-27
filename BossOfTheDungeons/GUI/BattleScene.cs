@@ -2,7 +2,7 @@ namespace BossOfTheDungeons.GUI;
 
 // The stage and the written forecast always use the same projected turn.
 internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats, int target, int[] alive,
-    PlayedTurn? previous, bool interrupt)
+    PlayedTurn? previous, bool interrupt, bool empower = false)
 {
     public void Draw(Layout view, Forecast? turn, Panel written, int commands)
     {
@@ -11,6 +11,13 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         if (view.Page.Options[view.Choice].Blocked is { } reason)
             written.Insert(0, new Line($"× {reason}", Tone.Red));
         int y = view.Wide ? Stage(view, turn) : Roster(view, turn);
+        if (battle.CanEmpower(hero))
+        {
+            string toggle = empower ? "F отмена" : "F усилить";
+            string cancel = view.Page.Shortcuts.Contains(Key.X) ? interrupt ? " X отмена" : " X срыв" : "";
+            string targetKey = alive.Length > 1 ? " ←→" : "";
+            view.Controls = $"↑↓{targetKey} {toggle}{cancel} Enter [ ] ?";
+        }
         string title = view.Choice == commands ? "ЦЕЛЬ" : view.Choice > commands ? "ЖУРНАЛ" : "ПРОГНОЗ";
         var tone = Tone.Copper;
         if (after is { Over: true })
@@ -33,7 +40,7 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         {
             c.Fill(0, y, w, rows + 1, Tone.Slate);
             int count = view.Page.Options.Count;
-            string attacks = interrupt ? "АТАКИ СО СРЫВОМ" : "ПРИЁМ";
+            string attacks = interrupt ? "АТАКИ СО СРЫВОМ" : empower ? "УСИЛЕННЫЕ АТАКИ" : "ПРИЁМ";
             view.Caption(2, y, w - 4, rows >= count ? attacks : $"{attacks}   {view.Choice + 1}/{count}");
             view.Choices(0, y + 1, w, rows, rows >= count * 2 - 1 ? 2 : 1);
             view.Caption(w + 2, y, c.Width - w - 4, title, tone);
@@ -73,8 +80,8 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
             if (life != 0) deltas.Add($"{(brief ? "Ж" : "жизнь")} {Signed(life)}");
             if (barrier != 0) deltas.Add($"{(brief ? "Б" : "барьер")} {Signed(barrier)}");
             if (deltas.Count > 0) return string.Join("  ", deltas);
-            int focus = after.Focus - before.Focus;
-            return focus == 0 ? "без потерь" : $"фокус {Signed(focus)}";
+            int mana = after.Mana - before.Mana;
+            return mana == 0 ? "без потерь" : $"мана {Signed(mana)}";
         }
         string full = $"Итог: {move}  ·  {Stats(false)}";
         if (full.Length <= width) return full;
@@ -101,6 +108,15 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         if (enemy.Effects.Active.Count > 0) parts.Add(Labels.ShortEffects(enemy.Effects));
         if (enemy.Trait != Trait.None) parts.Add(Bestiary.TraitInfo(enemy.Trait).Name);
         return string.Join(" · ", parts);
+    }
+
+    private string Power()
+    {
+        var rule = Rhythm.For(hero.Class);
+        if (empower) return $"{rule.Name} ВКЛ";
+        if (battle.BuffTurns > 0) return $"{rule.Name} · {battle.BuffTurns} х.";
+        if (battle.CanEmpower(hero)) return $"F {rule.Name} · {battle.Charge}/{rule.Limit}";
+        return $"{rule.Resource} {battle.Charge}/{rule.Limit}";
     }
 
     private int Stage(Layout view, Forecast? turn)
@@ -130,12 +146,19 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
             Sprites.Hero(hero.Class).Paint(c, left / 2, baseline, Sprites.Accent(hero.Class), Tone.Gold, scale);
         }
         string label = Labels.Identity(hero);
-        c.Text(1, top, left - 2, label.Length < left - 2 ? label : hero.Name, Tone.Teal, true);
+        string power = Power();
+        bool wounds = battle.Wounds.Active.Count > 0;
+        bool showPowerInTitle = wounds || hero.ActiveSet.Aura != Aura.None;
+        if (showPowerInTitle) label = $"{hero.Name} · {power}";
+        c.Text(1, top, left - 2, label.Length <= left - 2 ? label : showPowerInTitle ? power : hero.Name,
+            showPowerInTitle ? Tone.Gold : Tone.Teal, true);
         Health(c, 1, top + 1, left - 2, battle.Life, stats.Life, after?.Life, Tone.Teal);
-        string focus = $"Фокус {battle.Focus}/{stats.Focus}  Барьер {battle.Barrier}";
-        if (focus.Length > left - 2) focus = $"Ф {battle.Focus}/{stats.Focus}  Б {battle.Barrier}";
-        c.Text(1, top + 2, left - 2, focus, Tone.Blue, true);
-        c.Text(1, top + 3, left - 2, Labels.ShortEffects(battle.Wounds), Tone.Red, true);
+        string mana = $"Мана {battle.Mana}/{stats.Mana}  Барьер {battle.Barrier}";
+        if (mana.Length > left - 2) mana = $"М {battle.Mana}/{stats.Mana}  Б {battle.Barrier}";
+        c.Text(1, top + 2, left - 2, mana, Tone.Blue, true);
+        string status = wounds ? Labels.ShortEffects(battle.Wounds) :
+            showPowerInTitle ? Auras.Describe(hero.ActiveSet.Aura).Name : power;
+        c.Text(1, top + 3, left - 2, status, wounds ? Tone.Red : showPowerInTitle ? Tone.Violet : Tone.Gold, true);
         if (gate) GuardianMoves.Charge(view, y - 1, left, battle.InterruptSpent, interrupt);
         for (int i = 0; i < alive.Length; i++)
         {
@@ -215,10 +238,12 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         bool gate = battle.Enemies[target].Boss;
         var c = view.Screen;
         int y = 1;
-        string statsLine = $"{battle.Life}/{stats.Life}  Б {battle.Barrier}  Ф {battle.Focus}/{stats.Focus}  ×{battle.Flasks}";
+        string statsLine = $"{battle.Life}/{stats.Life}  Б {battle.Barrier}  М {battle.Mana}/{stats.Mana}  ×{battle.Flasks}";
         int meter = c.Width - statsLine.Length - 3;
         c.Meter(1, y, meter, battle.Life, stats.Life, Tone.Teal, after?.Life);
         c.Text(meter + 2, y++, statsLine.Length, statsLine, Tone.Teal);
+        string aura = hero.ActiveSet.Aura == Aura.None ? "" : " · " + Auras.Describe(hero.ActiveSet.Aura).Name;
+        c.Text(1, y++, c.Width - 2, Power() + aura, Tone.Gold);
         if (Danger() is { Length: > 0 } danger) c.Text(1, y++, c.Width - 2, $"◆ {danger}", Tone.Red);
         if (battle.Wounds.Active.Count > 0)
             c.Text(1, y++, c.Width - 2, $"Раны: {Labels.ShortEffects(battle.Wounds)}", Tone.Red);
@@ -245,7 +270,6 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
             GuardianMoves.Charge(view, y, charge, battle.InterruptSpent, interrupt);
             GuardianMoves.Order(c, charge, y++, c.Width - charge, battle.Enemies[target], target, turn, true);
         }
-        else if (previous == null) c.Rule(0, y++, c.Width);
         if (previous != null)
         {
             c.Fill(0, y, c.Width, 1, Tone.Slate);

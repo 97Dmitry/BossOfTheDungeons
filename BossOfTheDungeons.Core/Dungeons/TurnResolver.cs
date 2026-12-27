@@ -5,19 +5,28 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
 {
     private readonly List<BattleEvent> _events = [];
     private readonly Queue<int> _deaths = new();
+    private int _skillMana;
 
     public Forecast Resolve(Command command)
     {
         if (command.Kind == ActionKind.Guard)
         {
-            GainFocus(hero.GuardFocusGain);
+            GainMana(hero.GuardManaGain);
             foreach (var enemy in state.Enemies) enemy.Resonance = null;
             _events.Add(new(EventKind.Guard));
+            if (hero.ActiveSet.Aura == Aura.Ward) GrantBarrier(stats.Life * 8 / 100);
         }
         else
         {
             double bonus = state.Guarded && hero.Has(Talent.Riposte) ? 1.7 : 1;
             if (command.Kind == ActionKind.Interrupt) state.InterruptSpent = true;
+            if (command.Kind == ActionKind.Empower)
+            {
+                state.Charge = 0;
+                state.BuffTurns = 2;
+                _events.Add(new(EventKind.Empowered, Amount: state.BuffTurns));
+                GainMana(Rhythm.OpeningMana(hero, stats, state, command) - state.Mana, report: true);
+            }
             Attack(SkillPlan.Build(hero, stats, command.Skill), command, bonus);
         }
         state.Guarded = command.Kind == ActionKind.Guard;
@@ -36,17 +45,25 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
             state.Life = 0;
             _events.Add(new(EventKind.Collapse));
         }
+        GainMana(Rhythm.Finish(hero.Class, state, command, _events, _skillMana), report: true);
         if (!state.Over) state.Round++;
         state.Drank = false;
         return new Forecast(state, _events.AsReadOnly());
     }
 
-    private void GainFocus(int amount) => state.Focus = Math.Min(stats.Focus, state.Focus + amount);
+    private void GainMana(int amount, bool report = false)
+    {
+        int gain = Math.Min(stats.Mana - state.Mana, amount);
+        if (gain <= 0) return;
+        state.Mana += gain;
+        if (report) _events.Add(new(EventKind.Mana, Amount: gain));
+    }
 
     private void React(Reaction reaction)
     {
         var skill = SkillPlan.Build(hero, stats, reaction.Skill);
-        bool affordable = skill.Cost <= state.Focus;
+        if (hero.ActiveSet.Aura == Aura.Resonance) GainMana(2, report: true);
+        bool affordable = skill.Cost <= state.Mana;
         _events.Add(new(affordable ? EventKind.Reaction : EventKind.ReactionMissed,
             reaction.Target, skill.Cost, Skill: skill.Id));
         if (affordable) Attack(skill, Command.Attack(skill.Id, reaction.Target), 1);
@@ -54,11 +71,12 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
 
     private void Attack(SkillPlan skill, Command command, double multiplier)
     {
-        // Capture conditions once before spending focus, including for echoes and area hits.
-        if (skill.Cost > 0 && state.Focus == stats.Focus && hero.Has(Talent.Overload)) multiplier *= 1.6;
-        state.Focus -= command.FocusCost(skill);
+        // Capture conditions once before spending mana, including for echoes and area hits.
+        if (skill.Cost > 0 && state.Mana == stats.Mana && hero.Has(Talent.Overload)) multiplier *= 1.6;
+        _skillMana += skill.Cost;
+        state.Mana -= command.ManaCost(skill);
         state.Life -= skill.LifeCost;
-        if (skill.Id == SkillId.Basic) GainFocus(hero.FocusGain);
+        if (skill.Id == SkillId.Basic) GainMana(hero.ManaGain);
         if (state.Guarded && skill.Id == SkillId.Fetters) multiplier *= 1.65;
         if (state.Guarded && skill.Facet == Facet.Reprisal) multiplier *= 1.4;
         if (skill.Id == SkillId.Requiem && state.Enemies.Count(e => e.Alive) == 1) multiplier *= 1.7;
@@ -90,15 +108,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
     private void ApplyOnce(SkillPlan skill)
     {
         int percent = (skill.Id == SkillId.Bulwark ? 12 : 0) + (skill.Facet == Facet.Shelter ? 6 : 0);
-        if (percent > 0)
-        {
-            int gain = Math.Min(stats.Life / 2 - state.Barrier, stats.Life * percent / 100);
-            if (gain > 0)
-            {
-                state.Barrier += gain;
-                _events.Add(new(EventKind.Barrier, Amount: gain));
-            }
-        }
+        if (percent > 0) GrantBarrier(stats.Life * percent / 100);
         if (skill.Id == SkillId.Cauterize && state.Wounds.Has(Status.Poison))
         {
             int count = state.Wounds.Active.Count(e => e.Kind == Status.Poison);
@@ -106,22 +116,20 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
             _events.Add(new(EventKind.Cleanse, Amount: count));
         }
         if (skill.Id == SkillId.Vespers && state.Enemies.Any(e => e.Alive && e.Effects.Has(Status.Shock)))
-        {
-            int before = state.Focus;
-            GainFocus(2);
-            if (state.Focus > before) _events.Add(new(EventKind.Focus, Amount: state.Focus - before));
-        }
+            GainMana(2, report: true);
     }
 
     private void Strike(SkillPlan skill, int i, Enemy enemy, double multiplier)
     {
+        if (state.BuffTurns > 0) multiplier *= Rhythm.HitBonus(hero.Class, skill.Type, enemy);
         var hit = HitRules.Calculate(hero, stats, skill, enemy, state.Life, multiplier, dice);
         int damage = HurtEnemy(i, hit.Damage, EventKind.Strike, hit.Critical);
-        if (hit.Leech > 0) Recover(DamageCalculation.Round(damage * hit.Leech / 100.0));
+        int leech = hit.Leech + (state.BuffTurns > 0 && hero.Class == CharacterClassEnum.Warrior ? 10 : 0);
+        if (leech > 0) Recover(DamageCalculation.Round(damage * leech / 100.0));
         if (!enemy.Alive) return;
         // A hit cannot trigger itself: Plague checks fracture before Corrosion can add it.
         var triggers = skill.Inflicts(hero, hit.Critical, burning: enemy.Effects.Has(Status.Burn),
-            fractured: enemy.Effects.Has(Status.Fracture));
+            fractured: enemy.Effects.Has(Status.Fracture), bleeding: enemy.Effects.Has(Status.Bleed));
         if (skill.Id == SkillId.Lance) enemy.Effects.Remove(Status.Shock);
         if (skill.Id == SkillId.Crucible && enemy.Effects.Has(Status.Burn))
         {
@@ -153,8 +161,12 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         int power = enemy.Effects.Damage(enemy.Defense, remaining: harvest);
         if (power == 0) return;
         int damage = HurtEnemy(index, power, harvest ? EventKind.Harvest : EventKind.Ailment);
-        if (hero.Path != Ascendancy.Trickster) return;
-        int gain = Math.Min(stats.Life / 2 - state.Barrier, DamageCalculation.Round(damage * .25));
+        if (hero.Path == Ascendancy.Trickster) GrantBarrier(DamageCalculation.Round(damage * .25));
+    }
+
+    private void GrantBarrier(int amount)
+    {
+        int gain = Math.Min(stats.Life / 2 - state.Barrier, amount);
         if (gain <= 0) return;
         state.Barrier += gain;
         _events.Add(new(EventKind.Barrier, Amount: gain));
@@ -249,7 +261,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
             }
             return;
         }
-        if (enemy.Intent == Move.Siphon) state.Focus = Math.Max(0, state.Focus - 2);
+        if (enemy.Intent == Move.Siphon) state.Mana = Math.Max(0, state.Mana - 2);
         if (intent.Effect is { } effect) Wound(index, enemy, effect);
         if (enemy.Inherited is { } legacy) Wound(index, enemy, legacy);
     }

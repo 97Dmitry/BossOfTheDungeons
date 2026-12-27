@@ -6,6 +6,7 @@ internal static class CharacterSheet
     public static Panel Profile(Character hero)
     {
         var stats = hero.Stats();
+        var rhythm = Rhythm.For(hero.Class);
         string xp = hero.Level < Character.LevelCap ? $"{hero.Experience}/{hero.NextLevel}" : "максимум";
         var panel = new Panel
         {
@@ -20,7 +21,10 @@ internal static class CharacterSheet
             Labels.Flask(hero, hero.Infusion),
             "",
             { "Нападение", Tone.Teal },
-            $"Сила умений {stats.Power} · Фокус {stats.Focus} (+{hero.FocusGain})",
+            $"Сила умений {stats.Power} · Мана {stats.Mana} (+{hero.ManaGain})",
+            $"{Auras.Describe(hero.ActiveSet.Aura).Name} · Резерв {stats.ReservedMana}",
+            $"{rhythm.Resource} → {rhythm.Name}: {rhythm.Builds}",
+            rhythm.Effect,
             $"Крит {stats.CriticalChance}% · Множитель {stats.CriticalMultiplier}%",
             $"Удары {stats.HitBonus:+0;-0;0}% · Состояния {stats.DotBonus:+0;-0;0}%"
         };

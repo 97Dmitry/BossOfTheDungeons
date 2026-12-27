@@ -74,7 +74,7 @@ public static class ItemGenerator
             ItemPropertyType.Affliction => rank * 7 + random.Next(3, 9),
             ItemPropertyType.HitDamage => rank * 4 + random.Next(2, 6),
             ItemPropertyType.CriticalChance => rank + random.Next(2, 5),
-            ItemPropertyType.Focus => rank > 2 ? 2 : 1,
+            ItemPropertyType.Mana => rank > 2 ? 2 : 1,
             ItemPropertyType.Power => 1 + rank,
             _ => rank + random.Next(1, 4)
         };

@@ -541,7 +541,7 @@ public sealed class GameTests : IDisposable
         var frames = Play("1", "1", "Грач", "2", "1", "d", "ф", "в", "", "0", "q");
         Assert.Contains("После снятия", frames[5]);
         Assert.Contains("Снимется с умения «Стальной удар»", frames[6]);
-        Assert.Contains("Сила 22  −3 ф.  →  Сила 17  −1 ф.", frames[6]);
+        Assert.Contains("Сила 22  −3 м.  →  Сила 17  −1 м.", frames[6]);
         Assert.Equal(frames[5], frames[7]);
         Assert.Equal(frames[6], frames[8]);
         Assert.Contains("После снятия", frames[9]);

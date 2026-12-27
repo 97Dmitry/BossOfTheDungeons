@@ -76,11 +76,12 @@ internal static class Labels
         ActionKind.Guard => "Защита",
         ActionKind.Flask => "Фляга",
         ActionKind.Interrupt => $"Срыв + {Skill.Get(action.Skill).Name}",
+        ActionKind.Empower => $"Усиление + {Skill.Get(action.Skill).Name}",
         _ => Skill.Get(action.Skill).Name
     };
 
     public static string Cost(SkillPlan plan) => plan.LifeCost > 0
-        ? $"−{plan.LifeCost} зд." : $"−{plan.Cost} ф.";
+        ? $"−{plan.LifeCost} зд." : $"−{plan.Cost} м.";
 
     public static string Flask(Character hero, Infusion infusion)
     {

@@ -34,7 +34,7 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
         Hazard.Vitality => new("Живучесть", "+30% здоровья врагов."),
         Hazard.Drought => new("Засуха", "Нельзя использовать флягу."),
         Hazard.Miasma => new("Миазмы", "Начинаете бой с ядом на 3 хода."),
-        Hazard.Silence => new("Тишина", "В начале боя половина фокуса."),
+        Hazard.Silence => new("Тишина", "В начале боя половина доступной маны."),
         Hazard.Shackles => new("Оковы", "Начинаете бой под шоком на 3 хода."),
         _ => throw new ArgumentOutOfRangeException(nameof(hazard))
     };

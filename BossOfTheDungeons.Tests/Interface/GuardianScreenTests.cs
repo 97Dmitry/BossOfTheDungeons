@@ -64,7 +64,7 @@ public sealed class GuardianScreenTests
     [InlineData(75)]
     [InlineData(76)]
     [InlineData(120)]
-    public void ReserveShowsChangedSlotsAndFocusShortageBeforeSwitching(int width)
+    public void ReserveShowsChangedSlotsAndManaShortageBeforeSwitching(int width)
     {
         var run = Campaign.Start("Дозор", CharacterClassEnum.Warrior, 1);
         run.Hero.GainExperience(1000);
@@ -81,7 +81,7 @@ public sealed class GuardianScreenTests
         string frame = Assert.Single(terminal.Frames);
         Assert.Contains("смена: 1, 3", frame);
         Assert.Contains("Стальной удар", frame);
-        Assert.Contains("! Фокус 8 > 7", frame);
+        Assert.Contains("! Мана 8 > 7", frame);
         Assert.Contains("Споровый дождь", frame);
         Assert.Equal(1, run.Hero.ActiveSet.Number);
         Assert.Equal(decisions, run.History.Count);
@@ -128,7 +128,7 @@ public sealed class GuardianScreenTests
         new BattleScreen(new Session(run, new Menu(terminal), () => saved++)).Open();
 
         var frames = terminal.Frames;
-        Assert.Contains("X Срыв −2 ф.", frames[0]);
+        Assert.Contains("X Срыв −2 м.", frames[0]);
         Assert.Contains("!Тиски", frames[0]);
         Assert.Contains("Срыв ВКЛ", frames[1]);
         Assert.Contains("X отмена", frames[1]);
@@ -139,7 +139,7 @@ public sealed class GuardianScreenTests
         Assert.Equal(frames[4], frames[5]);
         Assert.Equal(command, run.LastAction!.Command);
         Assert.Equal(expected.Events, run.LastTurn!.Events);
-        Assert.Equal(expected.Next.Focus, run.Battle!.Focus);
+        Assert.Equal(expected.Next.Mana, run.Battle!.Mana);
         Assert.True(run.Battle.InterruptSpent);
         Assert.Equal(1, saved);
         Assert.Equal(0, terminal.Remaining);

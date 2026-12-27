@@ -120,6 +120,6 @@ internal static class DefeatScreen
             selected ? Tone.Gold : Tone.Paper);
         if (turn.Command.TargetsEnemy())
             panel.Add($"  Цель: {turn.Before.Enemies[turn.Command.Target].Name}");
-        panel.Add($"  Жизнь {outcome.Life} · Барьер {outcome.Barrier} · Фокус {outcome.Focus}", Tone.Teal);
+        panel.Add($"  Жизнь {outcome.Life} · Барьер {outcome.Barrier} · Мана {outcome.Mana}", Tone.Teal);
     }
 }

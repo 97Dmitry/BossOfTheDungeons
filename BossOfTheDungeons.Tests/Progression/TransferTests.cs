@@ -3,7 +3,7 @@ namespace BossOfTheDungeons.Tests.Progression;
 public sealed class TransferTests
 {
     private static readonly Item Donor = new(ItemTypeEnum.Amulet, null, 15, ItemRate.Magical,
-        [new(ItemPropertyType.Life, 33, 1), new(ItemPropertyType.Focus, 1, 4)]);
+        [new(ItemPropertyType.Life, 33, 1), new(ItemPropertyType.Mana, 1, 4)]);
     private static readonly Item Target = new(ItemTypeEnum.Ring, null, 15, ItemRate.Magical,
         [new(ItemPropertyType.Power, 4, 2), new(ItemPropertyType.Dexterity, 4, 2)]);
 

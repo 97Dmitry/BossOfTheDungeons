@@ -24,7 +24,14 @@ internal sealed class BattleScreen(Session session)
             }
             target = view.Target;
             var command = commands[selected];
-            if (view.Combat.Preview(command)?.Next.Life == 0 &&
+            var next = view.Combat.Preview(command)?.Next;
+            if (battle.Contract is { Active: true } contract &&
+                next is { Life: > 0, Contract.Broken: true } &&
+                !session.Menu.Confirm(ContractScreen.Name(contract.Kind),
+                    ContractScreen.Violation(contract.Kind, command, view.Combat.Stats.Life) + " Выполнить действие?",
+                    "Сорвать контракт"))
+                continue;
+            if (next?.Life == 0 &&
                 !session.Menu.Confirm("Последний ход",
                     "По прогнозу герой погибнет, и поход завершится. Выполнить действие?", "Принять гибель"))
                 continue;
@@ -43,6 +50,12 @@ internal sealed class BattleScreen(Session session)
             { $"+{reward.Experience} опыта   +{reward.Gold} золота   +{reward.Shards} оск.", Tone.Gold },
             { $"Лечение {reward.HealPercent}% · Жизнь {Hero.Health}/{Hero.Stats().Life}", Tone.Green }
         };
+        if (Run.LastTurn!.Next.Contract is { } contract)
+        {
+            string result = ContractScreen.Status(contract);
+            if (contract.Fulfilled) result += $" · {contract.Reward.Name}";
+            summary.Add(result, contract.Broken ? Tone.Red : Tone.Gold);
+        }
         if (Hero.Level > previousLevel) summary.Add($"Уровень {Hero.Level}! Очков талантов: {Hero.Points}.", Tone.Teal);
         if (previousLevel < 4 && Hero.Level >= 4) summary.Add("Открыто второе гнездо поддержки.", Tone.Violet);
         if (previousLevel < 5 && Hero.Level >= 5) summary.Add("Открыто третье умение.", Tone.Violet);

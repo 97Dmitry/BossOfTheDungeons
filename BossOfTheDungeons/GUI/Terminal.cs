@@ -6,7 +6,7 @@ namespace BossOfTheDungeons.GUI;
 internal enum Key
 {
     Ignore, Up, Down, Left, Right, First, Last, ScrollUp, ScrollDown, Pick, Back, Help, Quit, Text, Erase, Delete,
-    E, F, R, X
+    E, F, R, X, C
 }
 
 internal readonly record struct Input(Key Key, int? Index = null, string? Text = null, int MaxScroll = 0)
@@ -26,6 +26,7 @@ internal readonly record struct Input(Key Key, int? Index = null, string? Text =
         "f" or "а" => new(Key.F),
         "r" or "к" => new(Key.R),
         "x" or "ч" => new(Key.X),
+        "c" or "с" => new(Key.C),
         "" or "enter" => new(Key.Pick),
         var text when int.TryParse(text, out int number) && number > 0 => new(Key.Pick, number - 1),
         _ => new(Key.Ignore)

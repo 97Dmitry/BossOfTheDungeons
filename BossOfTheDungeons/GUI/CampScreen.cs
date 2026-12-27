@@ -20,9 +20,14 @@ internal sealed class CampScreen(Session session)
                 if (i == 0) _route = (_route + delta + routes.Length) % routes.Length;
             });
             selected = index;
+            if (key == Key.C)
+            {
+                ContractScreen.Open(session);
+                continue;
+            }
             if (key == Key.E)
             {
-                if (selected == 0) session.Play(new Decision.Enter(routes[_route]));
+                if (selected == 0) Enter(routes[_route]);
                 continue;
             }
             switch (selected)
@@ -137,7 +142,7 @@ internal sealed class CampScreen(Session session)
             Header = Labels.Overview(Hero),
             Draw = layout => CampScene.Draw(layout, Run, entrance),
             Animated = true,
-            Shortcuts = [Key.E],
+            Shortcuts = Run.OffersContracts || Run.Contract != null ? [Key.E, Key.C] : [Key.E],
             Tag = Labels.Depth(Run.Depth)
         };
     }
@@ -207,6 +212,7 @@ internal sealed class CampScreen(Session session)
         var panel = new Panel();
         var route = Dungeon.Describe(room.Route, room.Depth);
         panel.Add(room.Route == Route.Boss ? route.Name : $"←  {route.Name}  →", Tone.Gold);
+        ContractScreen.RouteHint(panel, Run, room.Route);
         panel.Add(string.Join(" · ", room.Enemies.Select(e => e.Name)), Tone.Paper);
         if (room.Hazards.Count > 0)
             panel.Add("◆ " + string.Join(" · ", room.Hazards.Select(h => Dungeon.Describe(h).Name)), Tone.Red);
@@ -244,15 +250,27 @@ internal sealed class CampScreen(Session session)
                 Route.Treasury => Tone.Gold,
                 _ => Tone.Red
             })).ToArray();
-        int choice = Menu.Choose(new Page($"Спуск  ·  {Dungeon.Region(Run.Depth)}", options, i => Path(rooms[i]))
+        var (choice, key) = Menu.Select(() => new Page($"Спуск  ·  {Dungeon.Region(Run.Depth)}", options, i => Path(rooms[i]))
         {
             Header = Labels.Overview(Hero),
             Draw = layout => CampScene.Scout(layout, rooms),
             Horizontal = true,
+            Shortcuts = Run.OffersContracts || Run.Contract != null ? [Key.C] : [],
             Tag = Labels.Depth(Run.Depth),
             Footer = "←→ путь · Enter начать бой · [ ] текст · Esc назад"
         }, _route);
-        if (choice >= 0) session.Play(new Decision.Enter(rooms[choice].Route));
+        if (choice < 0) return;
+        _route = choice;
+        if (key == Key.C) ContractScreen.Open(session);
+        else Enter(rooms[choice].Route);
+    }
+
+    private void Enter(Route route)
+    {
+        if (Run.Contract?.BreaksOn(route) == true &&
+            !Menu.Confirm("Повтор пути", "Вы уже шли этим путём. Контракт будет сорван. Войти в бой без награды за контракт?",
+                "Войти и сорвать контракт")) return;
+        session.Play(new Decision.Enter(route));
     }
 
     private Panel Path(Dungeon room)
@@ -260,6 +278,7 @@ internal sealed class CampScreen(Session session)
         var route = Dungeon.Describe(room.Route, room.Depth);
         var panel = new Panel();
         panel.Title(route.Name);
+        ContractScreen.RouteHint(panel, Run, room.Route);
         panel.Add(route.Effect);
         if (room.LeavesSeal)
             panel.Add($"После победы оба сопротивления навсегда снизятся на {Dungeon.SealPenalty} п. п.", Tone.Red);

@@ -1,0 +1,81 @@
+namespace BossOfTheDungeons.Units;
+
+public enum Status { Bleed, Burn, Poison, Shock, Fracture }
+
+public sealed record Effect(Status Kind, int Power, int Turns)
+{
+    public bool Damaging => Kind is Status.Bleed or Status.Burn or Status.Poison;
+    public DamageType Type => Kind switch
+    {
+        Status.Burn => DamageType.MagicalDamage,
+        Status.Poison => DamageType.ChaosDamage,
+        _ => DamageType.PhysicalDamage
+    };
+}
+
+public sealed class Effects
+{
+    public const int PoisonCap = 6;
+    private readonly List<Effect> _active;
+    public IReadOnlyList<Effect> Active { get; }
+    public bool Has(Status kind) => _active.Exists(e => e.Kind == kind);
+    public Effects() : this([]) { }
+    private Effects(List<Effect> active)
+    {
+        _active = active;
+        Active = active.AsReadOnly();
+    }
+    internal Effects Copy() => new([.. _active]);
+    internal void Cleanse() => _active.Clear();
+    internal void ConsumeDamage() => _active.RemoveAll(e => e.Damaging);
+    internal void Remove(Status kind) => _active.RemoveAll(e => e.Kind == kind);
+
+    internal bool Apply(Status kind, int power, int turns)
+    {
+        if (turns <= 0) return false;
+        var existing = Active.Where(e => e.Kind == kind).ToArray();
+        if (kind == Status.Poison && existing.Length == PoisonCap)
+        {
+            var weakest = existing.MinBy(e => e.Power * e.Turns)!;
+            if (weakest.Power * weakest.Turns > power * turns) return false;
+            _active.Remove(weakest);
+        }
+        else if (kind != Status.Poison && existing.Length > 0)
+        {
+            var old = existing[0];
+            if (old.Power > power || old.Power == power && old.Turns >= turns) return false;
+            _active.Remove(old);
+        }
+        _active.Add(new Effect(kind, power, turns));
+        return true;
+    }
+
+    public int Damage(Defense defense, bool remaining = false) => Active.Where(e => e.Damaging)
+        .Sum(e => DamagePerTurn(e, defense) * (remaining ? e.Turns : 1));
+
+    public int DamagePerTurn(Effect effect, Defense defense) =>
+        DamageCalculation.Dealt(effect.Power, effect.Type, defense, this, periodic: true);
+
+    internal int ExtendDamage(int turns, int limit)
+    {
+        int changed = 0;
+        for (int i = 0; i < _active.Count; i++)
+        {
+            var effect = _active[i];
+            if (!effect.Damaging || effect.Turns >= limit) continue;
+            _active[i] = effect with { Turns = Math.Min(limit, effect.Turns + turns) };
+            changed++;
+        }
+        return changed;
+    }
+
+    internal void Elapse()
+    {
+        for (int i = Active.Count - 1; i >= 0; i--)
+        {
+            var effect = Active[i];
+            if (effect.Turns <= 1) _active.RemoveAt(i);
+            else _active[i] = effect with { Turns = effect.Turns - 1 };
+        }
+    }
+}

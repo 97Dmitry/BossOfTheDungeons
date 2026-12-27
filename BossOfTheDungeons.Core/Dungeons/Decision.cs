@@ -1,0 +1,23 @@
+namespace BossOfTheDungeons.Dungeons;
+
+// All state transitions go through Campaign.Play. Only successful decisions become history.
+public abstract record Decision
+{
+    public sealed record Enter(Route Route) : Decision;
+    public sealed record Act(Command Command) : Decision;
+    public sealed record EnterEcho : Decision;
+    public sealed record Rest : Decision;
+    public sealed record Infuse(Infusion Infusion) : Decision;
+    public sealed record Learn(Talent Talent) : Decision;
+    public sealed record Refund : Decision;
+    public sealed record Specialize(Ascendancy Path) : Decision;
+    public sealed record SetSkill(int Index, SkillId Skill) : Decision;
+    public sealed record Link(Support Support, SkillId Skill) : Decision;
+    public sealed record Unlink(Support Support) : Decision;
+    public sealed record Buy(int Index) : Decision;
+    public sealed record Trade(int Index, bool Salvage) : Decision;
+    public sealed record Equip(int Index, Slot Slot) : Decision;
+    public sealed record Unequip(Slot Slot) : Decision;
+    public sealed record Forge(int Index, int? Replace = null) : Decision;
+    public sealed record Transfer(int Index, int Donor, int Source, int? Replace) : Decision;
+}

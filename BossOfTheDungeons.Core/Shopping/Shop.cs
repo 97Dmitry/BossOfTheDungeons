@@ -1,0 +1,37 @@
+namespace BossOfTheDungeons.Shopping;
+
+public sealed class Shop
+{
+    private readonly List<Item> _products = [];
+    public IReadOnlyList<Item> Products { get; }
+
+    internal Shop() => Products = _products.AsReadOnly();
+
+    internal void Refresh(Dice random, int level)
+    {
+        _products.Clear();
+        _products.Add(ItemGenerator.Generate(random, level, ItemRate.Magical, ItemTypeEnum.Weapon));
+        _products.Add(ItemGenerator.Generate(random, level, ItemRate.Magical, ItemTypeEnum.Armor));
+        for (int i = 0; i < 4; i++) _products.Add(ItemGenerator.Generate(random, level));
+    }
+
+    internal bool Buy(Character hero, int index)
+    {
+        if (index < 0 || index >= Products.Count || hero.Gold < Products[index].Price) return false;
+        var item = Products[index];
+        hero.Gold -= item.Price;
+        hero.Inventory.Backpack.Add(item);
+        _products.RemoveAt(index);
+        return true;
+    }
+
+    internal static bool Trade(Character hero, int index, bool salvage)
+    {
+        var bag = hero.Inventory.Backpack;
+        if (index < 0 || index >= bag.Count) return false;
+        if (salvage) hero.Shards += bag[index].Salvage;
+        else hero.Gold += bag[index].SellPrice;
+        bag.RemoveAt(index);
+        return true;
+    }
+}

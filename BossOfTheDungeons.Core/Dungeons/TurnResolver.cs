@@ -1,0 +1,245 @@
+namespace BossOfTheDungeons.Dungeons;
+
+// One instance per speculative or committed turn. No writes to the original battle or hero.
+internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state, Dice dice)
+{
+    private readonly List<BattleEvent> _events = [];
+    private readonly Queue<int> _deaths = new();
+
+    public Forecast Resolve(Command command)
+    {
+        if (command.Kind == ActionKind.Guard)
+        {
+            GainFocus(hero.GuardFocusGain);
+            foreach (var enemy in state.Enemies) enemy.Resonance = null;
+            _events.Add(new(EventKind.Guard));
+        }
+        else
+        {
+            double bonus = state.Guarded && hero.Has(Talent.Riposte) ? 1.7 : 1;
+            Attack(SkillPlan.Build(hero, stats, command.Skill), command.Target, bonus);
+        }
+        state.Guarded = command.Kind == ActionKind.Guard;
+        if (!state.Over && Reaction.Match(hero, command, state, _events) is { } reaction)
+            React(reaction);
+
+        TickEnemies();
+        Respond();
+        if (!state.Over)
+        {
+            HurtHero(state.Wounds.Damage(stats.Defense), EventKind.WoundDamage);
+            state.Wounds.Elapse();
+        }
+        if (!state.Over && state.Round >= Battle.RoundLimit)
+        {
+            state.Life = 0;
+            _events.Add(new(EventKind.Collapse));
+        }
+        if (!state.Over) state.Round++;
+        state.Drank = false;
+        return new Forecast(state, _events.AsReadOnly());
+    }
+
+    private void GainFocus(int amount) => state.Focus = Math.Min(stats.Focus, state.Focus + amount);
+
+    private void React(Reaction reaction)
+    {
+        var skill = SkillPlan.Build(hero, stats, reaction.Skill);
+        bool affordable = skill.Cost <= state.Focus;
+        _events.Add(new(affordable ? EventKind.Reaction : EventKind.ReactionMissed,
+            reaction.Target, skill.Cost, Skill: skill.Id));
+        if (affordable) Attack(skill, reaction.Target, 1);
+    }
+
+    private void Attack(SkillPlan skill, int target, double multiplier)
+    {
+        // Capture conditions once before spending focus, including for echoes and area hits.
+        if (skill.Cost > 0 && state.Focus == stats.Focus && hero.Has(Talent.Overload)) multiplier *= 1.6;
+        state.Focus -= skill.Cost;
+        state.Life -= skill.LifeCost;
+        if (skill.Id == SkillId.Basic) GainFocus(hero.FocusGain);
+        for (int i = 0; i < state.Enemies.Count; i++)
+        {
+            if (!skill.Area && i != target) continue;
+            var enemy = state.Enemies[i];
+            if (!enemy.Alive) continue;
+            if (enemy.Resonance == skill.Type) _events.Add(new(EventKind.Resonance, i));
+            for (int n = 0; n < skill.Hits && enemy.Alive; n++) Strike(skill, i, enemy, multiplier);
+            // Resonance is per action. An echoed or double hit always uses the same protection.
+            if (enemy.Kind == EnemyKind.Ringer) enemy.Resonance = skill.Type;
+            if (enemy.Alive && skill.Id == SkillId.Harvest)
+            {
+                PeriodicDamage(i, enemy, harvest: true);
+                enemy.Effects.ConsumeDamage();
+            }
+            if (skill.Cull && enemy.Alive && enemy.Health * 100 <= enemy.MaxHealth * (enemy.Boss ? 8 : 18))
+                HurtEnemy(i, enemy.Health, EventKind.Execution);
+        }
+        ResolveDeaths();
+    }
+
+    private void Strike(SkillPlan skill, int i, Enemy enemy, double multiplier)
+    {
+        var hit = HitRules.Calculate(hero, stats, skill, enemy, state.Life, multiplier, dice);
+        int damage = HurtEnemy(i, hit.Damage, EventKind.Strike, hit.Critical);
+        if (hit.Leech > 0) Recover(DamageCalculation.Round(damage * hit.Leech / 100.0));
+        if (!enemy.Alive) return;
+        // A hit cannot trigger itself: Plague checks fracture before Corrosion can add it.
+        var triggers = skill.Inflicts(hero, hit.Critical, burning: enemy.Effects.Has(Status.Burn),
+            fractured: enemy.Effects.Has(Status.Fracture));
+        if (skill.Id == SkillId.Lance) enemy.Effects.Remove(Status.Shock);
+        if (hero.Has(Talent.Shatter)) enemy.Effects.Remove(Status.Fracture);
+        foreach (var status in triggers)
+        {
+            if (enemy.Effects.Apply(status, skill.Power(status), skill.Duration))
+                _events.Add(new(EventKind.Afflicted, i, Status: status));
+        }
+    }
+
+    private void TickEnemies()
+    {
+        for (int i = 0; i < state.Enemies.Count; i++)
+        {
+            var enemy = state.Enemies[i];
+            if (!enemy.Alive) continue;
+            PeriodicDamage(i, enemy, harvest: false);
+            enemy.Effects.Elapse();
+        }
+        ResolveDeaths();
+    }
+
+    private void PeriodicDamage(int index, Enemy enemy, bool harvest)
+    {
+        int power = enemy.Effects.Damage(enemy.Defense, remaining: harvest);
+        if (power == 0) return;
+        int damage = HurtEnemy(index, power, harvest ? EventKind.Harvest : EventKind.Ailment);
+        if (hero.Path != Ascendancy.Trickster) return;
+        int gain = Math.Min(stats.Life / 2 - state.Barrier, DamageCalculation.Round(damage * .25));
+        if (gain <= 0) return;
+        state.Barrier += gain;
+        _events.Add(new(EventKind.Barrier, Amount: gain));
+    }
+
+    private int HurtEnemy(int i, int damage, EventKind cause, bool critical = false)
+    {
+        var target = state.Enemies[i];
+        if (!target.Alive) return 0;
+        int dealt = target.Hurt(damage);
+        _events.Add(new(cause, i, dealt, Critical: critical));
+        if (!target.Alive) _deaths.Enqueue(i);
+        return dealt;
+    }
+
+    private void ResolveDeaths()
+    {
+        // A living -> dead transition enqueues exactly once, including chain explosions.
+        while (_deaths.TryDequeue(out int index))
+        {
+            _events.Add(new(EventKind.Death, index));
+            if (state.Flasks < Character.MaxFlasks && --state.KillsToCharge == 0)
+            {
+                state.Flasks++;
+                state.KillsToCharge = 3;
+                _events.Add(new(EventKind.Recharge));
+            }
+            if (hero.Has(Talent.Harvest)) Recover(stats.Life * 6 / 100);
+            bool outbreak = hero.Has(Talent.Outbreak);
+            bool explode = hero.Wears(Relic.Bell);
+            var source = state.Enemies[index];
+            var legacy = state.Room.TwinGate ? source.Type.Legacy : null;
+            if (!explode && !outbreak && legacy == null) continue;
+            for (int i = 0; i < state.Enemies.Count; i++)
+            {
+                var enemy = state.Enemies[i];
+                if (!enemy.Alive) continue;
+                if (legacy != null)
+                {
+                    enemy.Inherited = legacy;
+                    _events.Add(new(EventKind.Inherit, i, Status: legacy));
+                }
+                if (outbreak) SpreadPoison(source, enemy, i);
+                if (!explode) continue;
+                int damage = DamageCalculation.Dealt(source.MaxHealth / 5,
+                    DamageType.ChaosDamage, enemy.Defense, enemy.Effects);
+                HurtEnemy(i, damage, EventKind.Explosion);
+            }
+        }
+    }
+
+    private void SpreadPoison(Enemy source, Enemy target, int index)
+    {
+        foreach (var effect in source.Effects.Active)
+            if (effect.Kind == Status.Poison && target.Effects.Apply(Status.Poison, effect.Power, effect.Turns))
+                _events.Add(new(EventKind.Afflicted, index, Status: Status.Poison));
+    }
+
+    private void Respond()
+    {
+        for (int i = 0; i < state.Enemies.Count && state.Life > 0; i++)
+        {
+            var enemy = state.Enemies[i];
+            if (!enemy.Alive) continue;
+            var intent = Intent.Read(enemy, state.Wounds);
+            if (intent.Power == 0) _events.Add(new(EventKind.EnemyBlocked, i));
+            else EnemyAttack(i, enemy, intent);
+            if (enemy.Alive && enemy.Advance()) _events.Add(new(EventKind.Enrage, i));
+        }
+    }
+
+    private void EnemyAttack(int index, Enemy enemy, Intent intent)
+    {
+        int power = intent.Damage(stats.Defense, state.Wounds, state.Guarded);
+        int lost = HurtHero(power, EventKind.EnemyStrike, index);
+        if (state.Life <= 0) return;
+        if (enemy.CanFeed(state.Wounds) && lost >= 2)
+        {
+            int heal = Math.Min(lost / 2, enemy.MaxHealth - enemy.Health);
+            enemy.Health += heal;
+            if (heal > 0) _events.Add(new(EventKind.EnemyHeal, index, heal));
+        }
+        if (state.Guarded)
+        {
+            if (enemy.BreaksOnGuard && enemy.Effects.Apply(Status.Fracture, 0, 2))
+                _events.Add(new(EventKind.Afflicted, index, Status: Status.Fracture));
+            if (hero.Path == Ascendancy.Guardian)
+            {
+                HurtEnemy(index, DamageCalculation.Round(intent.Power * .7), EventKind.Reflection);
+                ResolveDeaths();
+            }
+            return;
+        }
+        if (enemy.Intent == Move.Siphon) state.Focus = Math.Max(0, state.Focus - 2);
+        if (intent.Effect is { } effect) Wound(index, enemy, effect);
+        if (enemy.Inherited is { } legacy) Wound(index, enemy, legacy);
+    }
+
+    private void Wound(int index, Enemy enemy, Status status)
+    {
+        int dot = status is Status.Shock or Status.Fracture ? 0 : DamageCalculation.Round(enemy.Strength * .22);
+        if (state.Wounds.Apply(status, dot, 3)) _events.Add(new(EventKind.Wound, index, Status: status));
+    }
+
+    private int HurtHero(int amount, EventKind cause, int subject = -1)
+    {
+        if (amount <= 0) return 0;
+        int absorbed = Math.Min(amount, state.Barrier);
+        state.Barrier -= absorbed;
+        int loss = Math.Min(state.Life, amount - absorbed);
+        state.Life -= loss;
+        _events.Add(new(cause, subject, loss + absorbed));
+        return loss;
+    }
+
+    private int Heal(int amount)
+    {
+        int gain = Math.Min(amount, stats.Life - state.Life);
+        state.Life += gain;
+        return gain;
+    }
+
+    private void Recover(int amount)
+    {
+        int gain = Heal(amount);
+        if (gain > 0) _events.Add(new(EventKind.Leech, Amount: gain));
+    }
+}

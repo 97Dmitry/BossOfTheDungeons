@@ -160,6 +160,8 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
             }
             if (gate) GuardianMoves.Order(c, x, y - 1, w, enemy, slot, turn, active);
         }
+        if (illustrate && view.Page.PlayImpact && view.Phase > 0 && previous != null)
+            BattleImpact.Draw(c, previous, alive, left, baseline, view.Phase);
         return y;
     }
 

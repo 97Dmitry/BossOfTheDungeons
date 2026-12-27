@@ -10,7 +10,8 @@ internal sealed class Menu(ITerminal terminal)
     public int Choose(Func<Page> create, int start, Action<int, int>? adjust = null) =>
         Select(create, start, adjust).Index;
 
-    public (int Index, Key Key) Select(Func<Page> create, int start, Action<int, int>? adjust = null)
+    public (int Index, Key Key) Select(Func<Page> create, int start, Action<int, int>? adjust = null,
+        bool playImpact = false)
     {
         int selected = start, scroll = 0;
         var page = create();
@@ -18,7 +19,8 @@ internal sealed class Menu(ITerminal terminal)
         {
             int count = page.Options.Count;
             selected = Math.Clamp(selected, 0, count - 1);
-            var input = terminal.Read(page with { Notice = Warning ?? page.Notice }, selected, scroll);
+            var input = terminal.Read(page with { Notice = Warning ?? page.Notice, PlayImpact = playImpact }, selected, scroll);
+            playImpact = false;
             switch (input.Key)
             {
                 case Key.Quit:

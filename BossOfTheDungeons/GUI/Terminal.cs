@@ -71,21 +71,24 @@ internal sealed class Terminal : ITerminal, IDisposable
     public Input Read(Page page, int selected, int scroll, bool editing = false)
     {
         if (!_interactive) return ReadLine(page, selected, scroll, editing);
-        bool animate = !_still && page.Animated;
-        const int tick = 480;
+        bool impact = !_still && page.PlayImpact;
+        long start = Environment.TickCount64;
         while (true)
         {
             var size = (Width: Console.WindowWidth, Height: Console.WindowHeight);
             bool small = size.Width < Layout.MinimumWidth || size.Height < Layout.MinimumHeight;
-            long time = Environment.TickCount64 / tick;
+            long now = Environment.TickCount64;
+            int burst = impact ? BattleImpact.Frame(now - start) : 0;
+            bool animate = !_still && (page.Animated || burst != 0);
+            long next = burst > 0 ? start + burst * BattleImpact.FrameTime : now + 480 - now % 480;
             var frame = Layout.Render(page, selected, scroll, size.Width, size.Height, _color, _trueColor, _ascii,
-                animate ? (int)(time % 90) : 0);
+                burst > 0 ? burst : animate ? (int)(now / 480 % 90) : 0);
             Paint(frame, size != _lastSize);
             _lastSize = size;
 
             while (!Console.KeyAvailable && size == (Console.WindowWidth, Console.WindowHeight)
-                && (!animate || small || time == Environment.TickCount64 / tick))
-                Thread.Sleep(25);
+                && (!animate || small || Environment.TickCount64 < next))
+                Thread.Sleep(burst == 0 ? 25 : 10);
             if (!Console.KeyAvailable) continue;
             var key = Console.ReadKey(intercept: true);
             if (key.KeyChar is '\u0003' or '\u0004') return new Input(Key.Quit);

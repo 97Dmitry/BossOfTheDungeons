@@ -7,7 +7,7 @@ namespace BossOfTheDungeons.Persistence;
 // Changing the rules, the random sequence or the contract requires a version bump.
 internal sealed record Replay(int Version, string Name, CharacterClassEnum Class, int Seed, Decision[] Actions)
 {
-    internal const int CurrentVersion = 3;
+    internal const int CurrentVersion = 4;
     private const int MaxActions = 16_384;
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -42,6 +42,7 @@ internal sealed record Replay(int Version, string Name, CharacterClassEnum Class
                 new(typeof(Decision.Specialize), "specialize"),
                 new(typeof(Decision.SwitchSkills), "switchSkills"),
                 new(typeof(Decision.SetSkill), "skill"),
+                new(typeof(Decision.Shape), "facet"),
                 new(typeof(Decision.Link), "link"),
                 new(typeof(Decision.Unlink), "unlink"),
                 new(typeof(Decision.Buy), "buy"),
@@ -56,6 +57,8 @@ internal sealed record Replay(int Version, string Name, CharacterClassEnum Class
 
     private static int RequiredVersion(Decision decision) => decision switch
     {
+        Decision.Shape or Decision.SetSkill { Index: >= 3 } => 4,
+        Decision.SetSkill d when Grimoire.All.Contains(d.Skill) => 4,
         Decision.SwitchSkills or Decision.Act { Command.Kind: ActionKind.Interrupt } => 3,
         Decision.Sign => 2,
         _ => 1

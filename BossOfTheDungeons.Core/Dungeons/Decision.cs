@@ -14,6 +14,7 @@ public abstract record Decision
     public sealed record Specialize(Ascendancy Path) : Decision;
     public sealed record SwitchSkills : Decision;
     public sealed record SetSkill(int Index, SkillId Skill) : Decision;
+    public sealed record Shape(SkillId Skill, Facet Facet) : Decision;
     public sealed record Link(Support Support, SkillId Skill) : Decision;
     public sealed record Unlink(Support Support) : Decision;
     public sealed record Buy(int Index) : Decision;

@@ -5,6 +5,7 @@ public sealed class SkillSet
 {
     private readonly List<SkillId> _skills;
     private readonly Dictionary<Support, SkillId> _links = [];
+    private readonly Dictionary<SkillId, Facet> _facets = [];
     public const int UnlockLevel = 4;
     public int Number { get; }
     public IReadOnlyList<SkillId> Skills { get; }
@@ -22,7 +23,20 @@ public sealed class SkillSet
     {
         var reserve = new SkillSet(2, Skills);
         foreach (var (support, skill) in Links) reserve._links.Add(support, skill);
+        foreach (var (skill, facet) in _facets) reserve._facets.Add(skill, facet);
         return reserve;
+    }
+
+    public Facet FacetOf(SkillId skill) => _facets.GetValueOrDefault(skill);
+
+    internal bool Shape(SkillId skill, Facet facet)
+    {
+        if (!Skills.Contains(skill) || FacetOf(skill) == facet) return false;
+        if (facet == Facet.None) return _facets.Remove(skill);
+        var (a, b) = Facets.For(skill);
+        if (facet != a && facet != b) return false;
+        _facets[skill] = facet;
+        return true;
     }
 
     public Support[] Supports(SkillId skill) =>
@@ -31,11 +45,12 @@ public sealed class SkillSet
     internal bool SetSkill(Character hero, int index, SkillId skill)
     {
         if (index < 0 || index >= hero.SkillSlots || index > Skills.Count || Skills.Contains(skill) ||
-            !Skill.Available(hero.Level).Contains(skill)) return false;
+            !hero.Knows(skill)) return false;
         if (index == Skills.Count) _skills.Add(skill);
         else
         {
             foreach (var support in Supports(Skills[index])) _links.Remove(support);
+            _facets.Remove(Skills[index]);
             _skills[index] = skill;
         }
         return true;

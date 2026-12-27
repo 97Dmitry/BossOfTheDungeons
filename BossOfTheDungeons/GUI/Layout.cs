@@ -171,6 +171,39 @@ internal sealed class Layout
             Screen.Text(x + 2, y++, width - 4, line.Text, line.Color, line.Center);
     }
 
+    public void Compare(int y, Panel current, Panel candidate, Panel changes)
+    {
+        if (!Wide)
+        {
+            Panel stacked = new() { { "НАДЕТО", Tone.Copper } };
+            stacked.AddRange(current);
+            stacked.Add("ПРИМЕРКА", Tone.Copper);
+            stacked.AddRange(candidate);
+            stacked.AddRange(changes);
+            Details(0, y, Width, Bottom - y, stacked);
+            return;
+        }
+
+        int middle = Width / 2;
+        Caption(2, y, middle - 4, "НАДЕТО");
+        Caption(middle + 2, y, middle - 4, "ПРИМЕРКА", Tone.Teal);
+        var left = Wrap(current, middle - 4).ToArray();
+        var right = Wrap(candidate, Width - middle - 4).ToArray();
+        var summary = Wrap(changes, Width - 4).ToArray();
+        int height = Math.Max(left.Length, right.Length);
+        y++;
+        int available = Bottom - y;
+        _maxScroll = Math.Max(0, height + summary.Length - available);
+        int from = Math.Clamp(_scroll, 0, _maxScroll);
+        int rows = Math.Clamp(height - from, 0, available);
+        Screen.Fill(middle, y, Width - middle, rows, Tone.Slate);
+        Lines(0, y, middle, left.Skip(from).Take(rows));
+        Lines(middle, y, Width - middle, right.Skip(from).Take(rows));
+        Lines(0, y + rows, Width, summary.Skip(Math.Max(0, from - height)).Take(available - rows));
+        if (from > 0) Screen.Put(Width - 1, y, '↑', Tone.Gold);
+        if (from < _maxScroll) Screen.Put(Width - 1, Bottom - 1, '↓', Tone.Gold);
+    }
+
     private void Footer()
     {
         if (Page.Notice is { } notice)

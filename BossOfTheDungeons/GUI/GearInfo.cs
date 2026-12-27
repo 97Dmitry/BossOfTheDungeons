@@ -58,6 +58,38 @@ internal static class GearInfo
         return panel;
     }
 
+    public static Page Fitting(Character hero, Item item, Slot slot, bool shopping)
+    {
+        var inventory = hero.Inventory;
+        var current = new Panel();
+        foreach (var old in inventory.Displaced(item, slot))
+        {
+            if (inventory.Equipped.TryGetValue(old, out var worn))
+                current.AddRange(Describe(worn));
+            else current.Hint($"{Labels.SlotName(old)} · пусто");
+        }
+        var candidate = Describe(item);
+        var changes = new Panel { { "ПОСЛЕ ЗАМЕНЫ", Tone.Copper } };
+        Changes(changes, hero, inventory.Preview(item, slot));
+        bool adjust = Inventory.Slots(item).Length > 1;
+        string cost = shopping
+            ? $"Золото {hero.Gold} · Цена {item.Price} · " + (hero.Gold < item.Price
+                ? $"Нужно ещё {item.Price - hero.Gold}" : $"Останется {hero.Gold - item.Price}")
+            : "Сравнение с вещью из сумки";
+        return new Page($"Примерка · {Labels.SlotName(slot)}", [new("Назад")], _ => changes)
+        {
+            Adjust = adjust ? "слот" : null,
+            Tag = "БЕЗ ЗАМЕНЫ",
+            Footer = (adjust ? "←→ слот  " : "") + "[ ] текст  Enter / Esc назад",
+            Draw = view =>
+            {
+                view.Heading();
+                view.Screen.Text(1, 1, view.Width - 2, cost, shopping && hero.Gold < item.Price ? Tone.Red : Tone.Gold, true);
+                view.Compare(2, current, candidate, changes);
+            }
+        };
+    }
+
     public static void Changes(Panel panel, Character hero, IEnumerable<Item> equipment)
     {
         var before = hero.Stats();

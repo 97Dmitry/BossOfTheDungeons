@@ -27,9 +27,12 @@ internal sealed class GearScreen(Session session)
             Page Create()
             {
                 var header = Labels.Overview(Hero);
-                if (!shopping)
-                    header.Add("E надеть   F кузня   R продать   X разобрать   Enter все действия", Tone.Copper,
-                        "E надеть F кузня R продать X разбор");
+                if (shopping)
+                    header.Add($"C сравнить   ·   Золото {Hero.Gold}   ·   Enter купить в сумку", Tone.Copper,
+                        $"C сравнить   ·   Золото {Hero.Gold}");
+                else
+                    header.Add("C сравнить   E надеть   F кузня   R продать   X разобрать", Tone.Copper,
+                        "C сравнить  E надеть  F кузня  R / X");
                 return new Page(title, choices, i =>
                 {
                     var panel = GearInfo.Compare(Hero, items[i], slots[i]);
@@ -40,7 +43,7 @@ internal sealed class GearScreen(Session session)
                 {
                     Header = header,
                     Aside = i => Illustrations.Gear(items[i]),
-                    Shortcuts = shopping ? [] : [Key.E, Key.F, Key.R, Key.X],
+                    Shortcuts = shopping ? [Key.C] : [Key.C, Key.E, Key.F, Key.R, Key.X],
                     Adjust = items.Any(item => Inventory.Slots(item).Length > 1) ? "слот" : null,
                     Tag = $"{items.Count} ПРЕДМ."
                 };
@@ -50,6 +53,12 @@ internal sealed class GearScreen(Session session)
             if (index < 0) return;
             var item = items[index];
             var slot = slots[index];
+            if (key == Key.C)
+            {
+                Menu.Choose(() => GearInfo.Fitting(Hero, item, slots[index], shopping), 0,
+                    (_, _) => slots[index] = OtherSlot(item, slots[index]));
+                continue;
+            }
             if (shopping)
             {
                 if (!Menu.Confirm("Покупка", $"{item.Name} за {item.Price} золота. Предмет попадёт в сумку.", "Купить"))

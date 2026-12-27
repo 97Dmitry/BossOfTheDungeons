@@ -26,7 +26,16 @@ internal static class CampScene
             : gate ? "ОБЯЗАТЕЛЬНЫЙ БОЙ" : "ВЫБЕРИТЕ ОДИН ИЗ ТРЁХ ЗАЛОВ";
         if (!split)
         {
-            int y = view.Header(1);
+            var actor = run.Hero;
+            var state = actor.Stats();
+            string stock = $"Золото {actor.Gold} · Осколки {actor.Shards} · Фляга {actor.Flasks}/{Character.MaxFlasks}";
+            view.Screen.Fill(0, 1, view.Width, 1, Tone.Slate);
+            view.Screen.Text(1, 1, view.Width - 2, stock, Tone.Gold, true);
+            string health = $"ЖЗ {actor.Health}/{state.Life} · Б {state.Barrier} · Таланты +{actor.Points}";
+            string identity = Labels.Identity(actor);
+            view.Screen.Text(1, 2, view.Width - 2, identity.Length + health.Length + 5 <= view.Width
+                ? $"{identity}   {health}" : health, Tone.Teal, true);
+            int y = 3;
             if (atlas && view.Bottom >= 22)
                 y = Map(view, run, 0, y, view.Width, spread: false);
             view.ListAndDetails(y, view.Wide ? guardian : "МЕНЮ", title);
@@ -46,18 +55,19 @@ internal static class CampScene
         c.Meter(2, 3, bar, hero.Health, stats.Life, hero.Health * 3 <= stats.Life ? Tone.Red : Tone.Teal);
         c.Text(3 + bar, 3, hp.Length, hp, Tone.Teal);
         c.Text(1, 4, left - 2, $"Барьер {stats.Barrier}  ·  Фляга {hero.Flasks}/{Character.MaxFlasks}", Tone.Blue, true);
+        c.Fill(0, 5, left, 1, Tone.Raised);
+        c.Text(1, 5, left - 2, Labels.Wallet(hero), Tone.Gold, true);
         int step = view.Bottom >= 34 ? 2 : 1;
         int menu = view.Bottom - view.Page.Options.Count * step;
         if (menu >= 13)
         {
-            int floor = (menu + 9) / 2;
+            int floor = (menu + 11) / 2;
             Sprites.Hero(hero.Class).Paint(c, left / 2 - 7, floor, Sprites.Accent(hero.Class), Tone.Gold);
             Sprites.Fire(c, left / 2 + 7, floor, view.Phase);
             if (floor + 1 < menu - 1) c.Rule(2, floor + 1, left - 4, Tone.Edge);
         }
         else if (menu >= 9)
             c.Text(0, 6, left, "·  ╱╲  ·", Tone.Ember, true);
-        c.Text(1, menu - 1, left - 2, Labels.Wallet(hero), Tone.Gold, true);
         view.Choices(0, menu, left, view.Bottom - menu, step);
 
         int x = left + 1, w = c.Width - x;

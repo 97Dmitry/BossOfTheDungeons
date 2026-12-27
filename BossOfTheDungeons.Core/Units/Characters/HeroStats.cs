@@ -1,0 +1,64 @@
+namespace BossOfTheDungeons.Units;
+
+public readonly record struct Defense(int Armor, int Magic, int Chaos);
+
+public sealed record HeroStats(
+    int Life, int Focus, int Barrier, Defense Defense, int Strength, int Dexterity, int Intelligence,
+    int Power, int HitBonus, int DotBonus, int CriticalChance, int CriticalMultiplier, int SkillCostModifier)
+{
+    public int BaseDamage(DamageType type) => Power + type switch
+    {
+        DamageType.PhysicalDamage => Math.Max(Strength, Dexterity) / 2,
+        DamageType.MagicalDamage => Intelligence / 2,
+        DamageType.ChaosDamage => (Intelligence + Dexterity) / 4,
+        _ => throw new ArgumentOutOfRangeException(nameof(type))
+    };
+
+    public static HeroStats Calculate(Character hero, IEnumerable<Item> equipment)
+    {
+        var items = equipment.ToArray();
+        var modifiers = items.SelectMany(i => i.Affixes.Append(i.Base)).ToLookup(m => m.Stat, m => m.Value);
+        int Sum(ItemPropertyType stat) => modifiers[stat].Sum();
+        int Bonus(Talent talent, int value) => hero.Has(talent) ? value : 0;
+        bool Wears(Relic relic) => items.Any(i => i.Relic == relic);
+        var (hp, armor, str, dex, intelligence) = hero.Class switch
+        {
+            CharacterClassEnum.Warrior => (100, 10, 10, 4, 1),
+            CharacterClassEnum.Shadow => (75, 4, 4, 10, 2),
+            CharacterClassEnum.Mage => (50, 2, 2, 2, 12),
+            _ => throw new ArgumentOutOfRangeException(nameof(hero.Class))
+        };
+        int addedStrength = Sum(ItemPropertyType.Strength) + Bonus(Talent.Might, 6);
+        str += addedStrength;
+        dex += Sum(ItemPropertyType.Dexterity) + Bonus(Talent.Agility, 6);
+        intelligence += Sum(ItemPropertyType.Intelligence) + Bonus(Talent.Insight, 6);
+        hp += (hero.Level - 1) * 8 + addedStrength * 2 + Sum(ItemPropertyType.Life)
+            + Bonus(Talent.Vigor, 20) + Bonus(Talent.Blood, 10);
+        if (hero.Has(Talent.Bastion)) hp = hp * 125 / 100;
+        if (hero.Has(Talent.Needle)) hp = hp * 85 / 100;
+        if (Wears(Relic.Furnace)) hp = hp * 85 / 100;
+        armor += Sum(ItemPropertyType.Armor) + Bonus(Talent.Plates, 25);
+        var magic = intelligence + Sum(ItemPropertyType.MagicResistance) + Bonus(Talent.Shelter, 18)
+            - (Wears(Relic.Rod) ? 20 : 0) - hero.ResistancePenalty;
+        var chaos = dex / 2 + Sum(ItemPropertyType.ChaosResistance) + Bonus(Talent.Shelter, 18)
+            + Bonus(Talent.Venom, 22) - (Wears(Relic.Cinder) ? 15 : 0) - hero.ResistancePenalty;
+        var defense = new Defense(hero.Has(Talent.Conduit) ? 0 : armor, Math.Min(75, magic), Math.Min(75, chaos));
+        int barrier = hero.Class == CharacterClassEnum.Mage ? 12 + hero.Level * 2 : 0;
+        barrier += hp * (Bonus(Talent.Conduit, 40) + (Wears(Relic.Furnace) ? 30 : 0)) / 100;
+        if (hero.Has(Talent.Shieldcraft) && items.Any(i => i.Weapon == WeaponItemTypeEnum.Shield))
+            barrier += defense.Armor * 60 / 100;
+        int focus = 7 + intelligence / 4 + Sum(ItemPropertyType.Focus) + Bonus(Talent.Reservoir, 3)
+            - (Wears(Relic.Bell) ? 2 : 0) + Bonus(Talent.Outbreak, -2);
+        int power = 5 + hero.Level + Math.Max(str, Math.Max(dex, intelligence)) / 2 + Sum(ItemPropertyType.Power);
+        int hit = Sum(ItemPropertyType.HitDamage) + Bonus(Talent.Edge, 18) + Bonus(Talent.Blood, 8)
+            + Bonus(Talent.Distill, -25) + Bonus(Talent.Bastion, -15) - (Wears(Relic.Salt) ? 20 : 0)
+            + (hero.Path == Ascendancy.Raider ? 15 : 0);
+        if (items.Any(i => i.Weapon == WeaponItemTypeEnum.TwoHanded)) hit += Bonus(Talent.Heavy, 28);
+        int cost = Bonus(Talent.Overload, 1);
+        if (items.Count(i => i.Weapon == WeaponItemTypeEnum.OneHanded) == 2) cost += Bonus(Talent.TwinBlades, -1);
+        int dot = Sum(ItemPropertyType.Affliction) + Bonus(Talent.Blight, 25) + Bonus(Talent.Venom, 15);
+        int crit = 5 + dex + Sum(ItemPropertyType.CriticalChance) + Bonus(Talent.Precision, 12);
+        return new HeroStats(hp, focus, barrier, defense, str, dex, intelligence, power, hit, dot,
+            hero.Has(Talent.Meteor) ? 0 : Math.Min(85, crit), 160 + Bonus(Talent.Ambush, 60), cost);
+    }
+}

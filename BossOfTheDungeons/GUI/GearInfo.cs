@@ -1,0 +1,130 @@
+namespace BossOfTheDungeons.GUI;
+
+internal static class GearInfo
+{
+    public static Tone Color(Item item) => item.Rarity switch
+    {
+        ItemRate.Legendary => Tone.Violet,
+        ItemRate.Rare => Tone.Gold,
+        ItemRate.Magical => Tone.Blue,
+        _ => Tone.Paper
+    };
+
+    public static Panel Describe(Item item, int? highlight = null)
+    {
+        string rarity = item.Rarity switch
+        {
+            ItemRate.Common => "Обычное",
+            ItemRate.Magical => "Магическое",
+            ItemRate.Rare => "Редкое",
+            ItemRate.Legendary => "Реликвия",
+            _ => throw new ArgumentOutOfRangeException(nameof(item))
+        };
+        string hands = item.Weapon switch
+        {
+            WeaponItemTypeEnum.TwoHanded => " · обе руки",
+            WeaponItemTypeEnum.Shield => " · левая рука",
+            WeaponItemTypeEnum.OneHanded => " · одна рука",
+            _ => ""
+        };
+        var panel = new Panel
+        {
+            { $"{item.Name}  ·  ур. {item.Level}", Color(item) },
+            { $"{rarity}  ·  {item.BaseName}{hands}", Tone.Dim },
+            { $"Основа  {item.Base}", Tone.Teal }
+        };
+        for (int i = 0; i < item.Affixes.Length; i++)
+        {
+            var m = item.Affixes[i];
+            string label = m.IsPrefix ? "П" : "С";
+            panel.Add($"{label} · T{m.Tier}  {m}{(m.Bound ? " ◆" : "")}",
+                i == highlight ? Tone.Red : m.Bound ? Tone.Teal : Tone.Paper);
+        }
+        if (item.HasImprint) panel.Hint("◆ Закреплено навсегда.");
+        if (item.Relic != Relic.None) panel.Add(item.Effect, Tone.Violet);
+        return panel;
+    }
+
+    public static Panel Compare(Character hero, Item item, Slot slot)
+    {
+        var panel = Describe(item);
+        var inventory = hero.Inventory;
+        var removed = inventory.Displaced(item, slot).Where(inventory.Equipped.ContainsKey)
+            .Select(s => inventory.Equipped[s].Name).ToArray();
+        panel.Space();
+        panel.Title($"Примерка  ·  {Labels.SlotName(slot)}");
+        if (removed.Length > 0) panel.Hint("Снимется: " + string.Join(", ", removed));
+        Changes(panel, hero, inventory.Preview(item, slot));
+        return panel;
+    }
+
+    public static void Changes(Panel panel, Character hero, IEnumerable<Item> equipment)
+    {
+        var before = hero.Stats();
+        var gear = equipment.ToArray();
+        var after = HeroStats.Calculate(hero, gear);
+        var gains = new List<string>();
+        var losses = new List<string>();
+        void Change(string stat, int diff, bool percent = false)
+        {
+            if (diff == 0) return;
+            (diff > 0 ? gains : losses).Add($"{stat} {diff:+0;-0}{(percent ? "%" : "")}");
+        }
+        Change("жизнь", after.Life - before.Life);
+        Change("барьер", after.Barrier - before.Barrier);
+        Change("фокус", after.Focus - before.Focus);
+        Change("экономия фокуса", before.SkillCostModifier - after.SkillCostModifier);
+        Change("броня", after.Defense.Armor - before.Defense.Armor);
+        Change("маг. защ.", after.Defense.Magic - before.Defense.Magic, true);
+        Change("хаос защ.", after.Defense.Chaos - before.Defense.Chaos, true);
+        Change("сила", after.Strength - before.Strength);
+        Change("ловкость", after.Dexterity - before.Dexterity);
+        Change("инт.", after.Intelligence - before.Intelligence);
+        Change("сила умений", after.Power - before.Power);
+        Change("удары", after.HitBonus - before.HitBonus, true);
+        Change("состояния", after.DotBonus - before.DotBonus, true);
+        Change("крит", after.CriticalChance - before.CriticalChance, true);
+        if (gains.Count > 0) panel.Add(string.Join(" · ", gains), Tone.Green);
+        if (losses.Count > 0) panel.Add(string.Join(" · ", losses), Tone.Red);
+        if (gains.Count + losses.Count == 0) panel.Hint("Характеристики не изменятся.");
+        CompareSkills(panel, hero, before, after, gear);
+    }
+
+    private static void CompareSkills(Panel panel, Character hero, HeroStats before, HeroStats after, Item[] gear)
+    {
+        bool shown = false;
+        foreach (var id in hero.Skills.Prepend(SkillId.Basic))
+        {
+            var old = SkillPlan.Build(hero, before, id);
+            var plan = SkillPlan.Build(hero, after, id);
+            var changes = new List<string>();
+            if (old.Hit != plan.Hit) changes.Add($"{old.Hit} → {plan.Hit}");
+            var prior = old.Inflicts(hero).ToArray();
+            var next = plan.Inflicts(hero, equipment: gear).ToArray();
+            CompareEffects(prior, next, "");
+            if (after.CriticalChance > 0)
+                CompareEffects(old.Inflicts(hero, critical: true).Except(prior).ToArray(),
+                    plan.Inflicts(hero, critical: true, equipment: gear).Except(next).ToArray(), "крит: ");
+            if (old.Cost != plan.Cost || old.LifeCost != plan.LifeCost)
+                changes.Add($"{Labels.Cost(old)} → {Labels.Cost(plan)}");
+            if (plan.Cost > after.Focus) changes.Add("не хватит фокуса");
+            if (changes.Count == 0) continue;
+            if (!shown) panel.Hint("Умения · за одно попадание до защиты цели");
+            shown = true;
+            panel.Add($"{Skill.Get(id).Name}: {string.Join(" · ", changes)}",
+                plan.Cost > after.Focus ? Tone.Red : Tone.Blue);
+
+            void CompareEffects(Status[] from, Status[] to, string condition)
+            {
+                foreach (var effect in from.Union(to))
+                {
+                    string name = condition + Labels.StatusName(effect);
+                    if (!to.Contains(effect)) changes.Add($"−{name}");
+                    else if (!from.Contains(effect)) changes.Add($"+{name}");
+                    else if (old.Power(effect) != plan.Power(effect))
+                        changes.Add($"{name} {old.Power(effect)} → {plan.Power(effect)}/ход");
+                }
+            }
+        }
+    }
+}

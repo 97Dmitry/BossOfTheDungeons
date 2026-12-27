@@ -1,0 +1,116 @@
+namespace BossOfTheDungeons.GUI;
+
+internal static class Labels
+{
+    public static string Class(CharacterClassEnum heroClass) => heroClass switch
+    {
+        CharacterClassEnum.Warrior => "Воин",
+        CharacterClassEnum.Shadow => "Тень",
+        CharacterClassEnum.Mage => "Маг",
+        _ => throw new ArgumentOutOfRangeException(nameof(heroClass))
+    };
+
+    public static string SlotName(Slot slot) => slot switch
+    {
+        Slot.Helmet => "Голова",
+        Slot.Gloves => "Руки",
+        Slot.Boots => "Ноги",
+        Slot.Armor => "Корпус",
+        Slot.Belt => "Пояс",
+        Slot.Ring1 => "Кольцо I",
+        Slot.Ring2 => "Кольцо II",
+        Slot.Amulet => "Шея",
+        Slot.Weapon1 => "Правая рука",
+        Slot.Weapon2 => "Левая рука",
+        _ => throw new ArgumentOutOfRangeException(nameof(slot))
+    };
+
+    public static string StatusName(Status status) => status switch
+    {
+        Status.Bleed => "кровь",
+        Status.Poison => "яд",
+        Status.Shock => "шок",
+        Status.Fracture => "излом",
+        Status.Burn => "поджог",
+        _ => throw new ArgumentOutOfRangeException(nameof(status))
+    };
+
+    public static string Effects(Effects effects) => string.Join(" · ",
+        effects.Active.GroupBy(e => e.Kind).Select(group =>
+            StatusName(group.Key) + (group.Count() > 1 ? $" ×{group.Count()}" : $" {group.First().Turns} х.")));
+
+    public static string ShortEffects(Effects effects) => string.Join(" ",
+        effects.Active.GroupBy(e => e.Kind).Select(group =>
+            StatusName(group.Key) + (group.Count() > 1 ? $"×{group.Count()}" : "")));
+
+    public static string Damage(DamageType type) => type switch
+    {
+        DamageType.PhysicalDamage => "физ.",
+        DamageType.MagicalDamage => "маг.",
+        DamageType.ChaosDamage => "хаос",
+        _ => throw new ArgumentOutOfRangeException(nameof(type))
+    };
+
+    public static string MoveText(Enemy enemy, Effects wounds, Defense defense, int width)
+    {
+        var intent = Intent.Read(enemy, wounds);
+        if (intent.Power == 0) return intent.Name;
+        int damage = intent.Damage(defense, wounds);
+        string effect = intent.Effect is { } status ? StatusName(status) : "";
+        string full = $"{intent.Name} {damage}" + (effect.Length > 0 ? $" · {effect}" : "");
+        if (full.Length <= width) return full;
+        string shortName = effect.Length > 0 ? effect : enemy.Intent == Move.Siphon ? "Сглаз−2" : intent.Name;
+        return $"{shortName} {damage}";
+    }
+
+    public static string ActionName(Command action) => action.Kind switch
+    {
+        ActionKind.Guard => "Защита",
+        ActionKind.Flask => "Фляга",
+        _ => Skill.Get(action.Skill).Name
+    };
+
+    public static string Cost(SkillPlan plan) => plan.LifeCost > 0
+        ? $"−{plan.LifeCost} зд." : $"−{plan.Cost} ф.";
+
+    public static string Flask(Character hero, Infusion infusion)
+    {
+        int percent = hero.HealingWith(infusion);
+        if (percent == 0) return "Очищение без лечения (Клятва)";
+        return hero.Has(Talent.Transfusion)
+            ? $"Барьер +{percent}% жизни (предел 60%) и очищение"
+            : $"Лечение {percent}% и очищение";
+    }
+
+    public static string Links(Character hero, SkillId skill) =>
+        string.Join(" + ", hero.Supports(skill).Select(s => Skill.Describe(s).Name));
+
+    public static string Meter(int value, int max, int size = 10)
+    {
+        int filled = Math.Clamp((int)Math.Ceiling((double)value * size / max), 0, size);
+        return new string('█', filled) + new string('░', size - filled);
+    }
+
+    public static string Depth(int depth) =>
+        $"ГЛУБИНА  {depth:00} / {(depth > Dungeon.CampaignDepth ? Dungeon.FinalDepth : Dungeon.CampaignDepth)}";
+
+    public static string Identity(Character hero) =>
+        $"{hero.Name}  ·  {(hero.Path == Ascendancy.None ? Class(hero.Class) : Talents.Describe(hero.Path).Name)}  ·  ур. {hero.Level}";
+
+    public static string Wallet(Character hero) => $"Золото {hero.Gold}   Осколки {hero.Shards}";
+
+    public static Panel Overview(Character hero)
+    {
+        var stats = hero.Stats();
+        int life = hero.LifeAt(stats.Life);
+        string points = hero.Points > 0 ? $"   Таланты +{hero.Points}" : "";
+        return new Panel
+        {
+            { $"{Identity(hero)}     {Wallet(hero)}", Tone.Gold,
+                $"{Layout.Clip(hero.Name, 10)} · ур.{hero.Level}  {hero.Gold}з. {hero.Shards}оск." },
+            { $"Жизнь {Meter(life, stats.Life)} {life}/{stats.Life}   Барьер {stats.Barrier}   Фляга {hero.Flasks}/{Character.MaxFlasks}{points}",
+                life * 3 <= stats.Life ? Tone.Red : Tone.Teal,
+                $"ЖЗ {life}/{stats.Life}  Б {stats.Barrier}  ×{hero.Flasks}  +{hero.Points} тал." }
+        };
+    }
+}

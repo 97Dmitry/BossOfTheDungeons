@@ -1,0 +1,130 @@
+namespace BossOfTheDungeons.GUI;
+
+internal static class BattleLog
+{
+    // A flask can spend a charge for an infusion or a cleanse at full health.
+    // Report only the changes that actually occurred, including capped bonuses.
+    public static string FlaskChanges(Forecast turn, bool brief = false)
+    {
+        var changes = new List<string>();
+        foreach (var group in turn.Events.GroupBy(e => e.Kind))
+        {
+            var first = group.First();
+            int n = first.Amount;
+            switch (group.Key)
+            {
+                case EventKind.Flask when n > 0: changes.Add(brief ? $"Ж+{n}" : $"жизнь +{n}"); break;
+                case EventKind.Barrier: changes.Add(brief ? $"Б+{n}" : $"барьер +{n}"); break;
+                case EventKind.Focus: changes.Add(brief ? $"Ф+{n}" : $"фокус +{n}"); break;
+                case EventKind.Cleanse: changes.Add($"снято {n}"); break;
+                case EventKind.Extinguish: changes.Add($"погашено {group.Count()}"); break;
+                case EventKind.Extend: changes.Add($"продлено {group.Sum(e => e.Amount)}"); break;
+                case EventKind.Afflicted:
+                    string effect = group.All(e => e.Status == first.Status) && first.Status is { } status
+                        ? Labels.StatusName(status) : "эффекты";
+                    changes.Add($"{effect} ×{group.Count()}");
+                    break;
+            }
+        }
+        return string.Join(brief ? " " : " · ", changes);
+    }
+
+    public static void Append(Panel panel, Forecast turn)
+    {
+        foreach (var e in turn.Events)
+        {
+            var name = e.Subject < 0 ? "" : turn.Next.Enemies[e.Subject].Name;
+            string effect = e.Status is { } status ? Labels.StatusName(status) : "";
+            string crit = e.Critical ? " · крит!" : "";
+            int n = e.Amount;
+            var (text, color) = e.Kind switch
+            {
+                EventKind.Strike => ($"{name}: −{n}{crit}", e.Critical ? Tone.Gold : Tone.Paper),
+                EventKind.Afflicted => ($"{name}: {effect}", Tone.Violet),
+                EventKind.Death => ($"Побеждён враг: {name}", Tone.Green),
+                EventKind.Ailment => ($"{name}: −{n} от состояний", Tone.Violet),
+                EventKind.Harvest => ($"{name}: −{n} от Отсечения", Tone.Violet),
+                EventKind.Explosion => ($"{name}: −{n} от взрыва", Tone.Gold),
+                EventKind.Execution => ($"{name}: казнь (−{n})", Tone.Gold),
+                EventKind.Leech => ($"Лечение +{n}", Tone.Green),
+                EventKind.Reflection => ($"{name}: −{n} от отражения", Tone.Teal),
+                EventKind.EnemyStrike => ($"{name} наносит вам {n} урона", Tone.Red),
+                EventKind.EnemyBlocked => ($"{name} блокирует", Tone.Dim),
+                EventKind.EnemyHeal => ($"{name}: лечение +{n}", Tone.Red),
+                EventKind.Enrage => ($"Вторая фаза: {name} · +25% силы", Tone.Red),
+                EventKind.Inherit => ($"{name} наследует эффект: {effect}", Tone.Red),
+                EventKind.Resonance => ("Резонанс: −50% урона ударами.", Tone.Red),
+                EventKind.Barrier => ($"Барьер +{n}", Tone.Teal),
+                EventKind.Wound => ($"На вас: {effect}", Tone.Red),
+                EventKind.WoundDamage => ($"Ваши раны: −{n}", Tone.Red),
+                EventKind.Recharge => ("Фляга: +1 заряд", Tone.Green),
+                EventKind.Guard => ("Вы встали в защиту.", Tone.Teal),
+                EventKind.Reaction => ($"Реакция: {Skill.Get(e.Skill).Name} (−{n} ф.)", Tone.Teal),
+                EventKind.ReactionMissed => ($"Реакция: {Skill.Get(e.Skill).Name} требует {n} ф.", Tone.Red),
+                EventKind.Flask => (n > 0 ? $"Фляга: +{n} здоровья" : "Выпит заряд фляги.", Tone.Green),
+                EventKind.Cleanse => ($"Снято состояний: {n}", Tone.Green),
+                EventKind.Focus => ($"Фокус +{n}", Tone.Teal),
+                EventKind.Extinguish => ($"{name}: поджог погашен", Tone.Teal),
+                EventKind.Extend => ($"{name}: продлено состояний: {n}", Tone.Violet),
+                EventKind.Collapse => ("Свод обрушился. Вы погребены под камнями.", Tone.Red),
+                _ => throw new ArgumentOutOfRangeException(nameof(turn))
+            };
+            panel.Add(text, color);
+        }
+    }
+
+    public static void EnemyDetails(Panel panel, Enemy enemy, Effects wounds, Defense defense, bool twinGate)
+    {
+        panel.Title(enemy.Name + (enemy.Boss ? enemy.Enraged ? "  ·  Фаза II" : "  ·  Фаза I" : ""));
+        var intent = Intent.Read(enemy, wounds);
+        string attack = intent.Power == 0 ? "поглотит 65% урона от ударов"
+            : $"{intent.Damage(defense, wounds)} урона ({Labels.Damage(intent.Type)})";
+        panel.Add($"{intent.Name}: {attack}", Tone.Red);
+        if (intent.Effect is { } effect) panel.Add($"Наложит: {Labels.StatusName(effect)}", Tone.Red);
+        if (enemy.Inherited is { } inherited)
+            panel.Add($"Наследие: каждый удар накладывает {Labels.StatusName(inherited)}.", Tone.Red);
+        else if (twinGate && enemy.Type.Legacy is { } legacy)
+            panel.Add($"При гибели передаст напарнику: {Labels.StatusName(legacy)}.", Tone.Violet);
+        if (enemy.Resonance is { } type) panel.Add($"Резонанс: {Labels.Damage(type)} −50% от ударов.", Tone.Red);
+        if (enemy.Stoked) panel.Add("Горн раскалён: +40% силы.", Tone.Red);
+        if (enemy.Type.Warning != null) panel.Add(enemy.Type.Warning);
+        if (enemy.Trait != Trait.None)
+        {
+            var trait = Bestiary.TraitInfo(enemy.Trait);
+            panel.Add($"{trait.Name} · {trait.Effect}", Tone.Violet);
+        }
+        panel.Hint($"Жизнь {enemy.Health}/{enemy.MaxHealth} · Броня {enemy.Defense.Armor}");
+        panel.Hint($"Магия {enemy.Defense.Magic}% · Хаос {enemy.Defense.Chaos}%");
+        Statuses(panel, enemy.Effects, enemy.Defense);
+    }
+
+    private static void Statuses(Panel panel, Effects effects, Defense defense)
+    {
+        foreach (var effect in effects.Active)
+        {
+            string amount = effect.Kind switch
+            {
+                Status.Fracture => "броня ÷3",
+                Status.Shock => "входящий урон ×1,3",
+                _ => $"−{effects.DamagePerTurn(effect, defense)}/ход"
+            };
+            panel.Add($"  {Labels.StatusName(effect.Kind)} · {amount} · {effect.Turns} х.", Tone.Violet);
+        }
+    }
+
+    public static Panel Inspect(Battle battle, int target, Defense defense)
+    {
+        var panel = new Panel();
+        EnemyDetails(panel, battle.Enemies[target], battle.Wounds, defense, battle.Room.TwinGate);
+        panel.Space();
+        panel.Title("Ваша защита");
+        panel.Add($"Броня {defense.Armor} · Магия {defense.Magic}% · Хаос {defense.Chaos}%");
+        Statuses(panel, battle.Wounds, defense);
+        foreach (var hazard in battle.Room.Hazards)
+        {
+            var node = Dungeon.Describe(hazard);
+            panel.Add($"◆ {node.Name} · {node.Effect}", Tone.Red);
+        }
+        return panel;
+    }
+}

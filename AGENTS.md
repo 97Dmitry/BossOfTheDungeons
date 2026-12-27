@@ -1,5 +1,9 @@
 # Boss of the Dungeons
 
+- В `docs/` на верхнем уровне только `README.md`. См. `docs/development/workflow.md`:
+  иллюстрации живут в `images/` своей темы, спецификации — в `design/specs/<система>/`.
+  После переноса проверяйте `DocumentationTests` и переход от оглавления.
+
 - Работайте из корня решения: `global.json` задаёт SDK 11 и Microsoft.Testing.Platform.
   В `dotnet test -c Release` для выбора класса используйте `--filter-class`.
   Для ручных проверок запускайте с `--no-save` или отдельным `--save` вне репозитория.

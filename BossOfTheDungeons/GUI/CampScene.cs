@@ -4,23 +4,31 @@ internal static class CampScene
 {
     public static void Draw(Layout view, Campaign run, Battle entrance)
     {
-        view.Heading();
         bool atlas = view.Choice == 0;
+        bool split = view.Wide && view.Bottom >= 17;
+        bool gate = entrance.Room.Route == Route.Boss;
+        string guardian = Labels.Guardian(run.Depth);
+        view.Heading(split ? guardian : null);
         if (atlas)
         {
-            string pick = entrance.Room.Route == Route.Boss ? "" : " ←→ путь";
-            view.Controls = view.Wide ? $"↑↓ выбор {pick}  Enter разведка  E в бой  [ ] текст  ?  Esc  Q"
+            string pick = gate ? "" : " ←→ зал";
+            string enter = gate ? "разведка" : "сравнить";
+            bool contract = view.Page.Shortcuts.Contains(Key.C);
+            string controls = $"↑↓ выбор {pick}  Enter {enter}  E в бой  {(contract ? "C контракт  " : "")}[ ] текст  ?  Esc  Q";
+            view.Controls = controls.Length <= view.Width - 2 ? controls
+                : contract ? "←→ зал Enter обзор E бой C контракт [ ]"
                 : $"↑↓{pick} Enter обзор E бой [ ] ? Esc";
-            if (view.Page.Shortcuts.Contains(Key.C))
-                view.Controls = view.Wide ? $"↑↓ выбор {pick}  Enter разведка  E в бой  C контракт  [ ]  ?  Esc"
-                    : "←→ путь Enter обзор E бой C контракт";
         }
-        if (!view.Wide || view.Bottom < 17)
+        string title = !atlas ? view.Page.Options[view.Choice].Label.ToUpperInvariant()
+            : gate ? "ОБЯЗАТЕЛЬНЫЙ БОЙ" : "ВЫБЕРИТЕ ОДИН ИЗ ТРЁХ ЗАЛОВ";
+        if (!split)
         {
             int y = view.Header(1);
             if (atlas && view.Bottom >= 22)
                 y = Map(view, run, 0, y, view.Width, spread: false);
-            view.ListAndDetails(y, "ЛАГЕРЬ", atlas ? "СПУСК" : view.Page.Options[view.Choice].Label.ToUpperInvariant());
+            view.ListAndDetails(y, view.Wide ? guardian : "МЕНЮ", title);
+            if (!view.Wide)
+                view.Screen.Text(view.Width - guardian.Length - 3, y, guardian.Length + 1, " " + guardian, Tone.Copper);
             return;
         }
 
@@ -52,7 +60,6 @@ internal static class CampScene
         int x = left + 1, w = c.Width - x;
         int start = 2;
         if (atlas) start = Map(view, run, x, start, w, view.Bottom >= 24) + 1;
-        string title = atlas ? $"СПУСК   {run.Depth:00}" : view.Page.Options[view.Choice].Label.ToUpperInvariant();
         view.Caption(x + 2, start, w - 4, title);
         int rows = view.Bottom - start - 1;
         if (rows >= 11)
@@ -103,24 +110,25 @@ internal static class CampScene
         int first = run.EnteredEcho ? Dungeon.CampaignDepth + 1 : 1;
         int last = run.EnteredEcho ? Dungeon.FinalDepth : Dungeon.CampaignDepth;
         int step = spread ? 2 : 1;
-        int gap = Math.Clamp((w - 24) / 4, 3, 7);
-        view.Caption(x + 2, y++, w - 4, run.EnteredEcho ? "ЭХО СОБОРА" : "ДОРОГА К ЗВОНАРЮ");
-        for (int row = 0; first <= last; first += Dungeon.BossInterval, row++)
+        // Keep gates in one column, with their mark visible even when cleared or selected.
+        int gap = Math.Clamp((w - 25) / (Dungeon.BossInterval - 1), 5, 12);
+        view.Caption(x + 2, y++, w - 4, "✓ пройдено   ◈ впереди   ◆ хранитель");
+        for (; first <= last; first += Dungeon.BossInterval)
         {
             int end = first + Dungeon.BossInterval - 1;
             bool here = first <= run.Depth && run.Depth <= end;
-            int left = x + 3, distance = gap * (Dungeon.BossInterval - 1);
-            c.Rule(left, y, distance, here ? Tone.Copper : Tone.Edge);
+            int left = x + 2;
             for (int d = first; d <= end; d++)
             {
-                int col = left + gap * (row % 2 == 0 ? d - first : end - d);
+                int col = left + gap * (d - first);
                 bool done = d <= run.Cleared, next = d == run.Depth;
-                char glyph = done ? '●' : next ? '◈' : d == end ? '◆' : '○';
-                c.Put(col, y, glyph, next ? Tone.Gold : done ? Tone.Teal : d == end ? Tone.Red : Tone.Dim);
-                if (d == end && d < last && spread) c.Put(col, y + 1, '│', Tone.Edge);
+                string floor = $"{(done ? '✓' : next ? '◈' : ' ')}{d}";
+                c.Text(col, y, gap, floor, next ? Tone.Gold : done ? Tone.Teal : here ? Tone.Paper : Tone.Dim);
+                if (d == end) c.Put(col + floor.Length, y, '◆', done ? Tone.Teal : Tone.Red);
+                else c.Rule(col + floor.Length + 1, y, gap - floor.Length - 1, here ? Tone.Copper : Tone.Edge);
             }
-            int label = left + distance + 3;
-            c.Text(label, y, x + w - label - 1, (here ? "› " : "  ") + Dungeon.Region(first), here ? Tone.Gold : Tone.Dim);
+            int label = left + gap * (Dungeon.BossInterval - 1) + 5;
+            c.Text(label, y, x + w - label - 1, Dungeon.Region(first), here ? Tone.Gold : Tone.Dim);
             y += step;
         }
         return y;
@@ -130,38 +138,62 @@ internal static class CampScene
     {
         view.Heading();
         int first = view.Header(1);
-        int height = Math.Min(view.Bottom / 2, 14);
+        string pick = rooms.Length > 1 ? "←→ зал  " : "";
+        string contract = view.Page.Shortcuts.Contains(Key.C) ? "C контракт  " : "";
+        view.Controls = view.Wide
+            ? $"{pick}Enter начать бой  {contract}[ ] текст  ? помощь  Esc назад"
+            : $"{pick}Enter бой  {contract}[ ] Esc";
+        bool compare = view.Wide && rooms.Length > 1;
+        var room = rooms[view.Choice];
+        var details = new Panel();
+        details.Title(Dungeon.Describe(room.Route, room.Depth).Name);
+        if (!compare) details.AddRange(Labels.Prize(room));
+        details.AddRange(view.Description());
+        if (!view.Wide)
+        {
+            view.Choices(0, first, view.Width, rooms.Length);
+            int start = first + rooms.Length + 1;
+            view.Details(0, start, view.Width, view.Bottom - start, details);
+            return;
+        }
+
         var c = view.Screen;
-        bool images = height >= 10 && c.Width / rooms.Length >= 18;
-        int y = images ? first + height - 2 : first + 1;
+        // Keep four rows for the selected hall, including warnings about a broken contract.
+        int cardRows = compare ? 5 : 2;
+        int space = Math.Min(9, view.Bottom - first - cardRows - 1 - 4);
+        bool images = space >= 7;
+        int y = images ? first + space : first;
         for (int i = 0; i < rooms.Length; i++)
         {
             int x = i * c.Width / rooms.Length;
             int width = (i + 1) * c.Width / rooms.Length - x - 1;
-            var room = rooms[i];
+            var candidate = rooms[i];
             if (i == view.Choice) c.Fill(x, first, width, y - first + 2, Tone.Slate);
             if (images)
             {
-                int n = room.Enemies.Count;
+                int n = candidate.Enemies.Count;
                 int shown = n * 16 <= width ? n : 1;
                 for (int j = 0; j < shown; j++)
                 {
-                    var enemy = room.Enemies[j];
+                    var enemy = candidate.Enemies[j];
                     Sprites.Monster(enemy.Kind).Paint(c, x + width * (2 * j + 1) / (shown * 2), y - 1,
                         Sprites.Accent(enemy.Kind), enemy.Boss ? Tone.Gold : Tone.Red);
                 }
             }
-            if (width >= 22) view.ChoiceRow(i, x, y, width, center: true);
-            else
+            var option = view.Page.Options[i];
+            bool selected = i == view.Choice;
+            if (selected) c.Fill(x, y, width, 1, Tone.Rust);
+            c.Text(x, y, width, $"{(selected ? '▸' : ' ')}{i + 1} {option.Label}", selected ? Tone.Gold : option.Color, true);
+            c.Text(x, y + 1, width, $"Врагов: {candidate.Enemies.Count} · {option.Value}", Tone.Dim, true);
+            if (compare)
             {
-                string name = room.Route switch { Route.Shelter => "Ход", Route.Treasury => "Клад", _ => "Алтарь" };
-                c.Text(x, y, width, $"{(i == view.Choice ? "▸" : " ")}{i + 1} {name}", view.Page.Options[i].Color, true);
+                int row = y + 2;
+                foreach (var line in Labels.Prize(candidate, column: true))
+                    c.Text(x, row++, width, line.Text, line.Color, true);
             }
-            string foes = width < 22 ? $"{room.Enemies.Count} вр." : $"Врагов: {room.Enemies.Count}";
-            c.Text(x, y + 1, width, foes, Tone.Dim, true);
         }
-        int info = y + 3;
+        int info = y + cardRows + 1;
         int panel = Math.Min(92, c.Width);
-        view.Details((c.Width - panel) / 2, info, panel, view.Bottom - info);
+        view.Details((c.Width - panel) / 2, info, panel, view.Bottom - info, details);
     }
 }

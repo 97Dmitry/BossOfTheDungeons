@@ -69,16 +69,16 @@ internal sealed class BattleView
             }
             return panel;
         }
-        string title = _review ? battle.Drank ? "После фляги" : "Разбор" : "Бой";
         int depth = battle.Room.Depth;
         var scene = new BattleScene(Hero, battle, combat.Stats, Target, _alive, _lastTurn);
-        string heading = battle.Contract is { } contract
-            ? $"{title} {depth:00} · {battle.Round}/{Battle.RoundLimit} · {ContractScreen.Status(contract)}"
-            : $"{title}   {depth:00}  ·  Ход {battle.Round}/{Battle.RoundLimit}";
-        return new Page(heading, options,
-            i => Details(i, Preview(i)))
+        string prefix = !_review ? "" : battle.Drank ? "После фляги · " : "Разбор · ";
+        string floor = Labels.Floor(depth);
+        string heading = $"{prefix}{floor} · Ход {battle.Round}/{Battle.RoundLimit}";
+        string? status = battle.Contract is { } contract ? ContractScreen.Status(contract) : null;
+        return new Page(status == null ? heading : $"{heading} · {status}", options, i => Details(i, Preview(i)))
         {
-            Tag = _review ? "ТОЛЬКО ПРОГНОЗ" : Dungeon.Region(depth).ToUpperInvariant(),
+            CompactTitle = _review || status == null ? heading : $"{floor} Ход {battle.Round} {status}",
+            Tag = _review ? "ТОЛЬКО ПРОГНОЗ" : $"{Dungeon.Region(depth)} · {Dungeon.Describe(battle.Room.Route, depth).Name}".ToUpperInvariant(),
             Draw = layout =>
             {
                 var turn = Preview(layout.Choice);

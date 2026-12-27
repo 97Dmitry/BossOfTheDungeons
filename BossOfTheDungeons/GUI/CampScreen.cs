@@ -149,7 +149,6 @@ internal sealed class CampScreen(Session session)
         if (Hero.CanSwitchSkills) shortcuts.Add(Key.F);
         return new Page($"{camp} · {Labels.Progress(Run)}", options, Describe)
         {
-            Header = Labels.Overview(Hero),
             Draw = layout => CampScene.Draw(layout, Run, entrance),
             Animated = true,
             Shortcuts = shortcuts,

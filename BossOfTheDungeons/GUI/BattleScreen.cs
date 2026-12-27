@@ -8,10 +8,12 @@ internal sealed class BattleScreen(Session session)
     public bool Open()
     {
         int selected = 0, target = 0;
+        bool fresh = false;
         while (Run.Battle is { } battle && !session.Menu.Exiting)
         {
             var view = new BattleView(Hero, battle, Run.Seed, target, Run.LastAction);
-            selected = view.Choose(session.Menu, selected);
+            selected = view.Choose(session.Menu, selected, fresh);
+            fresh = false;
             if (selected < 0) return false;
             var commands = view.Commands;
             if (selected >= commands.Length)
@@ -37,6 +39,7 @@ internal sealed class BattleScreen(Session session)
                 continue;
             int level = Hero.Level;
             if (!session.Play(new Decision.Act(command))) continue;
+            fresh = true;
             if (Run.LastRewards is { } rewards) Victory(rewards, level);
             if (!command.TargetsEnemy()) selected = 0;
         }

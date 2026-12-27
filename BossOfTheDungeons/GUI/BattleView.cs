@@ -37,11 +37,12 @@ internal sealed class BattleView
     public void Adjust(int _, int delta) =>
         Target = _alive[(Array.IndexOf(_alive, Target) + delta + _alive.Length) % _alive.Length];
 
-    public int Choose(Menu menu, int selected)
+    public int Choose(Menu menu, int selected, bool fresh = false)
     {
         while (true)
         {
-            var (index, key) = menu.Select(Build, selected, Adjust);
+            var (index, key) = menu.Select(Build, selected, Adjust, fresh && !_review);
+            fresh = false;
             if (key != Key.X) return index;
             _interrupt = !_interrupt;
             // Keep the target and skill stable so switching previews only changes the interrupt.

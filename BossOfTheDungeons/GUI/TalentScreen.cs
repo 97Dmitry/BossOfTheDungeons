@@ -104,7 +104,10 @@ internal sealed class TalentScreen(Session session)
             return panel;
         }
         var branch = Talents.Branches[index];
-        panel.Hint("Вторые узлы соединены кольцом. Enter — изучение.");
+        panel.Title("Две развилки · по одному из пары");
+        panel.Add($"{Talents.Describe(branch.Focus).Name} или {Talents.Describe(branch.OtherFocus).Name}", Tone.Blue);
+        panel.Add($"{Talents.Describe(branch.Keystone).Name} или {Talents.Describe(branch.OtherKeystone).Name}", Tone.Violet);
+        panel.Hint("Вторые узлы соединены кольцом. Enter — осмотр.");
         panel.Space();
         foreach (var id in branch.Nodes)
         {
@@ -135,15 +138,13 @@ internal sealed class TalentScreen(Session session)
     {
         var nodes = Talents.Branches[branch].Nodes;
         var choices = nodes.Select(t => new Option(Talents.Describe(t).Name,
-            Talents.Rule(t).Keystone ? "◆" : "", Hero.Has(t) ? Tone.Teal : Tone.Blue,
+            Talents.Rule(t).Excludes is { } other ? $"или {nodes.IndexOf(other) + 1}" : "", Hero.Has(t) ? Tone.Teal : Tone.Blue,
             Blocked: Reason(t), Marker: Mark(Hero, t))).ToArray();
         Panel Details(int index)
         {
             var id = nodes[index];
             var node = Talents.Describe(id);
             var panel = new Panel { { node.Name, Tone.Gold }, node.Effect };
-            if (Talents.Rule(id).Excludes is { } other && !Hero.Has(other))
-                panel.Add($"Исключает «{Talents.Describe(other).Name}».", Tone.Red);
             if (Caution(Hero, id) is { } caution) panel.Add(caution, Tone.Red);
             if (choices[index].Blocked == null) panel.Add("Enter — потратить 1 очко.", Tone.Teal);
             panel.Space();
@@ -158,7 +159,7 @@ internal sealed class TalentScreen(Session session)
         };
     }
 
-    private static void DrawBranch(Layout view, int branch)
+    private void DrawBranch(Layout view, int branch)
     {
         view.Heading();
         var branches = Talents.Branches;
@@ -178,7 +179,12 @@ internal sealed class TalentScreen(Session session)
             view.Screen.Text(x, 1, width, name, current == branch ? Tone.Gold : Tone.Dim, true);
         }
         view.Screen.Put(x + 1, 1, '→', Tone.Copper);
-        view.ListAndDetails(view.Bottom >= 22 ? 3 : 2, "ТАЛАНТ", "ЭФФЕКТ И ПУТЬ");
+        var id = branches[branch].Nodes[view.Choice];
+        var other = Talents.Rule(id).Excludes;
+        string impact = other is { } pair
+            ? $"{(Hero.Has(pair) ? "Уже выбран" : Hero.Has(id) ? "Исключён" : "Исключит")}: {Talents.Describe(pair).Name}"
+            : "ЭФФЕКТ И ПУТЬ";
+        view.ListAndDetails(view.Bottom >= 22 ? 3 : 2, "3 или 4  ·  5 или 6", impact);
     }
 
     private int Learn(int branch)

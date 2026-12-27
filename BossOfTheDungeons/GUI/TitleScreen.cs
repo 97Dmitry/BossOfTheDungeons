@@ -9,7 +9,7 @@ internal static class TitleScreen
         var choices = new List<Option>();
         if (run != null)
             choices.Add(new(run.State is CampaignState.Fallen or CampaignState.Completed ? "Итоги похода" : "Продолжить",
-                $"гл. {run.DisplayDepth}", Tone.Teal));
+                Labels.Floor(run.DisplayDepth), Tone.Teal));
         choices.AddRange([new("Новый поход", Color: Tone.Gold), new("Полевой справочник"), new("Выйти")]);
 
         Panel Intro(int index)
@@ -21,12 +21,13 @@ internal static class TitleScreen
                 string state = run.State switch
                 {
                     CampaignState.Fighting => $"Бой · ход {run.Battle!.Round}",
-                    CampaignState.Camp => "Лагерь",
+                    CampaignState.Camp => $"Лагерь перед этажом {run.Depth}",
                     CampaignState.Crowned => "Корона собора",
                     CampaignState.Fallen => "Герой пал",
                     _ => "Эхо пройдено"
                 };
                 panel.Add($"{Dungeon.Region(run.DisplayDepth)} · {state}");
+                panel.Add(Labels.Progress(run), Tone.Teal);
                 panel.Hint($"Зерно {run.Seed} · Убито {run.Kills} · Ходов {run.Turns}");
             }
             else
@@ -36,7 +37,7 @@ internal static class TitleScreen
                     case 0:
                         panel.Add("С каждым ударом колокола с городских ворот исчезает одно имя.");
                         panel.Add("Спуститесь в собор и отнимите корону у Звонаря.");
-                        panel.Hint($"Четыре хранителя · 16 глубин · Одна жизнь{(seed == null ? "" : $" · Зерно {seed}")}");
+                        panel.Hint($"Четыре хранителя · {Dungeon.CampaignDepth} этажей · Одна жизнь{(seed == null ? "" : $" · Зерно {seed}")}");
                         break;
                     case 1:
                         panel.Add("Как пережить удар, связать умения, собрать доспех и не погибнуть у врат.");
@@ -82,7 +83,7 @@ internal static class TitleScreen
             });
             panel.Add($"Жизнь {stats.Life}   Барьер {stats.Barrier}   Фокус {stats.Focus}", Tone.Teal);
             panel.Add($"Сила {stats.Strength}   Ловкость {stats.Dexterity}   Интеллект {stats.Intelligence}");
-            panel.Add("Пути: " + string.Join(" · ", Talents.Paths(kind).Select(p => Talents.Describe(p).Name)), Tone.Violet);
+            panel.Add("Специализации: " + string.Join(" · ", Talents.Paths(kind).Select(p => Talents.Describe(p).Name)), Tone.Violet);
             panel.Hint("Все умения доступны каждому классу. Можно менять их между боями.");
             return panel;
         }
@@ -110,7 +111,7 @@ internal static class TitleScreen
                 ? "Звонарь умолк. На медном ободе колокола проступает ваше имя. Теперь вы — хозяин подземелья."
                 : "Отзвук угас. Впервые за сотню лет горожане открывают ворота и читают все имена.");
         panel.Space();
-        panel.Add($"Пройдено глубин: {run.Cleared} · Повержено: {run.Kills}");
+        panel.Add($"{Labels.Progress(run)} · Убито: {run.Kills}");
         panel.Add($"Ходов: {run.Turns} · Ковок: {run.Crafts} · Зерно {run.Seed}", Tone.Teal);
         panel.Space();
         if (fallen && run.LastTurn != null)
@@ -120,19 +121,20 @@ internal static class TitleScreen
         }
         if (crowned)
         {
-            panel.Hint("Кампания завершена. В Эхе ещё 8 глубин с дополнительной угрозой. Хранители вернутся парами. В случае гибели поход закончится.");
-            panel.Add("[C] В лагере на глубинах 17 и 21 можно взять контракт на выбранную вещь.", Tone.Violet);
+            panel.Hint("Кампания завершена. Можно остановиться здесь или войти в Эхо: ещё 8 этажей с дополнительной угрозой. Хранители вернутся парами. В случае гибели поход закончится.");
+            panel.Add("[C] В лагере перед этажами 17 и 21 можно взять контракт на выбранную вещь.", Tone.Violet);
         }
         var actions = new List<(EndAction Id, Option Option)>();
         if (fallen) actions.Add((EndAction.Defeat, new("Причина гибели", Color: Tone.Gold)));
-        if (crowned && !readOnly) actions.Add((EndAction.EnterEcho, new("Войти в Эхо", Color: Tone.Violet)));
+        if (crowned && !readOnly) actions.Add((EndAction.EnterEcho,
+            new("Войти в Эхо", $"Этажи {Dungeon.CampaignDepth + 1}–{Dungeon.FinalDepth}", Tone.Violet)));
         actions.Add((EndAction.Review, new("Разбор боёв", Color: Tone.Teal)));
         if (fallen && !readOnly) actions.Add((EndAction.Retry, new("То же зерно заново")));
         actions.Add((EndAction.Close, new(readOnly ? "Закрыть журнал" : "Главное меню")));
         int selected = menu.Choose(new Page(fallen ? "Герой пал" : crowned ? "Корона собора" : "Тишина под городом",
             actions.Select(a => a.Option).ToArray(), _ => panel)
         {
-            Tag = readOnly ? "ТОЛЬКО ЧТЕНИЕ" : Labels.Depth(run.DisplayDepth),
+            Tag = readOnly ? "ТОЛЬКО ЧТЕНИЕ" : Labels.Floor(run.DisplayDepth),
             Aside = _ => Illustrations.Chronicle(run)
         });
         return selected < 0 ? EndAction.Close : actions[selected].Id;

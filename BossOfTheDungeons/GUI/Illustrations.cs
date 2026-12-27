@@ -8,7 +8,7 @@ internal static class Illustrations
     {
         int last = run.EnteredEcho ? Dungeon.FinalDepth : Dungeon.CampaignDepth;
         var panel = new Panel();
-        panel.Center($"Пройдено глубин: {run.Cleared} / {last}", Tone.Dim);
+        panel.Center(Labels.Progress(run), Tone.Dim);
         panel.Center(string.Join("  ", Enumerable.Range(1, last / Dungeon.BossInterval)
             .Select(i => run.Cleared >= i * Dungeon.BossInterval ? "◆" : "◇")), Tone.Teal);
         return Hero(run.Hero.Class) with { Caption = panel };

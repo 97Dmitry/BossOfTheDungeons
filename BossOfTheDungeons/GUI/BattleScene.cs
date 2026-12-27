@@ -6,7 +6,7 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
 {
     public void Draw(Layout view, Battle? after, Panel written, int commands)
     {
-        view.Heading(view.Wide && previous != null ? Outcome(previous, view.Width - view.Page.Title.Length - 8) : null);
+        view.Heading(view.Wide && previous != null ? Outcome(previous, view.ResultWidth) : null);
         if (view.Page.Options[view.Choice].Blocked is { } reason)
             written.Insert(0, new Line($"× {reason}", Tone.Red));
         int y = view.Wide ? Stage(view, after) : Roster(view, after);
@@ -78,7 +78,9 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         if (full.Length <= width) return full;
         string shortStats = Stats(true);
         string compact = $"Итог: {move}  {shortStats}";
-        return compact.Length <= width ? compact : $"Итог: {shortStats}";
+        if (compact.Length <= width) return compact;
+        string deltas = $"Итог: {shortStats}";
+        return deltas.Length <= width ? deltas : deltas.Replace("  ", " ");
     }
 
     private string Danger()

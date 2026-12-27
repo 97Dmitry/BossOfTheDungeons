@@ -76,9 +76,10 @@ internal static class DefeatScreen
             {
                 panel.Add(checkedMoves);
                 panel.Add("Проверены все доступные цели, приёмы и защита, в том числе после фляги.");
-                panel.Hint(report.LookedBack
-                    ? "Проверьте более ранние решения в разборе боя."
-                    : "Проверьте сборку и выбор пути перед входом.");
+                if (report.LookedBack) panel.Hint("Проверьте более ранние решения в разборе боя.");
+                else panel.Hint(actual.Before.Room.Route == Route.Boss
+                    ? "Проверьте сборку перед обязательным боем."
+                    : "Проверьте сборку и выбор зала перед боем.");
             }
             else
             {

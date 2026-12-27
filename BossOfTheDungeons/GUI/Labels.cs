@@ -91,8 +91,46 @@ internal static class Labels
         return new string('█', filled) + new string('░', size - filled);
     }
 
-    public static string Depth(int depth) =>
-        $"ГЛУБИНА  {depth:00} / {(depth > Dungeon.CampaignDepth ? Dungeon.FinalDepth : Dungeon.CampaignDepth)}";
+    private static int LastFloor(int floor) =>
+        floor > Dungeon.CampaignDepth ? Dungeon.FinalDepth : Dungeon.CampaignDepth;
+
+    public static string Floor(int floor) => $"Этаж {floor}/{LastFloor(floor)}";
+
+    public static string Progress(Campaign run) =>
+        $"Пройдено: {run.Cleared} из {LastFloor(run.DisplayDepth)}";
+
+    public static string Guardian(int floor)
+    {
+        int gate = floor + Dungeon.BossInterval - 1 - (floor - 1) % Dungeon.BossInterval;
+        return gate > Dungeon.CampaignDepth ? $"Два хранителя на этаже {gate}" : $"Хранитель на этаже {gate}";
+    }
+
+    public static string Hall(Dungeon room)
+    {
+        string name = Dungeon.Describe(room.Route, room.Depth).Name;
+        return room.Route switch
+        {
+            Route.Shelter => $"{name} — лечение",
+            Route.Treasury => $"{name} — добыча",
+            Route.Altar => $"{name} — элита",
+            _ => name
+        };
+    }
+
+    public static Panel Prize(Dungeon room, bool column = false)
+    {
+        var reward = Rewards.Guaranteed(room);
+        string items = Dungeon.Describe(room.Route, room.Depth).Effect;
+        string income = $"{reward.Gold} золота · {reward.Experience} опыта";
+        string shards = reward.Shards == 0 ? "" : $" · {reward.Shards} осколка";
+        if (room.Route == Route.Boss)
+            return new Panel { items, { income + shards, Tone.Gold } };
+
+        string healing = $"Лечение {reward.HealPercent}%";
+        if (column || room.Route == Route.Altar)
+            return new Panel { items, { income, Tone.Gold }, { healing + shards, Tone.Green } };
+        return new Panel { $"{items} · {healing}", { income, Tone.Gold } };
+    }
 
     public static string Identity(Character hero) =>
         $"{hero.Name}  ·  {(hero.Path == Ascendancy.None ? Class(hero.Class) : Talents.Describe(hero.Path).Name)}  ·  ур. {hero.Level}";

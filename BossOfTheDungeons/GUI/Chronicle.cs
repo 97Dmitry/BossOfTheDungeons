@@ -75,7 +75,7 @@ internal static class Chronicle
             var review = Review(i);
             var room = review.Opening.Room;
             var panel = new Panel();
-            panel.Title(Dungeon.Region(room.Depth) + $"  ·  глубина {room.Depth}");
+            panel.Title($"{Labels.Floor(room.Depth)} · {Dungeon.Region(room.Depth)}");
             var lastState = review.Turns.Count == 0 ? review.Opening : review.Turns[^1].Result.Next;
             if (lastState.Contract is { } contract)
                 panel.Add($"{ContractScreen.Status(contract)} · {contract.Reward.Name}", contract.Broken ? Tone.Red : Tone.Violet);
@@ -135,7 +135,7 @@ internal static class Chronicle
             BattleLog.Append(panel, turn.Result);
             return panel;
         }
-        var page = new Page($"Разбор боя  ·  глубина {review.Opening.Room.Depth}", options, Details)
+        var page = new Page($"Разбор боя · {Labels.Floor(review.Opening.Room.Depth)}", options, Details)
         {
             Tag = "БЕЗ ИЗМЕНЕНИЙ",
             Aside = _ => Illustrations.Hero(review.Hero.Class)

@@ -27,6 +27,7 @@ internal sealed record Option(string Label, string Value = "", Tone Color = Tone
 
 internal sealed record Page(string Title, IReadOnlyList<Option> Options, Func<int, Panel> Details)
 {
+    public string? CompactTitle { get; init; }
     public string Tag { get; init; } = "BOSS OF THE DUNGEONS";
     public Panel Header { get; init; } = [];
     // Supplemental content only. Narrow terminals show just the menu and details.

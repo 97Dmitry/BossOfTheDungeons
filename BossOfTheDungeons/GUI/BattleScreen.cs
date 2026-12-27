@@ -45,8 +45,17 @@ internal sealed class BattleScreen(Session session)
 
     private void Victory(Rewards reward, int previousLevel)
     {
+        string progress = Run.State switch
+        {
+            CampaignState.Crowned => "Кампания пройдена. Эхо — по желанию.",
+            CampaignState.Completed => "Эхо пройдено. Все этажи позади.",
+            _ when Run.Depth % Dungeon.BossInterval == 0 =>
+                $"Открыт этаж {Run.Depth} · {(Run.EnteredEcho ? "Два хранителя" : "Хранитель")}",
+            _ => $"Открыт этаж {Run.Depth}."
+        };
         var summary = new Panel
         {
+            { progress, Tone.Teal },
             { $"+{reward.Experience} опыта   +{reward.Gold} золота   +{reward.Shards} оск.", Tone.Gold },
             { $"Лечение {reward.HealPercent}% · Жизнь {Hero.Health}/{Hero.Stats().Life}", Tone.Green }
         };
@@ -74,7 +83,8 @@ internal sealed class BattleScreen(Session session)
         summary.Space();
         summary.Title("Последний ход");
         BattleLog.Append(summary, Run.LastTurn!);
-        var options = new List<Option> { new("Дальше", Color: Tone.Teal) };
+        string next = Run.State == CampaignState.Camp ? "В лагерь" : "Итоги похода";
+        var options = new List<Option> { new(next, Color: Tone.Teal) };
         options.AddRange(reward.Drops.Select(item => new Option(item.Name, Color: GearInfo.Color(item))));
         Panel Details(int i)
         {
@@ -86,9 +96,9 @@ internal sealed class BattleScreen(Session session)
             panel.Hint("Enter — открыть находку в сумке.");
             return panel;
         }
-        int pick = session.Menu.Choose(new Page($"Победа  ·  {Dungeon.Region(Run.Cleared)}", options, Details)
+        int pick = session.Menu.Choose(new Page($"Победа · Этаж {Run.Cleared} пройден", options, Details)
         {
-            Tag = Labels.Depth(Run.Cleared),
+            Tag = Labels.Progress(Run),
             Aside = i => i == 0 ? Illustrations.Camp(Hero) : Illustrations.Gear(reward.Drops[i - 1])
         });
         if (pick > 0 && Run.State == CampaignState.Camp)

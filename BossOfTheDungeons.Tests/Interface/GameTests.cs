@@ -65,7 +65,7 @@ public sealed class GameTests : IDisposable
         foreach (var decision in EchoCheckpoint.Through(18).Skip(start)) Assert.True(run.Play(decision));
         Store.Write(run);
         var canceled = Play("1", "e", "1", "q");
-        Assert.Contains("Повтор пути", canceled[^2]);
+        Assert.Contains("Повтор зала", canceled[^2]);
         Assert.Equal(run.History, Store.Read()!.History);
         var frames = Play("1", "e", "2", "q");
         Assert.Contains("Контракт сорван", frames[^1]);
@@ -289,6 +289,35 @@ public sealed class GameTests : IDisposable
     }
 
     [Fact]
+    public void TheSixteenthVictoryEndsTheCampaignUntilThePlayerEntersEcho()
+    {
+        var run = EchoCheckpoint.Before(16);
+        var fight = EchoCheckpoint.Through(17).Skip(run.History.Count)
+            .TakeWhile(d => d is Decision.Enter or Decision.Act).ToArray();
+        foreach (var action in fight[..^1]) Assert.True(run.Play(action));
+        Store.Write(run);
+
+        var last = Assert.IsType<Decision.Act>(fight[^1]);
+        var view = new BattleView(run.Hero, run.Battle!, run.Seed, 0);
+        int key = Array.IndexOf(view.Commands, last.Command) + 1;
+        Assert.True(key > 0);
+        var frames = Play("1", key.ToString(), "1", "q");
+        Assert.Contains("Этаж 16 пройден", frames[^2]);
+        Assert.Contains("Кампания пройдена. Эхо — по желанию.", frames[^2]);
+        Assert.DoesNotContain("Открыт этаж", frames[^2]);
+        Assert.Contains("Пройдено: 16 из 16", frames[^1]);
+        Assert.Contains("Этажи 17–24", frames[^1]);
+        Assert.Equal(CampaignState.Crowned, Store.Read()!.State);
+
+        var echo = Play("1", "1", "q");
+        Assert.Contains("Этаж 16/16", echo[0]);
+        Assert.Contains("Пройдено: 16 из 24", echo[^1]);
+        Assert.Contains("Этаж 17/24", echo[^1]);
+        Assert.Contains("Два хранителя на этаже 20", echo[^1]);
+        Assert.True(Store.Read()!.EnteredEcho);
+    }
+
+    [Fact]
     public void FinalPairCanBeDefeatedFromAResumedSaveThroughTheTerminal()
     {
         var expedition = new Expedition(CharacterClassEnum.Warrior, 100, Strategy.Tactical, Build.For(Ascendancy.Berserker));
@@ -329,8 +358,11 @@ public sealed class GameTests : IDisposable
         var frames = Play([.. keys, "1", "q"]);
         Assert.Contains("Противники", frames[2]);
         Assert.Contains(frames, frame => frame.Contains("Наследие"));
-        Assert.Contains("Победа", frames[^2]);
+        Assert.Contains("Победа · Этаж 24 пройден", frames[^2]);
+        Assert.Contains("Эхо пройдено", frames[^2]);
+        Assert.DoesNotContain("Открыт этаж", frames[^2]);
         Assert.Contains("Тишина под городом", frames[^1]);
+        Assert.Contains("Пройдено: 24 из 24", frames[^1]);
         var restored = Store.Read()!;
         Assert.Equal(CampaignState.Completed, restored.State);
         Assert.Equal(completed.History, restored.History);
@@ -534,7 +566,7 @@ public sealed class GameTests : IDisposable
         Assert.False(run.Play(new Decision.Infuse(Infusion.Mirror)));
         Store.Write(run);
         var frames = Play("1", "9", "4", "3", "0", "1", "1", "q");
-        Assert.Contains(frames, f => f.Contains("Победите хранителя на глубине 8"));
+        Assert.Contains(frames, f => f.Contains("Победите хранителя на этаже 8"));
         Assert.Contains(frames, f => f.Contains("Ржавчина Ключника") && f.Contains("Лечение 25%"));
         var restored = Store.Read()!;
         Assert.Equal(Infusion.Rust, restored.Hero.Infusion);

@@ -12,7 +12,7 @@ internal static class ContractScreen
 
     internal static string Rule(ContractKind kind) => kind switch
     {
-        ContractKind.Pilgrimage => "Пройдите все три пути по одному разу в любом порядке.",
+        ContractKind.Pilgrimage => "За три этажа победите в каждом из трёх залов по разу. Порядок любой.",
         ContractKind.Abstinence => $"Без фляги. В конце каждого хода — минимум {EchoContract.LifePercent}% жизни до лечения за победу.",
         ContractKind.Haste => $"Выиграйте три боя за {EchoContract.TurnLimit} ходов суммарно. Фляга не тратит ход.",
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
@@ -49,7 +49,7 @@ internal static class ContractScreen
         else if (run.Contract is { } active)
         {
             if (active.BreaksOn(route))
-                panel.Add("[C] Повтор пути сорвёт контракт!", Tone.Red);
+                panel.Add("[C] Повтор зала сорвёт контракт!", Tone.Red);
             else panel.Add($"[C] {Status(active)} · {active.Reward.BaseName}", Tone.Violet);
         }
     }
@@ -66,7 +66,7 @@ internal static class ContractScreen
                 panel.Add("Остались: " + string.Join(", ", left.Select(r => Dungeon.Describe(r, run.Depth).Name)));
             }
             panel.Space();
-            panel.Title($"Награда после глубины {active.Reward.Level - 1}");
+            panel.Title($"Награда после этажа {active.Reward.Level - 1}");
             panel.AddRange(GearInfo.Compare(run.Hero, active.Reward, active.Order.Slot));
             session.Menu.Show("Ваш контракт", panel);
             return;
@@ -82,7 +82,7 @@ internal static class ContractScreen
             string? blocked = run.Hero.Shards < EchoContract.Price ? "Не хватает осколков. Разберите вещи в сумке." : null;
             var choices = offers.Select(o => new Option(Name(o.Kind), o.Kind switch
             {
-                ContractKind.Pilgrimage => "разные пути",
+                ContractKind.Pilgrimage => "разные залы",
                 ContractKind.Abstinence => $"≥{EchoContract.LifePercent}% жизни",
                 _ => $"≤{EchoContract.TurnLimit} ходов"
             }, Tone.Gold, blocked)).ToArray();
@@ -99,7 +99,7 @@ internal static class ContractScreen
                 panel.Hint("При нарушении условия вы сохраните обычную добычу. Взнос не возвращается.");
                 return panel;
             }
-            return new Page($"Контракты Эха  ·  {run.Depth}–{lastDepth}", choices, Details)
+            return new Page($"Контракты Эха · Этажи {run.Depth}–{lastDepth}", choices, Details)
             {
                 Header = new Panel
                 {

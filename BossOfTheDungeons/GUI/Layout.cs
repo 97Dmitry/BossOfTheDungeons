@@ -8,11 +8,13 @@ internal sealed class Layout
     public const int MinimumHeight = 16;
     private const int MaxWidth = 146;
     private const int MaxHeight = 46;
+    private const int HeadingMargins = 8;
 
     public Page Page { get; }
     public Canvas Screen { get; }
     public int Width => Screen.Width;
     public bool Wide => Width >= 75;
+    public int ResultWidth => Width - HeadingMargins - (Page.CompactTitle ?? Page.Title).Length;
     public int Choice { get; }
     public int Bottom => Screen.Height - (Page.Notice == null ? 1 : 2);
     public int Phase { get; }
@@ -50,9 +52,11 @@ internal sealed class Layout
     {
         Screen.Fill(0, 0, Width, 1, Tone.Raised);
         Screen.Put(1, 0, '◆', Tone.Ember);
-        Screen.Text(3, 0, Width - 4, Page.Title, Tone.Gold);
+        int available = Width - (result == null ? 4 : result.Length + HeadingMargins);
+        string title = Page.Title.Length > available ? Page.CompactTitle ?? Page.Title : Page.Title;
+        Screen.Text(3, 0, Width - 4, title, Tone.Gold);
         string tag = result ?? Page.Tag;
-        if (Page.Title.Length + tag.Length + 8 <= Width)
+        if (title.Length + tag.Length + HeadingMargins <= Width)
             Screen.Text(Width - tag.Length - 2, 0, tag.Length, tag, result == null ? Tone.Dim : Tone.Paper);
     }
 

@@ -71,11 +71,12 @@ public sealed class LayoutTests
         Assert.Equal(16, rows.Length);
         Assert.All(rows, row => Assert.InRange(row.Length, 1, 41));
         Assert.All(rows.Skip(1).Take(page.Header.Count), line => Assert.DoesNotContain("…  │", line));
+        Assert.Contains("Заряд 0/6", rows[2]);
         foreach (var effect in Enum.GetValues<Status>())
-            Assert.Contains(Labels.StatusName(effect), rows[3]);
-        Assert.Contains("2231 → кровь", rows[4]);
-        Assert.Contains("1410 → Сглаз−2", rows[5]);
-        Assert.Contains("1320 → поджог", rows[6]);
+            Assert.Contains(Labels.StatusName(effect), rows[4]);
+        Assert.Contains("2231 → кровь", rows[5]);
+        Assert.Contains("1410 → Сглаз−2", rows[6]);
+        Assert.Contains("1320 → поджог", rows[7]);
         Assert.Contains("←→ цель", rows[^1]);
         Assert.Contains("[ ]", rows[^1]);
         Assert.True(frame.MaxScroll > 0);

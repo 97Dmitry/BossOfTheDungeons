@@ -13,5 +13,5 @@ public enum ItemPropertyType
     MagicResistance,
     ChaosResistance,
     CriticalChance,
-    Focus
+    Mana
 }

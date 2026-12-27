@@ -51,7 +51,7 @@ public sealed class InfusionTests
         Wear(hero, Relic.Ink);
         Assert.True(hero.Infuse(Infusion.Mirror, 8));
         var state = Fight(hero, Foe(), Foe());
-        state.Focus -= 2;
+        state.Mana -= 2;
         state.Life -= 30;
         state.Wounds.Apply(Status.Poison, 8, 1);
         state.Wounds.Apply(Status.Poison, 3, 3);
@@ -59,8 +59,8 @@ public sealed class InfusionTests
         state.Enemies[1].Effects.Apply(Status.Burn, 7, 1);
         var turn = Play(hero, state, Flask);
         Assert.Equal(state.Life, turn.Next.Life);
-        Assert.Equal(hero.Stats().Focus, turn.Next.Focus);
-        Assert.Equal(2, Assert.Single(turn.Events, e => e.Kind == EventKind.Focus).Amount);
+        Assert.Equal(hero.Stats().Mana, turn.Next.Mana);
+        Assert.Equal(2, Assert.Single(turn.Events, e => e.Kind == EventKind.Mana).Amount);
         Assert.Equal(3, Assert.Single(turn.Events, e => e.Kind == EventKind.Cleanse).Amount);
         Assert.Empty(turn.Next.Wounds.Active);
         Assert.Equal(state.Wounds.Active, turn.Next.Enemies[0].Effects.Active);

@@ -56,7 +56,7 @@ public sealed class DefeatAnalysisTests
         var hero = Hero();
         var battle = Fight(hero, Foe(step: 1), Foe(life: 0), Foe(life: 1, strength: 400)) with
         {
-            Focus = 0,
+            Mana = 0,
             Guarded = true
         };
         var report = Analyze(hero, battle, Attack(SkillId.Basic));

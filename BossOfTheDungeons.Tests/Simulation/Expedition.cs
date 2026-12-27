@@ -207,10 +207,10 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
 
     private static double Value(HeroStats stats) =>
         stats.Life + stats.Barrier + stats.Defense.Armor * .4 + stats.Defense.Chaos + stats.Defense.Magic +
-        stats.Power * 6 + stats.HitBonus * 1.3 + stats.DotBonus * .45 + stats.CriticalChance * 1.5 + stats.Focus * 2;
+        stats.Power * 6 + stats.HitBonus * 1.3 + stats.DotBonus * .45 + stats.CriticalChance * 1.5 + stats.Mana * 2;
 
     internal static Command Move(Character hero, Battle battle, int seed, Strategy strategy, int? priority = null,
-        bool interrupt = false)
+        bool interrupt = false, bool empower = false)
     {
         var combat = new Combat(hero, battle, seed);
         bool abstaining = battle.Contract is { Active: true, Kind: ContractKind.Abstinence };
@@ -225,6 +225,8 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
         if (interrupt && !battle.InterruptSpent && battle.Room.Route == Route.Boss)
             commands = commands.Concat(attacks.Where(a => battle.CanInterrupt(a.Target))
                 .Select(a => Command.Interrupt(a.Skill, a.Target)));
+        if (empower && battle.CanEmpower(hero))
+            commands = commands.Concat(attacks.Select(a => Command.Empower(a.Skill, a.Target)));
         var choice = commands.MaxBy(command => combat.Preview(command) is { } turn
             ? Score(turn.Next, combat.Stats) : double.NegativeInfinity);
         if (abstaining && combat.Preview(choice)!.Next.Life == 0 && combat.Blocked(Command.Flask) == null)
@@ -240,6 +242,6 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
         var remaining = next.Enemies.Where(e => e.Alive)
             .Sum(e => e.Health - e.Effects.Damage(e.Defense, remaining: true) * .45 + e.Strength);
         return next.Life + next.Barrier - next.Wounds.Damage(stats.Defense) +
-            next.Focus * stats.Power * .08 - remaining * .65;
+            next.Mana * stats.Power * .08 - remaining * .65;
     }
 }

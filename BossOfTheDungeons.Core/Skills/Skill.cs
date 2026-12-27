@@ -18,7 +18,7 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
 {
     public static Skill Get(SkillId id) => id switch
     {
-        SkillId.Basic => new("Удар", "Восстанавливает фокус.", PhysicalDamage, 80, 0),
+        SkillId.Basic => new("Удар", "Восстанавливает ману.", PhysicalDamage, 80, 0),
         SkillId.SteelStrike => new("Стальной удар", "Открывает кровотечение.", PhysicalDamage, 165, 4,
             Status.Bleed),
         SkillId.DoubleStrike => new("Двойной удар", "Два отравляющих удара.", PhysicalDamage, 85, 4,
@@ -57,7 +57,7 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
             MagicalDamage, 135, 4, Status.Burn, Source: EnemyKind.Kiln),
         SkillId.Overtone => new("Обертон", "Накладывает шок и обходит резонанс Звонаря.",
             ChaosDamage, 140, 4, Status.Shock, Source: EnemyKind.Ringer),
-        SkillId.Vespers => new("Вечерня", "Возвращает 2 фокуса, если хотя бы одна цель уже под шоком.",
+        SkillId.Vespers => new("Вечерня", "Возвращает 2 маны, если хотя бы одна цель уже под шоком.",
             MagicalDamage, 120, 4, Area: true, Source: EnemyKind.Ringer),
         SkillId.Requiem => new("Реквием", "Удары ×1,7, если в начале применения остался один враг.",
             ChaosDamage, 135, 5, Source: EnemyKind.Ringer),
@@ -74,11 +74,11 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
         Support.Rot => new("Гниение", "Урон состояниями ×1,8; удары ×0,7. Цена +1."),
         Support.Thrift => new("Бережливость", "Цена −2. Удары и состояния ×0,8."),
         Support.Brutality => new("Жестокость", "Удары ×1,45. Не накладывает никаких состояний."),
-        Support.BloodPrice => new("Кровная цена", "Вместо фокуса тратит 12% максимального здоровья."),
+        Support.BloodPrice => new("Кровная цена", "Вместо маны тратит 12% максимального здоровья."),
         Support.Leech => new("Пиявка", "Похищает 16% урона ударов. Цена +2."),
         Support.Cull => new("Казнь", "Убивает при остатке до 18% здоровья (у хранителей 8%). Цена +1."),
         Support.Kindling => new("Огниво", "Физический удар становится магическим и поджигает вместо исходного эффекта. Цена +1."),
-        Support.OnGuard => new("Дозор", "При защите применяет умение к первому живому врагу после восстановления фокуса."),
+        Support.OnGuard => new("Дозор", "При защите применяет умение к первому живому врагу после восстановления маны."),
         Support.OnCritical => new("Искра", "Крит другим умением или обычным ударом запускает умение по выбранной цели. Если она пала, цель — первый живой враг."),
         Support.OnKill => new("Погоня", "Если другая атака убила врага до срабатывания состояний, применяет умение к первому выжившему. Имеет приоритет перед Искрой."),
         _ => throw new ArgumentOutOfRangeException(nameof(support))

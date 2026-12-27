@@ -23,7 +23,7 @@ public sealed record Modifier(ItemPropertyType Stat, int Value, int Tier = 0, bo
         ItemPropertyType.MagicResistance => "% защиты от магии",
         ItemPropertyType.ChaosResistance => "% защиты от хаоса",
         ItemPropertyType.CriticalChance => "% шанса крита",
-        ItemPropertyType.Focus => " к запасу фокуса",
+        ItemPropertyType.Mana => " к запасу маны",
         _ => throw new ArgumentOutOfRangeException()
     });
 }
@@ -44,11 +44,11 @@ public sealed record Item(ItemTypeEnum Type, WeaponItemTypeEnum? Weapon, int Lev
 
     public string Effect => Relic switch
     {
-        Relic.Bell => "Смерть врага: взрыв на 20% его здоровья по остальным (хаос). −2 фокуса.",
+        Relic.Bell => "Смерть врага: взрыв на 20% его здоровья по остальным (хаос). −2 маны.",
         Relic.Salt => "Кровотечение также отравляет. −20% урона ударами.",
         Relic.Rod => "Критические удары накладывают шок. −20% защиты от магии.",
         Relic.Furnace => "Начало боя: барьер на 30% здоровья. −15% максимума здоровья.",
-        Relic.Ink => "Фляга заполняет фокус, но лечит на 15% максимума меньше.",
+        Relic.Ink => "Фляга заполняет ману, но лечит на 15% максимума меньше.",
         Relic.Cinder => "Поджог также вызывает излом. −15% защиты от хаоса.",
         _ => ""
     };
@@ -81,7 +81,7 @@ public sealed record Item(ItemTypeEnum Type, WeaponItemTypeEnum? Weapon, int Lev
         ItemPropertyType.MagicResistance => "завесы",
         ItemPropertyType.ChaosResistance => "затмения",
         ItemPropertyType.CriticalChance => "иглы",
-        ItemPropertyType.Focus => "сна",
+        ItemPropertyType.Mana => "сна",
         _ => "дозора"
     };
 

@@ -22,7 +22,7 @@ public sealed class InterruptTests
         var turn = Play(hero, battle, Interrupt(SkillId.SteelStrike));
         Assert.Single(normal.Events, e => e.Kind == EventKind.EnemyStrike);
         Assert.Equal(normal.DamageTo(0), turn.DamageTo(0));
-        Assert.Equal(normal.Next.Focus - Battle.InterruptCost, turn.Next.Focus);
+        Assert.Equal(normal.Next.Mana - Battle.InterruptCost, turn.Next.Mana);
         Assert.Equal(battle.Life, turn.Next.Life);
         Assert.True(turn.Next.InterruptSpent);
         Assert.Equal(0, Assert.Single(turn.Events, e => e.Kind == EventKind.Interrupted).Subject);
@@ -46,7 +46,7 @@ public sealed class InterruptTests
             Assert.Null(combat.Preview(Interrupt(SkillId.Basic, target)));
         }
         Assert.False(battle.InterruptSpent);
-        Assert.Equal(hero.Stats().Focus, battle.Focus);
+        Assert.Equal(hero.Stats().Mana, battle.Mana);
     }
 
     [Fact]
@@ -69,22 +69,22 @@ public sealed class InterruptTests
     }
 
     [Fact]
-    public void InterruptIsPaidBeforeFocusRecoveryAndCannotUseTheLifeCostOfASkill()
+    public void InterruptIsPaidBeforeManaRecoveryAndCannotUseTheLifeCostOfASkill()
     {
         var hero = Hero();
         hero.GainExperience(120);
         Assert.True(hero.Link(Support.BloodPrice, SkillId.SteelStrike));
         var battle = Fight(hero, Foe(EnemyKind.Keeper, step: 1));
-        battle.Focus = Battle.InterruptCost - 1;
+        battle.Mana = Battle.InterruptCost - 1;
         var combat = new Combat(hero, battle, 1);
         Assert.Null(combat.Preview(Interrupt(SkillId.Basic)));
         Assert.Null(combat.Preview(Interrupt(SkillId.SteelStrike)));
         Assert.NotNull(combat.Preview(Attack(SkillId.SteelStrike)));
-        battle.Focus++;
+        battle.Mana++;
         var turn = Play(hero, battle, Interrupt(SkillId.SteelStrike));
-        Assert.Equal(0, turn.Next.Focus);
+        Assert.Equal(0, turn.Next.Mana);
         Assert.Equal(battle.Life - SkillPlan.Build(hero, combat.Stats, SkillId.SteelStrike).LifeCost, turn.Next.Life);
-        Assert.Equal(hero.FocusGain, Play(hero, battle, Interrupt(SkillId.Basic)).Next.Focus);
+        Assert.Equal(hero.ManaGain, Play(hero, battle, Interrupt(SkillId.Basic)).Next.Mana);
     }
 
     [Fact]

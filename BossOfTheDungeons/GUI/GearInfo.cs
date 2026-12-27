@@ -104,8 +104,8 @@ internal static class GearInfo
         }
         Change("жизнь", after.Life - before.Life);
         Change("барьер", after.Barrier - before.Barrier);
-        Change("фокус", after.Focus - before.Focus);
-        Change("экономия фокуса", before.SkillCostModifier - after.SkillCostModifier);
+        Change("мана", after.Mana - before.Mana);
+        Change("экономия маны", before.SkillCostModifier - after.SkillCostModifier);
         Change("броня", after.Defense.Armor - before.Defense.Armor);
         Change("маг. защ.", after.Defense.Magic - before.Defense.Magic, true);
         Change("хаос защ.", after.Defense.Chaos - before.Defense.Chaos, true);
@@ -139,12 +139,12 @@ internal static class GearInfo
                     plan.Inflicts(hero, critical: true, equipment: gear).Except(next).ToArray(), "крит: ");
             if (old.Cost != plan.Cost || old.LifeCost != plan.LifeCost)
                 changes.Add($"{Labels.Cost(old)} → {Labels.Cost(plan)}");
-            if (plan.Cost > after.Focus) changes.Add("не хватит фокуса");
+            if (plan.Cost > after.Mana) changes.Add("не хватит маны");
             if (changes.Count == 0) continue;
             if (!shown) panel.Hint("Умения · за одно попадание до защиты цели");
             shown = true;
             panel.Add($"{Skill.Get(id).Name}: {string.Join(" · ", changes)}",
-                plan.Cost > after.Focus ? Tone.Red : Tone.Blue);
+                plan.Cost > after.Mana ? Tone.Red : Tone.Blue);
 
             void CompareEffects(Status[] from, Status[] to, string condition)
             {

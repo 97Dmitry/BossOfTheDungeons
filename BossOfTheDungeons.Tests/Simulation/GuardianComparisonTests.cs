@@ -24,8 +24,8 @@ public sealed class GuardianComparisonTests(ITestOutputHelper output)
                 Assert.False(review.Opening.InterruptSpent);
                 Assert.False(control.InterruptSpent);
                 if (trial.InterruptSpent) spent++;
-                else Assert.Equal((control.Won, control.Round, control.Life, control.Focus),
-                    (trial.Won, trial.Round, trial.Life, trial.Focus));
+                else Assert.Equal((control.Won, control.Round, control.Life, control.Mana),
+                    (trial.Won, trial.Round, trial.Life, trial.Mana));
                 if (control.Won) wins++;
                 if (trial.Won && !control.Won) saved++;
                 if (!trial.Won && control.Won) lost++;
@@ -33,7 +33,7 @@ public sealed class GuardianComparisonTests(ITestOutputHelper output)
             }
             uses += spent;
             output.WriteLine($"{heroClass} {depth}: {fights} fights, {wins} → {wins + saved - lost} wins " +
-                $"(+{saved} -{lost}), {spent} interrupts at {Battle.InterruptCost} focus");
+                $"(+{saved} -{lost}), {spent} interrupts at {Battle.InterruptCost} mana");
         }
         Assert.True(uses > 0);
     }

@@ -104,7 +104,7 @@ public sealed class InteractionTests
         mage.GainExperience(50);
         Assert.True(mage.Link(Support.BloodPrice, SkillId.FireBall));
         var battle = Fight(mage, Foe(step: 1));
-        battle.Focus = 0;
+        battle.Mana = 0;
         int cost = SkillPlan.Build(mage, mage.Stats(), SkillId.FireBall).LifeCost;
         battle.Life = cost;
         Assert.Null(new Combat(mage, battle, 0).Preview(Attack(SkillId.FireBall)));
@@ -112,7 +112,7 @@ public sealed class InteractionTests
         var result = Play(mage, battle, Attack(SkillId.FireBall));
         Assert.Equal(1, result.Next.Life);
         Assert.Equal(battle.Barrier, result.Next.Barrier);
-        Assert.Equal(0, result.Next.Focus);
+        Assert.Equal(0, result.Next.Mana);
     }
 
     [Fact]

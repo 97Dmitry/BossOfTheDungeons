@@ -76,6 +76,7 @@ public sealed class Campaign
         Decision.Specialize d => Hero.Specialize(d.Path, Cleared),
         Decision.SwitchSkills => Hero.SwitchSkills(),
         Decision.Shape d => Hero.Level >= Facets.UnlockLevel && Hero.ActiveSet.Shape(d.Skill, d.Facet),
+        Decision.Attune d => Hero.Level >= Auras.UnlockLevel && Hero.ActiveSet.Attune(d.Aura),
         Decision.SetSkill d => Hero.SetSkill(d.Index, d.Skill),
         Decision.Link d => Hero.Link(d.Support, d.Skill),
         Decision.Unlink d => Hero.Unlink(d.Support),

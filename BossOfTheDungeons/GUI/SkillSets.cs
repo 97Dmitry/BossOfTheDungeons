@@ -15,6 +15,8 @@ internal static class SkillSets
                 .Where(i => Different(hero.ActiveSet, reserve, i)).ToArray()
             : [];
         string summary = changed.Length == 0 ? "совпадает" : "смена: " + string.Join(", ", changed.Select(i => i + 1));
+        if (hero.ReserveSet != null && hero.ActiveSet.Aura != hero.ReserveSet.Aura && changed.Length == 0)
+            summary = "смена ауры";
         var page = new Page("Наборы умений", [new(action)], _ => Compact(hero, summary))
         {
             Draw = view => Draw(view, hero, changed, summary),
@@ -37,7 +39,6 @@ internal static class SkillSets
     private static Panel Compact(Character hero, string summary)
     {
         var panel = new Panel();
-        var stats = hero.Stats();
         Append(hero.ActiveSet, "сейчас");
         if (hero.ReserveSet is { } reserve) Append(reserve, $"резерв · {summary}");
         else
@@ -50,7 +51,9 @@ internal static class SkillSets
 
         void Append(SkillSet set, string state)
         {
+            var stats = HeroStats.Calculate(hero, hero.Inventory.Equipped.Values, set.Aura);
             panel.Title($"{Name(set)} · {state}");
+            if (set.Aura != Aura.None) panel.Add($"{Auras.Describe(set.Aura).Name} · Мана {stats.Mana}", Tone.Blue);
             for (int i = 0; i < hero.SkillSlots; i++)
             {
                 if (i >= set.Skills.Count)
@@ -63,8 +66,8 @@ internal static class SkillSets
                 var plan = SkillPlan.Preview(hero, stats, id, links, set.FacetOf(id));
                 string scope = plan.Area ? "все" : "цель";
                 string hit = plan.Hits > 1 ? $"{plan.Hits}×{plan.Hit}" : $"{plan.Hit}";
-                bool expensive = plan.Cost > stats.Focus;
-                string details = expensive ? $"! Фокус {plan.Cost} > {stats.Focus}" : $"{scope} {hit} {Labels.Cost(plan)}";
+                bool expensive = plan.Cost > stats.Mana;
+                string details = expensive ? $"! Мана {plan.Cost} > {stats.Mana}" : $"{scope} {hit} {Labels.Cost(plan)}";
                 panel.Add($"{i + 1}. {Skill.Get(id).Name}  {details}", expensive ? Tone.Red : Tone.Paper);
                 panel.Add($"  {Links(links)}", Tone.Teal);
                 if (plan.Facet != Facet.None) panel.Add("  Грань: " + Facets.Describe(plan.Facet).Name, Tone.Copper);
@@ -86,10 +89,9 @@ internal static class SkillSets
         }
 
         var c = view.Screen;
-        var stats = hero.Stats();
         int width = (view.Width - 1) / 2;
-        int step = (view.Bottom - 2) / hero.SkillSlots;
-        int top = 1 + (view.Bottom - 2 - step * hero.SkillSlots) / 2;
+        int step = (view.Bottom - 3) / hero.SkillSlots;
+        int top = 1 + (view.Bottom - 3 - step * hero.SkillSlots) / 2;
         Column(hero.ActiveSet, 0, "СЕЙЧАС", Tone.Gold);
         int right = view.Width - width;
         if (hero.ReserveSet is { } reserve) Column(reserve, right, $"РЕЗЕРВ · {summary}", Tone.Teal);
@@ -105,11 +107,13 @@ internal static class SkillSets
 
         void Column(SkillSet set, int x, string state, Tone tone)
         {
-            c.Fill(x, top, width, step * hero.SkillSlots + 1, Tone.Slate);
+            var stats = HeroStats.Calculate(hero, hero.Inventory.Equipped.Values, set.Aura);
+            c.Fill(x, top, width, step * hero.SkillSlots + 2, Tone.Slate);
             c.Text(x, top, width, $"{Name(set)} · {state}", tone, true);
+            c.Text(x, top + 1, width, $"{Auras.Describe(set.Aura).Name} · Мана {stats.Mana}", Tone.Blue, true);
             for (int slot = 0; slot < hero.SkillSlots; slot++)
             {
-                int y = top + 1 + slot * step;
+                int y = top + 2 + slot * step;
                 bool different = changed.Contains(slot);
                 if (different) c.Fill(x, y, width, step, Tone.Raised);
                 c.Rule(x + 2, y, width - 4, different ? tone : Tone.Edge);
@@ -135,8 +139,8 @@ internal static class SkillSets
                 string scope = plan.Area ? "все цели" : "одна цель";
                 string property = plan.Facet == Facet.None ? scope : Facets.Describe(plan.Facet).Name;
                 c.Text(x + inset, row, w, $"{slot + 1}. {Skill.Get(id).Name} · {property}", tone);
-                bool expensive = plan.Cost > stats.Focus;
-                string power = expensive ? $"! Фокус {plan.Cost} > {stats.Focus} · недоступно" : SkillScene.Summary(plan);
+                bool expensive = plan.Cost > stats.Mana;
+                string power = expensive ? $"! Мана {plan.Cost} > {stats.Mana} · недоступно" : SkillScene.Summary(plan);
                 c.Text(x + inset, row + 1, w, power, expensive ? Tone.Red : Tone.Paper);
                 c.Text(x + inset, row + 2, w, Links(links), Tone.Teal);
                 if (plan.Facet != Facet.None && step >= 5) c.Text(x + inset, row + 3, w, scope, Tone.Dim);

@@ -9,15 +9,15 @@ internal sealed class BattleView
     private readonly PlayedTurn? _lastTurn;
     private readonly bool _review;
     private readonly int[] _alive;
-    private bool _interrupt;
+    private ActionKind _mode = ActionKind.Attack;
     public Combat Combat { get; }
     public int Target { get; private set; }
     public Command[] Commands => [Attack(SkillId.Basic), .. Hero.Skills.Select(Attack), Command.Guard, Command.Flask];
 
-    private Command Attack(SkillId id) => _interrupt ? Command.Interrupt(id, Target) : Command.Attack(id, Target);
+    private Command Attack(SkillId id) => new(_mode, id, Target);
 
     public BattleView(Character hero, Battle battle, int seed, int target, PlayedTurn? lastTurn = null,
-        bool review = false, bool interrupt = false)
+        bool review = false, bool interrupt = false, bool empower = false)
     {
         Hero = hero;
         _battle = battle;
@@ -26,7 +26,8 @@ internal sealed class BattleView
         Combat = new Combat(hero, battle, seed);
         _alive = Enumerable.Range(0, battle.Enemies.Count).Where(i => battle.Enemies[i].Alive).ToArray();
         Target = _alive.Contains(target) ? target : _alive[0];
-        _interrupt = interrupt && target == Target && battle.CanInterrupt(Target);
+        if (interrupt && target == Target && battle.CanInterrupt(Target)) _mode = ActionKind.Interrupt;
+        else if (empower && target == Target && battle.CanEmpower(hero)) _mode = ActionKind.Empower;
     }
 
     // A different opening may have killed the recorded target or spent the charge.
@@ -43,9 +44,9 @@ internal sealed class BattleView
         {
             var (index, key) = menu.Select(Build, selected, Adjust, fresh && !_review);
             fresh = false;
-            if (key != Key.X) return index;
-            _interrupt = !_interrupt;
-            // Keep the target and skill stable so switching previews only changes the interrupt.
+            if (key is not (Key.X or Key.F)) return index;
+            var requested = key == Key.X ? ActionKind.Interrupt : ActionKind.Empower;
+            _mode = _mode == requested ? ActionKind.Attack : requested;
             selected = index <= Hero.Skills.Count ? index : 0;
         }
     }
@@ -55,6 +56,11 @@ internal sealed class BattleView
         var commands = Commands;
         var combat = Combat;
         var battle = _battle;
+        bool interrupt = _mode == ActionKind.Interrupt;
+        bool empower = _mode == ActionKind.Empower;
+        var shortcuts = new List<Key>();
+        if (_alive.Any(battle.CanInterrupt)) shortcuts.Add(Key.X);
+        if (battle.CanEmpower(Hero)) shortcuts.Add(Key.F);
         var options = new List<Option>();
         foreach (var action in commands)
         {
@@ -63,21 +69,22 @@ internal sealed class BattleView
             {
                 case ActionKind.Attack:
                 case ActionKind.Interrupt:
+                case ActionKind.Empower:
                     var plan = SkillPlan.Build(Hero, combat.Stats, action.Skill);
-                    if (_interrupt && !battle.CanInterrupt(Target))
+                    if (interrupt && !battle.CanInterrupt(Target))
                         blocked = "←→ Выберите хранителя с тяжёлым приёмом (!).";
-                    string price = action.Skill == SkillId.Basic ? $"+{Hero.FocusGain} ф." : Labels.Cost(plan);
-                    if (_interrupt)
+                    string price = action.Skill == SkillId.Basic ? $"+{Hero.ManaGain} м." : Labels.Cost(plan);
+                    if (interrupt)
                     {
-                        price = $"−{action.FocusCost(plan)} ф.";
+                        price = $"−{action.ManaCost(plan)} м.";
                         if (plan.LifeCost > 0) price += $" −{plan.LifeCost} ж.";
-                        if (action.Skill == SkillId.Basic) price += $" +{Hero.FocusGain}";
+                        if (action.Skill == SkillId.Basic) price += $" +{Hero.ManaGain}";
                     }
                     options.Add(new(Skill.Get(action.Skill).Name, price, plan.Area ? Tone.Violet : Tone.Paper,
-                        blocked, _interrupt && blocked == null ? "!" : null));
+                        blocked, blocked != null ? null : interrupt ? "!" : empower ? "◆" : null));
                     break;
                 case ActionKind.Guard:
-                    options.Add(new("Защита", Hero.GuardFocusGain > 0 ? $"+{Hero.GuardFocusGain} ф." : "выпад", Tone.Blue, blocked));
+                    options.Add(new("Защита", Hero.GuardManaGain > 0 ? $"+{Hero.GuardManaGain} м." : "выпад", Tone.Blue, blocked));
                     break;
                 case ActionKind.Flask:
                     options.Add(new("Фляга", $"×{battle.Flasks}", Tone.Green, blocked));
@@ -101,7 +108,7 @@ internal sealed class BattleView
             return panel;
         }
         int depth = battle.Room.Depth;
-        var scene = new BattleScene(Hero, battle, combat.Stats, Target, _alive, _lastTurn, _interrupt);
+        var scene = new BattleScene(Hero, battle, combat.Stats, Target, _alive, _lastTurn, interrupt, empower);
         string prefix = !_review ? "" : battle.Drank ? "После фляги · " : "Разбор · ";
         string floor = Labels.Floor(depth);
         string heading = $"{prefix}{floor} · Ход {battle.Round}/{Battle.RoundLimit}";
@@ -116,7 +123,7 @@ internal sealed class BattleView
                 scene.Draw(layout, turn, Details(layout.Choice, turn), commands.Length);
             },
             Adjust = _alive.Length > 1 ? "цель" : null,
-            Shortcuts = _alive.Any(battle.CanInterrupt) ? [Key.X] : []
+            Shortcuts = shortcuts
         };
     }
 
@@ -138,14 +145,14 @@ internal sealed class BattleView
             var after = turn.Next;
             string life = $"Жизнь {battle.Life} → {after.Life}";
             string barrier = battle.Barrier != after.Barrier ? $"   Барьер {battle.Barrier} → {after.Barrier}" : "";
-            panel.Add($"{life}{barrier}   Фокус {battle.Focus} → {after.Focus}",
-                after.Life < battle.Life ? Tone.Red : Tone.Teal, $"{life}  Б {after.Barrier}  Ф {after.Focus}");
+            panel.Add($"{life}{barrier}   Мана {battle.Mana} → {after.Mana}",
+                after.Life < battle.Life ? Tone.Red : Tone.Teal, $"{life}  Б {after.Barrier}  М {after.Mana}");
             foreach (var e in turn.Events)
             {
-                if (e.Kind == EventKind.Reaction) panel.Add($"↳ {Skill.Get(e.Skill).Name} · −{e.Amount} ф.", Tone.Teal);
+                if (e.Kind == EventKind.Reaction) panel.Add($"↳ {Skill.Get(e.Skill).Name} · −{e.Amount} м.", Tone.Teal);
                 if (e.Kind == EventKind.ReactionMissed)
-                    panel.Add($"× Нет реакции: {Skill.Get(e.Skill).Name} · нужно {e.Amount} ф.", Tone.Red,
-                        $"× {Skill.Get(e.Skill).Name}: нужно {e.Amount} ф.");
+                    panel.Add($"× Нет реакции: {Skill.Get(e.Skill).Name} · нужно {e.Amount} м.", Tone.Red,
+                        $"× {Skill.Get(e.Skill).Name}: нужно {e.Amount} м.");
                 if (e.Kind == EventKind.Inherit && e.Status is { } legacy)
                     panel.Add($"↳ {after.Enemies[e.Subject].Name} наследует эффект: {Labels.StatusName(legacy)}", Tone.Red);
             }
@@ -158,6 +165,12 @@ internal sealed class BattleView
                     panel.Add("Цель погибнет до ответа. Срыв будет потрачен.", Tone.Gold,
                         "Цель погибнет. Срыв будет потрачен.");
             }
+            var rhythm = Rhythm.For(Hero.Class);
+            if (action.Kind == ActionKind.Empower || battle.BuffTurns > 0)
+                panel.Add($"{rhythm.Name}: {rhythm.Effect} После хода: {after.BuffTurns} х.", Tone.Gold);
+            else if (battle.Charge != after.Charge)
+                panel.Add($"{rhythm.Resource} {battle.Charge} → {after.Charge}/{rhythm.Limit}" +
+                    (after.CanEmpower(Hero) && !after.Over ? $" · F {rhythm.Name}" : ""), Tone.Copper);
             for (int i = 0; i < battle.Enemies.Count; i++)
             {
                 var enemy = battle.Enemies[i];
@@ -186,7 +199,7 @@ internal sealed class BattleView
         {
             case ActionKind.Guard:
                 panel.Title("Защита  ·  −75% от ударов");
-                panel.Add("Предотвращает новые состояния и кражу фокуса. Уже полученные раны продолжают действовать.");
+                panel.Add("Предотвращает новые состояния и кражу маны. Уже полученные раны продолжают действовать.");
                 if (Hero.Has(Talent.Riposte)) panel.Add(Talents.Describe(Talent.Riposte).Effect, Tone.Violet);
                 if (Hero.Path == Ascendancy.Guardian) panel.Add(Talents.Describe(Hero.Path).Effect, Tone.Violet);
                 break;
@@ -198,19 +211,29 @@ internal sealed class BattleView
                     var infusion = Infusions.Describe(Hero.Infusion);
                     panel.Add($"{infusion.Name} · {infusion.Effect}", Tone.Violet);
                 }
-                if (Hero.Wears(Relic.Ink)) panel.Add("Чернильный омут восстановит весь фокус.", Tone.Violet);
+                if (Hero.Wears(Relic.Ink)) panel.Add("Чернильный омут восстановит всю ману.", Tone.Violet);
                 if (battle.Flasks < Character.MaxFlasks) panel.Hint($"До заряда: {battle.KillsToCharge} убийств.");
                 break;
             default:
                 var skill = SkillPlan.Build(Hero, combat.Stats, action.Skill);
                 if (action.Kind == ActionKind.Interrupt)
-                    panel.Add($"Срыв: ещё {Battle.InterruptCost} фокуса до удара. Один раз за бой, только для цели.", Tone.Gold);
+                    panel.Add($"Срыв: ещё {Battle.InterruptCost} маны до удара. Один раз за бой, только для цели.", Tone.Gold);
                 SkillInfo.Append(panel, Hero, skill);
                 if (battle.Guarded && Hero.Has(Talent.Riposte)) panel.Add("Ответный выпад ×1,7", Tone.Violet);
-                if (skill.Cost > 0 && battle.Focus == combat.Stats.Focus && Hero.Has(Talent.Overload))
+                if (skill.Cost > 0 && Rhythm.OpeningMana(Hero, combat.Stats, battle, action) == combat.Stats.Mana && Hero.Has(Talent.Overload))
                     panel.Add("Перегрузка ×1,6", Tone.Violet);
                 if (Hero.Has(Talent.Shatter)) panel.Add(Talents.Describe(Talent.Shatter).Effect, Tone.Violet);
                 break;
+        }
+        if (Hero.ActiveSet.Aura != Aura.None)
+        {
+            var aura = Auras.Describe(Hero.ActiveSet.Aura);
+            panel.Add($"{aura.Name} · {aura.Effect}", Tone.Blue);
+        }
+        if (battle.BuffTurns == 0 && action.Kind != ActionKind.Empower)
+        {
+            var rhythm = Rhythm.For(Hero.Class);
+            panel.Hint($"{rhythm.Resource}: {rhythm.Builds} При полной шкале нажмите F для усиления.");
         }
         if (turn != null)
         {

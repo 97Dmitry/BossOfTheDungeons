@@ -67,6 +67,11 @@ public sealed record DefeatAnalysis(PlayedTurn Fatal, BattleEvent Cause, int Las
                     if (!state.Enemies[i].Alive) continue;
                     var attack = Command.Attack(skill, i);
                     if (fight.Preview(attack) is { } result) yield return new(state, attack, result);
+                    if (state.CanEmpower(hero))
+                    {
+                        var empowered = Command.Empower(skill, i);
+                        if (fight.Preview(empowered) is { } buff) yield return new(state, empowered, buff);
+                    }
                     if (!state.CanInterrupt(i)) continue;
                     var interrupt = Command.Interrupt(skill, i);
                     if (fight.Preview(interrupt) is { } interrupted) yield return new(state, interrupt, interrupted);

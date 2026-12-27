@@ -139,9 +139,9 @@ public sealed class TrophyTests
         var hero = Equipped(SkillId.Vespers, Support.Echo);
         var state = Fight(hero, Foe(), Foe());
         var cmd = Command.Attack(SkillId.Vespers);
-        int plain = Play(hero, state, cmd).Next.Focus;
+        int plain = Play(hero, state, cmd).Next.Mana;
         foreach (var enemy in state.Enemies) enemy.Effects.Apply(Status.Shock, 0, 3);
-        Assert.Equal(plain + 2, Play(hero, state, cmd).Next.Focus);
+        Assert.Equal(plain + 2, Play(hero, state, cmd).Next.Mana);
     }
 
     [Fact]

@@ -47,7 +47,7 @@ public sealed class CampaignTests
         Assert.True(run.Play(new Decision.Enter(Route.Treasury)));
         while (run.Battle is { } battle)
         {
-            var id = battle.Focus >= 2 ? SkillId.SteelStrike : SkillId.Basic;
+            var id = battle.Mana >= 2 ? SkillId.SteelStrike : SkillId.Basic;
             Assert.True(run.Play(new Decision.Act(Command.Attack(id))));
         }
         Assert.Equal(CampaignState.Camp, run.State);

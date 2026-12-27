@@ -9,6 +9,7 @@ public sealed class BattleReview
     public Character Hero { get; }
     public Battle Opening { get; }
     public IReadOnlyList<PlayedTurn> Turns { get; }
+    public DefeatAnalysis? Defeat { get; }
     public int Seed { get; }
 
     public BattleReview(Campaign source, int depth)
@@ -36,5 +37,6 @@ public sealed class BattleReview
             if (before.Over) break;
         }
         Turns = turns.AsReadOnly();
+        if (before.Life == 0) Defeat = DefeatAnalysis.Analyze(Hero, Turns, Seed);
     }
 }

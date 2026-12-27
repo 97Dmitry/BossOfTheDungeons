@@ -28,6 +28,36 @@ public sealed class ReplayTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SchoolsAndEngravingRebuildTheHistoricalLoadout(bool trainFirst)
+    {
+        var run = EchoCheckpoint.Before(13);
+        var hero = run.Hero;
+        var school = new Decision.Train(Discipline.Rend);
+        if (trainFirst) Assert.True(run.Play(school));
+        var slot = hero.Inventory.Equipped.First(p => Sigils.Accepts(p.Value)).Key;
+        Assert.True(run.Play(new Decision.Unequip(slot)));
+        int index = hero.Inventory.Bag.Count - 1;
+        Assert.True(run.Play(new Decision.Inscribe(index, Sigil.Cistern)));
+        Assert.Contains("\"Version\":6", Save(run));
+        Assert.True(run.Play(new Decision.Equip(index, slot)));
+        if (!trainFirst) Assert.True(run.Play(school));
+        Assert.True(run.Play(new Decision.Train(Discipline.Feast)));
+        Assert.True(run.Play(new Decision.Enter(Route.Treasury)));
+        var saved = Save(run);
+        Assert.Throws<InvalidDataException>(() => Load(saved.Replace("\"Version\":6", "\"Version\":5")));
+        var loaded = Load(saved);
+        Assert.Equal(run.History, loaded.History);
+        Assert.Equal(hero.Shards, loaded.Hero.Shards);
+        Assert.Equal(hero.Stats(), loaded.Hero.Stats());
+        Assert.True(loaded.Hero.Stats().Has(Sigil.Cistern));
+        Assert.Equal(Discipline.Rend, loaded.Hero.School);
+        Assert.Equal(Discipline.Feast, loaded.Hero.Mastery);
+        Assert.Equal(loaded.Hero.Stats().Mana, loaded.Battle!.Mana);
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void ChargeAndFreeDrinksRemainDeterministicAcrossVersionFive(bool attune)

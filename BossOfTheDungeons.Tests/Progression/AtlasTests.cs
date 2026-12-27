@@ -47,6 +47,9 @@ public sealed class AtlasTests
         var prize = normal.Visit.Prize;
         var more = risk.Visit!.Prize;
         Assert.True(more.Gold > prize.Gold && more.Shards > prize.Shards);
+        Assert.Equal((prize.Gold, prize.Experience, prize.Shards, prize.HealPercent), Rewards.Guaranteed(normal));
+        Assert.Equal((more.Gold, more.Experience, more.Shards, more.HealPercent), Rewards.Guaranteed(risk));
+        Assert.Same(more, Rewards.Roll(new Dice(1), risk));
         var a = Assert.Single(prize.Drops);
         var b = Assert.Single(more.Drops);
         Assert.Equal(24, a.Level);

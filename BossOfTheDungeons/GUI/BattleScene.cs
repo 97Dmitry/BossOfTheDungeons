@@ -92,11 +92,28 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         return deltas.Length <= width ? deltas : deltas.Replace("  ", " ");
     }
 
-    private string Danger()
+    private string Danger(Forecast? turn, int width)
     {
-        if (battle.Round >= Battle.RoundLimit - 2)
-            return $"Ходов до обвала: {Battle.RoundLimit - battle.Round + 1}";
-        return string.Join(" · ", battle.Room.Hazards.Select(h => Dungeon.Describe(h).Name));
+        bool collapse = battle.Round >= Battle.RoundLimit - 2;
+        var hazards = battle.Room.Hazards.Select(h => Dungeon.Describe(h).Name);
+        if (battle.NextWave is not int round)
+            return collapse ? $"Ходов до обвала: {Battle.RoundLimit - battle.Round + 1}" : string.Join(" · ", hazards);
+
+        int damage = Crossing.WaveDamage(stats.Life);
+        bool now = round == battle.Round;
+        bool stopped = now && turn?.Events.Any(e => e.Kind == EventKind.WaveStopped) == true;
+        string wave = !now ? $"Волна: ход {round} · −{damage}"
+            : turn?.Next.Won == true ? "Победа гасит волну"
+            : stopped ? "Волна погашена"
+            : $"Волна сейчас: −{damage}";
+        // A guard now can leave the hero exposed on the next paid turn.
+        bool exposed = now ? battle.Guarded && !stopped && turn?.Next.Won != true
+            : turn?.Next is { Over: false, Guarded: true } next && next.Round == round;
+        if (exposed) wave += " · без защиты";
+        string info = collapse ? $"Обвал: {Battle.RoundLimit - battle.Round + 1} х." : string.Join(", ", hazards);
+        if (wave.Length + info.Length + 3 <= width && info.Length > 0) return $"{wave} · {info}";
+        if (collapse) return $"{wave} !{Battle.RoundLimit - battle.Round + 1}";
+        return wave;
     }
 
     private static string Condition(Enemy enemy)
@@ -125,7 +142,7 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         var c = view.Screen;
         bool gate = battle.Enemies[target].Boss;
         int left = alive.Length switch { 1 => c.Width / 2, 2 => c.Width / 3, _ => c.Width * 27 / 100 };
-        string danger = Danger();
+        string danger = Danger(turn, c.Width - 6);
         if (danger.Length > 0) c.Text(0, 1, c.Width, $"◆  {danger}  ◆", Tone.Red, true);
         // Reserve the whole command list. Use spare lines for the scene only if a full sprite fits.
         int limit = view.Bottom - view.Page.Options.Count - 1;
@@ -244,7 +261,7 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         c.Text(meter + 2, y++, statsLine.Length, statsLine, Tone.Teal);
         string aura = hero.ActiveSet.Aura == Aura.None ? "" : " · " + Auras.Describe(hero.ActiveSet.Aura).Name;
         c.Text(1, y++, c.Width - 2, Power() + aura, Tone.Gold);
-        if (Danger() is { Length: > 0 } danger) c.Text(1, y++, c.Width - 2, $"◆ {danger}", Tone.Red);
+        if (Danger(turn, c.Width - 4) is { Length: > 0 } danger) c.Text(1, y++, c.Width - 2, $"◆ {danger}", Tone.Red);
         if (battle.Wounds.Active.Count > 0)
             c.Text(1, y++, c.Width - 2, $"Раны: {Labels.ShortEffects(battle.Wounds)}", Tone.Red);
         // Keep the outcome, two choices, forecast heading and two forecast rows visible.

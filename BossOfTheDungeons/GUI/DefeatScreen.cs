@@ -10,6 +10,7 @@ internal static class DefeatScreen
         {
             EventKind.EnemyStrike => report.Fatal.Before.Enemies[hit.Subject].Name,
             EventKind.WoundDamage => "урон от состояний",
+            EventKind.Wave => "волна Пролома",
             EventKind.Collapse => "обрушение свода",
             _ => throw new ArgumentOutOfRangeException(nameof(report))
         };

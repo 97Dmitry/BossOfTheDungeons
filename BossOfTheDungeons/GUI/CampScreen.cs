@@ -14,10 +14,10 @@ internal sealed class CampScreen(Session session)
         var talents = new TalentScreen(session);
         while (Run.State == CampaignState.Camp && !Menu.Exiting)
         {
-            var routes = Dungeon.Routes(Run.Depth);
+            var routes = Run.Atlas == null ? Dungeon.Routes(Run.Depth) : [];
             var (index, key) = Menu.Select(Build, selected, (i, delta) =>
             {
-                if (i == 0) _route = (_route + delta + routes.Length) % routes.Length;
+                if (i == 0 && routes.Length > 0) _route = (_route + delta + routes.Length) % routes.Length;
             });
             selected = index;
             if (key == Key.F)
@@ -37,12 +37,14 @@ internal sealed class CampScreen(Session session)
             }
             switch (selected)
             {
+                case 0 when Run.Atlas != null: new AtlasScreen(session).Map(); break;
                 case 0: Scout(); break;
                 case 1: new SkillScreen(session).Open(); break;
                 case 2: talents.Open(); break;
                 case 3: items.Bag(); break;
                 case 4: items.Equipment(); break;
                 case 5: items.Shop(); break;
+                case 6 when Run.Atlas != null: new AtlasScreen(session).Carry(); break;
                 case 6: session.Play(new Decision.Rest()); break;
                 case 7:
                     var entries = new List<Option> { new("Назад") };
@@ -62,20 +64,21 @@ internal sealed class CampScreen(Session session)
         var bag = Hero.Inventory.Bag;
         var equipped = Hero.Inventory.Equipped;
         var path = Talents.Describe(Hero.Path);
-        var room = Run.Scout(Dungeon.Routes(Run.Depth)[_route]);
-        var entrance = Battle.Begin(Hero, room);
+        var room = Run.Atlas == null ? Run.Scout(Dungeon.Routes(Run.Depth)[_route]) : null;
         bool locked = Run.Cleared < Dungeon.BossInterval;
         string? rest = Hero.Health == Hero.Stats().Life ? "Здоровье уже полное."
             : Hero.Gold < Run.RestPrice ? "Не хватает золота." : null;
         Option[] options =
         [
-            new("Следующий бой", Labels.Floor(Run.Depth), Tone.Gold),
+            Run.Atlas == null ? new("Следующий бой", Labels.Floor(Run.Depth), Tone.Gold)
+                : new("Карта Изнанки", $"{Run.Atlas.Seals.Count}/3", Tone.Gold),
             new("Умения и связи", Hero.CanSwitchSkills ? SkillSets.Name(Hero.ActiveSet) : $"{Hero.Skills.Count}/{Hero.SkillSlots}"),
             new("Таланты", Hero.Points > 0 ? $"+{Hero.Points}" : "", Hero.Points > 0 ? Tone.Teal : Tone.Paper),
             new("Сумка и кузня", $"{bag.Count}"),
             new("Снаряжение", $"{equipped.Count}/10"),
             new("Лавка", $"{Run.Shop.Products.Count}"),
-            new("Отдых", $"{Run.RestPrice} з.", Tone.Green, rest),
+            Run.Atlas == null ? new("Отдых", $"{Run.RestPrice} з.", Tone.Green, rest)
+                : new("Оберег", Hero.Keepsake == Keepsake.None ? "—" : Keepsakes.Describe(Hero.Keepsake).Name, Tone.Violet),
             new("Персонаж"),
             new("Дары хранителей", locked ? $"этаж {Dungeon.BossInterval}" : SchoolScreen.Available(Run) != null ? "◆" : "✓",
                 Tone.Violet, locked ? path.Effect : null)
@@ -85,7 +88,7 @@ internal sealed class CampScreen(Session session)
             var panel = new Panel();
             switch (choice)
             {
-                case 0: return Atlas(room);
+                case 0: return room == null ? AtlasScreen.Overview(Run.Atlas!) : NextHall(room);
                 case 1:
                     panel = CharacterSheet.Skills(Hero);
                     if (Hero.CanSwitchSkills) panel.Insert(0, new Line("F — сравнить и сменить набор.", Tone.Copper));
@@ -123,7 +126,14 @@ internal sealed class CampScreen(Session session)
                     foreach (var item in Run.Shop.Products)
                         panel.Add($"{item.Name}  ·  {item.Price} з.", GearInfo.Color(item));
                     panel.Space();
-                    panel.Hint("Новые товары после каждого боя. Продажа — из сумки.");
+                    panel.Hint(Run.Atlas == null ? "Новые товары после каждого боя. Продажа — из сумки."
+                        : "Новые товары после возвращения. Продажа — из сумки.");
+                    break;
+                case 6 when Run.Atlas != null:
+                    var charm = Keepsakes.Describe(Hero.Keepsake);
+                    panel.Title(charm.Name);
+                    panel.Add(charm.Effect);
+                    panel.Hint("Каждый хозяин открывает свой оберег. Сменить его можно в убежище.");
                     break;
                 case 6:
                     int life = Hero.Stats().Life;
@@ -143,6 +153,8 @@ internal sealed class CampScreen(Session session)
             }
             return panel;
         }
+        if (room == null) return AtlasScreen.Refuge(Run, options, Describe);
+        var entrance = Battle.Begin(Hero, room);
         string camp = Run.EnteredEcho ? "Лагерь · Эхо" : "Лагерь";
         var shortcuts = new List<Key> { Key.E };
         if (Run.OffersContracts || Run.Contract != null) shortcuts.Add(Key.C);
@@ -230,7 +242,7 @@ internal sealed class CampScreen(Session session)
         _ => $"Победа в любом зале откроет этаж {room.Depth + 1}."
     };
 
-    private Panel Atlas(Dungeon room)
+    private Panel NextHall(Dungeon room)
     {
         var panel = new Panel();
         string hall = Labels.Hall(room);
@@ -304,19 +316,24 @@ internal sealed class CampScreen(Session session)
         ContractScreen.RouteHint(panel, Run, room.Route);
         if (room.LeavesSeal)
             panel.Add($"После победы оба сопротивления навсегда снизятся на {Dungeon.SealPenalty} п. п.", Tone.Red);
+        AppendThreats(panel, Hero, room);
+        return panel;
+    }
+
+    internal static void AppendThreats(Panel panel, Character hero, Dungeon room)
+    {
         if (room.Hazards.Count == 0) panel.Add("Без дополнительных угроз", Tone.Green);
         foreach (var hazard in room.Hazards)
         {
             var rule = Dungeon.Describe(hazard);
             panel.Add($"◆ {rule.Name} · {rule.Effect}", Tone.Red);
         }
-        var battle = Battle.Begin(Hero, room);
-        var defense = Hero.Stats().Defense;
+        var battle = Battle.Begin(hero, room);
+        var defense = hero.Stats().Defense;
         foreach (var enemy in room.Enemies)
         {
             panel.Space();
             BattleLog.EnemyDetails(panel, enemy, battle, defense);
         }
-        return panel;
     }
 }

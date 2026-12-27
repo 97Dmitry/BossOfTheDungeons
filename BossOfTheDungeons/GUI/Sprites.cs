@@ -312,17 +312,138 @@ internal static class Sprites
         EnemyKind.Widow => Widow,
         EnemyKind.Kiln => Kiln,
         EnemyKind.Ringer => Ringer,
+        EnemyKind.Cinderling => Cinderling,
+        EnemyKind.Briar => Briar,
+        EnemyKind.Wisp => Wisp,
+        EnemyKind.Smelter => Smelter,
+        EnemyKind.Gardener => Gardener,
+        EnemyKind.Astronomer => Astronomer,
+        EnemyKind.Namesake => Namesake,
         _ => Guard
     };
 
     public static Tone Accent(EnemyKind kind) => kind switch
     {
-        EnemyKind.Oracle or EnemyKind.Ringer => Tone.Violet,
-        EnemyKind.Viper or EnemyKind.Leech => Tone.Green,
-        EnemyKind.Chimera or EnemyKind.Kiln => Tone.Ember,
+        EnemyKind.Oracle or EnemyKind.Ringer or EnemyKind.Namesake => Tone.Violet,
+        EnemyKind.Viper or EnemyKind.Leech or EnemyKind.Briar or EnemyKind.Gardener => Tone.Green,
+        EnemyKind.Chimera or EnemyKind.Kiln or EnemyKind.Smelter or EnemyKind.Cinderling => Tone.Ember,
+        EnemyKind.Wisp or EnemyKind.Astronomer => Tone.Blue,
         EnemyKind.Revenant or EnemyKind.Keeper => Tone.Copper,
         _ => Tone.Wine
     };
+
+    private static readonly Sprite Cinderling = new("""
+        .......+....
+        ....+..*....
+        ....+**+..+.
+        ..+.+*o*+++.
+        ...++##+#*..
+        ...:##xx##..
+        .###x*xx*x##
+        #:+##xxxx#:#
+        #+*x#**+#.*#
+        .#.x#++#x.:.
+        +..##..##..+
+        ..:#x..x#:..
+        """);
+
+    private static readonly Sprite Briar = new("""
+        ..+.......+..
+        ...++.#.++...
+        .+..+###*..+.
+        #.++x*o*x++.#
+        :..#xxxxx#..:
+        .#+.##*##.+#.
+        .:#*++#++*#:.
+        ...+#*#*#+...
+        ..++#x#x#++..
+        .+#..+x+..#+.
+        :#+.+#.#+.+#:
+        #..:#...#:..#
+        """);
+
+    private static readonly Sprite Wisp = new("""
+        .......*.....
+        ..+...*+...+.
+        ...:.#*#.:...
+        .+..#+o+#....
+        ...#*ooo*#...
+        :#**oo*oo**#:
+        ...#*ooo*#...
+        ....#+o+#..+.
+        ...:.#*#.:...
+        .+...*+....+.
+        .....+.......
+        ....:........
+        """);
+
+    private static readonly Sprite Smelter = new("""
+        ........+..*...
+        .oo###..+*++...
+        o###+#.:*oo*:..
+        .####x.#####x..
+        ...o..+#xx**#..
+        ...#.:+##xx#++.
+        ..:###++#*+#++#
+        ..#**x#*###*#x#
+        ...#..#x+*+x#+#
+        ...#..#+*o*+#*#
+        ...+..#x+++x##.
+        ...:..##xxx##..
+        ......:#...#:..
+        .....##x...x##.
+        """);
+
+    private static readonly Sprite Gardener = new("""
+        +....+...+....+
+        ++..*..o..*..++
+        .:+..*+o+*..+:.
+        +.#++:###:++#.+
+        .+..:#*x*#:..+.
+        ..+#x#xxx#x#+..
+        ..:+##+*+##+:..
+        .+#..+#o#+..#+.
+        +*..+x#*#x+..*+
+        :..+##+++##+..:
+        ..:+#*#x#*#+:..
+        ..+#*#x+x#*#+..
+        .##++#+x+#++##.
+        :+..:#...#:..+:
+        """);
+
+    private static readonly Sprite Astronomer = new("""
+        .....####+.....
+        ...##....+#....
+        ..#....*...:...
+        ..:...+o+..#...
+        ..+..+#x#+.+..*
+        .*.##+*x*##..*o
+        *o*..#xxx#...*#
+        .*.#++#*#++###.
+        ..#x#++o++##.:.
+        .:.:+##*##+..:.
+        ...+#x#+#x#+.:.
+        ..+#+xx#xx+#+:.
+        .:+#*++x++*#+#.
+        .:##xxxxxxx##:.
+        """);
+
+    private static readonly Sprite Namesake = new("""
+        ..#....o....#..
+        ..+*..*o*..*+..
+        .:+#*#####*#+:.
+        .#..x##*##x..#.
+        :...x*oxo*x...:
+        #..:+#xxx#+:..#
+        +++##+#*#+##+++
+        :#*x#+*o*+#x*#:
+        .#x.#**o**#.x#.
+        .#+.+x#*#x+.+#.
+        .:+.#x+o+x#.+:.
+        ..:#++#x#++#:..
+        .:#+*#xxx#*+#:.
+        :#+.#..x..#.+#:
+        """);
 
     public static void Fire(Canvas canvas, int x, int baseline, int phase)
     {

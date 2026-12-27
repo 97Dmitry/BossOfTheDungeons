@@ -59,6 +59,8 @@ internal static class BattleLog
                 EventKind.Barrier => ($"Барьер +{n}", Tone.Teal),
                 EventKind.Wound => ($"На вас: {effect}", Tone.Red),
                 EventKind.WoundDamage => ($"Ваши раны: −{n}", Tone.Red),
+                EventKind.Wave => ($"Волна Пролома: −{n}", Tone.Red),
+                EventKind.WaveStopped => ("Волна погашена.", Tone.Teal),
                 EventKind.Recharge => ("Фляга: +1 заряд", Tone.Green),
                 EventKind.Guard => ("Вы встали в защиту.", Tone.Teal),
                 EventKind.Reaction => ($"Реакция: {Skill.Get(e.Skill).Name} (−{n} м.)", Tone.Teal),
@@ -66,6 +68,8 @@ internal static class BattleLog
                 EventKind.Flask => (n > 0 ? $"Фляга: +{n} здоровья" : "Выпит заряд фляги.", Tone.Green),
                 EventKind.Cleanse => ($"Снято состояний: {n}", Tone.Green),
                 EventKind.Mana => ($"Мана +{n}", Tone.Blue),
+                EventKind.DrainMana => ($"Затмение: мана −{n}", Tone.Red),
+                EventKind.Forget => ($"Забвение: шкала класса −{n}", Tone.Red),
                 EventKind.Empowered => ($"Усиление класса · {n} х.", Tone.Gold),
                 EventKind.Extinguish => ($"{name}: поджог погашен", Tone.Teal),
                 EventKind.Extend => ($"{name}: продлено состояний: {n}", Tone.Violet),
@@ -120,6 +124,11 @@ internal static class BattleLog
     public static Panel Inspect(Battle battle, int target, Defense defense)
     {
         var panel = new Panel();
+        if (battle.NextWave is int round)
+        {
+            panel.Title($"Волна Пролома · ход {round}");
+            panel.Add($"После врагов: {Crossing.WavePercent}% максимума жизни. Барьер поглощает урон. Защита, срыв или победа гасят волну.");
+        }
         EnemyDetails(panel, battle.Enemies[target], battle, defense);
         panel.Space();
         panel.Title("Ваша защита");

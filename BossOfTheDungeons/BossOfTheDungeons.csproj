@@ -3,4 +3,7 @@
     <OutputType>Exe</OutputType>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
   </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../BossOfTheDungeons.Core/BossOfTheDungeons.Core.csproj" />
+  </ItemGroup>
 </Project>

@@ -1,0 +1,282 @@
+namespace BossOfTheDungeons.GUI;
+
+internal sealed class CampScreen(Session session)
+{
+    private Campaign Run => session.Run;
+    private Character Hero => session.Hero;
+    private Menu Menu => session.Menu;
+    private int _route;
+
+    public bool Open()
+    {
+        int selected = 0;
+        var items = new GearScreen(session);
+        var talents = new TalentScreen(session);
+        while (Run.State == CampaignState.Camp && !Menu.Exiting)
+        {
+            var routes = Dungeon.Routes(Run.Depth);
+            var (index, key) = Menu.Select(Build, selected, (i, delta) =>
+            {
+                if (i == 0) _route = (_route + delta + routes.Length) % routes.Length;
+            });
+            selected = index;
+            if (key == Key.E)
+            {
+                if (selected == 0) session.Play(new Decision.Enter(routes[_route]));
+                continue;
+            }
+            switch (selected)
+            {
+                case 0: Scout(); break;
+                case 1: new SkillScreen(session).Open(); break;
+                case 2: talents.Open(); break;
+                case 3: items.Bag(); break;
+                case 4: items.Equipment(); break;
+                case 5: items.Shop(); break;
+                case 6: session.Play(new Decision.Rest()); break;
+                case 7:
+                    var entries = new List<Option> { new("Назад") };
+                    if (Run.Cleared > 0) entries.Add(new("Разбор боёв", Color: Tone.Teal));
+                    if (Menu.Choose(new Page("Характеристики", entries, _ => Profile())) == 1)
+                        Chronicle.Open(Run, Menu);
+                    break;
+                case 8: Gifts(talents); break;
+                default: return false;
+            }
+        }
+        return true;
+    }
+
+    internal Page Build()
+    {
+        var bag = Hero.Inventory.Bag;
+        var equipped = Hero.Inventory.Equipped;
+        var path = Talents.Describe(Hero.Path);
+        var room = Run.Scout(Dungeon.Routes(Run.Depth)[_route]);
+        var entrance = Battle.Begin(Hero, room);
+        bool locked = Run.Cleared < Dungeon.BossInterval;
+        string? rest = Hero.Health == Hero.Stats().Life ? "Здоровье уже полное."
+            : Hero.Gold < Run.RestPrice ? "Не хватает золота." : null;
+        Option[] options =
+        [
+            new("Выбрать путь", $"↓ {Run.Depth:00}", Tone.Gold),
+            new("Умения и связи", $"{Hero.Skills.Count}/{Hero.SkillSlots}"),
+            new("Таланты", Hero.Points > 0 ? $"+{Hero.Points}" : "", Hero.Points > 0 ? Tone.Teal : Tone.Paper),
+            new("Сумка и кузня", $"{bag.Count}"),
+            new("Снаряжение", $"{equipped.Count}/10"),
+            new("Лавка", $"{Run.Shop.Products.Count}"),
+            new("Отдых", $"{Run.RestPrice} з.", Tone.Green, rest),
+            new("Персонаж"),
+            new("Дары хранителей", locked ? "гл. 4" : Hero.Path == Ascendancy.None ? "◆" : "✓",
+                Tone.Violet, locked ? path.Effect : null)
+        ];
+        Panel Describe(int choice)
+        {
+            var panel = new Panel();
+            switch (choice)
+            {
+                case 0: return Atlas(room);
+                case 1:
+                    panel = CharacterSheet.Skills(Hero);
+                    panel.Space();
+                    panel.Hint("Enter — сменить умение или поддержку.");
+                    break;
+                case 2:
+                    panel.Title($"Свободных очков: {Hero.Points}");
+                    panel.Add($"Изучено талантов: {Hero.Learned.Count}");
+                    panel.Space();
+                    TalentScreen.Map(panel, Hero);
+                    panel.Space();
+                    panel.Hint("Каждый уровень даёт очко. Крайние узлы меняют правила боя.");
+                    break;
+                case 3:
+                    panel.Title("Последние находки");
+                    foreach (var item in bag.Reverse().Take(6))
+                        panel.Add($"{item.Name}  ·  ур. {item.Level}", GearInfo.Color(item));
+                    panel.Space();
+                    panel.Hint("Примеряйте вещи, меняйте свойства, продавайте или разбирайте находки на осколки.");
+                    break;
+                case 4:
+                    panel.Title("На герое");
+                    foreach (var slot in Enum.GetValues<Slot>())
+                    {
+                        var item = equipped.GetValueOrDefault(slot);
+                        panel.Add($"{Labels.SlotName(slot),-12} {item?.Name ?? "·"}",
+                            item == null ? Tone.Dim : GearInfo.Color(item));
+                    }
+                    panel.Space();
+                    panel.Hint("Выберите место, чтобы примерить подходящие вещи из сумки. Для ковки или продажи снимите предмет.");
+                    break;
+                case 5:
+                    panel.Title("Лавка у спуска");
+                    foreach (var item in Run.Shop.Products)
+                        panel.Add($"{item.Name}  ·  {item.Price} з.", GearInfo.Color(item));
+                    panel.Space();
+                    panel.Hint("Новые товары после каждого боя. Продажа — из сумки.");
+                    break;
+                case 6:
+                    int life = Hero.Stats().Life;
+                    panel.Title("У костра");
+                    panel.Add($"Жизнь {Hero.Health} → {Math.Min(Hero.Health + life / 2, life)} из {life}", Tone.Green);
+                    panel.Add($"Отдых вернёт до 50% здоровья за {Run.RestPrice} золота.");
+                    panel.Hint("Фляга заряжается за убийства.");
+                    break;
+                case 7: return Profile();
+                case 8:
+                    panel = Specialization();
+                    panel.Space();
+                    panel.Title($"Фляга · {Infusions.Describe(Hero.Infusion).Name}");
+                    panel.Add(Labels.Flask(Hero, Hero.Infusion));
+                    panel.Hint("Каждый хранитель открывает один настой. Менять их можно в лагере бесплатно.");
+                    break;
+            }
+            return panel;
+        }
+        return new Page($"Лагерь  ·  {Dungeon.Region(Run.Depth)}", options, Describe)
+        {
+            Header = Labels.Overview(Hero),
+            Draw = layout => CampScene.Draw(layout, Run, entrance),
+            Animated = true,
+            Shortcuts = [Key.E],
+            Tag = Labels.Depth(Run.Depth)
+        };
+    }
+
+    private Panel Specialization()
+    {
+        var panel = new Panel();
+        panel.Title("Специализация");
+        if (Hero.Path != Ascendancy.None)
+        {
+            var path = Talents.Describe(Hero.Path);
+            panel.Add($"{path.Name} · {path.Effect}", Tone.Violet);
+            return panel;
+        }
+        foreach (var id in Talents.Paths(Hero.Class))
+        {
+            var node = Talents.Describe(id);
+            panel.Add($"{node.Name} · {node.Effect}");
+        }
+        panel.Hint("Выбор специализации необратим.");
+        return panel;
+    }
+
+    private void Gifts(TalentScreen talents)
+    {
+        var recipes = Enum.GetValues<Infusion>();
+        int selected = 0;
+        while (!Menu.Exiting)
+        {
+            var options = new List<Option> { new("Специализация", Hero.Path == Ascendancy.None ? "◆" : "✓", Tone.Violet) };
+            foreach (var id in recipes)
+            {
+                int depth = Infusions.Unlock(id);
+                bool locked = Run.Cleared < depth;
+                bool current = Hero.Infusion == id;
+                options.Add(new(Infusions.Describe(id).Name, locked ? $"гл. {depth}" : current ? "✓" : "",
+                    current ? Tone.Teal : Tone.Paper, locked ? $"Победите хранителя на глубине {depth}." : null));
+            }
+            Panel Details(int index)
+            {
+                if (index == 0) return Specialization();
+                var id = recipes[index - 1];
+                var recipe = Infusions.Describe(id);
+                var panel = new Panel { { recipe.Name, Tone.Gold }, recipe.Effect, "" };
+                panel.Add($"Сейчас: {Labels.Flask(Hero, Hero.Infusion)}");
+                if (id != Hero.Infusion)
+                    panel.Add($"Станет: {Labels.Flask(Hero, id)}", Tone.Teal);
+                if (Hero.Wears(Relic.Ink)) panel.Add("Чернильный омут восстановит весь фокус.", Tone.Violet);
+                panel.Space();
+                if (id == Hero.Infusion) panel.Hint("Уже во фляге.");
+                else if (options[index].Blocked == null) panel.Hint("Enter — сменить настой бесплатно.");
+                return panel;
+            }
+            selected = Menu.Choose(new Page("Дары хранителей", options, Details)
+            {
+                Header = Labels.Overview(Hero),
+                Tag = $"ПРОЙДЕНО  {Run.Cleared:00}"
+            }, selected);
+            if (selected < 0) return;
+            if (selected == 0) talents.Specialize();
+            else if (Hero.Infusion != recipes[selected - 1]) session.Play(new Decision.Infuse(recipes[selected - 1]));
+        }
+    }
+
+    private Panel Atlas(Dungeon room)
+    {
+        var panel = new Panel();
+        var route = Dungeon.Describe(room.Route, room.Depth);
+        panel.Add(room.Route == Route.Boss ? route.Name : $"←  {route.Name}  →", Tone.Gold);
+        panel.Add(string.Join(" · ", room.Enemies.Select(e => e.Name)), Tone.Paper);
+        if (room.Hazards.Count > 0)
+            panel.Add("◆ " + string.Join(" · ", room.Hazards.Select(h => Dungeon.Describe(h).Name)), Tone.Red);
+        else panel.Add("Нет дополнительных угроз", Tone.Green);
+        if (room.LeavesSeal)
+            panel.Add($"Печать: −{Dungeon.SealPenalty} п. п. к обоим сопротивлениям.", Tone.Red);
+        panel.Add(route.Effect);
+        panel.Space();
+        if (Hero.Path == Ascendancy.None && Run.Cleared >= Dungeon.BossInterval)
+            panel.Add("◆ Доступна специализация [9]", Tone.Violet);
+        if (Hero.Points > 0) panel.Add($"◇ Распределите очки талантов [3]: {Hero.Points}", Tone.Teal);
+        if (Hero.SkillSlots > Hero.Skills.Count) panel.Add("◇ Есть свободное место для умения [2]", Tone.Teal);
+        if (Run.Cleared == 0 && Hero.Inventory.Bag.Any(item => item.Rarity == ItemRate.Magical))
+            panel.Hint("В сумке [4] лежит магический предмет.");
+        return panel;
+    }
+
+    private Panel Profile()
+    {
+        var panel = CharacterSheet.Profile(Hero);
+        panel.Space();
+        panel.Hint($"Зерно {Run.Seed} · Ходов {Run.Turns} · Убито {Run.Kills}");
+        panel.Space();
+        panel.AddRange(CharacterSheet.Learned(Hero));
+        return panel;
+    }
+
+    private void Scout()
+    {
+        var rooms = Dungeon.Routes(Run.Depth).Select(Run.Scout).ToArray();
+        var options = rooms.Select(r => new Option(Dungeon.Describe(r.Route, r.Depth).Name,
+            r.Hazards.Count == 0 ? "" : $"◆ {r.Hazards.Count}", r.Route switch
+            {
+                Route.Shelter => Tone.Green,
+                Route.Treasury => Tone.Gold,
+                _ => Tone.Red
+            })).ToArray();
+        int choice = Menu.Choose(new Page($"Спуск  ·  {Dungeon.Region(Run.Depth)}", options, i => Path(rooms[i]))
+        {
+            Header = Labels.Overview(Hero),
+            Draw = layout => CampScene.Scout(layout, rooms),
+            Horizontal = true,
+            Tag = Labels.Depth(Run.Depth),
+            Footer = "←→ путь · Enter начать бой · [ ] текст · Esc назад"
+        }, _route);
+        if (choice >= 0) session.Play(new Decision.Enter(rooms[choice].Route));
+    }
+
+    private Panel Path(Dungeon room)
+    {
+        var route = Dungeon.Describe(room.Route, room.Depth);
+        var panel = new Panel();
+        panel.Title(route.Name);
+        panel.Add(route.Effect);
+        if (room.LeavesSeal)
+            panel.Add($"После победы оба сопротивления навсегда снизятся на {Dungeon.SealPenalty} п. п.", Tone.Red);
+        panel.Space();
+        if (room.Hazards.Count == 0) panel.Add("Без дополнительных угроз", Tone.Green);
+        foreach (var hazard in room.Hazards)
+        {
+            var rule = Dungeon.Describe(hazard);
+            panel.Add($"◆ {rule.Name} · {rule.Effect}", Tone.Red);
+        }
+        var battle = Battle.Begin(Hero, room);
+        var defense = Hero.Stats().Defense;
+        foreach (var enemy in room.Enemies)
+        {
+            panel.Space();
+            BattleLog.EnemyDetails(panel, enemy, battle.Wounds, defense, room.TwinGate);
+        }
+        return panel;
+    }
+}

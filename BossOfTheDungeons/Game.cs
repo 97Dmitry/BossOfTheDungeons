@@ -1,51 +1,139 @@
-using System;
-using System.Collections.Generic;
-using BossOfTheDungeons.Dungeons.Base;
-using BossOfTheDungeons.Items.Base;
-using BossOfTheDungeons.Items.Utils.Generator;
-using BossOfTheDungeons.Shopping.Base;
-using BossOfTheDungeons.States.Base;
-using BossOfTheDungeons.States.InitCharacter;
-using BossOfTheDungeons.States.MainMenu;
-using BossOfTheDungeons.Units.Characters.Base;
+using BossOfTheDungeons.Persistence;
 
 namespace BossOfTheDungeons;
 
-public class Game
+internal sealed class Game(Menu menu, SaveStore? store, int? seed)
 {
-    private readonly Stack<State> _states;
-    private readonly Shop _shop;
-    private Character _character;
-    private readonly Dungeon _dungeon = new();
+    private Campaign? _current;
+    private string? _loadError;
+    private bool _unsaved;
 
-    public Game()
+    public int Run()
     {
-        var productRange = new Random().Next(1, 7);
-
-        var items = new Item[productRange];
-
-        for (var i = 0; i < productRange; i++) items[i] = ItemGenerator.Generate();
-
-        _states = new Stack<State>();
-        _shop = new Shop(items);
-    }
-
-    public void Init()
-    {
-        var initCharacterDataState = new InitCharacterState(_states);
-        initCharacterDataState.Update();
-        _character = initCharacterDataState.Character;
-        _states.Push(new MainMenuState(_states, _character, _shop, _dungeon));
-    }
-
-    public void Run()
-    {
-        while (_states.Count > 0)
+        using var session = store?.OpenSession();
+        try
         {
-            _states.Peek().Update();
-            if (_states.Peek().RequestEnd())
-                _states.Pop();
-            if (_states.Count > 0 && _states.Peek().RequestEndGame()) _states.Clear();
+            _current = store?.Read();
         }
+        catch (Exception error) when (IsSaveError(error))
+        {
+            _loadError = Terminal.SafeText(error.Message);
+            menu.Show("Не удалось открыть поход", new Panel
+            {
+                { _loadError, Tone.Red },
+                "Журнал сохранён без изменений. Скопируйте его перед началом новой игры.",
+                { Terminal.SafeText(store!.FilePath), Tone.Dim }
+            });
+        }
+        while (!menu.Exiting)
+        {
+            bool exists = _current != null;
+            int choice = menu.Choose(TitleScreen.Start(_current, seed, store != null));
+            if (choice < 0) break;
+            if (!exists) choice++;
+            switch (choice)
+            {
+                case 0: Explore(); break;
+                case 1:
+                    if (NewRun(seed)) Explore();
+                    break;
+                case 2: Guide.Show(menu); break;
+                case 3: return Finish();
+            }
+        }
+        return Finish();
+    }
+
+    private int Finish()
+    {
+        if (_unsaved) Checkpoint();
+        return _unsaved ? 1 : 0;
+    }
+
+    private static bool IsSaveError(Exception error) =>
+        error is IOException or UnauthorizedAccessException or InvalidDataException;
+
+    private void Checkpoint()
+    {
+        if (store == null) return;
+        try
+        {
+            store.Write(_current!);
+            menu.Warning = null;
+            _unsaved = false;
+        }
+        catch (Exception error) when (IsSaveError(error))
+        {
+            _unsaved = true;
+            menu.Warning = "Не сохранено: " + Terminal.SafeText(error.Message);
+        }
+    }
+
+    private bool NewRun(int? forcedSeed)
+    {
+        if (_loadError != null || _current != null)
+        {
+            var warning = _loadError != null
+                ? "Старый журнал не удалось прочитать. Новый поход перезапишет его."
+                : $"Поход героя «{_current!.Hero.Name}» будет заменён. Вернуться к нему уже нельзя.";
+            if (!menu.Confirm("Новый поход", warning, "Заменить поход")) return false;
+        }
+        int number = forcedSeed ?? Random.Shared.Next();
+        int index = menu.Choose(TitleScreen.Classes(number));
+        if (index < 0) return false;
+        var heroClass = (CharacterClassEnum)index;
+        string? name = menu.Name(Labels.Class(heroClass));
+        if (name == null) return false;
+        _current = Campaign.Start(name, heroClass, number);
+        _loadError = null;
+        Checkpoint();
+        return true;
+    }
+
+    private void Explore()
+    {
+        var session = new Session(_current!, menu, Checkpoint);
+        while (!menu.Exiting)
+        {
+            var run = session.Run;
+            switch (run.State)
+            {
+                case CampaignState.Camp:
+                    if (!new CampScreen(session).Open()) return;
+                    break;
+                case CampaignState.Fighting:
+                    if (!new BattleScreen(session).Open()) return;
+                    break;
+                default:
+                    var ending = TitleScreen.End(run);
+                    int choice = menu.Choose(ending);
+                    if (choice == ending.Options.Count - 2)
+                        Chronicle.Open(run, menu);
+                    else if (choice == 0 && run.State == CampaignState.Crowned)
+                        session.Play(new Decision.EnterEcho());
+                    else if (choice == 0 && run.State == CampaignState.Fallen && NewRun(run.Seed))
+                        session = new Session(_current!, menu, Checkpoint);
+                    else return;
+                    break;
+            }
+        }
+    }
+}
+
+internal sealed class Session(Campaign run, Menu menu, Action checkpoint)
+{
+    public Campaign Run => run;
+    public Menu Menu => menu;
+    public Character Hero => run.Hero;
+
+    public bool Play(Decision decision)
+    {
+        if (!run.Play(decision))
+        {
+            menu.Show("Действие недоступно", new Panel { "Условия не выполнены. Ход не потрачен." });
+            return false;
+        }
+        checkpoint();
+        return true;
     }
 }

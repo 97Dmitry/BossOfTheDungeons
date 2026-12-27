@@ -1,0 +1,234 @@
+namespace BossOfTheDungeons.GUI;
+
+// The stage and the written forecast always use the same projected turn.
+internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats, int target, int[] alive,
+    PlayedTurn? previous)
+{
+    public void Draw(Layout view, Battle? after, Panel written, int commands)
+    {
+        view.Heading(view.Wide && previous != null ? Outcome(previous, view.Width - view.Page.Title.Length - 8) : null);
+        if (view.Page.Options[view.Choice].Blocked is { } reason)
+            written.Insert(0, new Line($"× {reason}", Tone.Red));
+        int y = view.Wide ? Stage(view, after) : Roster(view, after);
+        string title = view.Choice == commands ? "ЦЕЛЬ" : view.Choice > commands ? "ЖУРНАЛ" : "ПРОГНОЗ";
+        var tone = Tone.Copper;
+        if (after is { Over: true })
+        {
+            title += after.Won ? "  ·  ПОБЕДА" : "  ·  ГИБЕЛЬ";
+            tone = after.Won ? Tone.Green : Tone.Red;
+        }
+        else if (after != null)
+        {
+            int damage = alive.Sum(i => battle.Enemies[i].Health - after.Enemies[i].Health);
+            if (damage > 0) title += $"  ·  −{damage} врагам";
+            int lost = battle.Life - after.Life;
+            if (lost > 0) title += $"  ·  −{lost} вам";
+            if (lost < 0) title += $"  ·  +{-lost} вам";
+        }
+        var c = view.Screen;
+        int w = view.Wide ? Math.Clamp(view.Width / 3, 30, 42) : view.Width;
+        int rows = view.Bottom - y - 1;
+        if (view.Wide)
+        {
+            c.Fill(0, y, w, rows + 1, Tone.Slate);
+            int count = view.Page.Options.Count;
+            view.Caption(2, y, w - 4, rows >= count ? "ПРИЁМ" : $"ПРИЁМ   {view.Choice + 1}/{count}");
+            view.Choices(0, y + 1, w, rows, rows >= count * 2 - 1 ? 2 : 1);
+            view.Caption(w + 2, y, c.Width - w - 4, title, tone);
+            view.Details(w, y + 1, c.Width - w, rows, written);
+        }
+        else
+        {
+            int count = Math.Min(view.Page.Options.Count, Math.Max(1, rows / 2));
+            view.Choices(0, y, w, count);
+            view.Caption(1, y + count, w - 2, title, tone);
+            view.Details(0, y + count + 1, w, rows - count, written);
+        }
+    }
+
+    // Compare settled states: damage events also include hits absorbed by the barrier.
+    private static string Outcome(PlayedTurn turn, int width)
+    {
+        static string Signed(int value) => $"{value:+0;−0;0}";
+        var before = turn.Before;
+        var after = turn.Result.Next;
+        string move = Labels.ActionName(turn.Command);
+        if (turn.Command.Kind == ActionKind.Flask)
+        {
+            string drink = $"Итог: {move}  ·  {BattleLog.FlaskChanges(turn.Result)}";
+            if (drink.Length <= width) return drink;
+            string changes = BattleLog.FlaskChanges(turn.Result, brief: true);
+            string brief = $"Итог: {move}  {changes}";
+            return brief.Length <= width ? brief : Layout.Clip($"Итог: {changes}", width);
+        }
+        int enemies = after.Enemies.Sum(e => e.Health) - before.Enemies.Sum(e => e.Health);
+        int life = after.Life - before.Life;
+        int barrier = after.Barrier - before.Barrier;
+        string Stats(bool brief)
+        {
+            var deltas = new List<string>();
+            if (enemies != 0) deltas.Add($"врагам {Signed(enemies)}");
+            if (life != 0) deltas.Add($"{(brief ? "Ж" : "жизнь")} {Signed(life)}");
+            if (barrier != 0) deltas.Add($"{(brief ? "Б" : "барьер")} {Signed(barrier)}");
+            if (deltas.Count > 0) return string.Join("  ", deltas);
+            int focus = after.Focus - before.Focus;
+            return focus == 0 ? "без потерь" : $"фокус {Signed(focus)}";
+        }
+        string full = $"Итог: {move}  ·  {Stats(false)}";
+        if (full.Length <= width) return full;
+        string shortStats = Stats(true);
+        string compact = $"Итог: {move}  {shortStats}";
+        return compact.Length <= width ? compact : $"Итог: {shortStats}";
+    }
+
+    private string Danger()
+    {
+        if (battle.Round >= Battle.RoundLimit - 2)
+            return $"Ходов до обвала: {Battle.RoundLimit - battle.Round + 1}";
+        return string.Join(" · ", battle.Room.Hazards.Select(h => Dungeon.Describe(h).Name));
+    }
+
+    private static string Condition(Enemy enemy)
+    {
+        var parts = new List<string>();
+        if (enemy.Inherited is { } inherited) parts.Add($"Наследие: {Labels.StatusName(inherited)}");
+        if (enemy.Resonance is { } type) parts.Add($"−50% {Labels.Damage(type)}");
+        if (enemy.Stoked) parts.Add("+40% силы");
+        if (enemy.Effects.Active.Count > 0) parts.Add(Labels.ShortEffects(enemy.Effects));
+        if (enemy.Trait != Trait.None) parts.Add(Bestiary.TraitInfo(enemy.Trait).Name);
+        return string.Join(" · ", parts);
+    }
+
+    private int Stage(Layout view, Battle? after)
+    {
+        var c = view.Screen;
+        int left = alive.Length switch { 1 => c.Width / 2, 2 => c.Width / 3, _ => c.Width * 27 / 100 };
+        string danger = Danger();
+        if (danger.Length > 0) c.Text(0, 1, c.Width, $"◆  {danger}  ◆", Tone.Red, true);
+        // Reserve the whole command list. Use spare lines for the scene only if a full sprite fits.
+        int limit = view.Bottom - view.Page.Options.Count - 1;
+        int top = limit < 14 && danger.Length == 0 ? 1 : 2;
+        bool illustrate = limit >= top + 12;
+        int y = illustrate ? Math.Clamp(view.Bottom - 10, top + 12, 23) : top + 4;
+        int baseline = y - 2;
+        int room = baseline - top - 3;
+        int scale = room >= 14 && (c.Width - left) / alive.Length >= 34 && left >= 32 ? 2 : 1;
+        if (illustrate)
+        {
+            if (c.HalfColors) Arcade(c, top + 4, baseline);
+            c.Rule(0, baseline + 1, c.Width, Tone.Mist);
+            c.Text(left - 2, baseline - 2, 5, "╲ ╱", Tone.Copper, true);
+            c.Put(left, baseline - 1, '╳', Tone.Gold);
+            c.Text(left - 2, baseline, 5, "╱ ╲", Tone.Copper, true);
+            Sprites.Hero(hero.Class).Paint(c, left / 2, baseline, Sprites.Accent(hero.Class), Tone.Gold, scale);
+        }
+        string label = Labels.Identity(hero);
+        c.Text(1, top, left - 2, label.Length < left - 2 ? label : hero.Name, Tone.Teal, true);
+        Health(c, 1, top + 1, left - 2, battle.Life, stats.Life, after?.Life, Tone.Teal);
+        string focus = $"Фокус {battle.Focus}/{stats.Focus}  Барьер {battle.Barrier}";
+        if (focus.Length > left - 2) focus = $"Ф {battle.Focus}/{stats.Focus}  Б {battle.Barrier}";
+        c.Text(1, top + 2, left - 2, focus, Tone.Blue, true);
+        c.Text(1, top + 3, left - 2, Labels.ShortEffects(battle.Wounds), Tone.Red, true);
+        for (int i = 0; i < alive.Length; i++)
+        {
+            int slot = alive[i];
+            int x = left + (c.Width - left) * i / alive.Length;
+            int w = left + (c.Width - left) * (i + 1) / alive.Length - x;
+            var enemy = battle.Enemies[slot];
+            bool active = slot == target;
+            string phase = enemy.Boss ? enemy.Enraged ? " II" : " I" : "";
+            if (active) c.Fill(x, top, w, 1, Tone.Rust);
+            c.Text(x, top, w, (active ? "▸ " : "") + enemy.Name + phase, active ? Tone.Gold : Tone.Paper, true);
+            Health(c, x + 1, top + 1, w - 2, enemy.Health, enemy.MaxHealth, after?.Enemies[slot].Health, Tone.Red);
+            c.Text(x, top + 2, w, Labels.MoveText(enemy, battle.Wounds, stats.Defense, w), Tone.Red, true);
+            c.Text(x, top + 3, w, Condition(enemy), Tone.Violet, true);
+            if (illustrate)
+            {
+                Sprites.Monster(enemy.Kind).Paint(c, x + w / 2, baseline, Sprites.Accent(enemy.Kind),
+                    enemy.Boss ? Tone.Gold : Tone.Red, scale);
+                if (active) c.Rule(x + 2, baseline + 1, w - 4, Tone.Copper, '━');
+            }
+        }
+        return y;
+    }
+
+    // Keep scenery below all status lines. In monochrome a dark background would
+    // become a bright wall of characters behind the combatants.
+    private void Arcade(Canvas c, int top, int floor)
+    {
+        int bays = Math.Max(3, (c.Width + 10) / 22);
+        int region = (battle.Room.Depth - 1) / Dungeon.BossInterval;
+        var glow = region switch
+        {
+            0 => Tone.Copper,
+            1 => Tone.Steel,
+            2 => Tone.Wine,
+            _ => Tone.Violet
+        };
+        int rise = Math.Clamp((floor - top) / 2, 2, 5);
+        for (int i = 0; i <= bays; i++)
+        {
+            int x = 1 + (c.Width - 3) * i / bays;
+            int y = top + rise;
+            c.Fill(x - 1, y, 3, floor - y + 1, Tone.Slate);
+            c.Fill(x - 2, y, 5, 1, Tone.Raised);
+            c.Fill(x - 2, floor, 5, 1, Tone.Raised);
+            c.Put(x, y + 1, '▄', glow);
+            c.Put(x, y + 2, '╵', Tone.Edge);
+            if (i == bays) continue;
+            int span = 1 + (c.Width - 3) * (i + 1) / bays - x;
+            for (int j = 0; j < span; j++)
+            {
+                int distance = Math.Abs(2 * j - span);
+                int roof = distance * distance * rise / (span * span);
+                c.Fill(x + j, top, 1, roof, Tone.Slate);
+                c.Put(x + j, top + roof, '▀', Tone.Raised);
+            }
+        }
+    }
+
+    private static void Health(Canvas c, int x, int y, int w, int hp, int max, int? next, Tone ink)
+    {
+        string text = $"{hp}/{max}";
+        int length = Math.Min(26, w - text.Length - 1);
+        x += (w - text.Length - length - 1) / 2;
+        c.Meter(x, y, length, hp, max, ink, next);
+        c.Text(x + length + 1, y, text.Length, text, ink);
+    }
+
+    private int Roster(Layout view, Battle? after)
+    {
+        var c = view.Screen;
+        int y = 1;
+        string statsLine = $"{battle.Life}/{stats.Life}  Б {battle.Barrier}  Ф {battle.Focus}/{stats.Focus}  ×{battle.Flasks}";
+        int meter = c.Width - statsLine.Length - 3;
+        c.Meter(1, y, meter, battle.Life, stats.Life, Tone.Teal, after?.Life);
+        c.Text(meter + 2, y++, statsLine.Length, statsLine, Tone.Teal);
+        if (Danger() is { Length: > 0 } danger) c.Text(1, y++, c.Width - 2, $"◆ {danger}", Tone.Red);
+        if (battle.Wounds.Active.Count > 0)
+            c.Text(1, y++, c.Width - 2, $"Раны: {Labels.ShortEffects(battle.Wounds)}", Tone.Red);
+        // Keep the outcome, two choices, forecast heading and two forecast rows visible.
+        int statusRows = view.Bottom - y - alive.Length - 6;
+        foreach (int slot in alive)
+        {
+            var e = battle.Enemies[slot];
+            string phase = e.Boss ? e.Enraged ? " II" : " I" : "";
+            string action = Labels.MoveText(e, battle.Wounds, stats.Defense, c.Width - 27);
+            string label = Layout.Clip(e.Name, c.Width - action.Length - phase.Length - 12) + phase;
+            if (slot == target) c.Fill(0, y, c.Width, 1, Tone.Rust);
+            c.Text(1, y++, c.Width - 2, $"{(slot == target ? "▸" : " ")} {label} {e.Health} → {action}",
+                slot == target ? Tone.Gold : Tone.Paper);
+            string condition = Condition(e);
+            if (condition != "" && (statusRows >= alive.Length || slot == target && statusRows > 0))
+                c.Text(3, y++, c.Width - 4, condition, Tone.Violet);
+        }
+        if (previous == null) c.Rule(0, y, c.Width);
+        else
+        {
+            c.Fill(0, y, c.Width, 1, Tone.Slate);
+            c.Text(1, y, c.Width - 2, Outcome(previous, c.Width - 2), Tone.Paper);
+        }
+        y++;
+        return y;
+    }
+}

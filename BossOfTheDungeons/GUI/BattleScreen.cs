@@ -1,0 +1,87 @@
+namespace BossOfTheDungeons.GUI;
+
+internal sealed class BattleScreen(Session session)
+{
+    private Campaign Run => session.Run;
+    private Character Hero => session.Hero;
+
+    public bool Open()
+    {
+        int selected = 0, target = 0;
+        while (Run.Battle is { } battle && !session.Menu.Exiting)
+        {
+            var view = new BattleView(Hero, battle, Run.Seed, target, Run.LastAction);
+            selected = session.Menu.Choose(view.Build, selected, view.Adjust);
+            if (selected < 0) return false;
+            var commands = view.Commands;
+            if (selected >= commands.Length)
+            {
+                if (selected == commands.Length) view.Inspect(session.Menu);
+                else Chronicle.OpenCurrent(Run, session.Menu);
+                target = view.Target;
+                selected = 0;
+                continue;
+            }
+            target = view.Target;
+            var command = commands[selected];
+            if (view.Combat.Preview(command)?.Next.Life == 0 &&
+                !session.Menu.Confirm("Последний ход",
+                    "По прогнозу герой погибнет, и поход завершится. Выполнить действие?", "Принять гибель"))
+                continue;
+            int level = Hero.Level;
+            if (!session.Play(new Decision.Act(command))) continue;
+            if (Run.LastRewards is { } rewards) Victory(rewards, level);
+            if (command.Kind != ActionKind.Attack) selected = 0;
+        }
+        return true;
+    }
+
+    private void Victory(Rewards reward, int previousLevel)
+    {
+        var summary = new Panel
+        {
+            { $"+{reward.Experience} опыта   +{reward.Gold} золота   +{reward.Shards} оск.", Tone.Gold },
+            { $"Лечение {reward.HealPercent}% · Жизнь {Hero.Health}/{Hero.Stats().Life}", Tone.Green }
+        };
+        if (Hero.Level > previousLevel) summary.Add($"Уровень {Hero.Level}! Очков талантов: {Hero.Points}.", Tone.Teal);
+        if (previousLevel < 4 && Hero.Level >= 4) summary.Add("Открыто второе гнездо поддержки.", Tone.Violet);
+        if (previousLevel < 5 && Hero.Level >= 5) summary.Add("Открыто третье умение.", Tone.Violet);
+        foreach (var support in Enum.GetValues<Support>().Where(Skill.IsReaction))
+            if (previousLevel < Skill.Unlock(support) && Hero.Level >= Skill.Unlock(support))
+                summary.Add($"Доступна реакция «{Skill.Describe(support).Name}» в меню связей.", Tone.Violet);
+        if (Run.Cleared == Dungeon.BossInterval) summary.Add("В лагере доступна специализация!", Tone.Violet);
+        foreach (var infusion in Enum.GetValues<Infusion>())
+            if (Infusions.Unlock(infusion) == Run.Cleared)
+                summary.Add($"Открыт настой «{Infusions.Describe(infusion).Name}» · Дары хранителей [9].", Tone.Teal);
+        if (Run.LastTurn!.Next.Room.LeavesSeal)
+            summary.Add($"Печать хранителя: сопротивления −{Dungeon.SealPenalty} п. п. (всего −{Hero.ResistancePenalty}).", Tone.Red);
+        summary.Space();
+        summary.Title("В сумке");
+        foreach (var drop in reward.Drops) summary.Add(drop.Name, GearInfo.Color(drop));
+        summary.Space();
+        summary.Title("Последний ход");
+        BattleLog.Append(summary, Run.LastTurn!);
+        var options = new List<Option> { new("Дальше", Color: Tone.Teal) };
+        options.AddRange(reward.Drops.Select(item => new Option(item.Name, Color: GearInfo.Color(item))));
+        Panel Details(int i)
+        {
+            if (i == 0) return summary;
+            var drop = reward.Drops[i - 1];
+            if (Run.State != CampaignState.Camp) return GearInfo.Describe(drop);
+            var panel = GearInfo.Compare(Hero, drop, Hero.Inventory.PreferredSlot(drop));
+            panel.Space();
+            panel.Hint("Enter — открыть находку в сумке.");
+            return panel;
+        }
+        int pick = session.Menu.Choose(new Page($"Победа  ·  {Dungeon.Region(Run.Cleared)}", options, Details)
+        {
+            Tag = Labels.Depth(Run.Cleared),
+            Aside = i => i == 0 ? Illustrations.Camp(Hero) : Illustrations.Gear(reward.Drops[i - 1])
+        });
+        if (pick > 0 && Run.State == CampaignState.Camp)
+        {
+            int firstDrop = Hero.Inventory.Bag.Count - reward.Drops.Length;
+            new GearScreen(session).Inspect(firstDrop + pick - 1);
+        }
+    }
+}

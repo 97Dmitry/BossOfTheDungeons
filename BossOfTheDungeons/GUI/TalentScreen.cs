@@ -217,10 +217,9 @@ internal sealed class TalentScreen(Session session)
 
     public void Specialize()
     {
-        var current = Talents.Describe(Hero.Path);
         if (Hero.Path != Ascendancy.None)
         {
-            Menu.Show(current.Name, new Panel { current.Effect, "Специализация выбрана до конца похода." });
+            SchoolScreen.Open(session);
             return;
         }
         var paths = Talents.Paths(Hero.Class);

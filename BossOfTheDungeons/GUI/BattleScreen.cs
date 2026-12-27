@@ -82,6 +82,8 @@ internal sealed class BattleScreen(Session session)
             if (previousLevel < Skill.Unlock(support) && Hero.Level >= Skill.Unlock(support))
                 summary.Add($"Доступна реакция «{Skill.Describe(support).Name}» в меню связей.", Tone.Violet);
         if (Run.Cleared == Dungeon.BossInterval) summary.Add("В лагере доступна специализация!", Tone.Violet);
+        if (Run.Cleared == Schools.SchoolFloor) summary.Add("Дары [9]: школа · Кузня: руны", Tone.Violet);
+        if (Run.Cleared == Schools.MasteryFloor) summary.Add("Дары [9]: выберите мастерство", Tone.Violet);
         foreach (var infusion in Enum.GetValues<Infusion>())
             if (Infusions.Unlock(infusion) == Run.Cleared)
                 summary.Add($"Открыт настой «{Infusions.Describe(infusion).Name}» · Дары хранителей [9].", Tone.Teal);

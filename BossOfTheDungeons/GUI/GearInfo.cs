@@ -41,6 +41,12 @@ internal static class GearInfo
                 i == highlight ? Tone.Red : m.Bound ? Tone.Teal : Tone.Paper);
         }
         if (item.HasImprint) panel.Hint("◆ Закреплено навсегда.");
+        if (item.Sigil != Sigil.None)
+        {
+            var rune = Sigils.Describe(item.Sigil);
+            panel.Add($"Руна: {rune.Name} · {rune.Condition}", Tone.Violet);
+            panel.Hint(rune.Bonus);
+        }
         if (item.Relic != Relic.None) panel.Add(item.Effect, Tone.Violet);
         return panel;
     }
@@ -90,11 +96,24 @@ internal static class GearInfo
         };
     }
 
+    public static void RuneChanges(Panel panel, HeroStats before, HeroStats after, bool explain = true)
+    {
+        foreach (var rune in Sigils.All)
+        {
+            if (before.Has(rune) == after.Has(rune)) continue;
+            var rule = Sigils.Describe(rune);
+            if (after.Has(rune)) panel.Add($"Включится: {rule.Name}", Tone.Green);
+            else panel.Add($"Погаснет: {rule.Name}", Tone.Red);
+            if (explain) panel.Hint(rule.Condition);
+        }
+    }
+
     public static void Changes(Panel panel, Character hero, IEnumerable<Item> equipment)
     {
         var before = hero.Stats();
         var gear = equipment.ToArray();
         var after = HeroStats.Calculate(hero, gear);
+        RuneChanges(panel, before, after);
         var gains = new List<string>();
         var losses = new List<string>();
         void Change(string stat, int diff, bool percent = false)
@@ -116,6 +135,7 @@ internal static class GearInfo
         Change("удары", after.HitBonus - before.HitBonus, true);
         Change("состояния", after.DotBonus - before.DotBonus, true);
         Change("крит", after.CriticalChance - before.CriticalChance, true);
+        Change("множитель крита", after.CriticalMultiplier - before.CriticalMultiplier, true);
         if (gains.Count > 0) panel.Add(string.Join(" · ", gains), Tone.Green);
         if (losses.Count > 0) panel.Add(string.Join(" · ", losses), Tone.Red);
         if (gains.Count + losses.Count == 0) panel.Hint("Характеристики не изменятся.");

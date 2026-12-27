@@ -80,6 +80,7 @@ internal sealed class SkillScreen(Session session)
             var stats = HeroStats.Calculate(Hero, Hero.Inventory.Equipped.Values, aura);
             var panel = new Panel();
             panel.Title($"Мана {before.Mana} → {stats.Mana} · Резерв {stats.ReservedMana}");
+            GearInfo.RuneChanges(panel, before, stats);
             foreach (var id in Hero.Skills)
             {
                 var plan = SkillPlan.Build(Hero, stats, id);

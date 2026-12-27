@@ -77,7 +77,7 @@ internal sealed class CampScreen(Session session)
             new("Лавка", $"{Run.Shop.Products.Count}"),
             new("Отдых", $"{Run.RestPrice} з.", Tone.Green, rest),
             new("Персонаж"),
-            new("Дары хранителей", locked ? $"этаж {Dungeon.BossInterval}" : Hero.Path == Ascendancy.None ? "◆" : "✓",
+            new("Дары хранителей", locked ? $"этаж {Dungeon.BossInterval}" : SchoolScreen.Available(Run) != null ? "◆" : "✓",
                 Tone.Violet, locked ? path.Effect : null)
         ];
         Panel Describe(int choice)
@@ -163,6 +163,8 @@ internal sealed class CampScreen(Session session)
         if (Hero.Path != Ascendancy.None)
         {
             var path = Talents.Describe(Hero.Path);
+            SchoolScreen.Append(panel, Hero, false);
+            panel.Hint("Enter — обучение или смена ступени.");
             panel.Add($"{path.Name} · {path.Effect}", Tone.Violet);
             return panel;
         }
@@ -181,7 +183,11 @@ internal sealed class CampScreen(Session session)
         int selected = 0;
         while (!Menu.Exiting)
         {
-            var options = new List<Option> { new("Специализация", Hero.Path == Ascendancy.None ? "◆" : "✓", Tone.Violet) };
+            var options = new List<Option>
+            {
+                new(Hero.Path == Ascendancy.None ? "Специализация" : "Школа и мастерство",
+                    SchoolScreen.Available(Run) != null ? "◆" : "✓", Tone.Violet)
+            };
             foreach (var id in recipes)
             {
                 int depth = Infusions.Unlock(id);
@@ -239,8 +245,8 @@ internal sealed class CampScreen(Session session)
             panel.Add($"Печать: −{Dungeon.SealPenalty} п. п. к обоим сопротивлениям.", Tone.Red);
         panel.AddRange(Labels.Prize(room));
         panel.Space();
-        if (Hero.Path == Ascendancy.None && Run.Cleared >= Dungeon.BossInterval)
-            panel.Add("◆ Доступна специализация [9]", Tone.Violet);
+        if (SchoolScreen.Available(Run) is { } gift)
+            panel.Add($"◆ Новый дар: {gift} [9]", Tone.Violet);
         if (Hero.Points > 0) panel.Add($"◇ Распределите очки талантов [3]: {Hero.Points}", Tone.Teal);
         if (Hero.SkillSlots > Hero.Skills.Count) panel.Add("◇ Есть свободное место для умения [2]", Tone.Teal);
         if (Run.Cleared == 0 && Hero.Inventory.Bag.Any(item => item.Rarity == ItemRate.Magical))

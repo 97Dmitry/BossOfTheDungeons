@@ -6,8 +6,10 @@ public enum CampaignState { Camp, Fighting, Fallen, Crowned, Completed, Crossroa
 
 public sealed class Campaign
 {
+    public const int DecisionLimit = 16_384;
     private readonly List<Decision> _history = [];
     public IReadOnlyList<Decision> History { get; }
+    public int DecisionsLeft => DecisionLimit - _history.Count;
     public int Seed { get; }
     public Character Hero { get; }
     public Shop Shop { get; } = new();
@@ -56,6 +58,7 @@ public sealed class Campaign
 
     public bool Play(Decision decision)
     {
+        if (DecisionsLeft == 0) return false;
         bool accepted = State switch
         {
             CampaignState.Fighting when decision is Decision.Act turn => Act(turn.Command),

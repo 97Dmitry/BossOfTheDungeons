@@ -14,6 +14,7 @@ internal sealed class Game(Menu menu, SaveStore? store, int? seed)
         try
         {
             _current = store?.Read();
+            menu.Warning = JournalNotice();
         }
         catch (Exception error) when (IsSaveError(error))
         {
@@ -53,13 +54,19 @@ internal sealed class Game(Menu menu, SaveStore? store, int? seed)
     private static bool IsSaveError(Exception error) =>
         error is IOException or UnauthorizedAccessException or InvalidDataException;
 
+    private string? JournalNotice() => _current?.DecisionsLeft switch
+    {
+        0 => "Журнал заполнен · только просмотр",
+        <= 128 and int left => $"Журнал · Осталось решений: {left}",
+        _ => null
+    };
+
     private void Checkpoint()
     {
-        if (store == null) return;
         try
         {
-            store.Write(_current!);
-            menu.Warning = null;
+            store?.Write(_current!);
+            menu.Warning = JournalNotice();
             _unsaved = false;
         }
         catch (Exception error) when (IsSaveError(error))
@@ -96,6 +103,11 @@ internal sealed class Game(Menu menu, SaveStore? store, int? seed)
         while (!menu.Exiting)
         {
             var run = session.Run;
+            if (run.DecisionsLeft == 0)
+            {
+                Chronicle.ReadOnly(run, menu);
+                return;
+            }
             switch (run.State)
             {
                 case CampaignState.Camp:
@@ -124,12 +136,32 @@ internal sealed class Game(Menu menu, SaveStore? store, int? seed)
 
 internal sealed class Session(Campaign run, Menu menu, Action checkpoint)
 {
+    // One entry and, at most, one flask and one paid action per round.
+    // Keep this admission check out of replay: older clients had no reserve.
+    private const int FightBudget = 1 + 2 * Battle.RoundLimit;
     public Campaign Run => run;
     public Menu Menu => menu;
     public Character Hero => run.Hero;
 
     public bool Play(Decision decision)
     {
+        int needed = decision switch
+        {
+            Decision.Enter => FightBudget,
+            Decision.Venture => FightBudget + 1,
+            Decision.SwitchSkills when run.State == CampaignState.Crossroads => 2,
+            _ => 1
+        };
+        if (run.DecisionsLeft < needed)
+        {
+            var message = run.DecisionsLeft == 0 ? "Доступен только просмотр похода."
+                : decision is Decision.SwitchSkills ? "Последняя запись оставлена на выход с поклажей."
+                : $"Для боя в журнале нужно свободных записей: {needed}.";
+            var panel = new Panel { message };
+            if (run.State == CampaignState.Crossroads) panel.Add("Заберите поклажу в убежище.", Tone.Gold);
+            menu.Show("Предел журнала", panel);
+            return false;
+        }
         if (!run.Play(decision))
         {
             menu.Show("Действие недоступно", new Panel { "Условия не выполнены. Ход не потрачен." });

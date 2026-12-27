@@ -1,0 +1,120 @@
+using BossOfTheDungeons.GUI;
+using BossOfTheDungeons.Persistence;
+using BossOfTheDungeons.Tests.Interface;
+using BossOfTheDungeons.Tests.Simulation;
+
+namespace BossOfTheDungeons.Tests.Persistence;
+
+public sealed class JournalLimitTests
+{
+    // This number is part of the existing file contract. Fill the journal with legal,
+    // reversible decisions without spending money or editing the serialized history.
+    private static void Leave(Campaign run, int remaining)
+    {
+        var swap = new Decision.SwitchSkills();
+        while (run.History.Count < 16_384 - remaining) Assert.True(run.Play(swap));
+        Assert.Equal(16_384 - remaining, run.History.Count);
+    }
+
+    [Fact]
+    public void FirstUnwritableActionIsRefusedBeforeAnyStateChange()
+    {
+        var run = AtlasCheckpoint.Open();
+        Leave(run, 0);
+        var active = run.Hero.ActiveSet;
+        Assert.False(run.Play(new Decision.SwitchSkills()));
+        Assert.Same(active, run.Hero.ActiveSet);
+        Assert.False(run.Play(new Decision.Venture(District.Foundry, true)));
+        Assert.Null(run.Battle);
+        Assert.Empty(run.Atlas!.Visits);
+        Assert.Equal(16_384, run.History.Count);
+
+        using var stream = new MemoryStream();
+        Replay.Write(stream, run);
+        stream.Position = 0;
+        Assert.Equal(run.History, Replay.Read(stream).History);
+    }
+
+    [Theory]
+    [InlineData(false, 60, false)]
+    [InlineData(false, 61, true)]
+    [InlineData(true, 61, false)]
+    [InlineData(true, 62, true)]
+    public void StartingAFightRequiresEnoughSpaceToFinishIt(bool city, int left, bool allowed)
+    {
+        var run = city ? AtlasCheckpoint.Open() : EchoCheckpoint.Before(9);
+        Leave(run, left);
+        var terminal = new ScriptedTerminal("0") { Width = 42, Height = 16 };
+        int saves = 0;
+        var session = new Session(run, new Menu(terminal), () => saves++);
+        Decision entry = city ? new Decision.Venture(District.Foundry, false) : new Decision.Enter(Route.Shelter);
+        Assert.Equal(allowed, session.Play(entry));
+        Assert.Equal(allowed ? 1 : 0, saves);
+        Assert.Equal(allowed ? CampaignState.Fighting : CampaignState.Camp, run.State);
+        if (allowed) return;
+
+        Assert.Contains("журнал", Assert.Single(terminal.Frames));
+        Assert.Equal(16_384 - left, run.History.Count);
+        // Older clients could enter this late. Reading their saves is still valid.
+        Assert.True(run.Play(entry));
+        using var stream = new MemoryStream();
+        Replay.Write(stream, run);
+        stream.Position = 0;
+        Assert.Equal(CampaignState.Fighting, Replay.Read(stream).State);
+    }
+
+    [Fact]
+    public void LastDecisionOnTheRoadIsReservedForBankingCargo()
+    {
+        var run = AtlasCheckpoint.Open();
+        Assert.True(run.Play(new Decision.Venture(District.Foundry, false)));
+        AtlasCheckpoint.Finish(run);
+        Assert.Equal(CampaignState.Crossroads, run.State);
+        Leave(run, 1);
+        var gold = run.Hero.Gold;
+        var prize = run.Atlas!.Cargo;
+        var terminal = new ScriptedTerminal("0");
+        int saves = 0;
+        var session = new Session(run, new Menu(terminal), () => saves++);
+        Assert.False(session.Play(new Decision.SwitchSkills()));
+        Assert.Contains("поклаж", Assert.Single(terminal.Frames));
+        Assert.True(session.Play(new Decision.Extract()));
+        Assert.Equal(gold + prize.Gold, run.Hero.Gold);
+        Assert.Equal(1, saves);
+        Assert.Equal(16_384, run.History.Count);
+        Assert.Equal(CampaignState.Camp, run.State);
+    }
+
+    [Theory]
+    [InlineData(42)]
+    [InlineData(75)]
+    [InlineData(76)]
+    [InlineData(120)]
+    public void LastCheckpointCanBeReviewedWithoutChangingTheFile(int width)
+    {
+        var directory = Directory.CreateTempSubdirectory("botd-long-");
+        try
+        {
+            var store = new SaveStore(Path.Combine(directory.FullName, "run.json"));
+            var run = AtlasCheckpoint.Open();
+            Leave(run, 1);
+            store.Write(run);
+            var last = new ScriptedTerminal("1", "f", "", "q") { Width = width, Height = 16 };
+            Assert.Equal(0, new Game(new Menu(last), store, null).Run());
+            Assert.Contains("Осталось решений: 1", last.Frames[0]);
+            Assert.Equal(16_384, store.Read()!.History.Count);
+            var bytes = File.ReadAllBytes(store.FilePath);
+
+            var review = new ScriptedTerminal("1", "0", "2", "0", "q") { Width = width, Height = 16 };
+            Assert.Equal(0, new Game(new Menu(review), store, null).Run());
+            Assert.Contains("Журнал заполнен", review.Frames[0]);
+            Assert.Contains("Разбор боёв", review.Frames[1]);
+            Assert.Contains("Заменить поход", review.Frames[3]);
+            Assert.Equal(bytes, File.ReadAllBytes(store.FilePath));
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+}

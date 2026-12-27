@@ -8,7 +8,6 @@ namespace BossOfTheDungeons.Persistence;
 internal sealed record Replay(int Version, string Name, CharacterClassEnum Class, int Seed, Decision[] Actions)
 {
     internal const int CurrentVersion = 7;
-    private const int MaxActions = 16_384;
     private static readonly JsonSerializerOptions Options = new()
     {
         MaxDepth = 8,
@@ -76,8 +75,6 @@ internal sealed record Replay(int Version, string Name, CharacterClassEnum Class
 
     public static void Write(Stream output, Campaign run)
     {
-        if (run.History.Count > MaxActions)
-            throw new InvalidDataException("Достигнут предел размера журнала.");
         // Peeking at a feature never changes the format of an older recording.
         int version = run.History.Count == 0 ? 1 : run.History.Max(RequiredVersion);
         var replay = new Replay(version, run.Hero.Name, run.Hero.Class, run.Seed, [.. run.History]);
@@ -98,7 +95,7 @@ internal sealed record Replay(int Version, string Name, CharacterClassEnum Class
         if (replay == null) throw new InvalidDataException("Пустой журнал.");
         if (replay.Version is < 1 or > CurrentVersion)
             throw new InvalidDataException($"Версия журнала {replay.Version} несовместима с игрой.");
-        if (!Character.ValidName(replay.Name) || !Enum.IsDefined(replay.Class) || replay.Actions.Length > MaxActions)
+        if (!Character.ValidName(replay.Name) || !Enum.IsDefined(replay.Class) || replay.Actions.Length > Campaign.DecisionLimit)
             throw new InvalidDataException("Некорректные параметры похода.");
 
         var run = Campaign.Start(replay.Name, replay.Class, replay.Seed);

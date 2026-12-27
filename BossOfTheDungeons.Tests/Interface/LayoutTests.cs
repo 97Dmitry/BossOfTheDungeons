@@ -145,10 +145,10 @@ public sealed class LayoutTests
         var battle = run.Battle!;
         var page = new BattleView(run.Hero, battle, run.Seed, 0).Build();
         var fight = Layout.Render(page, 0, 0, 120, 36, false).Text;
-        foreach (var enemy in battle.Enemies)
+        for (int i = 0; i < battle.Enemies.Count; i++)
         {
-            string move = Labels.MoveText(enemy, battle.Wounds, run.Hero.Stats().Defense, 40);
-            Assert.Contains(enemy.Name, atlas);
+            string move = Labels.MoveText(battle, i, run.Hero.Stats().Defense, 40);
+            Assert.Contains(battle.Enemies[i].Name, atlas);
             Assert.Contains(move, atlas);
             Assert.Contains(move, fight);
         }

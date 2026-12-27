@@ -1,0 +1,143 @@
+namespace BossOfTheDungeons.GUI;
+
+internal static class SkillSets
+{
+    private static string Number(SkillSet set) => set.Number == 1 ? "I" : "II";
+    public static string Name(SkillSet set) => $"Набор {Number(set)}";
+
+    public static void Open(Session session)
+    {
+        var hero = session.Hero;
+        if (!hero.CanSwitchSkills) return;
+        string action = hero.ReserveSet == null ? "Создать и включить II" : $"Включить набор {Number(hero.ReserveSet)}";
+        int[] changed = hero.ReserveSet is { } reserve
+            ? Enumerable.Range(0, Math.Max(hero.Skills.Count, reserve.Skills.Count))
+                .Where(i => Different(hero.ActiveSet, reserve, i)).ToArray()
+            : [];
+        string summary = changed.Length == 0 ? "совпадает" : "смена: " + string.Join(", ", changed.Select(i => i + 1));
+        var page = new Page("Наборы умений", [new(action)], _ => Compact(hero, summary))
+        {
+            Draw = view => Draw(view, hero, changed, summary),
+            Tag = "СМЕНА В ЛАГЕРЕ · БЕСПЛАТНО",
+            Footer = $"Enter {action}   Esc назад"
+        };
+        if (session.Menu.Choose(page) == 0) session.Play(new Decision.SwitchSkills());
+    }
+
+    private static bool Different(SkillSet active, SkillSet reserve, int slot)
+    {
+        if (slot >= active.Skills.Count || slot >= reserve.Skills.Count) return true;
+        var id = active.Skills[slot];
+        if (reserve.Skills[slot] != id) return true;
+        var current = active.Supports(id);
+        var other = reserve.Supports(id);
+        return current.Length != other.Length || current.Any(s => !other.Contains(s));
+    }
+
+    private static Panel Compact(Character hero, string summary)
+    {
+        var panel = new Panel();
+        var stats = hero.Stats();
+        Append(hero.ActiveSet, "сейчас");
+        if (hero.ReserveSet is { } reserve) Append(reserve, $"резерв · {summary}");
+        else
+        {
+            panel.Space();
+            panel.Title("Набор II · копия первого");
+            panel.Add("Умения и связи можно менять отдельно. Смена в лагере бесплатна.");
+        }
+        return panel;
+
+        void Append(SkillSet set, string state)
+        {
+            panel.Title($"{Name(set)} · {state}");
+            for (int i = 0; i < hero.SkillSlots; i++)
+            {
+                if (i >= set.Skills.Count)
+                {
+                    panel.Add($"{i + 1}. Свободное место", Tone.Dim);
+                    continue;
+                }
+                var id = set.Skills[i];
+                var links = set.Supports(id);
+                var plan = SkillPlan.Preview(hero, stats, id, links);
+                string scope = plan.Area ? "все" : "цель";
+                string hit = plan.Hits > 1 ? $"{plan.Hits}×{plan.Hit}" : $"{plan.Hit}";
+                bool expensive = plan.Cost > stats.Focus;
+                string details = expensive ? $"! Фокус {plan.Cost} > {stats.Focus}" : $"{scope} {hit} {Labels.Cost(plan)}";
+                panel.Add($"{i + 1}. {Skill.Get(id).Name}  {details}", expensive ? Tone.Red : Tone.Paper);
+                panel.Add($"  {Links(links)}", Tone.Teal);
+            }
+        }
+    }
+
+    private static string Links(Support[] links) => links.Length == 0 ? "Без поддержек"
+        : string.Join(" + ", links.Select(link => Skill.Describe(link).Name));
+
+    private static void Draw(Layout view, Character hero, int[] changed, string summary)
+    {
+        view.Heading();
+        if (!view.Wide)
+        {
+            if (view.Bottom < 15) view.Controls = "Enter сменить  [ ] текст  Esc назад";
+            view.Details(0, 1, view.Width, view.Bottom - 1);
+            return;
+        }
+
+        var c = view.Screen;
+        var stats = hero.Stats();
+        int width = (view.Width - 1) / 2;
+        int step = (view.Bottom - 2) / hero.SkillSlots;
+        int top = 1 + (view.Bottom - 2 - step * hero.SkillSlots) / 2;
+        Column(hero.ActiveSet, 0, "СЕЙЧАС", Tone.Gold);
+        int right = view.Width - width;
+        if (hero.ReserveSet is { } reserve) Column(reserve, right, $"РЕЗЕРВ · {summary}", Tone.Teal);
+        else
+        {
+            int mid = view.Bottom / 2;
+            c.Text(right, mid - 2, width, "Набор II · копия первого", Tone.Teal, true);
+            c.Text(right, mid, width, "Настраивайте умения и связи", Tone.Paper, true);
+            c.Text(right, mid + 1, width, "отдельно для каждого набора.", Tone.Paper, true);
+            c.Text(right, mid + 3, width, "Например: I для хранителей,", Tone.Dim, true);
+            c.Text(right, mid + 4, width, "II для боёв с группами.", Tone.Dim, true);
+        }
+
+        void Column(SkillSet set, int x, string state, Tone tone)
+        {
+            c.Fill(x, top, width, step * hero.SkillSlots + 1, Tone.Slate);
+            c.Text(x, top, width, $"{Name(set)} · {state}", tone, true);
+            for (int slot = 0; slot < hero.SkillSlots; slot++)
+            {
+                int y = top + 1 + slot * step;
+                bool different = changed.Contains(slot);
+                if (different) c.Fill(x, y, width, step, Tone.Raised);
+                c.Rule(x + 2, y, width - 4, different ? tone : Tone.Edge);
+                if (slot >= set.Skills.Count)
+                {
+                    c.Text(x, y + step / 2, width, $"{slot + 1}. Свободное место", Tone.Dim, true);
+                    continue;
+                }
+                var id = set.Skills[slot];
+                var links = set.Supports(id);
+                var plan = SkillPlan.Preview(hero, stats, id, links);
+                int row = y + (step - 2) / 2;
+                int inset = 2;
+                if (width >= 46 && step >= 5)
+                {
+                    var (icon, accent) = SkillScene.Emblem(id);
+                    int scale = width >= 60 && step >= 9 ? 2 : 1;
+                    int size = scale * icon.Width;
+                    icon.Paint(c, x + 2 + size / 2, y + (step + scale * icon.Height - 1) / 2, accent, Tone.Gold, scale);
+                    inset += size + 2;
+                }
+                int w = width - inset - 1;
+                string scope = plan.Area ? "все цели" : "одна цель";
+                c.Text(x + inset, row, w, $"{slot + 1}. {Skill.Get(id).Name} · {scope}", tone);
+                bool expensive = plan.Cost > stats.Focus;
+                string power = expensive ? $"! Фокус {plan.Cost} > {stats.Focus} · недоступно" : SkillScene.Summary(plan);
+                c.Text(x + inset, row + 1, w, power, expensive ? Tone.Red : Tone.Paper);
+                c.Text(x + inset, row + 2, w, Links(links), Tone.Teal);
+            }
+        }
+    }
+}

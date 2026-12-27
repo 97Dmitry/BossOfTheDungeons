@@ -14,9 +14,12 @@ internal static class CampScene
             string pick = gate ? "" : " ←→ зал";
             string enter = gate ? "разведка" : "сравнить";
             bool contract = view.Page.Shortcuts.Contains(Key.C);
-            string controls = $"↑↓ выбор {pick}  Enter {enter}  E в бой  {(contract ? "C контракт  " : "")}[ ] текст  ?  Esc  Q";
+            bool sets = view.Page.Shortcuts.Contains(Key.F);
+            string extra = (sets ? "F наборы  " : "") + (contract ? "C контракт  " : "");
+            string controls = $"↑↓ выбор {pick}  Enter {enter}  E в бой  {extra}[ ] текст  ?  Esc  Q";
             view.Controls = controls.Length <= view.Width - 2 ? controls
-                : contract ? "←→ зал Enter обзор E бой C контракт [ ]"
+                : sets && contract ? "←→ зал Enter E бой F наборы C контракт"
+                : sets ? $"↑↓{pick} Enter обзор E бой F наборы ?"
                 : $"↑↓{pick} Enter обзор E бой [ ] ? Esc";
         }
         string title = !atlas ? view.Page.Options[view.Choice].Label.ToUpperInvariant()
@@ -90,7 +93,7 @@ internal static class CampScene
             if (!portraits)
             {
                 int space = w - foe.Name.Length - 3;
-                var action = Labels.MoveText(foe, entrance.Wounds, defense, space);
+                var action = Labels.MoveText(entrance, i, defense, space);
                 c.Text(x, y + i + 1, w, $"{foe.Name} → {action}", Tone.Red);
                 continue;
             }
@@ -100,7 +103,7 @@ internal static class CampScene
             Sprites.Monster(foe.Kind).Paint(c, left + width / 2, floor, Sprites.Accent(foe.Kind),
                 foe.Boss ? Tone.Gold : Tone.Red);
             c.Text(left, floor + 1, width, foe.Name, Tone.Paper, true);
-            c.Text(left, floor + 2, width, Labels.MoveText(foe, entrance.Wounds, defense, width), Tone.Red, true);
+            c.Text(left, floor + 2, width, Labels.MoveText(entrance, i, defense, width), Tone.Red, true);
         }
     }
 

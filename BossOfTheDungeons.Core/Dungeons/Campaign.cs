@@ -74,6 +74,7 @@ public sealed class Campaign
         Decision.Learn d => Hero.Learn(d.Talent),
         Decision.Refund => Hero.Refund(),
         Decision.Specialize d => Hero.Specialize(d.Path, Cleared),
+        Decision.SwitchSkills => Hero.SwitchSkills(),
         Decision.SetSkill d => Hero.SetSkill(d.Index, d.Skill),
         Decision.Link d => Hero.Link(d.Support, d.Skill),
         Decision.Unlink d => Hero.Unlink(d.Support),

@@ -7,12 +7,13 @@ public sealed class Character
     public string Name { get; }
     public CharacterClassEnum Class { get; }
     private readonly HashSet<Talent> _learned = [];
-    private readonly List<SkillId> _skills = [];
-    private readonly Dictionary<Support, SkillId> _links = [];
     public Inventory Inventory { get; } = new();
     public IReadOnlySet<Talent> Learned { get; }
-    public IReadOnlyList<SkillId> Skills { get; }
-    public IReadOnlyDictionary<Support, SkillId> Links { get; }
+    public SkillSet ActiveSet { get; private set; }
+    public SkillSet? ReserveSet { get; private set; }
+    public bool CanSwitchSkills => Level >= SkillSet.UnlockLevel;
+    public IReadOnlyList<SkillId> Skills => ActiveSet.Skills;
+    public IReadOnlyDictionary<Support, SkillId> Links => ActiveSet.Links;
     public int Gold { get; internal set; } = 32;
     public int Shards { get; internal set; } = 3;
     public int Flasks { get; internal set; } = MaxFlasks;
@@ -51,9 +52,7 @@ public sealed class Character
         Name = name;
         Class = heroClass;
         Learned = new ReadOnlySet<Talent>(_learned);
-        Skills = _skills.AsReadOnly();
-        Links = new ReadOnlyDictionary<Support, SkillId>(_links);
-        _skills.AddRange(heroClass switch
+        ActiveSet = new SkillSet(1, heroClass switch
         {
             CharacterClassEnum.Warrior => [SkillId.SteelStrike, SkillId.Sunder],
             CharacterClassEnum.Shadow => [SkillId.DoubleStrike, SkillId.Harvest],
@@ -127,38 +126,15 @@ public sealed class Character
         return true;
     }
 
-    internal bool SetSkill(int index, SkillId skill)
+    internal bool SwitchSkills()
     {
-        if (index < 0 || index >= SkillSlots || index > Skills.Count || Skills.Contains(skill) ||
-            !Skill.Available(Level).Contains(skill)) return false;
-        if (index == Skills.Count) _skills.Add(skill);
-        else
-        {
-            foreach (var support in Supports(Skills[index])) _links.Remove(support);
-            _skills[index] = skill;
-        }
+        if (!CanSwitchSkills) return false;
+        (ActiveSet, ReserveSet) = (ReserveSet ?? ActiveSet.CreateReserve(), ActiveSet);
         return true;
     }
 
-    public Support[] Supports(SkillId skill) =>
-        Links.Where(pair => pair.Value == skill).Select(pair => pair.Key).ToArray();
-
-    internal bool Link(Support support, SkillId skill)
-    {
-        var current = Supports(skill);
-        if (!Skills.Contains(skill) || current.Length >= LinkSlots ||
-            !Skill.Compatible(support, skill, current, Level)) return false;
-        Unlink(support);
-        _links[support] = skill;
-        return true;
-    }
-
-    internal bool Unlink(Support support)
-    {
-        if (!_links.Remove(support, out var skill)) return false;
-        // Rot may depend on a burn supplied by Kindling.
-        if (support == Support.Kindling && Supports(skill).Contains(Support.Rot) &&
-            !Skill.Compatible(Support.Rot, skill, [], Level)) _links.Remove(Support.Rot);
-        return true;
-    }
+    public Support[] Supports(SkillId skill) => ActiveSet.Supports(skill);
+    internal bool SetSkill(int index, SkillId skill) => ActiveSet.SetSkill(this, index, skill);
+    internal bool Link(Support support, SkillId skill) => ActiveSet.Link(this, support, skill);
+    internal bool Unlink(Support support) => ActiveSet.Unlink(support, Level);
 }

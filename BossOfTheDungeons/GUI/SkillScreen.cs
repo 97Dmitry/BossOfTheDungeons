@@ -30,14 +30,14 @@ internal sealed class SkillScreen(Session session)
                 }
                 panel.Space();
                 if (i == Hero.Skills.Count) panel.Hint("Enter — выбрать новое умение.");
-                if (Hero.LinkSlots < 2) panel.Hint("Вторая поддержка с уровня 4.");
+                if (!Hero.CanSwitchSkills) panel.Hint($"Второй набор и вторая поддержка с уровня {SkillSet.UnlockLevel}.");
                 if (Hero.SkillSlots < 3) panel.Hint("Третье умение с уровня 5.");
                 return panel;
             }
-            var page = new Page("Умения и связи", options, Info)
+            var title = Hero.CanSwitchSkills ? $"Умения и связи · {SkillSets.Name(Hero.ActiveSet)}" : "Умения и связи";
+            var page = new Page(title, options, Info)
             {
-                Header = new Panel { { "Enter  поддержки    R  сменить умение", Tone.Copper } },
-                Shortcuts = [Key.R],
+                Shortcuts = Hero.CanSwitchSkills ? [Key.R, Key.F] : [Key.R],
                 Draw = view => SkillScene.Loadout(view, Hero),
                 Horizontal = true,
                 Tag = $"ФОКУС  {Hero.Stats().Focus}  ·  ВОССТ. +{Hero.FocusGain}"
@@ -45,7 +45,8 @@ internal sealed class SkillScreen(Session session)
             var (index, key) = Menu.Select(() => page, selected);
             selected = index;
             if (selected < 0) return;
-            if (key == Key.R || selected == Hero.Skills.Count) Replace(selected);
+            if (key == Key.F) SkillSets.Open(session);
+            else if (key == Key.R || selected == Hero.Skills.Count) Replace(selected);
             else selected = Edit(selected);
         }
     }

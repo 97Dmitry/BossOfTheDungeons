@@ -11,15 +11,16 @@ internal static class SkillScene
     public static void Loadout(Layout view, Character hero)
     {
         view.Heading();
+        string sets = hero.CanSwitchSkills ? " F наборы" : "";
+        view.Controls = view.Width >= 87
+            ? $"←→ выбор   Enter поддержки   R сменить умение  {sets}   [ ] текст   ?   Esc назад"
+            : $"←→ Enter связи R смена{sets} [ ] Esc";
         if (view.Width / view.Page.Options.Count < 21)
         {
-            view.Controls = "↑↓ Enter связи R смена [ ] Esc ?";
             view.ListAndDetails(1, "УМЕНИЯ", "СВОЙСТВА");
             return;
         }
         int y = Skills(view, hero, view.Choice, selecting: true);
-        view.Controls = view.Wide ? "←→ выбор   Enter поддержки   R сменить умение   [ ] текст   ?   Esc назад"
-            : "←→ Enter связи R смена [ ] Esc ?";
         int width = Math.Min(78, view.Width);
         view.Details((view.Width - width) / 2, y, width, view.Bottom - y,
             view.Description().Select(line => line with { Center = true }));
@@ -91,7 +92,7 @@ internal static class SkillScene
         return bottom + 1 + (bottom + 2 <= space ? 1 : 0);
     }
 
-    private static (Sprite, Tone) Emblem(SkillId id) => id switch
+    public static (Sprite, Tone) Emblem(SkillId id) => id switch
     {
         SkillId.SteelStrike => (Sword, Tone.Blue),
         SkillId.DoubleStrike => (Claws, Tone.Teal),

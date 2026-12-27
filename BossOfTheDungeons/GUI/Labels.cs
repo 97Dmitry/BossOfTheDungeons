@@ -51,22 +51,31 @@ internal static class Labels
         _ => throw new ArgumentOutOfRangeException(nameof(type))
     };
 
-    public static string MoveText(Enemy enemy, Effects wounds, Defense defense, int width)
+    public static string MoveText(Battle battle, int slot, Defense defense, int width, Battle? after = null)
     {
-        var intent = Intent.Read(enemy, wounds);
+        var enemy = battle.Enemies[slot];
+        var intent = Intent.Read(enemy, battle.Wounds);
         if (intent.Power == 0) return intent.Name;
-        int damage = intent.Damage(defense, wounds);
+        int damage = intent.Damage(defense, battle.Wounds);
+        string amount = damage.ToString();
+        // A flask keeps this move pending. An infusion can change the attacker too.
+        if (after is { Drank: true })
+        {
+            int next = Intent.Read(after.Enemies[slot], after.Wounds).Damage(defense, after.Wounds);
+            if (next != damage) amount += $"→{next}";
+        }
         string effect = intent.Effect is { } status ? StatusName(status) : "";
-        string full = $"{intent.Name} {damage}" + (effect.Length > 0 ? $" · {effect}" : "");
+        string full = $"{intent.Name} {amount}" + (effect.Length > 0 ? $" · {effect}" : "");
         if (full.Length <= width) return full;
         string shortName = effect.Length > 0 ? effect : enemy.Intent == Move.Siphon ? "Сглаз−2" : intent.Name;
-        return $"{shortName} {damage}";
+        return $"{shortName} {amount}";
     }
 
     public static string ActionName(Command action) => action.Kind switch
     {
         ActionKind.Guard => "Защита",
         ActionKind.Flask => "Фляга",
+        ActionKind.Interrupt => $"Срыв + {Skill.Get(action.Skill).Name}",
         _ => Skill.Get(action.Skill).Name
     };
 

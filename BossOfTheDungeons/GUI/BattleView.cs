@@ -9,12 +9,15 @@ internal sealed class BattleView
     private readonly PlayedTurn? _lastTurn;
     private readonly bool _review;
     private readonly int[] _alive;
+    private bool _interrupt;
     public Combat Combat { get; }
     public int Target { get; private set; }
-    public Command[] Commands => [Command.Attack(SkillId.Basic, Target),
-        .. Hero.Skills.Select(id => Command.Attack(id, Target)), Command.Guard, Command.Flask];
+    public Command[] Commands => [Attack(SkillId.Basic), .. Hero.Skills.Select(Attack), Command.Guard, Command.Flask];
 
-    public BattleView(Character hero, Battle battle, int seed, int target, PlayedTurn? lastTurn = null, bool review = false)
+    private Command Attack(SkillId id) => _interrupt ? Command.Interrupt(id, Target) : Command.Attack(id, Target);
+
+    public BattleView(Character hero, Battle battle, int seed, int target, PlayedTurn? lastTurn = null,
+        bool review = false, bool interrupt = false)
     {
         Hero = hero;
         _battle = battle;
@@ -23,10 +26,28 @@ internal sealed class BattleView
         Combat = new Combat(hero, battle, seed);
         _alive = Enumerable.Range(0, battle.Enemies.Count).Where(i => battle.Enemies[i].Alive).ToArray();
         Target = _alive.Contains(target) ? target : _alive[0];
+        _interrupt = interrupt && target == Target && battle.CanInterrupt(Target);
     }
+
+    // A different opening may have killed the recorded target or spent the charge.
+    // Keep the same skill selected, but never redirect a recorded interrupt.
+    public int IndexOfAction(Command recorded) =>
+        Array.IndexOf(Commands, recorded.TargetsEnemy() ? Attack(recorded.Skill) : recorded);
 
     public void Adjust(int _, int delta) =>
         Target = _alive[(Array.IndexOf(_alive, Target) + delta + _alive.Length) % _alive.Length];
+
+    public int Choose(Menu menu, int selected)
+    {
+        while (true)
+        {
+            var (index, key) = menu.Select(Build, selected, Adjust);
+            if (key != Key.X) return index;
+            _interrupt = !_interrupt;
+            // Keep the target and skill stable so switching previews only changes the interrupt.
+            selected = index <= Hero.Skills.Count ? index : 0;
+        }
+    }
 
     public Page Build()
     {
@@ -40,10 +61,19 @@ internal sealed class BattleView
             switch (action.Kind)
             {
                 case ActionKind.Attack:
+                case ActionKind.Interrupt:
                     var plan = SkillPlan.Build(Hero, combat.Stats, action.Skill);
-                    options.Add(new(Skill.Get(action.Skill).Name,
-                        action.Skill == SkillId.Basic ? $"+{Hero.FocusGain} ф." : Labels.Cost(plan),
-                        plan.Area ? Tone.Violet : Tone.Paper, blocked));
+                    if (_interrupt && !battle.CanInterrupt(Target))
+                        blocked = "←→ Выберите хранителя с тяжёлым приёмом (!).";
+                    string price = action.Skill == SkillId.Basic ? $"+{Hero.FocusGain} ф." : Labels.Cost(plan);
+                    if (_interrupt)
+                    {
+                        price = $"−{action.FocusCost(plan)} ф.";
+                        if (plan.LifeCost > 0) price += $" −{plan.LifeCost} ж.";
+                        if (action.Skill == SkillId.Basic) price += $" +{Hero.FocusGain}";
+                    }
+                    options.Add(new(Skill.Get(action.Skill).Name, price, plan.Area ? Tone.Violet : Tone.Paper,
+                        blocked, _interrupt && blocked == null ? "!" : null));
                     break;
                 case ActionKind.Guard:
                     options.Add(new("Защита", Hero.GuardFocusGain > 0 ? $"+{Hero.GuardFocusGain} ф." : "выпад", Tone.Blue, blocked));
@@ -70,7 +100,7 @@ internal sealed class BattleView
             return panel;
         }
         int depth = battle.Room.Depth;
-        var scene = new BattleScene(Hero, battle, combat.Stats, Target, _alive, _lastTurn);
+        var scene = new BattleScene(Hero, battle, combat.Stats, Target, _alive, _lastTurn, _interrupt);
         string prefix = !_review ? "" : battle.Drank ? "После фляги · " : "Разбор · ";
         string floor = Labels.Floor(depth);
         string heading = $"{prefix}{floor} · Ход {battle.Round}/{Battle.RoundLimit}";
@@ -82,9 +112,10 @@ internal sealed class BattleView
             Draw = layout =>
             {
                 var turn = Preview(layout.Choice);
-                scene.Draw(layout, turn?.Next, Details(layout.Choice, turn), commands.Length);
+                scene.Draw(layout, turn, Details(layout.Choice, turn), commands.Length);
             },
-            Adjust = _alive.Length > 1 ? "цель" : null
+            Adjust = _alive.Length > 1 ? "цель" : null,
+            Shortcuts = _alive.Any(battle.CanInterrupt) ? [Key.X] : []
         };
     }
 
@@ -112,9 +143,19 @@ internal sealed class BattleView
             {
                 if (e.Kind == EventKind.Reaction) panel.Add($"↳ {Skill.Get(e.Skill).Name} · −{e.Amount} ф.", Tone.Teal);
                 if (e.Kind == EventKind.ReactionMissed)
-                    panel.Add($"× {Skill.Get(e.Skill).Name}: нужно {e.Amount} фокуса для реакции.", Tone.Red);
+                    panel.Add($"× Нет реакции: {Skill.Get(e.Skill).Name} · нужно {e.Amount} ф.", Tone.Red,
+                        $"× {Skill.Get(e.Skill).Name}: нужно {e.Amount} ф.");
                 if (e.Kind == EventKind.Inherit && e.Status is { } legacy)
                     panel.Add($"↳ {after.Enemies[e.Subject].Name} наследует эффект: {Labels.StatusName(legacy)}", Tone.Red);
+            }
+            if (action.Kind == ActionKind.Interrupt)
+            {
+                string move = Intent.NameOf(battle.Enemies[action.Target].Intent);
+                if (GuardianMoves.Stopped(turn, action.Target))
+                    panel.Add($"Вы сорвёте приём «{move}».", Tone.Teal);
+                else if (!after.Enemies[action.Target].Alive)
+                    panel.Add("Цель погибнет до ответа. Срыв будет потрачен.", Tone.Gold,
+                        "Цель погибнет. Срыв будет потрачен.");
             }
             for (int i = 0; i < battle.Enemies.Count; i++)
             {
@@ -130,7 +171,7 @@ internal sealed class BattleView
             if (after.Wounds.Active.Count > 0 && !after.Over) panel.Add($"На вас: {Labels.Effects(after.Wounds)}", Tone.Red);
             if (turn.Events.Any(e => e.Kind == EventKind.Enrage))
                 panel.Add("Смена фазы · сила атак +25%", Tone.Red);
-            if (action.Kind != ActionKind.Flask && !after.Over && after.Enemies[Target].Alive)
+            if (!after.Over && after.Enemies[Target].Alive)
             {
                 var next = Intent.Read(after.Enemies[Target], after.Wounds);
                 var damage = next.Damage(combat.Stats.Defense, after.Wounds);
@@ -161,6 +202,8 @@ internal sealed class BattleView
                 break;
             default:
                 var skill = SkillPlan.Build(Hero, combat.Stats, action.Skill);
+                if (action.Kind == ActionKind.Interrupt)
+                    panel.Add($"Срыв: ещё {Battle.InterruptCost} фокуса до удара. Один раз за бой, только для цели.", Tone.Gold);
                 SkillInfo.Append(panel, Hero, skill);
                 if (battle.Guarded && Hero.Has(Talent.Riposte)) panel.Add("Ответный выпад ×1,7", Tone.Violet);
                 if (skill.Cost > 0 && battle.Focus == combat.Stats.Focus && Hero.Has(Talent.Overload))

@@ -20,16 +20,73 @@ public sealed class ReplayTests
         return Replay.Read(stream);
     }
 
+    private static string Save(Campaign run)
+    {
+        using var stream = new MemoryStream();
+        Replay.Write(stream, run);
+        return Encoding.UTF8.GetString(stream.ToArray());
+    }
+
+    [Fact]
+    public void AnInterruptedMoveMatchesPreviewAndCannotBeRepeatedAfterReloading()
+    {
+        var run = EchoCheckpoint.Before(4);
+        Assert.True(run.Play(new Decision.Enter(Route.Boss)));
+        Assert.True(run.Play(new Decision.Act(Command.Guard)));
+        var command = Command.Interrupt(SkillId.Basic);
+        var forecast = new Combat(run.Hero, run.Battle!, run.Seed).Preview(command)!;
+        Assert.Contains("\"Version\":1", Save(run));
+        Assert.True(run.Play(new Decision.Act(command)));
+        Assert.Equal(forecast.Events, run.LastTurn!.Events);
+        var json = Save(run);
+        Assert.Contains("\"Version\":3", json);
+        Assert.Contains("\"Kind\":\"Interrupt\"", json);
+        Assert.Throws<InvalidDataException>(() => Load(json.Replace("\"Version\":3", "\"Version\":2")));
+        Assert.Throws<InvalidDataException>(() => Load(json.Replace("\"Version\":3", "\"Version\":1")));
+        var restored = Load(json);
+        var last = new BattleReview(restored, 4).Turns[^1];
+        Assert.True(last.Before.CanInterrupt(0));
+        Assert.Equal(command, last.Command);
+        Assert.Equal(forecast.Events, last.Result.Events);
+        Assert.True(last.Result.Next.InterruptSpent);
+        Assert.Equal(forecast.Next.Focus, restored.Battle!.Focus);
+        Assert.True(restored.Battle.InterruptSpent);
+        Assert.False(restored.Play(new Decision.Act(command)));
+        Assert.Equal(json, Save(restored));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SwitchingAndSigningInEitherOrderKeepBothLoadouts(bool signFirst)
+    {
+        var run = EchoCheckpoint.Before();
+        var order = new Decision.Sign(ContractKind.Haste, Slot.Belt);
+        if (signFirst) Assert.True(run.Play(order));
+        Assert.True(run.Play(new Decision.SwitchSkills()));
+        Assert.True(run.Play(new Decision.SetSkill(1, SkillId.FireBall)));
+        if (!signFirst) Assert.True(run.Play(order));
+        var json = Save(run);
+        Assert.Contains("\"Version\":3", json);
+        Assert.Contains("\"action\":\"switchSkills\"", json);
+        Assert.Throws<InvalidDataException>(() => Load(json.Replace("\"Version\":3", "\"Version\":2")));
+        var restored = Load(json);
+        Assert.Equal(json, Save(restored));
+        Assert.Equal(2, restored.Hero.ActiveSet.Number);
+        Assert.Equal(SkillId.FireBall, restored.Hero.Skills[1]);
+        Assert.False(restored.Hero.Links.ContainsKey(Support.OnGuard));
+        Assert.True(restored.Play(new Decision.SwitchSkills()));
+        Assert.Equal(SkillId.Sunder, restored.Hero.Links[Support.OnGuard]);
+        Assert.Equal(order, restored.Contract!.Order);
+        Assert.True(restored.Play(new Decision.Enter(Route.Shelter)));
+        var review = new BattleReview(Reload(restored), 17);
+        Assert.Equal(1, review.Hero.ActiveSet.Number);
+        Assert.Equal(SkillId.FireBall, review.Hero.ReserveSet!.Skills[1]);
+    }
+
     [Fact]
     public void SigningUpgradesOnlyThisReplayAndRestoresItsMidBattlePromise()
     {
-        static string Save(Campaign run)
-        {
-            using var stream = new MemoryStream();
-            Replay.Write(stream, run);
-            return Encoding.UTF8.GetString(stream.ToArray());
-        }
-
         var campaign = EchoCheckpoint.Before();
         string unsigned = Save(campaign);
         Assert.Contains("\"Version\":1", unsigned);

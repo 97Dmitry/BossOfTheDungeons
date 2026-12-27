@@ -39,7 +39,7 @@ internal static class CharacterSheet
     {
         var panel = new Panel();
         var stats = hero.Stats();
-        panel.Title("Умения и связи");
+        panel.Title(hero.CanSwitchSkills ? $"Умения и связи · {SkillSets.Name(hero.ActiveSet)}" : "Умения и связи");
         foreach (var skill in hero.Skills)
         {
             panel.Space();

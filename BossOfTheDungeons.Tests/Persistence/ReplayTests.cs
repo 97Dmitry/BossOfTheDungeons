@@ -21,6 +21,80 @@ public sealed class ReplayTests
     }
 
     [Fact]
+    public void SigningUpgradesOnlyThisReplayAndRestoresItsMidBattlePromise()
+    {
+        static string Save(Campaign run)
+        {
+            using var stream = new MemoryStream();
+            Replay.Write(stream, run);
+            return Encoding.UTF8.GetString(stream.ToArray());
+        }
+
+        var campaign = EchoCheckpoint.Before();
+        string unsigned = Save(campaign);
+        Assert.Contains("\"Version\":1", unsigned);
+        var run = Load(unsigned);
+        var order = new Decision.Sign(ContractKind.Pilgrimage, Slot.Weapon2, WeaponItemTypeEnum.Shield);
+        var expected = run.Offer(order)!.Reward;
+        Assert.True(run.Play(order));
+        Assert.True(run.Play(new Decision.Enter(Route.Altar)));
+        Assert.True(run.Play(new Decision.Act(Command.Guard)));
+        string signed = Save(run);
+        Assert.Contains("\"Version\":2", signed);
+        Assert.Contains("\"action\":\"contract\"", signed);
+        Assert.Throws<InvalidDataException>(() => Load(signed.Replace("\"Version\":2", "\"Version\":1")));
+        Assert.Throws<InvalidDataException>(() => Load(signed.Replace("\"Kind\":\"Pilgrimage\"", "\"Kind\":\"Unknown\"")));
+        var restored = Load(signed);
+        var contract = restored.Contract!;
+        Assert.Same(contract, restored.Battle!.Contract);
+        Assert.Equal(order, contract.Order);
+        Assert.Equal(1, contract.Turns);
+        Assert.True(contract.Active);
+        Assert.Equal(Route.Altar, Assert.Single(contract.Visited));
+        Assert.Equal(expected.Affixes.ToArray(), contract.Reward.Affixes.ToArray());
+        Assert.Equal(run.Hero.Shards, restored.Hero.Shards);
+        Assert.Equal(signed, Save(restored));
+        Assert.Equal(unsigned, Save(campaign));
+    }
+
+    [Fact]
+    public void WonContractGrantsThePreviewedItemOnceAndItsCraftSurvivesReplay()
+    {
+        var run = EchoCheckpoint.Before();
+        var choice = new Decision.Sign(ContractKind.Abstinence, Slot.Ring1);
+        int start = run.History.Count;
+        var preview = run.Offer(choice)!.Reward;
+        Assert.True(run.Play(choice));
+        foreach (var decision in EchoCheckpoint.Through(20).Skip(start))
+        {
+            Assert.True(run.Play(decision));
+            if (run.Cleared == 19) break;
+        }
+        Assert.True(run.LastTurn!.Next.Contract!.Fulfilled);
+        Assert.Null(run.Contract);
+        var reward = run.LastRewards!.Drops[^1];
+        Assert.Equal(preview.Affixes.ToArray(), reward.Affixes.ToArray());
+        Assert.Equal(preview.Type, reward.Type);
+        var bag = run.Hero.Inventory.Bag;
+        Assert.Same(reward, bag[^1]);
+        Assert.Single(bag, item => ReferenceEquals(item, reward));
+        Assert.True(run.Play(new Decision.Forge(bag.Count - 1)));
+        var restored = Reload(run);
+        Assert.Null(restored.Contract);
+        Assert.Equal(run.Hero.Shards, restored.Hero.Shards);
+        Assert.Equal(bag.Count, restored.Hero.Inventory.Bag.Count);
+        var forged = restored.Hero.Inventory.Bag[^1];
+        Assert.Equal(4, forged.Affixes.Length);
+        Assert.Equal(preview.Affixes, forged.Affixes.Take(3));
+        Assert.Equal(bag[^1].Affixes.ToArray(), forged.Affixes.ToArray());
+        var third = new BattleReview(restored, 19);
+        Assert.Equal(2, third.Opening.Contract!.Wins);
+        Assert.True(third.Turns[^1].Result.Next.Contract!.Fulfilled);
+        Assert.True(restored.Play(new Decision.Enter(Route.Boss)));
+        Assert.Null(restored.Battle!.Contract);
+    }
+
+    [Fact]
     public void VersionOneRecordingKeepsItsFightAndLoot()
     {
         // A recorded playthrough, independent of the current writer and simulation strategy.

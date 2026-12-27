@@ -39,8 +39,9 @@ public sealed class Combat(Character hero, Battle battle, int seed)
     public Forecast? Preview(Command command)
     {
         if (Validate(command, out var flask) != null) return null;
-        if (flask != null) return flask;
-        var dice = new RunRandom(seed).For(StreamId.Combat, battle.Room.Depth, battle.Round);
-        return new TurnResolver(hero, Stats, battle.Copy(), dice).Resolve(command);
+        var result = flask ?? new TurnResolver(hero, Stats, battle.Copy(),
+            new RunRandom(seed).For(StreamId.Combat, battle.Room.Depth, battle.Round)).Resolve(command);
+        result.Next.Contract = battle.Contract?.Advance(command, result.Next, Stats.Life);
+        return result;
     }
 }

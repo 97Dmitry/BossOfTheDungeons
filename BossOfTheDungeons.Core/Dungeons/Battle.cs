@@ -31,6 +31,7 @@ public sealed record Battle
 {
     public const int RoundLimit = 30;
     public required Dungeon Room { get; init; }
+    public EchoContract? Contract { get; internal set; }
     public int Life { get; internal set; }
     public int Barrier { get; internal set; }
     public int Focus { get; internal set; }
@@ -44,12 +45,13 @@ public sealed record Battle
     public bool Won => Life > 0 && Enemies.All(e => !e.Alive);
     public bool Over => Life == 0 || Won;
 
-    public static Battle Begin(Character hero, Dungeon room)
+    public static Battle Begin(Character hero, Dungeon room, EchoContract? contract = null)
     {
         var stats = hero.Stats();
         var battle = new Battle
         {
             Room = room,
+            Contract = contract?.Enter(room.Route),
             Life = hero.LifeAt(stats.Life),
             Barrier = stats.Barrier,
             Focus = room.Hazards.Contains(Hazard.Silence) ? stats.Focus / 2 : stats.Focus,

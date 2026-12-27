@@ -1,6 +1,7 @@
 namespace BossOfTheDungeons.Tests.Simulation;
 
 internal enum Strategy { Basic, Equipped, Tactical }
+internal enum Training { Standard, Schools, Trophies }
 
 // A reproducible playtest using only player-visible information and legal decisions.
 // Basic: no camp decisions. Equipped: same build as Tactical, but just swings the weapon.
@@ -16,7 +17,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
     public int RewardsEquipped { get; private set; }
     public int RewardsForged { get; private set; }
 
-    public Campaign Play(EchoPlan? echo = null)
+    public Campaign Play(EchoPlan? echo = null, Training training = Training.Standard)
     {
         var target = build;
         while (_run.State is CampaignState.Camp or CampaignState.Crowned)
@@ -51,16 +52,29 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
                 if (!guardian) current = target with { Links = halls };
             }
             if (strategy != Strategy.Basic) Prepare(current, _run.EnteredEcho && echo is { Craft: true });
+            if (training != Training.Standard) Train(training);
             Choose(new Decision.Enter(Passage(_run.EnteredEcho && echo is { Scout: true })));
             while (_run.Battle is { } battle)
             {
                 Choose(new Decision.Act(Move(Hero, battle, _run.Seed, strategy,
-                    interrupt: _run.EnteredEcho && echo is { Interrupt: true })));
+                    interrupt: training != Training.Standard || _run.EnteredEcho && echo is { Interrupt: true },
+                    empower: training != Training.Standard)));
                 if (_run.LastTurn!.Events.Any(e => e.Kind == EventKind.Reaction)) Reactions++;
                 if (_run.Battle == null) _rounds.Add(battle.Round);
             }
         }
         return _run;
+    }
+
+    private void Train(Training training)
+    {
+        if (_run.Cleared < Schools.SchoolFloor) return;
+        var choices = Schools.For(Hero.Path);
+        if (Hero.School == Discipline.None) Choose(new Decision.Train(choices[0]));
+        if (_run.Cleared >= Schools.MasteryFloor && Hero.Mastery == Discipline.None)
+            Choose(new Decision.Train(choices[2]));
+        if (training == Training.Trophies && _run.LastRewards is { Trophies.Length: > 0 } reward)
+            Choose(new Decision.SetSkill(3, reward.Trophies[0]));
     }
 
     private Route Passage(bool scout)

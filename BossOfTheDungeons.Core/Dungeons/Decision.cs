@@ -6,6 +6,7 @@ public abstract record Decision
     public sealed record Enter(Route Route) : Decision;
     public sealed record Act(Command Command) : Decision;
     public sealed record EnterEcho : Decision;
+    public sealed record Sign(ContractKind Kind, Slot Slot, WeaponItemTypeEnum? Weapon = null) : Decision;
     public sealed record Rest : Decision;
     public sealed record Infuse(Infusion Infusion) : Decision;
     public sealed record Learn(Talent Talent) : Decision;

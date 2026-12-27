@@ -16,6 +16,9 @@ public sealed class Campaign
     public int Turns { get; private set; }
     public int Kills { get; private set; }
     public bool EnteredEcho { get; private set; }
+    public EchoContract? Contract { get; private set; }
+    public bool OffersContracts => State == CampaignState.Camp && EnteredEcho &&
+        Cleared % Dungeon.BossInterval == 0 && Contract == null;
     public Battle? Battle { get; private set; }
     public Rewards? LastRewards { get; private set; }
     public PlayedTurn? LastAction { get; private set; }
@@ -65,6 +68,7 @@ public sealed class Campaign
     private bool AtCamp(Decision decision) => decision switch
     {
         Decision.Enter d => Enter(d.Route),
+        Decision.Sign d => Sign(d),
         Decision.Rest => Rest(),
         Decision.Infuse d => Hero.Infuse(d.Infusion, Cleared),
         Decision.Learn d => Hero.Learn(d.Talent),
@@ -84,10 +88,22 @@ public sealed class Campaign
 
     public Dungeon Scout(Route route) => Dungeon.Generate(Random, Depth, route);
 
+    public EchoContract? Offer(Decision.Sign order) =>
+        OffersContracts ? EchoContract.Offer(Random, Depth, order) : null;
+
+    private bool Sign(Decision.Sign order)
+    {
+        if (Hero.Shards < EchoContract.Price || Offer(order) is not { } contract) return false;
+        Hero.Shards -= EchoContract.Price;
+        Contract = contract;
+        return true;
+    }
+
     private bool Enter(Route route)
     {
         if (!Dungeon.Routes(Depth).Contains(route)) return false;
-        Battle = Battle.Begin(Hero, Scout(route));
+        Battle = Battle.Begin(Hero, Scout(route), Contract);
+        Contract = Battle.Contract;
         LastRewards = null;
         LastAction = null;
         return true;
@@ -101,6 +117,7 @@ public sealed class Campaign
 
         LastAction = new PlayedTurn(before, command, forecast);
         Battle = forecast.Next;
+        Contract = Battle.Contract;
         if (command.Kind != ActionKind.Flask) Turns++;
         Kills += forecast.Events.Count(e => e.Kind == EventKind.Death);
         if (!Battle.Over) return true;
@@ -109,11 +126,14 @@ public sealed class Campaign
         if (Battle.Won)
         {
             LastRewards = Rewards.Roll(Random.For(StreamId.Loot, Depth, (int)Battle.Room.Route), Battle.Room);
+            if (Contract is { Fulfilled: true })
+                LastRewards = LastRewards with { Drops = [.. LastRewards.Drops, Contract.Reward] };
             LastRewards.Grant(Hero);
             if (Battle.Room.LeavesSeal) Hero.ResistancePenalty += Dungeon.SealPenalty;
             Cleared++;
             Shop.Refresh(Random.For(StreamId.Shop, Cleared), Depth);
         }
+        if (Contract is { Active: false }) Contract = null;
         Battle = null;
         return true;
     }

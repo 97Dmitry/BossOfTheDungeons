@@ -11,6 +11,9 @@ internal static class CampScene
             string pick = entrance.Room.Route == Route.Boss ? "" : " ←→ путь";
             view.Controls = view.Wide ? $"↑↓ выбор {pick}  Enter разведка  E в бой  [ ] текст  ?  Esc  Q"
                 : $"↑↓{pick} Enter обзор E бой [ ] ? Esc";
+            if (view.Page.Shortcuts.Contains(Key.C))
+                view.Controls = view.Wide ? $"↑↓ выбор {pick}  Enter разведка  E в бой  C контракт  [ ]  ?  Esc"
+                    : "←→ путь Enter обзор E бой C контракт";
         }
         if (!view.Wide || view.Bottom < 17)
         {

@@ -19,6 +19,135 @@ public sealed class GameTests : IDisposable
     }
 
     [Fact]
+    public void ContractCanBePreviewedFromScoutingAndSignedOnlyAfterConfirmation()
+    {
+        var run = EchoCheckpoint.Before();
+        Store.Write(run);
+        var preview = Play("1", "1", "с", "a", "1", "1", "0", "q");
+        Assert.Contains(preview, f => f.Contains("Контракты Эха"));
+        Assert.Contains(preview, f => f.Contains("Щит охотника"));
+        Assert.Equal(run.History, Store.Read()!.History);
+        var frames = Play("1", "c", "a", "1", "2", "с", "q");
+        Assert.Contains("Ваш контракт", frames[^1]);
+        Assert.Contains("Три тропы 0/3", frames[^1]);
+        Assert.Contains("Щит охотника", frames[^1]);
+        var signed = Store.Read()!;
+        Assert.Equal(run.Hero.Shards - EchoContract.Price, signed.Hero.Shards);
+        Assert.Equal(new Decision.Sign(ContractKind.Pilgrimage, Slot.Weapon2, WeaponItemTypeEnum.Shield),
+            signed.Contract!.Order);
+    }
+
+    [Theory]
+    [InlineData(42)]
+    [InlineData(75)]
+    [InlineData(76)]
+    public void ContractPromptShowsTheCostAndRiskWithoutScrolling(int width)
+    {
+        var run = EchoCheckpoint.Before();
+        Store.Write(run);
+        var terminal = new ScriptedTerminal("1", "c", "a", "2", "q") { Width = width, Height = 16 };
+        Assert.Equal(0, new Game(new Menu(terminal), Store, 37).Run());
+        var prompt = terminal.Frames[^1];
+        Assert.Contains("Сухая чаша", prompt);
+        Assert.Contains("50%", prompt);
+        Assert.Contains("Щит", prompt);
+        Assert.Contains($"Взнос {EchoContract.Price} оск. не возвращается.", prompt);
+        Assert.Contains("Подписать", prompt);
+        Assert.Equal(run.History, Store.Read()!.History);
+    }
+
+    [Fact]
+    public void RepeatingAPassageNeedsConfirmationAndCancelLeavesTheSignatureIntact()
+    {
+        var run = EchoCheckpoint.Before();
+        int start = run.History.Count;
+        Assert.True(run.Play(new Decision.Sign(ContractKind.Pilgrimage, Slot.Belt)));
+        foreach (var decision in EchoCheckpoint.Through(18).Skip(start)) Assert.True(run.Play(decision));
+        Store.Write(run);
+        var canceled = Play("1", "e", "1", "q");
+        Assert.Contains("Повтор пути", canceled[^2]);
+        Assert.Equal(run.History, Store.Read()!.History);
+        var frames = Play("1", "e", "2", "q");
+        Assert.Contains("Контракт сорван", frames[^1]);
+        Assert.True(Store.Read()!.Battle!.Contract!.Broken);
+    }
+
+    [Fact]
+    public void DrinkingDuringAbstinenceWarnsBeforeTheFreeAction()
+    {
+        var run = EchoCheckpoint.Before();
+        Assert.True(run.Play(new Decision.Sign(ContractKind.Abstinence, Slot.Gloves)));
+        Assert.True(run.Play(new Decision.Infuse(Infusion.Rust)));
+        var route = Dungeon.Routes(17).First(r => !run.Scout(r).Hazards.Contains(Hazard.Drought));
+        Assert.True(run.Play(new Decision.Enter(route)));
+        Store.Write(run);
+        var frames = Play("1", "6", "1", "q");
+        Assert.Contains("сорвёт контракт", frames[^2]);
+        Assert.Equal(run.History, Store.Read()!.History);
+        Play("1", "6", "2", "q");
+        var restored = Store.Read()!;
+        Assert.True(restored.Contract!.Broken);
+        Assert.Equal(run.Battle!.Flasks - 1, restored.Battle!.Flasks);
+        Assert.Equal(run.Turns, restored.Turns);
+    }
+
+    [Fact]
+    public void ForecastWarnsBeforeFallingBelowTheLifeThresholdAndDecliningDoesNotSpendATurn()
+    {
+        var run = EchoCheckpoint.Before();
+        Assert.True(run.Play(new Decision.Sign(ContractKind.Abstinence, Slot.Boots)));
+        Assert.True(run.Play(new Decision.Enter(Route.Altar)));
+        var attack = Command.Attack(SkillId.Basic);
+        while (run.Battle is { } state)
+        {
+            var next = new Combat(run.Hero, state, run.Seed).Preview(attack)!.Next;
+            if (next.Contract!.Broken) break;
+            Assert.True(run.Play(new Decision.Act(attack)));
+            if (run.Battle != null)
+                attack = Command.Attack(SkillId.Basic, Enumerable.Range(0, state.Enemies.Count).First(i => next.Enemies[i].Alive));
+        }
+        Assert.NotNull(run.Battle);
+        Store.Write(run);
+        int minimum = EchoContract.MinimumLife(run.Hero.Stats().Life);
+        var frames = Play("1", "1", "1", "q");
+        Assert.Contains($"ниже порога ({minimum})", frames[1]);
+        Assert.Contains("Сорвать контракт", frames[2]);
+        Assert.Equal(run.History, Store.Read()!.History);
+        Play("1", "1", "2", "q");
+        var after = Store.Read()!;
+        Assert.Equal(run.Turns + 1, after.Turns);
+        Assert.True(after.LastTurn!.Next.Contract!.Broken);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ReviewingARecordedFlaskComparesTheFullRoundIfItWasPlayed(bool completed)
+    {
+        var run = EchoCheckpoint.Before();
+        Assert.True(run.Play(new Decision.Sign(ContractKind.Abstinence, Slot.Gloves)));
+        Assert.True(run.Play(new Decision.Infuse(Infusion.Rust)));
+        var route = Dungeon.Routes(17).First(r => !run.Scout(r).Hazards.Contains(Hazard.Drought));
+        Assert.True(run.Play(new Decision.Enter(route)));
+        Assert.True(run.Play(new Decision.Act(Command.Flask)));
+        if (completed) Assert.True(run.Play(new Decision.Act(Command.Guard)));
+        var summary = new ScriptedTerminal("q");
+        Chronicle.ReadOnly(run, new Menu(summary));
+        Assert.Contains($"Ходов: {(completed ? 1 : 0)}  ·", Assert.Single(summary.Frames));
+
+        var terminal = new ScriptedTerminal("1", "q");
+        var review = new BattleReview(run, 17);
+        Chronicle.Compare(review, review.Turns[0], new Menu(terminal));
+        var comparison = terminal.Frames[^1];
+        Assert.Contains(completed ? "Было: Фляга → Защита" : "Здесь прервана запись", comparison);
+        Assert.Contains($"Жизнь {run.LastTurn!.Next.Life}  ·  Барьер {run.LastTurn.Next.Barrier}", comparison);
+        Assert.Contains("Контракт сорван", comparison);
+        Assert.Contains("Вариант:", comparison);
+        Assert.Contains("Сухая чаша", comparison);
+        Assert.Equal(completed ? 2 : 1, review.Turns.Count);
+    }
+
+    [Fact]
     public void StartInspectAndResumeTheSameTurnWithoutCommittingAPreview()
     {
         var first = Play("1", "1", "Бирюк", "3", "1", "1", "0", "1", "1", "2", "q");
@@ -60,6 +189,74 @@ public sealed class GameTests : IDisposable
         Assert.Contains("Сравнение", frames[5]);
         Assert.Contains("Герой пал", frames[^1]);
         Assert.Equal(original, File.ReadAllText(Store.FilePath));
+    }
+
+    [Fact]
+    public void CheckingAGuidedEscapeEvaluatesTheEnemyResponseWithoutRewinding()
+    {
+        var run = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic).Play();
+        Store.Write(run);
+        var original = File.ReadAllBytes(Store.FilePath);
+        var frames = Play("1", "1", "1", "", "q");
+        Assert.Contains("На последнем ходу можно было выжить", frames[1]);
+        Assert.Contains("Фляга → Защита", frames[2]);
+        Assert.Contains("После фляги", frames[3]);
+        Assert.Contains("Вариант: Фляга → Защита", frames[4]);
+        Assert.Contains("Жизнь 34", frames[4]);
+        Assert.Equal(original, File.ReadAllBytes(Store.FilePath));
+        Assert.Equal(CampaignState.Fallen, Store.Read()!.State);
+    }
+
+    [Theory]
+    [InlineData(42, 16)]
+    [InlineData(75, 16)]
+    [InlineData(76, 16)]
+    [InlineData(100, 25)]
+    public void ComparingASecondStepShowsWhyTheSameSpellHasADifferentOutcome(int width, int height)
+    {
+        var run = new Expedition(CharacterClassEnum.Mage, 200, Strategy.Tactical,
+            Build.For(Ascendancy.Elementalist)).Play();
+        var terminal = new ScriptedTerminal("1", "d", "", "", "q") { Width = width, Height = height };
+        Chronicle.ReadOnly(run, new Menu(terminal));
+        var frame = terminal.Frames[^1];
+        Assert.Contains("ходы 2–3", frame);
+        Assert.Contains("2: Грозовая пика → Ключник в цепях", frame);
+        Assert.Contains("2: Защита", frame);
+        Assert.Equal(2, frame.Split("3: Огненный шар → Горн без сна").Length - 1);
+        Assert.Contains("Жизнь 0 ", frame);
+        Assert.Contains("Жизнь 252 ", frame);
+        Assert.Equal(CampaignState.Fallen, run.State);
+    }
+
+    [Fact]
+    public void ReadOnlyReviewHasNoRetryAndDrinkingStillRequiresAMove()
+    {
+        var run = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic).Play();
+        var terminal = new ScriptedTerminal("2", "", "", "5", "4", "q");
+        var history = run.History.ToArray();
+        Chronicle.ReadOnly(run, new Menu(terminal));
+        Assert.Equal(0, terminal.Remaining);
+        Assert.Contains("ТОЛЬКО ЧТЕНИЕ", terminal.Frames[0]);
+        Assert.DoesNotContain("заново", terminal.Frames[0]);
+        Assert.Contains("После фляги", terminal.Frames[^2]);
+        Assert.Contains("Вариант: Фляга → Защита", terminal.Frames[^1]);
+        Assert.Equal(history, run.History);
+    }
+
+    [Theory]
+    [InlineData(42)]
+    [InlineData(75)]
+    [InlineData(76)]
+    [InlineData(120)]
+    public void LastRoundAndSuggestedSequenceRemainVisible(int width)
+    {
+        var dead = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic).Play();
+        var page = DefeatScreen.Build(new BattleReview(dead, dead.Depth), false);
+        var frame = Layout.Render(page, 0, 0, width, 16, false);
+        Assert.Contains("Латник", frame.Text);
+        Assert.Contains("Фляга → Защита", frame.Text);
+        Assert.Contains("Жизнь 34", frame.Text);
+        Assert.All(frame.Text.Split('\n'), line => Assert.True(line.Length < width));
     }
 
     [Fact]

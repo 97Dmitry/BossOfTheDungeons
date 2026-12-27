@@ -56,8 +56,10 @@ internal sealed class Menu(ITerminal terminal)
     }
 
     public bool Confirm(string title, string question, string action) =>
-        Choose(new Page(title, [new("Отмена"), new(action, Color: Tone.Red)],
-            _ => new Panel { question })
+        Confirm(title, new Panel { question }, action);
+
+    public bool Confirm(string title, Panel question, string action) =>
+        Choose(new Page(title, [new("Отмена"), new(action, Color: Tone.Red)], _ => question)
         { Draw = Sanctuary.Prompt }) == 1;
 
     public void Show(string title, Panel content, string close = "Понятно") =>

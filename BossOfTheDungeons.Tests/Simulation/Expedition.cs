@@ -12,17 +12,33 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
     private readonly List<int> _rounds = [];
     public IReadOnlyList<int> Rounds => _rounds;
     public int Reactions { get; private set; }
+    public int RewardsEarned { get; private set; }
+    public int RewardsEquipped { get; private set; }
+    public int RewardsForged { get; private set; }
 
-    public Campaign Play()
+    public Campaign Play(EchoPlan? echo = null)
     {
+        var target = build;
         while (_run.State is CampaignState.Camp or CampaignState.Crowned)
         {
-            if (_run.State == CampaignState.Crowned) Choose(new Decision.EnterEcho());
-            if (strategy != Strategy.Basic) Prepare();
-            var route = Dungeon.Routes(_run.Depth)[0];
-            if (strategy != Strategy.Basic && route != Route.Boss && _run.Depth < 14)
-                route = Route.Treasury;
-            Choose(new Decision.Enter(route));
+            if (_run.State == CampaignState.Crowned)
+            {
+                Choose(new Decision.EnterEcho());
+                if (echo?.Links != null && target != null)
+                {
+                    foreach (var support in Hero.Links.Keys.ToArray()) Choose(new Decision.Unlink(support));
+                    target = target with { Links = echo.Links };
+                }
+                if (echo != null && echo.Infusion != Hero.Infusion) Choose(new Decision.Infuse(echo.Infusion));
+            }
+            if (_run.OffersContracts && echo?.Contract is { } kind && Hero.Shards >= EchoContract.Price)
+            {
+                var order = EchoContract.Options(kind)
+                    .MaxBy(o => Value(HeroStats.Calculate(Hero, Inventory.Preview(_run.Offer(o)!.Reward, o.Slot))));
+                Choose(order!);
+            }
+            if (strategy != Strategy.Basic) Prepare(target, _run.EnteredEcho && echo is { Craft: true });
+            Choose(new Decision.Enter(Passage(_run.EnteredEcho && echo is { Scout: true })));
             while (_run.Battle is { } battle)
             {
                 Choose(new Decision.Act(Move(battle)));
@@ -33,19 +49,73 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
         return _run;
     }
 
+    private Route Passage(bool scout)
+    {
+        var routes = Dungeon.Routes(_run.Depth);
+        if (_run.Contract is { Kind: ContractKind.Pilgrimage } oath)
+            routes = routes.Where(r => !oath.BreaksOn(r)).ToArray();
+        if (routes.Length == 1 || strategy == Strategy.Basic) return routes[0];
+        if (!scout) return _run.Depth < 14 ? Route.Treasury : routes[0];
+
+        // Only information visible in camp: opening intentions, enemy life, hazards and loot.
+        var stats = Hero.Stats();
+        return routes.MinBy(route =>
+        {
+            var room = _run.Scout(route);
+            var wounds = Battle.Begin(Hero, room).Wounds;
+            int incoming = room.Enemies.Sum(e => Intent.Read(e, wounds).Damage(stats.Defense, wounds));
+            int cost = room.Hazards.Contains(Hazard.Drought) ? 80 : 0;
+            if (room.Hazards.Contains(Hazard.Silence)) cost += 35;
+            int loot = route switch { Route.Altar => 45, Route.Treasury => 35, _ => 0 };
+            return incoming + cost + room.Enemies.Sum(e => e.Health) / 10 - loot;
+        });
+    }
+
     private void Choose(Decision decision)
     {
         if (!_run.Play(decision))
             throw new InvalidOperationException($"{heroClass} / {seed} / {_run.Depth}: {decision}");
     }
 
-    private void Prepare()
+    private void Prepare(Build? target, bool craft)
     {
-        if (build == null) DefaultBuild();
-        else Apply(build);
+        if (target == null) DefaultBuild();
+        else Apply(target);
         if (Hero.Health * 4 < Hero.Stats().Life * 3 && Hero.Gold >= _run.RestPrice) Choose(new Decision.Rest());
+        var reward = _run.LastTurn?.Next.Contract is { Fulfilled: true } contract ? contract.Reward : null;
+        if (craft && Craft() is { } fitted && ReferenceEquals(fitted.Original, reward))
+        {
+            reward = fitted.Forged;
+            RewardsForged++;
+        }
         while (Upgrade()) { }
+        if (reward != null)
+        {
+            RewardsEarned++;
+            if (Inventory.Equipped.Values.Any(item => ReferenceEquals(item, reward))) RewardsEquipped++;
+        }
         for (int i = Inventory.Bag.Count - 1; i >= 0; i--) Choose(new Decision.Trade(i, false));
+    }
+
+    // Invest at most once per camp, in the best new drop within reach of the current gear.
+    // The roll is unknown until after the forge decision.
+    private (Item Original, Item Forged)? Craft()
+    {
+        int index = -1;
+        double best = Value(Hero.Stats()) - 10;
+        for (int i = 0; i < Inventory.Bag.Count; i++)
+        {
+            var item = Inventory.Bag[i];
+            if (!item.CanUpgrade || Hero.Shards < item.UpgradeCost) continue;
+            double score = Inventory.Slots(item).Max(s => Value(HeroStats.Calculate(Hero, Inventory.Preview(item, s))));
+            if (score <= best) continue;
+            best = score;
+            index = i;
+        }
+        if (index < 0) return null;
+        var original = Inventory.Bag[index];
+        Choose(new Decision.Forge(index));
+        return (original, Inventory.Bag[index]);
     }
 
     private void Apply(Build target)
@@ -128,15 +198,19 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
     private Command Move(Battle battle)
     {
         var combat = new Combat(Hero, battle, _run.Seed);
-        if (strategy != Strategy.Basic && battle.Life * 2 <= combat.Stats.Life && combat.Blocked(Command.Flask) == null)
+        bool abstaining = battle.Contract is { Active: true, Kind: ContractKind.Abstinence };
+        if (!abstaining && strategy != Strategy.Basic && battle.Life * 2 <= combat.Stats.Life && combat.Blocked(Command.Flask) == null)
             return Command.Flask;
         if (strategy != Strategy.Tactical)
             return Command.Attack(SkillId.Basic, Enumerable.Range(0, battle.Enemies.Count).First(i => battle.Enemies[i].Alive));
         var commands = Hero.Skills.Append(SkillId.Basic)
             .SelectMany(id => Enumerable.Range(0, battle.Enemies.Count).Select(i => Command.Attack(id, i)))
             .Append(Command.Guard);
-        return commands.MaxBy(command => combat.Preview(command) is { } turn
+        var choice = commands.MaxBy(command => combat.Preview(command) is { } turn
             ? Score(turn.Next, combat.Stats) : double.NegativeInfinity);
+        if (abstaining && combat.Preview(choice)!.Next.Life == 0 && combat.Blocked(Command.Flask) == null)
+            return Command.Flask;
+        return choice;
     }
 
     // One-ply: weigh incoming damage against the remaining threat and the cost of the next attack.

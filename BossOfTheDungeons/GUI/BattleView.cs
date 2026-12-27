@@ -69,10 +69,13 @@ internal sealed class BattleView
             }
             return panel;
         }
-        string title = _review ? "Разбор" : "Бой";
+        string title = _review ? battle.Drank ? "После фляги" : "Разбор" : "Бой";
         int depth = battle.Room.Depth;
         var scene = new BattleScene(Hero, battle, combat.Stats, Target, _alive, _lastTurn);
-        return new Page($"{title}   {depth:00}  ·  Ход {battle.Round}/{Battle.RoundLimit}", options,
+        string heading = battle.Contract is { } contract
+            ? $"{title} {depth:00} · {battle.Round}/{Battle.RoundLimit} · {ContractScreen.Status(contract)}"
+            : $"{title}   {depth:00}  ·  Ход {battle.Round}/{Battle.RoundLimit}";
+        return new Page(heading, options,
             i => Details(i, Preview(i)))
         {
             Tag = _review ? "ТОЛЬКО ПРОГНОЗ" : Dungeon.Region(depth).ToUpperInvariant(),
@@ -87,6 +90,13 @@ internal sealed class BattleView
 
     private void Describe(Panel panel, Battle battle, Combat combat, Command action, Forecast? turn)
     {
+        if (battle.Contract is { Active: true } && turn?.Next.Contract is { } result)
+        {
+            if (result.Broken && turn.Next.Life > 0)
+                panel.Add(ContractScreen.Violation(result.Kind, action, combat.Stats.Life), Tone.Red);
+            else if (result.Fulfilled)
+                panel.Add($"Контракт: +{result.Reward.Name}", Tone.Gold);
+        }
         if (action.Kind == ActionKind.Flask && turn != null)
         {
             panel.Add(BattleLog.FlaskChanges(turn), Tone.Teal);
@@ -126,6 +136,8 @@ internal sealed class BattleView
                 var damage = next.Damage(combat.Stats.Defense, after.Wounds);
                 panel.Hint($"Цель на следующем ходу: {next.Name}" + (damage > 0 ? $" ({damage})" : ""));
             }
+            if (after.Contract is { Active: true, Kind: ContractKind.Abstinence })
+                panel.Add($"Без фляги · минимум {EchoContract.MinimumLife(combat.Stats.Life)} жизни в конце хода", Tone.Violet);
             panel.Space();
         }
         switch (action.Kind)

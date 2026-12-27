@@ -105,14 +105,12 @@ internal sealed class Game(Menu menu, SaveStore? store, int? seed)
                     if (!new BattleScreen(session).Open()) return;
                     break;
                 default:
-                    var ending = TitleScreen.End(run);
-                    int choice = menu.Choose(ending);
-                    if (choice == ending.Options.Count - 2)
-                        Chronicle.Open(run, menu);
-                    else if (choice == 0 && run.State == CampaignState.Crowned)
-                        session.Play(new Decision.EnterEcho());
-                    else if (choice == 0 && run.State == CampaignState.Fallen && NewRun(run.Seed))
-                        session = new Session(_current!, menu, Checkpoint);
+                    var action = Chronicle.End(run, menu);
+                    if (action == EndAction.EnterEcho) session.Play(new Decision.EnterEcho());
+                    else if (action == EndAction.Retry)
+                    {
+                        if (NewRun(run.Seed)) session = new Session(_current!, menu, Checkpoint);
+                    }
                     else return;
                     break;
             }

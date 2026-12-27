@@ -7,7 +7,7 @@ namespace BossOfTheDungeons.Persistence;
 // Changing the rules, the random sequence or the contract requires a version bump.
 internal sealed record Replay(int Version, string Name, CharacterClassEnum Class, int Seed, Decision[] Actions)
 {
-    internal const int CurrentVersion = 1;
+    internal const int CurrentVersion = 2;
     private const int MaxActions = 16_384;
     private static readonly JsonSerializerOptions Options = new()
     {
@@ -34,6 +34,7 @@ internal sealed record Replay(int Version, string Name, CharacterClassEnum Class
                 new(typeof(Decision.Enter), "enter"),
                 new(typeof(Decision.Act), "act"),
                 new(typeof(Decision.EnterEcho), "echo"),
+                new(typeof(Decision.Sign), "contract"),
                 new(typeof(Decision.Rest), "rest"),
                 new(typeof(Decision.Infuse), "infuse"),
                 new(typeof(Decision.Learn), "learn"),
@@ -56,7 +57,9 @@ internal sealed record Replay(int Version, string Name, CharacterClassEnum Class
     {
         if (run.History.Count > MaxActions)
             throw new InvalidDataException("Достигнут предел размера журнала.");
-        var replay = new Replay(CurrentVersion, run.Hero.Name, run.Hero.Class, run.Seed, [.. run.History]);
+        // A run without contracts is still playable by the original release.
+        int version = run.History.Any(d => d is Decision.Sign) ? CurrentVersion : 1;
+        var replay = new Replay(version, run.Hero.Name, run.Hero.Class, run.Seed, [.. run.History]);
         JsonSerializer.Serialize(output, replay, Options);
     }
 
@@ -72,14 +75,14 @@ internal sealed record Replay(int Version, string Name, CharacterClassEnum Class
             throw new InvalidDataException("Неверный формат журнала.", error);
         }
         if (replay == null) throw new InvalidDataException("Пустой журнал.");
-        if (replay.Version != CurrentVersion)
+        if (replay.Version is not (1 or CurrentVersion))
             throw new InvalidDataException($"Версия журнала {replay.Version} несовместима с игрой.");
         if (!Character.ValidName(replay.Name) || !Enum.IsDefined(replay.Class) || replay.Actions.Length > MaxActions)
             throw new InvalidDataException("Некорректные параметры похода.");
 
         var run = Campaign.Start(replay.Name, replay.Class, replay.Seed);
         foreach (var decision in replay.Actions)
-            if (decision is null || !run.Play(decision))
+            if (decision is null || replay.Version == 1 && decision is Decision.Sign || !run.Play(decision))
                 throw new InvalidDataException($"Недопустимое действие №{run.History.Count + 1}.");
         return run;
     }

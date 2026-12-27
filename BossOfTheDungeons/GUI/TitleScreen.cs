@@ -1,5 +1,7 @@
 namespace BossOfTheDungeons.GUI;
 
+internal enum EndAction { Close, Defeat, Review, Retry, EnterEcho }
+
 internal static class TitleScreen
 {
     public static Page Start(Campaign? run, int? seed, bool save)
@@ -94,12 +96,13 @@ internal static class TitleScreen
         };
     }
 
-    public static Page End(Campaign run)
+    public static EndAction End(Menu menu, Campaign run, DefeatAnalysis? defeat, bool readOnly)
     {
         bool fallen = run.State == CampaignState.Fallen;
         bool crowned = run.State == CampaignState.Crowned;
         var panel = new Panel();
         panel.Title(Labels.Identity(run.Hero));
+        if (defeat != null) DefeatScreen.Summary(panel, defeat);
         panel.Space();
         panel.Add(fallen
             ? "На воротах стало на одно имя меньше."
@@ -116,14 +119,22 @@ internal static class TitleScreen
             BattleLog.Append(panel, run.LastTurn);
         }
         if (crowned)
+        {
             panel.Hint("Кампания завершена. В Эхе ещё 8 глубин с дополнительной угрозой. Хранители вернутся парами. В случае гибели поход закончится.");
-        var options = new List<Option>();
-        if (fallen) options.Add(new("То же зерно заново"));
-        if (crowned) options.Add(new("Войти в Эхо", Color: Tone.Violet));
-        options.Add(new("Разбор боёв", Color: Tone.Teal));
-        options.Add(new("Главное меню"));
-        return new Page(fallen ? "Герой пал" : crowned ? "Корона собора" : "Тишина под городом",
-            options, _ => panel)
-        { Tag = Labels.Depth(run.DisplayDepth), Aside = _ => Illustrations.Chronicle(run) };
+            panel.Add("[C] В лагере на глубинах 17 и 21 можно взять контракт на выбранную вещь.", Tone.Violet);
+        }
+        var actions = new List<(EndAction Id, Option Option)>();
+        if (fallen) actions.Add((EndAction.Defeat, new("Причина гибели", Color: Tone.Gold)));
+        if (crowned && !readOnly) actions.Add((EndAction.EnterEcho, new("Войти в Эхо", Color: Tone.Violet)));
+        actions.Add((EndAction.Review, new("Разбор боёв", Color: Tone.Teal)));
+        if (fallen && !readOnly) actions.Add((EndAction.Retry, new("То же зерно заново")));
+        actions.Add((EndAction.Close, new(readOnly ? "Закрыть журнал" : "Главное меню")));
+        int selected = menu.Choose(new Page(fallen ? "Герой пал" : crowned ? "Корона собора" : "Тишина под городом",
+            actions.Select(a => a.Option).ToArray(), _ => panel)
+        {
+            Tag = readOnly ? "ТОЛЬКО ЧТЕНИЕ" : Labels.Depth(run.DisplayDepth),
+            Aside = _ => Illustrations.Chronicle(run)
+        });
+        return selected < 0 ? EndAction.Close : actions[selected].Id;
     }
 }

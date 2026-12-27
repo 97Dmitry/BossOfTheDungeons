@@ -28,6 +28,30 @@ public sealed class ReplayTests
     }
 
     [Fact]
+    public void TrophySlotAndFacetAreVersionedAndSurviveCombatReplay()
+    {
+        var run = EchoCheckpoint.Before(9);
+        var older = Save(run);
+        Assert.Contains("\"Version\":1", older);
+        Assert.True(run.Hero.Trophies.SetEquals(Load(older).Hero.Trophies));
+        var id = run.Hero.Trophies.First();
+        Assert.True(run.Play(new Decision.SetSkill(3, id)));
+        Assert.Contains("\"Version\":4", Save(run));
+        var (first, second) = Facets.For(id);
+        Assert.True(run.Play(new Decision.Shape(id, first)));
+        Assert.True(run.Play(new Decision.SwitchSkills()));
+        Assert.True(run.Play(new Decision.Shape(id, second)));
+        Assert.True(run.Play(new Decision.Enter(Route.Shelter)));
+        Assert.True(run.Play(new Decision.Act(Command.Attack(id))));
+        var json = Save(run);
+        Assert.Throws<InvalidDataException>(() => Load(json.Replace("\"Version\":4", "\"Version\":3")));
+        var restored = Load(json);
+        Assert.Equal(second, restored.Hero.ActiveSet.FacetOf(id));
+        Assert.Equal(first, restored.Hero.ReserveSet!.FacetOf(id));
+        Assert.Equal(run.LastTurn!.Events, new BattleReview(restored, 9).Turns[^1].Result.Events);
+    }
+
+    [Fact]
     public void AnInterruptedMoveMatchesPreviewAndCannotBeRepeatedAfterReloading()
     {
         var run = EchoCheckpoint.Before(4);

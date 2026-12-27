@@ -2,7 +2,11 @@ using static BossOfTheDungeons.Skills.Enums.DamageType;
 
 namespace BossOfTheDungeons.Skills;
 
-public enum SkillId { Basic, SteelStrike, DoubleStrike, FireBall, Sunder, Storm, Harvest, Drain, Lance, Plague }
+public enum SkillId
+{
+    Basic, SteelStrike, DoubleStrike, FireBall, Sunder, Storm, Harvest, Drain, Lance, Plague,
+    Bulwark, Ram, Fetters, Needles, Bloodletting, Web, Crucible, Sparks, Cauterize, Overtone, Vespers, Requiem
+}
 public enum Support
 {
     Fan, Echo, Rot, Thrift, Brutality, BloodPrice, Leech, Cull, Kindling,
@@ -10,7 +14,7 @@ public enum Support
 }
 
 public sealed record Skill(string Name, string Description, DamageType Type, int Percent, int Cost,
-    Status? Effect = null, int Hits = 1, bool Area = false, int Level = 1)
+    Status? Effect = null, int Hits = 1, bool Area = false, int Level = 1, EnemyKind? Source = null)
 {
     public static Skill Get(SkillId id) => id switch
     {
@@ -33,11 +37,35 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
             155, 4, Level: 3),
         SkillId.Plague => new("Споровый дождь", "Яд по всем. Цели с изломом получают две дозы.", ChaosDamage,
             90, 4, Status.Poison, Area: true, Level: 5),
+        SkillId.Bulwark => new("Заслон", "Даёт барьер на 12% здоровья перед ответом врагов.",
+            PhysicalDamage, 125, 4, Source: EnemyKind.Keeper),
+        SkillId.Ram => new("Таран", "Пробивает блок. По цели с изломом игнорирует защиту.",
+            PhysicalDamage, 175, 4, Source: EnemyKind.Keeper),
+        SkillId.Fetters => new("Кандалы", "Излом по всем. После защиты удары ×1,65.",
+            PhysicalDamage, 105, 3, Status.Fracture, Area: true, Source: EnemyKind.Keeper),
+        SkillId.Needles => new("Три иглы", "Три отдельных удара с ядом.",
+            ChaosDamage, 55, 5, Status.Poison, Hits: 3, Source: EnemyKind.Widow),
+        SkillId.Bloodletting => new("Венесечение", "Кровотечение. По отравленной цели похищает 32% урона ударов.",
+            PhysicalDamage, 145, 4, Status.Bleed, Source: EnemyKind.Widow),
+        SkillId.Web => new("Ловчая сеть", "Продлевает кровь, яд и поджог всех целей на ход, до 5.",
+            ChaosDamage, 105, 3, Area: true, Source: EnemyKind.Widow),
+        SkillId.Crucible => new("Горнило", "Гасит старый поджог. По горящей цели удар ×2,1.",
+            MagicalDamage, 145, 4, Source: EnemyKind.Kiln),
+        SkillId.Sparks => new("Сноп искр", "Шок по всем. Удары по кровоточащим целям ×1,7.",
+            MagicalDamage, 95, 4, Status.Shock, Area: true, Source: EnemyKind.Kiln),
+        SkillId.Cauterize => new("Прижигание", "Снимает с героя весь яд и поджигает цель.",
+            MagicalDamage, 135, 4, Status.Burn, Source: EnemyKind.Kiln),
+        SkillId.Overtone => new("Обертон", "Накладывает шок и обходит резонанс Звонаря.",
+            ChaosDamage, 140, 4, Status.Shock, Source: EnemyKind.Ringer),
+        SkillId.Vespers => new("Вечерня", "Возвращает 2 фокуса, если хотя бы одна цель уже под шоком.",
+            MagicalDamage, 120, 4, Area: true, Source: EnemyKind.Ringer),
+        SkillId.Requiem => new("Реквием", "Удары ×1,7, если в начале применения остался один враг.",
+            ChaosDamage, 135, 5, Source: EnemyKind.Ringer),
         _ => throw new ArgumentOutOfRangeException(nameof(id))
     };
 
     public static IEnumerable<SkillId> Available(int level) =>
-        Enum.GetValues<SkillId>().Where(id => id != SkillId.Basic && Get(id).Level <= level);
+        Enum.GetValues<SkillId>().Where(id => id != SkillId.Basic && Get(id) is { Source: null } skill && skill.Level <= level);
 
     public static Node Describe(Support support) => support switch
     {
@@ -85,7 +113,7 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
         return support switch
         {
             Support.Fan when skill.Area => "Умение уже действует по площади.",
-            Support.Echo when skill.Hits > 1 => "Умение уже бьёт дважды.",
+            Support.Echo when skill.Hits > 1 => "Умение уже бьёт несколько раз.",
             Support.Rot or Support.Kindling when current.Contains(Support.Brutality) =>
                 "Жестокость отключает состояния.",
             Support.Rot when skill.Effect is not (Status.Poison or Status.Burn or Status.Bleed) &&

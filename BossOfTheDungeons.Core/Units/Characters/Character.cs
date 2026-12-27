@@ -7,6 +7,11 @@ public sealed class Character
     public string Name { get; }
     public CharacterClassEnum Class { get; }
     private readonly HashSet<Talent> _learned = [];
+    private readonly HashSet<SkillId> _trophies = [];
+    public IReadOnlySet<SkillId> Trophies { get; }
+    public bool Knows(SkillId skill) => skill != SkillId.Basic && Enum.IsDefined(skill) &&
+        (Skill.Get(skill) is { Source: null } natural ? natural.Level <= Level : Trophies.Contains(skill));
+    internal void Study(SkillId skill) => _trophies.Add(skill);
     public Inventory Inventory { get; } = new();
     public IReadOnlySet<Talent> Learned { get; }
     public SkillSet ActiveSet { get; private set; }
@@ -31,7 +36,7 @@ public sealed class Character
     public int NextLevel => 40 + 8 * Level;
     public int Points => Level - Learned.Count;
     public int RefundCost => Level * 3 + 5;
-    public int SkillSlots => Level >= 5 ? 3 : 2;
+    public int SkillSlots => Trophies.Count >= 2 ? 4 : Level >= 5 ? 3 : 2;
     public int LinkSlots => Level >= 4 ? 2 : 1;
     public int FocusGain => Path == Ascendancy.Raider ? 5 : 3;
     public int GuardFocusGain => Has(Talent.Riposte) ? 0 : FocusGain;
@@ -52,6 +57,7 @@ public sealed class Character
         Name = name;
         Class = heroClass;
         Learned = new ReadOnlySet<Talent>(_learned);
+        Trophies = new ReadOnlySet<SkillId>(_trophies);
         ActiveSet = new SkillSet(1, heroClass switch
         {
             CharacterClassEnum.Warrior => [SkillId.SteelStrike, SkillId.Sunder],

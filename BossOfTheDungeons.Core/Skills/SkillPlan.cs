@@ -2,14 +2,16 @@ namespace BossOfTheDungeons.Skills;
 
 // Costs and scaling are shared by the action menu, preview and combat resolution.
 public sealed record SkillPlan(SkillId Id, DamageType Type, int Hit, int AilmentBase, int Duration,
-    Status? Effect, int Hits, bool Area, int Cost, int LifeCost, int Leech, bool Cull, bool NoEffects)
+    Status? Effect, int Hits, bool Area, int Cost, int LifeCost, int Leech, bool Cull, bool NoEffects, Facet Facet)
 {
     public static SkillPlan Build(Character hero, HeroStats stats, SkillId id) =>
         Preview(hero, stats, id, hero.Supports(id));
 
-    public static SkillPlan Preview(Character hero, HeroStats stats, SkillId id, IReadOnlyList<Support> links)
+    public static SkillPlan Preview(Character hero, HeroStats stats, SkillId id, IReadOnlyList<Support> links,
+        Facet? selected = null)
     {
         var skill = Skill.Get(id);
+        var facet = selected ?? hero.ActiveSet.FacetOf(id);
         bool Has(Support support) => links.Contains(support);
         var type = skill.Type;
         if (id == SkillId.Basic && hero.Class == CharacterClassEnum.Mage || Has(Support.Kindling))
@@ -22,6 +24,7 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, int Hit, int Ailment
             Support.Thrift => -2,
             _ => 0
         });
+        if (facet == Facet.Grace) cost--;
         if (id != SkillId.Basic) cost = Math.Max(1, cost + stats.SkillCostModifier);
         bool area = skill.Area || Has(Support.Fan);
         int lifeCost = Has(Support.BloodPrice) ? DamageCalculation.Round(stats.Life * .12) : 0;
@@ -43,11 +46,15 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, int Hit, int Ailment
             dot *= 1.8;
         }
         if (Has(Support.Brutality)) hit *= 1.45;
+        if (facet == Facet.Shelter) hit *= .9;
+        if (facet == Facet.Grace) hit *= .88;
         int leech = (Has(Support.Leech) ? 16 : 0) + (hero.Has(Talent.Pact) ? 15 : 0);
+        if (facet == Facet.Siphon) leech += 10;
+        int duration = (hero.Has(Talent.Duration) ? 4 : 3) + (facet == Facet.Tenacity ? 1 : 0);
         return new SkillPlan(id, type, DamageCalculation.Round(hit), DamageCalculation.Round(dot),
-            hero.Has(Talent.Duration) ? 4 : 3, effect, Has(Support.Echo) ? 2 : skill.Hits,
+            duration, effect, Has(Support.Echo) ? 2 : skill.Hits,
             area, lifeCost > 0 ? 0 : cost, lifeCost, leech,
-            Has(Support.Cull), Has(Support.Brutality));
+            Has(Support.Cull), Has(Support.Brutality), facet);
     }
 
     public int Power(Status status) => status switch

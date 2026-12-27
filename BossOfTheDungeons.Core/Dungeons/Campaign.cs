@@ -75,6 +75,7 @@ public sealed class Campaign
         Decision.Refund => Hero.Refund(),
         Decision.Specialize d => Hero.Specialize(d.Path, Cleared),
         Decision.SwitchSkills => Hero.SwitchSkills(),
+        Decision.Shape d => Hero.Level >= Facets.UnlockLevel && Hero.ActiveSet.Shape(d.Skill, d.Facet),
         Decision.SetSkill d => Hero.SetSkill(d.Index, d.Skill),
         Decision.Link d => Hero.Link(d.Support, d.Skill),
         Decision.Unlink d => Hero.Unlink(d.Support),
@@ -127,6 +128,16 @@ public sealed class Campaign
         if (Battle.Won)
         {
             LastRewards = Rewards.Roll(Random.For(StreamId.Loot, Depth, (int)Battle.Room.Route), Battle.Room);
+            if (Battle.Room.Route == Route.Boss)
+            {
+                var drops = new List<SkillId>();
+                foreach (var guardian in Battle.Enemies.Where(e => e.Boss))
+                {
+                    var dice = Random.For(StreamId.Grimoire, Depth, (int)guardian.Kind);
+                    if (Grimoire.Roll(guardian.Kind, Hero.Trophies, dice) is { } skill) drops.Add(skill);
+                }
+                LastRewards = LastRewards with { Trophies = [.. drops] };
+            }
             if (Contract is { Fulfilled: true })
                 LastRewards = LastRewards with { Drops = [.. LastRewards.Drops, Contract.Reward] };
             LastRewards.Grant(Hero);

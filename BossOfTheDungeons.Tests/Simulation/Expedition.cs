@@ -169,7 +169,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             if (Hero.Points > 0 && Talents.CanReach(id, Hero.Learned)) Choose(new Decision.Learn(id));
         if (_run.Cleared >= Dungeon.BossInterval && Hero.Path == Ascendancy.None)
             Choose(new Decision.Specialize(path));
-        if (Hero.Skills.Count < Hero.SkillSlots) Choose(new Decision.SetSkill(2, third));
+        if (Hero.Skills.Count == 2 && Hero.SkillSlots >= 3) Choose(new Decision.SetSkill(2, third));
         if (Hero.LinkSlots > 1 && Hero.Links.Count == 1)
         {
             Choose(new Decision.Link(heroClass == CharacterClassEnum.Mage ? Support.Echo : Support.Fan, Hero.Skills[0]));

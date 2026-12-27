@@ -12,10 +12,15 @@ internal static class SkillInfo
         panel.Title($"{skill.Name}  ·  {cost}  ·  {area}");
         string damage = plan.Hits > 1 ? $"{plan.Hits} × {plan.Hit}" : $"{plan.Hit}";
         panel.Add($"Сила удара: {damage} ({Labels.Damage(plan.Type)})");
+        if (plan.Facet != Facet.None)
+        {
+            var node = Facets.Describe(plan.Facet);
+            panel.Add($"Грань · {node.Name}: {node.Effect}", Tone.Copper);
+        }
         var stats = hero.Stats();
         if (plan.NoEffects) panel.Add("Наложение состояний отключено.", Tone.Red);
         else Effects(panel, hero, plan, stats.CriticalChance);
-        if (plan.Id is SkillId.Lance or SkillId.Harvest or SkillId.Drain ||
+        if (skill.Source != null || plan.Id is SkillId.Lance or SkillId.Harvest or SkillId.Drain ||
             !plan.NoEffects && (plan.Id is SkillId.Plague or SkillId.Storm || plan.Effect == Status.Fracture))
             panel.Add(skill.Description);
         if (plan.Leech > 0) panel.Add($"Похищение здоровья {plan.Leech}%", Tone.Green);

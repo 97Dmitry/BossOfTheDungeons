@@ -59,12 +59,17 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         state.Focus -= command.FocusCost(skill);
         state.Life -= skill.LifeCost;
         if (skill.Id == SkillId.Basic) GainFocus(hero.FocusGain);
+        if (state.Guarded && skill.Id == SkillId.Fetters) multiplier *= 1.65;
+        if (state.Guarded && skill.Facet == Facet.Reprisal) multiplier *= 1.4;
+        if (skill.Id == SkillId.Requiem && state.Enemies.Count(e => e.Alive) == 1) multiplier *= 1.7;
+        ApplyOnce(skill);
         for (int i = 0; i < state.Enemies.Count; i++)
         {
             if (!skill.Area && i != command.Target) continue;
             var enemy = state.Enemies[i];
             if (!enemy.Alive) continue;
-            if (enemy.Resonance == skill.Type) _events.Add(new(EventKind.Resonance, i));
+            if (enemy.Resonance == skill.Type && skill.Id != SkillId.Overtone)
+                _events.Add(new(EventKind.Resonance, i));
             for (int n = 0; n < skill.Hits && enemy.Alive; n++) Strike(skill, i, enemy, multiplier);
             // Resonance is per action. An echoed or double hit always uses the same protection.
             if (enemy.Kind == EnemyKind.Ringer) enemy.Resonance = skill.Type;
@@ -73,10 +78,39 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
                 PeriodicDamage(i, enemy, harvest: true);
                 enemy.Effects.ConsumeDamage();
             }
+            if (enemy.Alive && skill.Id == SkillId.Web && enemy.Effects.ExtendDamage(1, Infusions.ExtensionLimit) is > 0 and var count)
+                _events.Add(new(EventKind.Extend, i, count));
             if (skill.Cull && enemy.Alive && enemy.Health * 100 <= enemy.MaxHealth * (enemy.Boss ? 8 : 18))
                 HurtEnemy(i, enemy.Health, EventKind.Execution);
         }
         ResolveDeaths();
+    }
+
+    // Effects of the cast, independent of hit count, living targets and critical rolls.
+    private void ApplyOnce(SkillPlan skill)
+    {
+        int percent = (skill.Id == SkillId.Bulwark ? 12 : 0) + (skill.Facet == Facet.Shelter ? 6 : 0);
+        if (percent > 0)
+        {
+            int gain = Math.Min(stats.Life / 2 - state.Barrier, stats.Life * percent / 100);
+            if (gain > 0)
+            {
+                state.Barrier += gain;
+                _events.Add(new(EventKind.Barrier, Amount: gain));
+            }
+        }
+        if (skill.Id == SkillId.Cauterize && state.Wounds.Has(Status.Poison))
+        {
+            int count = state.Wounds.Active.Count(e => e.Kind == Status.Poison);
+            state.Wounds.Remove(Status.Poison);
+            _events.Add(new(EventKind.Cleanse, Amount: count));
+        }
+        if (skill.Id == SkillId.Vespers && state.Enemies.Any(e => e.Alive && e.Effects.Has(Status.Shock)))
+        {
+            int before = state.Focus;
+            GainFocus(2);
+            if (state.Focus > before) _events.Add(new(EventKind.Focus, Amount: state.Focus - before));
+        }
     }
 
     private void Strike(SkillPlan skill, int i, Enemy enemy, double multiplier)
@@ -89,6 +123,11 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         var triggers = skill.Inflicts(hero, hit.Critical, burning: enemy.Effects.Has(Status.Burn),
             fractured: enemy.Effects.Has(Status.Fracture));
         if (skill.Id == SkillId.Lance) enemy.Effects.Remove(Status.Shock);
+        if (skill.Id == SkillId.Crucible && enemy.Effects.Has(Status.Burn))
+        {
+            enemy.Effects.Remove(Status.Burn);
+            _events.Add(new(EventKind.Extinguish, i));
+        }
         if (hero.Has(Talent.Shatter)) enemy.Effects.Remove(Status.Fracture);
         foreach (var status in triggers)
         {

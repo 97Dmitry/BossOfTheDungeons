@@ -2,6 +2,8 @@ namespace BossOfTheDungeons.Dungeons;
 
 public sealed record Rewards(int Gold, int Experience, int Shards, int HealPercent, ImmutableArray<Item> Drops)
 {
+    public ImmutableArray<SkillId> Trophies { get; init; } = [];
+
     // Scouting only needs fixed amounts. Item rolls stay on the victory path.
     public static (int Gold, int Experience, int Shards, int HealPercent) Guaranteed(Dungeon room)
     {
@@ -37,6 +39,7 @@ public sealed record Rewards(int Gold, int Experience, int Shards, int HealPerce
         hero.Gold += Gold;
         hero.Shards += Shards;
         hero.Inventory.Backpack.AddRange(Drops);
+        foreach (var skill in Trophies) hero.Study(skill);
         hero.GainExperience(Experience);
         int max = hero.Stats().Life;
         hero.ChangeHealth(max * HealPercent / 100, max);

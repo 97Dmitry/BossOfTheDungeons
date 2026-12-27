@@ -14,6 +14,17 @@ internal static class HitRules
         bool crit = stats.CriticalChance > 0 && (ambush || dice.Next(100) < stats.CriticalChance);
 
         double damage = skill.Hit * actionMultiplier;
+        damage *= skill.Facet switch
+        {
+            Facet.Ambush when enemy.Health == enemy.MaxHealth => 1.35,
+            Facet.Pursuit when enemy.Effects.Has(Status.Poison) => 1.25,
+            Facet.Ferocity when crit => 1.45,
+            Facet.Resonator when shock => 1.25,
+            Facet.LastStand when life * 2 <= stats.Life => 1.4,
+            _ => 1
+        };
+        if (skill.Id == SkillId.Crucible && enemy.Effects.Has(Status.Burn)) damage *= 2.1;
+        if (skill.Id == SkillId.Sparks && enemy.Effects.Has(Status.Bleed)) damage *= 1.7;
         if (hero.Has(Talent.Shatter)) damage *= enemy.Effects.Has(Status.Fracture) ? 1.65 : .85;
         if (crit) damage *= stats.CriticalMultiplier / 100.0;
         if (rage) damage *= 1.65;
@@ -22,12 +33,14 @@ internal static class HitRules
         if (hero.Path == Ascendancy.Necromancer)
             damage *= 1 + .16 * enemy.Effects.Active.Count(e => e.Damaging);
 
-        bool pierce = hero.Path == Ascendancy.Inquisitor && afflicted;
+        bool pierce = hero.Path == Ascendancy.Inquisitor && afflicted ||
+            skill.Id == SkillId.Ram && enemy.Effects.Has(Status.Fracture);
         int dealt = DamageCalculation.Dealt(DamageCalculation.Round(damage), skill.Type,
             enemy.Defense, enemy.Effects, pierce: pierce);
-        if (enemy.Intent == Move.Block) dealt = DamageCalculation.Round(dealt * .35);
-        if (enemy.Resonance == skill.Type) dealt = DamageCalculation.Round(dealt * .5);
+        if (enemy.Intent == Move.Block && skill.Id != SkillId.Ram) dealt = DamageCalculation.Round(dealt * .35);
+        if (enemy.Resonance == skill.Type && skill.Id != SkillId.Overtone) dealt = DamageCalculation.Round(dealt * .5);
         int leech = skill.Leech + (rage ? 15 : 0) + (skill.Id == SkillId.Drain && afflicted ? 40 : 0);
+        if (skill.Id == SkillId.Bloodletting && enemy.Effects.Has(Status.Poison)) leech += 32;
         if (hero.Has(Talent.Thirst) && enemy.Effects.Has(Status.Bleed)) leech += 16;
         return new Hit(dealt, crit, leech);
     }

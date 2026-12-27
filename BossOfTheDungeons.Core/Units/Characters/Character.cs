@@ -20,6 +20,7 @@ public sealed class Character
     public IReadOnlyList<SkillId> Skills => ActiveSet.Skills;
     public IReadOnlyDictionary<Support, SkillId> Links => ActiveSet.Links;
     public int Gold { get; internal set; } = 32;
+    public Keepsake Keepsake { get; internal set; }
     public int Shards { get; internal set; } = 3;
     public int Flasks { get; internal set; } = MaxFlasks;
     public int KillsToCharge { get; internal set; } = 3;

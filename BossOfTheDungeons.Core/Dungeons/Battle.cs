@@ -18,7 +18,7 @@ public enum EventKind
 {
     Strike, Ailment, Afflicted, Death, Explosion, Execution, Harvest, Leech, Reflection,
     EnemyStrike, EnemyBlocked, EnemyHeal, Enrage, Resonance, Barrier, Wound, WoundDamage, Recharge, Guard, Flask, Collapse,
-    Reaction, ReactionMissed, Inherit, Cleanse, Mana, Extinguish, Extend, Interrupted, Empowered
+    Reaction, ReactionMissed, Inherit, Cleanse, Mana, Extinguish, Extend, Interrupted, Empowered, Forget, DrainMana
 }
 
 // The subject is the index in the encounter roster. Defeated enemies keep their indices.
@@ -76,8 +76,10 @@ public sealed record Battle
             KillsToCharge = hero.KillsToCharge
         };
         if (room.Hazards.Contains(Hazard.Miasma))
-            battle.Wounds.Apply(Status.Poison, 3 + room.Depth / 2, 3);
-        if (room.Hazards.Contains(Hazard.Shackles)) battle.Wounds.Apply(Status.Shock, 0, 3);
+            battle.Wounds.Apply(Status.Poison, 3 + Math.Min(room.Depth, Dungeon.FinalDepth) / 2, 3);
+        if (hero.Keepsake == Keepsake.Coin) battle.Charge = Rhythm.For(hero.Class).Limit;
+        if (room.Hazards.Contains(Hazard.Shackles) || hero.Keepsake == Keepsake.Coin)
+            battle.Wounds.Apply(Status.Shock, 0, 3);
         return battle;
     }
 

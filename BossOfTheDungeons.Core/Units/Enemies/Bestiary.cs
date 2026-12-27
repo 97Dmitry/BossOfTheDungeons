@@ -29,7 +29,22 @@ public static class Bestiary
         [EnemyKind.Ringer] = new("Звонарь пустоты", 125, new(28, 18, 18),
             [Shock, Fracture, Toll, Poison, Block], [Toll, Siphon, Burn, Shock, Toll],
             "Глушит половину урона ударов того же типа, что у предыдущего приёма. Защита сбивает резонанс. Каждое состояние на вас усиливает Набат.",
-            Status.Shock)
+            Status.Shock),
+        [EnemyKind.Cinderling] = new("Угольник", 110, new(20, 25, 0), [Burn, Fracture, Flare, Block]),
+        [EnemyKind.Briar] = new("Терновник", 105, new(8, 8, 28), [Poison, Bleed, Feed, Poison]),
+        [EnemyKind.Wisp] = new("Блуждающая звезда", 92, new(4, 32, 16), [Shock, Siphon, Toll, Block]),
+        [EnemyKind.Smelter] = new("Медный литейщик", 108, new(32, 22, 0),
+            [Burn, Cast, Fracture, Block, Cast], [Cast, Burn, Fracture, Cast],
+            "Отливка сильнее при поджоге и изломе. При защите от Отливки сам литейщик загорается на 3 хода."),
+        [EnemyKind.Gardener] = new("Садовница", 98, new(8, 0, 32),
+            [Poison, Bleed, Bloom, Block], [Bloom, Poison, Poison, Bloom],
+            "Цветение бьёт сильнее за каждую дозу яда и лечит Садовницу на половину потерянной вами жизни, если вы отравлены."),
+        [EnemyKind.Astronomer] = new("Звездочёт", 100, new(16, 26, 16),
+            [Shock, Eclipse, Siphon, Block], [Eclipse, Siphon, Shock, Eclipse],
+            "Затмение при шоке вдвое сильнее и сжигает до 3 маны. Защита предотвращает потерю маны."),
+        [EnemyKind.Namesake] = new("Именник", 100, new(28, 20, 20),
+            [Burn, Poison, Oblivion, Block, Siphon], [Oblivion, Fracture, Shock, Oblivion, Bleed],
+            "Забвение усиливается за каждый вид состояния на вас. Без защиты или срыва оно сбрасывает накопленную шкалу класса.")
     };
 
     public static EnemyType Get(EnemyKind kind) => Types[kind];

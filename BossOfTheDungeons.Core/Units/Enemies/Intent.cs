@@ -5,7 +5,8 @@ namespace BossOfTheDungeons.Units;
 public readonly record struct Intent(Move Kind, DamageType Type, int Power, Status? Effect = null)
 {
     public string Name => NameOf(Kind);
-    public static bool IsHeavy(Move move) => move is Move.Slam or Move.Crush or Move.Feed or Move.Flare or Move.Toll;
+    public static bool IsHeavy(Move move) => move is Move.Slam or Move.Crush or Move.Feed or Move.Flare or Move.Toll
+        or Move.Cast or Move.Bloom or Move.Eclipse or Move.Oblivion;
 
     // Future moves have names but no reliable damage until the preceding turns resolve.
     public static string NameOf(Move move) => move switch
@@ -23,6 +24,10 @@ public readonly record struct Intent(Move Kind, DamageType Type, int Power, Stat
         Move.Feed => "Укус",
         Move.Flare => "Вспышка",
         Move.Toll => "Набат",
+        Move.Cast => "Отливка",
+        Move.Bloom => "Цветение",
+        Move.Eclipse => "Затмение",
+        Move.Oblivion => "Забвение",
         _ => throw new ArgumentOutOfRangeException(nameof(move))
     };
 
@@ -46,6 +51,11 @@ public readonly record struct Intent(Move Kind, DamageType Type, int Power, Stat
             Move.Feed => new(move, ChaosDamage, Scale(1.2 + .55 * wounds.Active.Count(e => e.Kind == Status.Poison))),
             Move.Flare => new(move, MagicalDamage, Scale(wounds.Has(Status.Burn) ? 2.6 : 1.3)),
             Move.Toll => new(move, ChaosDamage, Scale(1.35 + .38 * wounds.Active.Count)),
+            Move.Cast => new(move, PhysicalDamage, Scale(1.35 + (wounds.Has(Status.Burn) ? .9 : 0)
+                + (wounds.Has(Status.Fracture) ? .45 : 0))),
+            Move.Bloom => new(move, ChaosDamage, Scale(1.25 + .7 * wounds.Active.Count(e => e.Kind == Status.Poison))),
+            Move.Eclipse => new(move, MagicalDamage, Scale(wounds.Has(Status.Shock) ? 2.5 : 1.25)),
+            Move.Oblivion => new(move, ChaosDamage, Scale(1.2 + .6 * wounds.Active.Select(e => e.Kind).Distinct().Count())),
             _ => throw new ArgumentOutOfRangeException(nameof(enemy))
         };
     }

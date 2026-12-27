@@ -10,7 +10,8 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
     public const int BossInterval = 4;
     public const int SealPenalty = 7;
     public bool LeavesSeal => Route == Route.Boss && Depth < CampaignDepth;
-    public bool TwinGate => Route == Route.Boss && Depth > CampaignDepth;
+    public Crossing? Visit { get; init; }
+    public bool TwinGate => Route == Route.Boss && Depth > CampaignDepth && Visit == null;
     private static readonly string[] Regions =
         ["Ржавые врата", "Паучьи мосты", "Пепельные шахты", "Немой собор", "Эхо: склеп имён", "Эхо: сердце звона"];
     private static readonly EnemyKind[] Bosses = [EnemyKind.Keeper, EnemyKind.Widow, EnemyKind.Kiln, EnemyKind.Ringer];

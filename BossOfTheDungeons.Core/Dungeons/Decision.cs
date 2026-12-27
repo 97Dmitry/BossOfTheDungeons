@@ -6,6 +6,10 @@ public abstract record Decision
     public sealed record Enter(Route Route) : Decision;
     public sealed record Act(Command Command) : Decision;
     public sealed record EnterEcho : Decision;
+    public sealed record OpenAtlas : Decision;
+    public sealed record Venture(District District, bool Peril) : Decision;
+    public sealed record Extract : Decision;
+    public sealed record Carry(Keepsake Keepsake) : Decision;
     public sealed record Sign(ContractKind Kind, Slot Slot, WeaponItemTypeEnum? Weapon = null) : Decision;
     public sealed record Rest : Decision;
     public sealed record Infuse(Infusion Infusion) : Decision;

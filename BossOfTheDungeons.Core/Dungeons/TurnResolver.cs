@@ -62,6 +62,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
             _events.Add(new(EventKind.Collapse));
         }
         GainMana(Rhythm.Finish(hero.Class, state, command, _events, _skillMana), report: true);
+        if (_events.Any(e => e.Kind == EventKind.Forget)) state.Charge = 0;
         if (!state.Over) state.Round++;
         state.Drank = false;
         return new Forecast(state, _events.AsReadOnly());
@@ -213,7 +214,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         while (_deaths.TryDequeue(out int index))
         {
             _events.Add(new(EventKind.Death, index));
-            if (state.Flasks < Character.MaxFlasks && --state.KillsToCharge == 0)
+            if (hero.Keepsake != Keepsake.Lens && state.Flasks < Character.MaxFlasks && --state.KillsToCharge == 0)
             {
                 state.Flasks++;
                 state.KillsToCharge = 3;
@@ -286,6 +287,8 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         {
             if (enemy.BreaksOnGuard && enemy.Effects.Apply(Status.Fracture, 0, 2))
                 _events.Add(new(EventKind.Afflicted, index, Status: Status.Fracture));
+            if (enemy.Intent == Move.Cast && enemy.Effects.Apply(Status.Burn, enemy.Strength / 2, 3))
+                _events.Add(new(EventKind.Afflicted, index, Status: Status.Burn));
             if (hero.Path == Ascendancy.Guardian)
             {
                 int reflected = HurtEnemy(index, DamageCalculation.Round(intent.Power * .7), EventKind.Reflection);
@@ -295,6 +298,13 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
             return;
         }
         if (enemy.Intent == Move.Siphon) state.Mana = Math.Max(0, state.Mana - 2);
+        if (enemy.Intent == Move.Oblivion) _events.Add(new(EventKind.Forget, index));
+        if (enemy.Intent == Move.Eclipse && state.Mana > 0)
+        {
+            int drained = Math.Min(3, state.Mana);
+            state.Mana -= drained;
+            _events.Add(new(EventKind.DrainMana, index, drained));
+        }
         if (intent.Effect is { } effect) Wound(index, enemy, effect);
         if (enemy.Inherited is { } legacy) Wound(index, enemy, legacy);
     }

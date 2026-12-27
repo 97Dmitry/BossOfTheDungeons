@@ -25,6 +25,9 @@ internal static class HitRules
         };
         if (skill.Id == SkillId.Crucible && enemy.Effects.Has(Status.Burn)) damage *= 2.1;
         if (skill.Id == SkillId.Sparks && enemy.Effects.Has(Status.Bleed)) damage *= 1.7;
+        if (hero.School == Discipline.Thunder && shock) damage *= 1.28;
+        if (hero.Mastery == Discipline.Verdict && enemy.Effects.HasDifferentKinds) damage *= 1.25;
+        if (hero.Mastery == Discipline.Bounty && crit && enemy.Effects.Has(Status.Poison)) damage *= 1.3;
         if (hero.Has(Talent.Shatter)) damage *= enemy.Effects.Has(Status.Fracture) ? 1.65 : .85;
         if (crit) damage *= stats.CriticalMultiplier / 100.0;
         if (rage) damage *= 1.65;
@@ -41,7 +44,13 @@ internal static class HitRules
         if (enemy.Resonance == skill.Type && skill.Id != SkillId.Overtone) dealt = DamageCalculation.Round(dealt * .5);
         int leech = skill.Leech + (rage ? 15 : 0) + (skill.Id == SkillId.Drain && afflicted ? 40 : 0);
         if (skill.Id == SkillId.Bloodletting && enemy.Effects.Has(Status.Poison)) leech += 32;
-        if (hero.Has(Talent.Thirst) && enemy.Effects.Has(Status.Bleed)) leech += 16;
+        if (enemy.Effects.Has(Status.Bleed))
+        {
+            if (hero.Has(Talent.Thirst)) leech += 16;
+            if (hero.Mastery == Discipline.Feast) leech += 12;
+        }
+        if (hero.Mastery == Discipline.SoulDrain && enemy.Effects.Active.Count(e => e.Damaging) >= 2)
+            leech += 14;
         return new Hit(dealt, crit, leech);
     }
 }

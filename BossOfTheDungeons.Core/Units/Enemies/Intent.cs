@@ -17,7 +17,7 @@ public readonly record struct Intent(Move Kind, DamageType Type, int Power, Stat
         Move.Burn => "Огонь",
         Move.Shock => "Разряд",
         Move.Poison => "Жало",
-        Move.Siphon => "Сглаз −2 фок.",
+        Move.Siphon => "Сглаз −2 маны",
         Move.Block => "Блок 65%",
         Move.Crush => "Тиски",
         Move.Feed => "Укус",

@@ -74,6 +74,8 @@ public sealed class Campaign
         Decision.Learn d => Hero.Learn(d.Talent),
         Decision.Refund => Hero.Refund(),
         Decision.Specialize d => Hero.Specialize(d.Path, Cleared),
+        Decision.Train d => Hero.Train(d.Choice, Cleared),
+        Decision.Inscribe d => Inscribe(d.Index, d.Sigil),
         Decision.SwitchSkills => Hero.SwitchSkills(),
         Decision.Shape d => Hero.Level >= Facets.UnlockLevel && Hero.ActiveSet.Shape(d.Skill, d.Facet),
         Decision.Attune d => Hero.Level >= Auras.UnlockLevel && Hero.ActiveSet.Attune(d.Aura),
@@ -157,6 +159,16 @@ public sealed class Campaign
         if (Hero.Gold < RestPrice || Hero.LifeAt(life) == life) return false;
         Hero.Gold -= RestPrice;
         Hero.ChangeHealth(life / 2, life);
+        return true;
+    }
+
+    private bool Inscribe(int index, Sigil rune)
+    {
+        var bag = Hero.Inventory.Backpack;
+        if (Cleared < Sigils.UnlockFloor || Hero.Shards < Sigils.Cost || index < 0 || index >= bag.Count ||
+            !Sigils.All.Contains(rune) || !Sigils.Accepts(bag[index]) || bag[index].Sigil == rune) return false;
+        bag[index] = bag[index] with { Sigil = rune };
+        Hero.Shards -= Sigils.Cost;
         return true;
     }
 

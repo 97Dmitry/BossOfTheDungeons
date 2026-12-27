@@ -21,13 +21,22 @@ internal sealed class ForgeScreen(Session session)
             for (int i = 0; i < item.Affixes.Length; i++)
                 choices.Add(new($"Заменить №{i + 1}", $"{ItemGenerator.ReforgeCost} оск.",
                     Blocked: item.Affixes[i].Bound ? "Свойство закреплено." : Cost(ItemGenerator.ReforgeCost)));
+            int transfer = choices.Count;
             choices.Add(new("Перенос свойства", $"{TransferPlan.Cost} оск.", Tone.Gold,
                 item.HasImprint ? "На вещи уже закреплено свойство." : Bag.Count < 2
                     ? "Положите в сумку ещё одну вещь." : Cost(TransferPlan.Cost)));
+            if (Sigils.Accepts(item))
+                choices.Add(new(item.Sigil == Sigil.None ? "Нанести руну" : "Заменить руну", $"{Sigils.Cost} оск.", Tone.Violet,
+                    session.Run.Cleared < Sigils.UnlockFloor ? $"Победите хранителя на этаже {Sigils.UnlockFloor}." : Cost(Sigils.Cost)));
             selected = Menu.Choose(new Page("Кузня", choices, i => Describe(item, i))
             { Tag = $"ОСКОЛКИ  {Hero.Shards}" }, selected);
             if (selected < 0) break;
-            if (selected == choices.Count - 1)
+            if (selected > transfer)
+            {
+                Inscribe(index, slot);
+                continue;
+            }
+            if (selected == transfer)
             {
                 if (Transfer(index, slot) is int remaining) return remaining;
                 continue;
@@ -49,6 +58,11 @@ internal sealed class ForgeScreen(Session session)
             info.Hint($"Случайное свойство, лучший ранг на этой основе — T{item.BestTier}. Третье свойство сделает предмет редким.");
             info.Hint("П — префикс · С — суффикс · T1 — лучший ранг.");
         }
+        else if (choice == item.Affixes.Length + 2)
+        {
+            info.Add("Одна руна на вещь. Для неё не нужна свободная ячейка свойства.", Tone.Violet);
+            info.Hint("Условия проверяются на всём комплекте. Одинаковые руны не складываются.");
+        }
         else if (choice > item.Affixes.Length)
         {
             info.Add("Закрепите одно свойство другой вещи без изменения его силы. Та вещь исчезнет.", Tone.Gold);
@@ -57,6 +71,48 @@ internal sealed class ForgeScreen(Session session)
         else if (!item.Affixes[choice - 1].Bound)
             info.Add($"Заменится только свойство «{item.Affixes[choice - 1]}». Группа останется той же.", Tone.Red);
         return info;
+    }
+
+    private void Inscribe(int index, Slot slot)
+    {
+        var item = Bag[index];
+        var choices = Sigils.All.Select(s => new Option(Sigils.Describe(s).Name,
+            item.Sigil == s ? "есть" : "", Tone.Violet, item.Sigil == s ? "Руна уже на вещи." : null)).ToArray();
+        int selected = 0;
+        while (!Menu.Exiting)
+        {
+            selected = Menu.Choose(new Page($"Руны · {Labels.SlotName(slot)}", choices, i =>
+            {
+                var rune = Sigils.All[i];
+                var rule = Sigils.Describe(rune);
+                var gear = Hero.Inventory.Preview(item with { Sigil = rune }, slot).ToArray();
+                var after = HeroStats.Calculate(Hero, gear);
+                var panel = new Panel();
+                panel.Add(after.Has(rune) ? "◆ Действует при примерке" : "◇ Условие не выполнено",
+                    after.Has(rune) ? Tone.Green : Tone.Dim);
+                panel.Title(rule.Condition);
+                panel.Add(rule.Bonus);
+                if (gear.Count(g => g.Sigil == rune) > 1) panel.Hint("Эта руна не складывается с такой же.");
+                panel.Space();
+                panel.Hint("После экипировки вместо текущей вещи:");
+                GearInfo.Changes(panel, Hero, gear);
+                return panel;
+            })
+            {
+                Header = new Panel { { $"{item.Name} · {Sigils.Cost} оск.", Tone.Gold } },
+                Tag = $"ОСКОЛКИ  {Hero.Shards}"
+            }, selected);
+            if (selected < 0) return;
+            var pick = Sigils.All[selected];
+            var confirm = new Panel { { $"{item.Name} · {Sigils.Cost} оск.", Tone.Gold }, Sigils.Describe(pick).Name };
+            if (item.Sigil != Sigil.None) confirm.Add($"Утрата: {Sigils.Describe(item.Sigil).Name}", Tone.Red);
+            confirm.Hint("Свойства сохранятся. Вещь останется в сумке.");
+            if (Menu.Confirm("Нанести руну?", confirm, "Нанести"))
+            {
+                session.Play(new Decision.Inscribe(index, pick));
+                return;
+            }
+        }
     }
 
     private int? Transfer(int index, Slot slot)

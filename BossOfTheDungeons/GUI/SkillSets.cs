@@ -17,10 +17,14 @@ internal static class SkillSets
         string summary = changed.Length == 0 ? "совпадает" : "смена: " + string.Join(", ", changed.Select(i => i + 1));
         if (hero.ReserveSet != null && hero.ActiveSet.Aura != hero.ReserveSet.Aura && changed.Length == 0)
             summary = "смена ауры";
-        var page = new Page("Наборы умений", [new(action)], _ => Compact(hero, summary))
+        var runes = new Panel();
+        if (hero.ReserveSet is { } other && hero.ActiveSet.Aura != other.Aura)
+            GearInfo.RuneChanges(runes, hero.Stats(),
+                HeroStats.Calculate(hero, hero.Inventory.Equipped.Values, other.Aura), explain: false);
+        var page = new Page("Наборы умений", [new(action)], _ => Compact(hero, summary, runes))
         {
             Draw = view => Draw(view, hero, changed, summary),
-            Tag = "СМЕНА В ЛАГЕРЕ · БЕСПЛАТНО",
+            Tag = runes.Count == 0 ? "СМЕНА В ЛАГЕРЕ · БЕСПЛАТНО" : string.Join(" · ", runes.Select(r => r.Text)),
             Footer = $"Enter {action}   Esc назад"
         };
         if (session.Menu.Choose(page) == 0) session.Play(new Decision.SwitchSkills());
@@ -36,9 +40,10 @@ internal static class SkillSets
         return current.Length != other.Length || current.Any(s => !other.Contains(s));
     }
 
-    private static Panel Compact(Character hero, string summary)
+    private static Panel Compact(Character hero, string summary, Panel runes)
     {
         var panel = new Panel();
+        panel.AddRange(runes);
         Append(hero.ActiveSet, "сейчас");
         if (hero.ReserveSet is { } reserve) Append(reserve, $"резерв · {summary}");
         else
@@ -80,7 +85,7 @@ internal static class SkillSets
 
     private static void Draw(Layout view, Character hero, int[] changed, string summary)
     {
-        view.Heading();
+        view.Heading(view.Wide ? view.Page.Tag : "");
         if (!view.Wide)
         {
             if (view.Bottom < 15) view.Controls = "Enter сменить  [ ] текст  Esc назад";

@@ -19,6 +19,7 @@ public sealed class Effects
     private readonly List<Effect> _active;
     public IReadOnlyList<Effect> Active { get; }
     public bool Has(Status kind) => _active.Exists(e => e.Kind == kind);
+    public bool HasDifferentKinds => _active.Count >= 2 && _active.Exists(e => e.Kind != _active[0].Kind);
     public Effects() : this([]) { }
     private Effects(List<Effect> active)
     {

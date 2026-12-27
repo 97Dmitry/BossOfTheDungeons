@@ -25,6 +25,8 @@ public sealed class Character
     public int KillsToCharge { get; internal set; } = 3;
     public Infusion Infusion { get; private set; }
     public Ascendancy Path { get; private set; }
+    public Discipline School { get; private set; }
+    public Discipline Mastery { get; private set; }
     public int Level { get; private set; } = 1;
     public int Experience { get; private set; }
     public int ResistancePenalty { get; internal set; }
@@ -122,6 +124,15 @@ public sealed class Character
         if (cleared < Dungeons.Dungeon.BossInterval || Path != Ascendancy.None ||
             !Talents.Paths(Class).Contains(path)) return false;
         Path = path;
+        return true;
+    }
+
+    internal bool Train(Discipline choice, int cleared)
+    {
+        if (Schools.Blocked(this, choice, cleared) != null) return false;
+        Gold -= Schools.Price(this, choice);
+        if (Schools.Mastery(Path, choice)) Mastery = choice;
+        else School = choice;
         return true;
     }
 

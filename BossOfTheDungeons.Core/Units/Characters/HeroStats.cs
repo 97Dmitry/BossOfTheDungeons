@@ -5,8 +5,10 @@ public readonly record struct Defense(int Armor, int Magic, int Chaos);
 public sealed record HeroStats(
     int Life, int Mana, int Barrier, Defense Defense, int Strength, int Dexterity, int Intelligence,
     int Power, int HitBonus, int DotBonus, int CriticalChance, int CriticalMultiplier, int SkillCostModifier,
-    int ReservedMana = 0)
+    int ReservedMana = 0, Sigil ActiveSigils = Sigil.None, Aura Aura = Aura.None)
 {
+    public bool Has(Sigil sigil) => (ActiveSigils & sigil) != 0;
+
     public int BaseDamage(DamageType type) => Power + type switch
     {
         DamageType.PhysicalDamage => Math.Max(Strength, Dexterity) / 2,
@@ -19,6 +21,8 @@ public sealed record HeroStats(
     {
         var aura = selected ?? hero.ActiveSet.Aura;
         var items = equipment.ToArray();
+        var active = Sigils.Active(items, aura);
+        bool Has(Sigil rune) => (active & rune) != 0;
         var modifiers = items.SelectMany(i => i.Affixes.Append(i.Base)).ToLookup(m => m.Stat, m => m.Value);
         int Sum(ItemPropertyType stat) => modifiers[stat].Sum();
         int Bonus(Talent talent, int value) => hero.Has(talent) ? value : 0;
@@ -44,25 +48,36 @@ public sealed record HeroStats(
             - (Wears(Relic.Rod) ? 20 : 0) - hero.ResistancePenalty;
         var chaos = dex / 2 + Sum(ItemPropertyType.ChaosResistance) + Bonus(Talent.Shelter, 18)
             + Bonus(Talent.Venom, 22) - (Wears(Relic.Cinder) ? 15 : 0) - hero.ResistancePenalty;
+        if (Has(Sigil.Bastion)) magic += 12;
         var defense = new Defense(hero.Has(Talent.Conduit) ? 0 : armor, Math.Min(75, magic), Math.Min(75, chaos));
         int barrier = hero.Class == CharacterClassEnum.Mage ? 12 + hero.Level * 2 : 0;
         barrier += hp * (Bonus(Talent.Conduit, 40) + (Wears(Relic.Furnace) ? 30 : 0)) / 100;
         if (hero.Has(Talent.Shieldcraft) && items.Any(i => i.Weapon == WeaponItemTypeEnum.Shield))
             barrier += defense.Armor * 60 / 100;
+        if (Has(Sigil.Bastion)) barrier += defense.Armor / 2;
+        if (Has(Sigil.Unarmed)) barrier += hp * 18 / 100;
         int mana = 7 + intelligence / 4 + Sum(ItemPropertyType.Mana) + Bonus(Talent.Reservoir, 3)
             - (Wears(Relic.Bell) ? 2 : 0) + Bonus(Talent.Outbreak, -2);
+        if (Has(Sigil.Cistern)) mana += 3;
         int reserved = Math.Min(mana - 1, Auras.Describe(aura).Reserve);
         int power = 5 + hero.Level + Math.Max(str, Math.Max(dex, intelligence)) / 2 + Sum(ItemPropertyType.Power);
+        if (Has(Sigil.Unarmed)) power += 10 + hero.Level;
         int hit = Sum(ItemPropertyType.HitDamage) + Bonus(Talent.Edge, 18) + Bonus(Talent.Blood, 8)
             + Bonus(Talent.Distill, -25) + Bonus(Talent.Bastion, -15) - (Wears(Relic.Salt) ? 20 : 0)
             + (hero.Path == Ascendancy.Raider ? 15 : 0);
         if (items.Any(i => i.Weapon == WeaponItemTypeEnum.TwoHanded)) hit += Bonus(Talent.Heavy, 28);
+        if (Has(Sigil.Anvil)) hit += 18;
+        if (Has(Sigil.Cistern)) hit += 12;
         int cost = Bonus(Talent.Overload, 1);
-        if (items.Count(i => i.Weapon == WeaponItemTypeEnum.OneHanded) == 2) cost += Bonus(Talent.TwinBlades, -1);
+        bool dual = items.Count(i => i.Weapon == WeaponItemTypeEnum.OneHanded) == 2;
+        if (dual) cost += Bonus(Talent.TwinBlades, -1);
         int dot = Sum(ItemPropertyType.Affliction) + Bonus(Talent.Blight, 25) + Bonus(Talent.Venom, 15);
         if (aura == Aura.Miasma) dot += 30;
+        if (Has(Sigil.Marrow)) dot += 40;
         int crit = 5 + dex + Sum(ItemPropertyType.CriticalChance) + Bonus(Talent.Precision, 12);
+        if (Has(Sigil.Twins)) crit += 15;
+        int multiplier = 160 + Bonus(Talent.Ambush, 60) + (dual && hero.Mastery == Discipline.Paired ? 45 : 0);
         return new HeroStats(hp, mana - reserved, barrier, defense, str, dex, intelligence, power, hit, dot,
-            hero.Has(Talent.Meteor) ? 0 : Math.Min(85, crit), 160 + Bonus(Talent.Ambush, 60), cost, reserved);
+            hero.Has(Talent.Meteor) ? 0 : Math.Min(85, crit), multiplier, cost, reserved, active, aura);
     }
 }

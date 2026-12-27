@@ -29,7 +29,7 @@ public sealed record Modifier(ItemPropertyType Stat, int Value, int Tier = 0, bo
 }
 
 public sealed record Item(ItemTypeEnum Type, WeaponItemTypeEnum? Weapon, int Level, ItemRate Rarity,
-    ImmutableArray<Modifier> Affixes, Relic Relic = Relic.None)
+    ImmutableArray<Modifier> Affixes, Relic Relic = Relic.None, Sigil Sigil = Sigil.None)
 {
     public string Name => Relic switch
     {

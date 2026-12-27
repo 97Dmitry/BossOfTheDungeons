@@ -37,11 +37,25 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
                     .MaxBy(o => Value(HeroStats.Calculate(Hero, Inventory.Preview(_run.Offer(o)!.Reward, o.Slot))));
                 Choose(order!);
             }
-            if (strategy != Strategy.Basic) Prepare(target, _run.EnteredEcho && echo is { Craft: true });
+            var current = target;
+            if (_run.EnteredEcho && target != null && echo?.HallLinks is { } halls)
+            {
+                bool guardian = _run.Depth % Dungeon.BossInterval == 0;
+                if (Hero.ActiveSet.Number != (guardian ? 1 : 2))
+                {
+                    bool firstSwitch = Hero.ReserveSet == null;
+                    Choose(new Decision.SwitchSkills());
+                    if (firstSwitch)
+                        foreach (var support in Hero.Links.Keys.ToArray()) Choose(new Decision.Unlink(support));
+                }
+                if (!guardian) current = target with { Links = halls };
+            }
+            if (strategy != Strategy.Basic) Prepare(current, _run.EnteredEcho && echo is { Craft: true });
             Choose(new Decision.Enter(Passage(_run.EnteredEcho && echo is { Scout: true })));
             while (_run.Battle is { } battle)
             {
-                Choose(new Decision.Act(Move(battle)));
+                Choose(new Decision.Act(Move(Hero, battle, _run.Seed, strategy,
+                    interrupt: _run.EnteredEcho && echo is { Interrupt: true })));
                 if (_run.LastTurn!.Events.Any(e => e.Kind == EventKind.Reaction)) Reactions++;
                 if (_run.Battle == null) _rounds.Add(battle.Round);
             }
@@ -195,17 +209,22 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
         stats.Life + stats.Barrier + stats.Defense.Armor * .4 + stats.Defense.Chaos + stats.Defense.Magic +
         stats.Power * 6 + stats.HitBonus * 1.3 + stats.DotBonus * .45 + stats.CriticalChance * 1.5 + stats.Focus * 2;
 
-    private Command Move(Battle battle)
+    internal static Command Move(Character hero, Battle battle, int seed, Strategy strategy, int? priority = null,
+        bool interrupt = false)
     {
-        var combat = new Combat(Hero, battle, _run.Seed);
+        var combat = new Combat(hero, battle, seed);
         bool abstaining = battle.Contract is { Active: true, Kind: ContractKind.Abstinence };
         if (!abstaining && strategy != Strategy.Basic && battle.Life * 2 <= combat.Stats.Life && combat.Blocked(Command.Flask) == null)
             return Command.Flask;
         if (strategy != Strategy.Tactical)
             return Command.Attack(SkillId.Basic, Enumerable.Range(0, battle.Enemies.Count).First(i => battle.Enemies[i].Alive));
-        var commands = Hero.Skills.Append(SkillId.Basic)
-            .SelectMany(id => Enumerable.Range(0, battle.Enemies.Count).Select(i => Command.Attack(id, i)))
-            .Append(Command.Guard);
+        var targets = Enumerable.Range(0, battle.Enemies.Count)
+            .Where(i => battle.Enemies[i].Alive && (priority == null || priority == i || !battle.Enemies[priority.Value].Alive));
+        var attacks = hero.Skills.Append(SkillId.Basic).SelectMany(id => targets.Select(i => Command.Attack(id, i)));
+        var commands = attacks.Append(Command.Guard);
+        if (interrupt && !battle.InterruptSpent && battle.Room.Route == Route.Boss)
+            commands = commands.Concat(attacks.Where(a => battle.CanInterrupt(a.Target))
+                .Select(a => Command.Interrupt(a.Skill, a.Target)));
         var choice = commands.MaxBy(command => combat.Preview(command) is { } turn
             ? Score(turn.Next, combat.Stats) : double.NegativeInfinity);
         if (abstaining && combat.Preview(choice)!.Next.Life == 0 && combat.Blocked(Command.Flask) == null)

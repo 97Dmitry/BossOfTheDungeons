@@ -51,6 +51,13 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
 
         TickEnemies();
         Respond(command.Kind == ActionKind.Interrupt ? command.Target : -1);
+        if (!state.Over && state.NextWave == state.Round)
+        {
+            if (command.Kind is ActionKind.Guard or ActionKind.Interrupt)
+                _events.Add(new(EventKind.WaveStopped));
+            else
+                HurtHero(Crossing.WaveDamage(stats.Life), EventKind.Wave);
+        }
         if (!state.Over)
         {
             HurtHero(state.Wounds.Damage(stats.Defense), EventKind.WoundDamage);

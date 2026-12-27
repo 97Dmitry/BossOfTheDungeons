@@ -28,15 +28,14 @@ internal static class AtlasRooms
 
     private static EnemyKind[] Residents(District district, int stage, Dice dice)
     {
-        if (district == District.Heart) return [EnemyKind.Namesake];
-        var (keeper, captain, left, right) = district switch
+        if (district == District.Heart || stage == Atlas.Stages) return [Atlas.Ruler(district)];
+        var (captain, left, right) = district switch
         {
-            District.Foundry => (EnemyKind.Smelter, EnemyKind.Cinderling, EnemyKind.Revenant, EnemyKind.Chimera),
-            District.Gardens => (EnemyKind.Gardener, EnemyKind.Briar, EnemyKind.Leech, EnemyKind.Viper),
-            District.Observatory => (EnemyKind.Astronomer, EnemyKind.Wisp, EnemyKind.Oracle, EnemyKind.Guard),
+            District.Foundry => (EnemyKind.Cinderling, EnemyKind.Revenant, EnemyKind.Chimera),
+            District.Gardens => (EnemyKind.Briar, EnemyKind.Leech, EnemyKind.Viper),
+            District.Observatory => (EnemyKind.Wisp, EnemyKind.Oracle, EnemyKind.Guard),
             _ => throw new ArgumentOutOfRangeException(nameof(district))
         };
-        if (stage == Atlas.Stages) return [keeper];
         if (dice.Next(2) != 0) (left, right) = (right, left);
         return stage == 1 ? [captain, left] : [captain, left, right];
     }

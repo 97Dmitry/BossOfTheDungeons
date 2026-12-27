@@ -18,7 +18,8 @@ public enum EventKind
 {
     Strike, Ailment, Afflicted, Death, Explosion, Execution, Harvest, Leech, Reflection,
     EnemyStrike, EnemyBlocked, EnemyHeal, Enrage, Resonance, Barrier, Wound, WoundDamage, Recharge, Guard, Flask, Collapse,
-    Reaction, ReactionMissed, Inherit, Cleanse, Mana, Extinguish, Extend, Interrupted, Empowered, Forget, DrainMana
+    Reaction, ReactionMissed, Inherit, Cleanse, Mana, Extinguish, Extend, Interrupted, Empowered, Forget, DrainMana,
+    Wave, WaveStopped
 }
 
 // The subject is the index in the encounter roster. Defeated enemies keep their indices.
@@ -47,6 +48,7 @@ public sealed record Battle
     public int Flasks { get; internal set; }
     public int KillsToCharge { get; internal set; }
     public int Round { get; internal set; } = 1;
+    public int? NextWave => Room.Visit?.NextWave(Round);
     public bool Guarded { get; internal set; }
     public bool Drank { get; internal set; }
     public bool InterruptSpent { get; internal set; }

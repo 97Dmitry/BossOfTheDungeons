@@ -16,7 +16,7 @@ public sealed record DefeatAnalysis(PlayedTurn Fatal, BattleEvent Cause, int Las
         var fatal = turns[^1];
         // A boss can change phases after a lethal hit. The last event isn't always the cause.
         var cause = fatal.Result.Events.Last(e => e.Kind is EventKind.EnemyStrike or
-            EventKind.WoundDamage or EventKind.Collapse);
+            EventKind.WoundDamage or EventKind.Collapse or EventKind.Wave);
         int start = StartOfRound(turns.Count - 1);
         var options = Choices(hero, turns[start].Before, seed).ToArray();
         var lines = options.Where(c => c.Move.Result.Next.Life > 0)

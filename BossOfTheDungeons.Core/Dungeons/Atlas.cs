@@ -5,6 +5,11 @@ public enum ReturnKind { Extracted, Lost, Conquered, Crowned }
 
 public sealed record Crossing(District District, int Rank, int Stage, bool Peril, int Alarm, Rewards Prize)
 {
+    public const int WaveInterval = 3;
+    public const int WavePercent = 40;
+    public static int WaveDamage(int maximumLife) => maximumLife * WavePercent / 100;
+    public int? NextWave(int round) => Peril ? ((round - 1) / WaveInterval + 1) * WaveInterval : null;
+
     public bool Final => District == District.Heart || Stage == Atlas.Stages;
     public string Name => Atlas.Describe(District).Name;
     public string Position => District == District.Heart ? "Сердце" : $"{Stage}/{Atlas.Stages}";
@@ -60,6 +65,15 @@ public sealed class Atlas
         District.Gardens => new("Солёные сады", "Кольца, пояса и амулеты. Яд питает хозяина садов."),
         District.Observatory => new("Обсерватория", "Доспехи. Храните ману для срыва Затмения."),
         District.Heart => new("Сердце города", "Именник. Чем больше на вас состояний, тем опаснее Забвение."),
+        _ => throw new ArgumentOutOfRangeException(nameof(district))
+    };
+
+    public static EnemyKind Ruler(District district) => district switch
+    {
+        District.Foundry => EnemyKind.Smelter,
+        District.Gardens => EnemyKind.Gardener,
+        District.Observatory => EnemyKind.Astronomer,
+        District.Heart => EnemyKind.Namesake,
         _ => throw new ArgumentOutOfRangeException(nameof(district))
     };
 

@@ -9,7 +9,7 @@ internal sealed class BattleScreen(Session session)
     {
         int selected = 0, target = 0;
         bool fresh = false;
-        while (Run.Battle is { } battle && !session.Menu.Exiting)
+        while (Run.Battle is { } battle && Run.DecisionsLeft > 0 && !session.Menu.Exiting)
         {
             var view = new BattleView(Hero, battle, Run.Seed, target, Run.LastAction);
             selected = view.Choose(session.Menu, selected, fresh);

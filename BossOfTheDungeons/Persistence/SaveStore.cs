@@ -57,6 +57,7 @@ internal sealed class SaveStore(string path)
             {
                 created = true;
                 Replay.Write(stream, run);
+                if (stream.Length > MaxBytes) throw new InvalidDataException("Журнал слишком велик.");
                 stream.Flush(flushToDisk: true);
             }
             File.Move(temporary, FilePath, overwrite: true);

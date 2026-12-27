@@ -12,7 +12,7 @@ internal sealed class CampScreen(Session session)
         int selected = 0;
         var items = new GearScreen(session);
         var talents = new TalentScreen(session);
-        while (Run.State == CampaignState.Camp && !Menu.Exiting)
+        while (Run.State == CampaignState.Camp && Run.DecisionsLeft > 0 && !Menu.Exiting)
         {
             var routes = Run.Atlas == null ? Dungeon.Routes(Run.Depth) : [];
             var (index, key) = Menu.Select(Build, selected, (i, delta) =>

@@ -18,6 +18,45 @@ public sealed class GameTests : IDisposable
         return terminal.Frames;
     }
 
+    // Keep the public keyboard walkthrough and its screenshots reproducible.
+    [Fact]
+    public void HandbookRunMatchesTheForecastAndCanBeReviewedWithoutChangingTheSave()
+    {
+        var frames = Play("1", "3", "Тарра", "3", "1", "1", "0", "4", "e",
+            "1", "2", "2", "2", "1", "6", "c", "0", "0", "1", "", "s", "", "q");
+        Assert.Contains(frames, frame => frame.Contains("Золото 54 · Цена 21 · Останется 33"));
+        Assert.Contains("Жизнь 78 → 73", frames[^2]);
+        Assert.Contains("Барьер 16 → 0", frames[^2]);
+        Assert.Contains("Мана 10 → 7", frames[^2]);
+        Assert.Contains("Заряд 0 → 3/6", frames[^2]);
+        Assert.Contains("врагам −51", frames[^1]);
+
+        var bytes = File.ReadAllBytes(Store.FilePath);
+        var resumed = Play("1", "q");
+        Assert.Contains("Итог: Огненный шар", resumed[^1]);
+        var run = Store.Read()!;
+        Assert.Equal(7, run.History.Count);
+        Assert.Equal((54, 3), (run.Hero.Gold, run.Hero.Shards));
+        var battle = run.Battle!;
+        Assert.Equal((2, 2), (run.Depth, battle.Round));
+        Assert.Equal((73, 0, 7, 3), (battle.Life, battle.Barrier, battle.Mana, battle.Charge));
+        Assert.Equal([24, 30], battle.Enemies.Select(enemy => enemy.Health));
+
+        var terminal = new ScriptedTerminal("2", "1", "4", "q");
+        Chronicle.ReadOnly(run, new Menu(terminal));
+        Assert.Contains("Вариант: Защита", terminal.Frames[^1]);
+        Assert.Contains("Жизнь 78  ·  Барьер 11  ·  Мана 10", terminal.Frames[^1]);
+        Assert.Equal(bytes, File.ReadAllBytes(Store.FilePath));
+
+        var finish = Play("1", "2", "f", "2", "1", "q");
+        Assert.Contains("Мана 4 → 1", finish[^4]);
+        Assert.Contains("Мана 4 → 5", finish[^3]);
+        Assert.Contains("Открыт этаж 3", finish[^2]);
+        var camp = Store.Read()!;
+        Assert.Equal(CampaignState.Camp, camp.State);
+        Assert.Equal((3, 86, 71), (camp.Depth, camp.Hero.Health, camp.Hero.Gold));
+    }
+
     [Fact]
     public void ContractCanBePreviewedFromScoutingAndSignedOnlyAfterConfirmation()
     {

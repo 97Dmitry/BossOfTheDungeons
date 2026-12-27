@@ -8,7 +8,8 @@ internal static class TitleScreen
     {
         var choices = new List<Option>();
         if (run != null)
-            choices.Add(new(run.State is CampaignState.Fallen or CampaignState.Completed ? "Итоги похода" : "Продолжить",
+            choices.Add(new(run.DecisionsLeft == 0 ? "Просмотреть поход" :
+                run.State is CampaignState.Fallen or CampaignState.Completed ? "Итоги похода" : "Продолжить",
                 run.Atlas is { } atlas ? $"Атлас · {atlas.Rank}" : Labels.Floor(run.DisplayDepth), Tone.Teal));
         choices.AddRange([new("Новый поход", Color: Tone.Gold), new("Полевой справочник"), new("Выйти")]);
 

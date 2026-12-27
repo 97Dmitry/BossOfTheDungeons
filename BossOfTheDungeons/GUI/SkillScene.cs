@@ -12,9 +12,10 @@ internal static class SkillScene
     {
         view.Heading();
         string sets = hero.CanSwitchSkills ? " F наборы" : "";
+        string facet = hero.Level >= Facets.UnlockLevel && view.Choice < hero.Skills.Count ? " E грань" : "";
         view.Controls = view.Width >= 87
-            ? $"←→ выбор   Enter поддержки   R сменить умение  {sets}   [ ] текст   ?   Esc назад"
-            : $"←→ Enter связи R смена{sets} [ ] Esc";
+            ? $"←→ выбор   Enter поддержки   R смена  {facet} {sets}   [ ] текст   ?   Esc назад"
+            : $"Enter связи R смена{facet}{sets}";
         if (view.Width / view.Page.Options.Count < 21)
         {
             view.ListAndDetails(1, "УМЕНИЯ", "СВОЙСТВА");
@@ -92,6 +93,12 @@ internal static class SkillScene
         return bottom + 1 + (bottom + 2 <= space ? 1 : 0);
     }
 
+    public static Portrait Portrait(SkillId id)
+    {
+        var (image, color) = Emblem(id);
+        return new(image, color, Tone.Gold);
+    }
+
     public static (Sprite, Tone) Emblem(SkillId id) => id switch
     {
         SkillId.SteelStrike => (Sword, Tone.Blue),
@@ -103,8 +110,141 @@ internal static class SkillScene
         SkillId.Drain => (Drop, Tone.Red),
         SkillId.Lance => (Bolt, Tone.Blue),
         SkillId.Plague => (Rain, Tone.Green),
+        SkillId.Bulwark => (Bastion, Tone.Blue),
+        SkillId.Ram => (Hammer, Tone.Copper),
+        SkillId.Fetters => (Chain, Tone.Blue),
+        SkillId.Needles => (Pins, Tone.Green),
+        SkillId.Bloodletting => (Lancet, Tone.Red),
+        SkillId.Web => (Cobweb, Tone.Teal),
+        SkillId.Crucible => (Furnace, Tone.Ember),
+        SkillId.Sparks => (Flare, Tone.Gold),
+        SkillId.Cauterize => (Brand, Tone.Ember),
+        SkillId.Overtone => (Fork, Tone.Violet),
+        SkillId.Vespers => (Chime, Tone.Blue),
+        SkillId.Requiem => (Skull, Tone.Violet),
         _ => throw new ArgumentOutOfRangeException(nameof(id))
     };
+
+    private static readonly Sprite Bastion = new("""
+        ....oo....
+        .+++oo+++.
+        .o++**++o.
+        .o+****+o.
+        .o++**++o.
+        ..o+**+o..
+        ...oooo...
+        ....oo....
+        """);
+    private static readonly Sprite Hammer = new("""
+        ..oo...o..
+        .oooo+oo..
+        .++++ooo..
+        .o..+oo...
+        ...**..o..
+        ..**......
+        .**.......
+        oo........
+        """);
+    private static readonly Sprite Chain = new("""
+        .....+ooo.
+        .....o..o.
+        ...o.*.oo.
+        ..o.**+...
+        ...+**.o..
+        .oo.*.o...
+        .o..o.....
+        .ooo+.....
+        """);
+    private static readonly Sprite Pins = new("""
+        ....*..*..
+        ...o..o..*
+        ..o..o..o.
+        .+..o..o..
+        ...+..o...
+        .+...+....
+        .......+..
+        ....+.....
+        """);
+    private static readonly Sprite Lancet = new("""
+        ......oo*.
+        .....oo*..
+        ....oo*...
+        ..*oo*....
+        ...**..+..
+        ..*..*.+..
+        .o....+o+.
+        .......+..
+        """);
+    private static readonly Sprite Cobweb = new("""
+        +...+...+
+        .o++*++o.
+        .+o.+.o+.
+        .+.*o*.+.
+        +*+ooo+*+
+        .+.*o*.+.
+        .o++*++o.
+        +...+...+
+        """);
+    private static readonly Sprite Furnace = new("""
+        .....+....
+        ...+.+..+.
+        ..+.*o++..
+        .+*ooo**+.
+        oooooooooo
+        .++#++#++.
+        ..++++++..
+        ...o..o...
+        """);
+    private static readonly Sprite Flare = new("""
+        +...*....o
+        .+..o..o..
+        ..+.o.o...
+        ...ooo....
+        **ooooo***
+        ...ooo....
+        ..o.*..o..
+        .o..+....+
+        """);
+    private static readonly Sprite Brand = new("""
+        ...+..+...
+        .+++.++...
+        .+*o***+..
+        ..o....o..
+        ..o....o..
+        ...oooo...
+        ....**....
+        ....**....
+        """);
+    private static readonly Sprite Fork = new("""
+        .+o....o+.
+        .+o....o+.
+        ..o....o..
+        .+o....o+.
+        ..+oooo+..
+        ....**....
+        ....**....
+        ....oo....
+        """);
+    private static readonly Sprite Chime = new("""
+        ....oo....
+        ...++++...
+        ..+o..++..
+        .++o..+++.
+        .++...+++.
+        +oooooooo+
+        ....**....
+        ..+....+..
+        """);
+    private static readonly Sprite Skull = new("""
+        ...oooo...
+        .+oooooo+.
+        .oo+oo+oo.
+        .o##oo##o.
+        .+oo##oo+.
+        ..+oooo+..
+        ...o++o...
+        ...*..*...
+        """);
 
     private static readonly Sprite Sword = new("""
         .......oo

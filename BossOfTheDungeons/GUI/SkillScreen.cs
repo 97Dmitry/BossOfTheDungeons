@@ -30,14 +30,17 @@ internal sealed class SkillScreen(Session session)
                 }
                 panel.Space();
                 if (i == Hero.Skills.Count) panel.Hint("Enter — выбрать новое умение.");
+                if (Hero.Level < Facets.UnlockLevel) panel.Hint($"Грани умений с уровня {Facets.UnlockLevel}.");
                 if (!Hero.CanSwitchSkills) panel.Hint($"Второй набор и вторая поддержка с уровня {SkillSet.UnlockLevel}.");
                 if (Hero.SkillSlots < 3) panel.Hint("Третье умение с уровня 5.");
+                if (Hero.SkillSlots < 4) panel.Hint($"Четвёртое место: трофеи хранителей {Hero.Trophies.Count}/2.");
                 return panel;
             }
             var title = Hero.CanSwitchSkills ? $"Умения и связи · {SkillSets.Name(Hero.ActiveSet)}" : "Умения и связи";
             var page = new Page(title, options, Info)
             {
-                Shortcuts = Hero.CanSwitchSkills ? [Key.R, Key.F] : [Key.R],
+                Shortcuts = Hero.CanSwitchSkills ? [Key.R, Key.E, Key.F] :
+                    Hero.Level >= Facets.UnlockLevel ? [Key.R, Key.E] : [Key.R],
                 Draw = view => SkillScene.Loadout(view, Hero),
                 Horizontal = true,
                 Tag = $"ФОКУС  {Hero.Stats().Focus}  ·  ВОССТ. +{Hero.FocusGain}"
@@ -47,8 +50,39 @@ internal sealed class SkillScreen(Session session)
             if (selected < 0) return;
             if (key == Key.F) SkillSets.Open(session);
             else if (key == Key.R || selected == Hero.Skills.Count) Replace(selected);
+            else if (key == Key.E) Shape(Hero.Skills[selected]);
             else selected = Edit(selected);
         }
+    }
+
+    private void Shape(SkillId id)
+    {
+        var (a, b) = Facets.For(id);
+        Facet[] choices = [a, b, Facet.None];
+        var current = Hero.ActiveSet.FacetOf(id);
+        var stats = Hero.Stats();
+        var before = SkillPlan.Build(Hero, stats, id);
+        var options = choices.Select(f => new Option(Facets.Describe(f).Name, f == current ? "сейчас" : "",
+            f == current ? Tone.Teal : Tone.Paper)).ToArray();
+        var page = new Page($"Грань · {Skill.Get(id).Name}", options, i =>
+        {
+            var after = SkillPlan.Preview(Hero, stats, id, Hero.Supports(id), choices[i]);
+            var panel = new Panel
+            {
+                { Facets.Describe(choices[i]).Effect, Tone.Teal },
+                $"Сейчас: {SkillScene.Summary(before)}",
+                $"Выбор:  {SkillScene.Summary(after)}"
+            };
+            panel.Space();
+            SkillInfo.Append(panel, Hero, after);
+            return panel;
+        })
+        {
+            Header = new Panel { { "Одна грань на приём · бесплатно", Tone.Copper } },
+            Aside = _ => SkillScene.Portrait(id)
+        };
+        int index = Menu.Choose(page);
+        if (index >= 0 && choices[index] != current) session.Play(new Decision.Shape(id, choices[index]));
     }
 
     private int Edit(int slot)
@@ -112,25 +146,36 @@ internal sealed class SkillScreen(Session session)
 
     private void Replace(int slot)
     {
-        var skills = Enum.GetValues<SkillId>().Where(id => id != SkillId.Basic).ToArray();
+        var skills = Enum.GetValues<SkillId>().Where(id => id != SkillId.Basic)
+            .OrderByDescending(Hero.Trophies.Contains).ToArray();
         var options = skills.Select(id =>
         {
             var skill = Skill.Get(id);
+            if (skill.Source is { } source)
+            {
+                string guardian = Bestiary.Get(source).Name;
+                bool known = Hero.Knows(id);
+                return new Option(skill.Name, known ? "трофей" : guardian, known ? Tone.Gold : Tone.Dim,
+                    !known ? $"Трофей: {guardian}. При победе выпадет один из трёх приёмов." :
+                    Hero.Skills.Contains(id) ? "Уже на панели." : null);
+            }
             return new Option(skill.Name, $"ур. {skill.Level}", Blocked:
                 Hero.Skills.Contains(id) ? "Уже на панели." : Hero.Level < skill.Level ? $"Требуется уровень {skill.Level}." : null);
         }).ToArray();
         int index = Menu.Choose(new Page("Выберите умение", options, i =>
         {
             var panel = new Panel();
-            var plan = SkillPlan.Preview(Hero, Hero.Stats(), skills[i], []);
+            var plan = SkillPlan.Preview(Hero, Hero.Stats(), skills[i], [], Facet.None);
+            if (Hero.Trophies.Contains(skills[i])) panel.Add("Трофей · " + Bestiary.Get(Skill.Get(skills[i]).Source!.Value).Name, Tone.Gold);
             SkillInfo.Append(panel, Hero, plan, []);
             if (slot < Hero.Skills.Count)
             {
                 panel.Space();
-                panel.Hint($"Заменит: {Skill.Get(Hero.Skills[slot]).Name}. Связи будут сняты.");
+                panel.Hint($"Заменит: {Skill.Get(Hero.Skills[slot]).Name}. Связи и грань будут сняты.");
             }
             return panel;
-        }));
+        })
+        { Aside = i => SkillScene.Portrait(skills[i]), Tag = $"ТРОФЕИ  {Hero.Trophies.Count}/{Grimoire.All.Length}" });
         if (index >= 0) session.Play(new Decision.SetSkill(slot, skills[index]));
     }
 

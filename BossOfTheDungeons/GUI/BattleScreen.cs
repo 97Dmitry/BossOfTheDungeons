@@ -62,6 +62,11 @@ internal sealed class BattleScreen(Session session)
             { $"+{reward.Experience} опыта   +{reward.Gold} золота   +{reward.Shards} оск.", Tone.Gold },
             { $"Лечение {reward.HealPercent}% · Жизнь {Hero.Health}/{Hero.Stats().Life}", Tone.Green }
         };
+        foreach (var id in reward.Trophies) summary.Add($"Новый приём: {Skill.Get(id).Name}", Tone.Gold);
+        if (Hero.Trophies.Count == 2 && reward.Trophies.Length != 0)
+            summary.Add("Открыта четвёртая ячейка умений.", Tone.Teal);
+        if (previousLevel < Facets.UnlockLevel && Hero.Level >= Facets.UnlockLevel)
+            summary.Add("Открыты грани: E в меню умений.", Tone.Violet);
         if (Run.LastTurn!.Next.Contract is { } contract)
         {
             string result = ContractScreen.Status(contract);
@@ -91,9 +96,19 @@ internal sealed class BattleScreen(Session session)
         string next = Run.State == CampaignState.Camp ? "В лагерь" : "Итоги похода";
         var options = new List<Option> { new(next, Color: Tone.Teal) };
         options.AddRange(reward.Drops.Select(item => new Option(item.Name, Color: GearInfo.Color(item))));
+        int firstTrophy = options.Count;
+        options.AddRange(reward.Trophies.Select(id => new Option(Skill.Get(id).Name, "приём", Tone.Gold)));
         Panel Details(int i)
         {
             if (i == 0) return summary;
+            if (i >= firstTrophy)
+            {
+                var id = reward.Trophies[i - firstTrophy];
+                var learned = new Panel { { "Записано в книгу приёмов", Tone.Gold } };
+                SkillInfo.Append(learned, Hero, SkillPlan.Build(Hero, Hero.Stats(), id));
+                learned.Hint("В лагере: Умения и связи → R или свободная ячейка.");
+                return learned;
+            }
             var drop = reward.Drops[i - 1];
             if (Run.State != CampaignState.Camp) return GearInfo.Describe(drop);
             var panel = GearInfo.Compare(Hero, drop, Hero.Inventory.PreferredSlot(drop));
@@ -104,9 +119,12 @@ internal sealed class BattleScreen(Session session)
         int pick = session.Menu.Choose(new Page($"Победа · Этаж {Run.Cleared} пройден", options, Details)
         {
             Tag = Labels.Progress(Run),
-            Aside = i => i == 0 ? Illustrations.Camp(Hero) : Illustrations.Gear(reward.Drops[i - 1])
+            Aside = i => i == 0 ? Illustrations.Camp(Hero) :
+                i >= firstTrophy ? SkillScene.Portrait(reward.Trophies[i - firstTrophy]) : Illustrations.Gear(reward.Drops[i - 1])
         });
-        if (pick > 0 && Run.State == CampaignState.Camp)
+        if (pick >= firstTrophy && Run.State == CampaignState.Camp)
+            new SkillScreen(session).Open();
+        else if (pick > 0 && Run.State == CampaignState.Camp)
         {
             int firstDrop = Hero.Inventory.Bag.Count - reward.Drops.Length;
             new GearScreen(session).Inspect(firstDrop + pick - 1);

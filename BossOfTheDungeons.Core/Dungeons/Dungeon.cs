@@ -20,9 +20,9 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
 
     public static Node Describe(Route route, int depth) => route switch
     {
-        Route.Shelter => new("Тихий ход", "Один предмет. После боя восстановите 40% здоровья."),
-        Route.Treasury => new("Сокровищница", "Два предмета, +50% золота, +25% опыта. Лечение 15%."),
-        Route.Altar => new("Алтарь охоты", "Элита. Редкий предмет или реликвия, +50% опыта и 3 осколка. Лечение 15%."),
+        Route.Shelter => new("Тихий ход", "Один предмет"),
+        Route.Treasury => new("Сокровищница", "Два предмета"),
+        Route.Altar => new("Алтарь охоты", "Редкая вещь или реликвия"),
         Route.Boss when depth > CampaignDepth => new("Парные врата", "Два хранителя. Каждый при 50% жизни усиливается на 25%. Выживший наследует эффект павшего для всех своих ударов. Победа вернёт здоровье и флягу, даст реликвию и редкий предмет."),
         Route.Boss => new("Врата хранителя", "При 50% жизни — вторая фаза, сила атак +25%. Реликвия, редкий предмет и полное восстановление."),
         _ => throw new ArgumentOutOfRangeException(nameof(route))

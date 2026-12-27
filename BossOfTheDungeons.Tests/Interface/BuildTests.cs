@@ -1,0 +1,142 @@
+using BossOfTheDungeons.GUI;
+using BossOfTheDungeons.Tests.Battles;
+
+namespace BossOfTheDungeons.Tests.Interface;
+
+public sealed class BuildTests
+{
+    [Fact]
+    public void DescriptionAndStrikeIncludeTheSameSpecializationAndRelicChain()
+    {
+        var hero = Arena.Hero(CharacterClassEnum.Mage);
+        Assert.True(hero.Specialize(Ascendancy.Elementalist, Dungeon.BossInterval));
+        Arena.Wear(hero, Relic.Cinder);
+        var plan = SkillPlan.Build(hero, hero.Stats(), SkillId.Storm);
+        var panel = new Panel();
+        SkillInfo.Append(panel, hero, plan);
+        var result = Arena.Play(hero, Arena.Fight(hero, Arena.Foe()), Command.Attack(SkillId.Storm));
+        var effects = result.Next.Enemies[0].Effects;
+        var text = Assert.Single(panel, line => line.Text.StartsWith("При попадании", StringComparison.Ordinal));
+        Assert.Equal(3, effects.Active.Count);
+        foreach (var effect in effects.Active)
+            Assert.Contains(Labels.StatusName(effect.Kind), text.Text);
+        Assert.Contains($"поджог {plan.Power(Status.Burn)}/ход", text.Text);
+    }
+
+    [Fact]
+    public void CriticalAndBurningConditionsDoNotPromiseGuaranteedShocks()
+    {
+        var hero = Arena.Hero(CharacterClassEnum.Mage);
+        hero.GainExperience(500);
+        foreach (var id in new[] { Talent.Insight, Talent.Reservoir, Talent.Conductivity })
+            Assert.True(hero.Learn(id));
+        Arena.Wear(hero, Relic.Rod);
+        var panel = new Panel();
+        SkillInfo.Append(panel, hero, SkillPlan.Build(hero, hero.Stats(), SkillId.FireBall));
+        Assert.DoesNotContain(panel, l => l.Text.StartsWith("При попадании", StringComparison.Ordinal) && l.Text.Contains("шок"));
+        Assert.Contains(panel, l => l.Text.Contains("При крите дополнительно: шок"));
+        Assert.Contains(panel, l => l.Text.Contains("По горящей цели дополнительно: шок"));
+
+        Assert.True(hero.Link(Support.Brutality, SkillId.FireBall));
+        panel.Clear();
+        SkillInfo.Append(panel, hero, SkillPlan.Build(hero, hero.Stats(), SkillId.FireBall));
+        Assert.Contains(panel, l => l.Text.Contains("отключено"));
+        Assert.DoesNotContain(panel, l => l.Text.Contains("шок") || l.Text.Contains("поджог"));
+    }
+
+    [Fact]
+    public void TryingOnSaltShowsAddedAndRemovedPoisonWithoutTouchingTheBuild()
+    {
+        var hero = Arena.Hero();
+        var salt = new Item(ItemTypeEnum.Gloves, null, 5, ItemRate.Legendary, [], Relic.Salt);
+        var replacement = new Item(ItemTypeEnum.Gloves, null, 5, ItemRate.Common, []);
+        var preview = GearInfo.Compare(hero, salt, Slot.Gloves);
+        Assert.Contains(preview, l => l.Text.Contains("Стальной удар:") && l.Text.Contains("+яд"));
+        Assert.Empty(hero.Inventory.Equipped);
+        Arena.Wear(hero, Relic.Salt);
+        preview = GearInfo.Compare(hero, replacement, Slot.Gloves);
+        Assert.Contains(preview, l => l.Text.Contains("Стальной удар:") && l.Text.Contains("−яд"));
+        Assert.True(hero.Wears(Relic.Salt));
+    }
+
+    [Fact]
+    public void TalentWarningsFollowTheActualLoadout()
+    {
+        var hero = Arena.Hero();
+        Assert.NotNull(TalentScreen.Caution(hero, Talent.Heavy));
+        Assert.NotNull(TalentScreen.Caution(hero, Talent.Corrosion));
+        Assert.Null(TalentScreen.Caution(hero, Talent.Shatter));
+        Arena.Wear(hero, Relic.Bell);
+        Arena.Wear(hero, Relic.Salt);
+        Assert.Null(TalentScreen.Caution(hero, Talent.Heavy));
+        Assert.Null(TalentScreen.Caution(hero, Talent.Corrosion));
+        Assert.True(hero.Link(Support.Brutality, SkillId.Sunder));
+        Assert.NotNull(TalentScreen.Caution(hero, Talent.Shatter));
+        Assert.True(hero.Specialize(Ascendancy.Guardian, Dungeon.BossInterval));
+        Assert.Null(TalentScreen.Caution(hero, Talent.Meteor));
+    }
+
+    [Fact]
+    public void MapNumbersTheShortestUnlearnedPathAndShowsExcludedChoices()
+    {
+        var hero = Arena.Hero();
+        var panel = new Panel();
+        TalentScreen.Map(panel, hero, Talent.Outbreak);
+        Assert.Contains(panel, l => l.Text.StartsWith("▸ Мор", StringComparison.Ordinal) &&
+            l.Text.EndsWith("1──2──[3│·]──[·│4]", StringComparison.Ordinal));
+        Assert.All(panel, l => Assert.InRange(l.Text.Length, 1, Layout.MinimumWidth - 7));
+
+        hero.GainExperience(500);
+        foreach (var id in new[] { Talent.Blood, Talent.Alchemy, Talent.Plates, Talent.Shieldcraft })
+            Assert.True(hero.Learn(id));
+        panel.Clear();
+        TalentScreen.Map(panel, hero, Talent.Shelter);
+        Assert.Contains(panel, l => l.Text.StartsWith("▸ Крепость", StringComparison.Ordinal) &&
+            l.Text.EndsWith("◇──●──[×│●]──[◇│◇]", StringComparison.Ordinal));
+        Assert.DoesNotContain(panel, l => l.Text.Contains("путь"));
+    }
+
+    [Fact]
+    public void FittingARingUsesTheActualBagIndexAndChosenHand()
+    {
+        var run = Campaign.Start("Грач", CharacterClassEnum.Shadow, 90);
+        var bag = run.Hero.Inventory.Backpack;
+        bag.Clear();
+        var ring = new Item(ItemTypeEnum.Ring, null, 1, ItemRate.Common, []);
+        bag.Add(ring);
+        bag.Add(new Item(ItemTypeEnum.Belt, null, 2, ItemRate.Common, []));
+        var second = ring with { };
+        bag.Add(second);
+        var terminal = new ScriptedTerminal("7", "0", "7", "1", "0");
+        var session = new Session(run, new Menu(terminal), () => { });
+        new GearScreen(session).Equipment();
+        Assert.Equal(0, terminal.Remaining);
+        Assert.Contains("Примерка", terminal.Frames[1]);
+        Assert.DoesNotContain("Пояс", terminal.Frames[1]);
+        Assert.Equal(new Decision.Equip(2, Slot.Ring2), Assert.Single(run.History));
+        Assert.Same(second, run.Hero.Inventory.Equipped[Slot.Ring2]);
+        Assert.Same(ring, bag[0]);
+    }
+
+    [Fact]
+    public void AShieldCanDisplaceTheAxeAndTheSlotMenuStillAllowsUnequipping()
+    {
+        var run = Campaign.Start("Грач", CharacterClassEnum.Shadow, 90);
+        var inventory = run.Hero.Inventory;
+        inventory.Backpack.Clear();
+        var axe = new Item(ItemTypeEnum.Weapon, WeaponItemTypeEnum.TwoHanded, 1, ItemRate.Common, []);
+        var shield = new Item(ItemTypeEnum.Weapon, WeaponItemTypeEnum.Shield, 2, ItemRate.Common, []);
+        inventory.Backpack.Add(axe);
+        Assert.True(inventory.Equip(0, Slot.Weapon1));
+        inventory.Backpack.Add(shield);
+        var terminal = new ScriptedTerminal("10", "1", "10", "2", "0");
+        new GearScreen(new Session(run, new Menu(terminal), () => { })).Equipment();
+        Assert.Contains("Снимется: Секира", terminal.Frames[1]);
+        Assert.Equal(0, terminal.Remaining);
+        Assert.Collection(run.History,
+            d => Assert.Equal(new Decision.Equip(1, Slot.Weapon2), d),
+            d => Assert.Equal(new Decision.Unequip(Slot.Weapon2), d));
+        Assert.Empty(inventory.Equipped);
+        Assert.Equal(3, inventory.Bag.Count);
+    }
+}

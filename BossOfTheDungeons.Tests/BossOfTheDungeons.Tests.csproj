@@ -5,6 +5,7 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../BossOfTheDungeons/BossOfTheDungeons.csproj" />
     <ProjectReference Include="../BossOfTheDungeons.Core/BossOfTheDungeons.Core.csproj" />
     <PackageReference Include="xunit.v3" Version="4.0.4" />
     <Using Include="Xunit" />

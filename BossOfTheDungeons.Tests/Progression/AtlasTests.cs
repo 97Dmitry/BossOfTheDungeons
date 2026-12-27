@@ -1,0 +1,229 @@
+using BossOfTheDungeons.Tests.Simulation;
+
+namespace BossOfTheDungeons.Tests.Progression;
+
+public sealed class AtlasTests
+{
+    [Fact]
+    public void OnlyAnEchoVictorCanEnterTheRefugeAndTheCampaignCannotBeReopened()
+    {
+        var early = EchoCheckpoint.Before(24);
+        Assert.False(early.Play(new Decision.OpenAtlas()));
+        Assert.Null(early.Atlas);
+        var run = AtlasCheckpoint.Completed();
+        Assert.False(run.Play(new Decision.Venture(District.Foundry, false)));
+        Assert.True(run.Play(new Decision.OpenAtlas()));
+        Assert.Equal(24, run.Cleared);
+        Assert.Equal(24, run.Depth);
+        Assert.Equal(CampaignState.Camp, run.State);
+        Assert.False(run.OffersContracts);
+        Assert.Equal(1, run.Atlas!.Rank);
+        int count = run.History.Count;
+        Assert.False(run.Play(new Decision.OpenAtlas()));
+        Assert.False(run.Play(new Decision.Enter(Route.Boss)));
+        Assert.False(run.Play(new Decision.Extract()));
+        Assert.False(run.Play(new Decision.Venture(District.Heart, false)));
+        Assert.False(run.Play(new Decision.Venture((District)99, false)));
+        Assert.False(run.Play(new Decision.Carry(Keepsake.Bellows)));
+        Assert.Equal(count, run.History.Count);
+    }
+
+    [Theory]
+    [InlineData(District.Foundry)]
+    [InlineData(District.Gardens)]
+    [InlineData(District.Observatory)]
+    public void ScoutingBothStakesPreservesTheEnemiesAndThreeBaseAffixes(District district)
+    {
+        var run = AtlasCheckpoint.Open();
+        int history = run.History.Count;
+        var venture = new Decision.Venture(district, false);
+        var normal = run.Scout(venture)!;
+        var risk = run.Scout(venture with { Peril = true })!;
+        Assert.Equal(1, normal.Visit!.Stage);
+        Assert.Equal(1, normal.Visit.Rank);
+        Assert.Equal(normal.Enemies.Select(e => e.Kind), risk.Enemies.Select(e => e.Kind));
+        Assert.Equal(normal.Hazards.Count + 1, risk.Hazards.Count);
+        Assert.Equal(risk.Hazards.Count, risk.Hazards.Distinct().Count());
+        var prize = normal.Visit.Prize;
+        var more = risk.Visit!.Prize;
+        Assert.True(more.Gold > prize.Gold && more.Shards > prize.Shards);
+        Assert.Equal((prize.Gold, prize.Experience, prize.Shards, prize.HealPercent), Rewards.Guaranteed(normal));
+        Assert.Equal((more.Gold, more.Experience, more.Shards, more.HealPercent), Rewards.Guaranteed(risk));
+        Assert.Same(more, Rewards.Roll(new Dice(1), risk));
+        var a = Assert.Single(prize.Drops);
+        var b = Assert.Single(more.Drops);
+        Assert.Equal(24, a.Level);
+        Assert.Equal((a.Type, a.Weapon), (b.Type, b.Weapon));
+        Assert.Equal(3, a.Affixes.Length);
+        Assert.Equal(4, b.Affixes.Length);
+        Assert.Equal(a.Affixes, b.Affixes.Take(3));
+        Assert.Equal(history, run.History.Count);
+        Assert.True(run.Play(venture));
+        Assert.Equal(25, run.Depth);
+        Assert.Equal(24, run.Cleared);
+        static (EnemyKind, int, int, Defense, Trait, Move, int) Opening(Enemy e) =>
+            (e.Kind, e.Health, e.Strength, e.Defense, e.Trait, e.Intent, e.Step);
+        Assert.Equal(normal.Enemies.Select(Opening), run.Battle!.Enemies.Select(Opening));
+        Assert.Equal(normal.Hazards, run.Battle.Room.Hazards);
+        Assert.Equal(a.Affixes.ToArray(), run.Battle.Room.Visit!.Prize.Drops[0].Affixes.ToArray());
+        Assert.False(run.Play(new Decision.Extract()));
+    }
+
+    [Fact]
+    public void AlarmScalesTheNextEncounterNotThePrizeAndCountersContinuePastAByte()
+    {
+        var run = AtlasCheckpoint.Open();
+        var order = new Decision.Venture(District.Foundry, false);
+        var atlas = run.Atlas!;
+        Assert.Equal(0, atlas.AlarmAfter(4));
+        Assert.Equal(2, atlas.AlarmAfter(6));
+        Assert.Equal(4, atlas.AlarmAfter(30));
+        var random = new RunRandom(run.Seed);
+        var ordinary = AtlasRooms.Generate(random, 256, order, 1, 1, 0, run.Hero.Trophies);
+        var danger = AtlasRooms.Generate(random, 256, order, 1, 1, 4, run.Hero.Trophies);
+        Assert.Equal(121, danger.Enemies[0].Strength);
+        Assert.Equal(101, ordinary.Enemies[0].Strength);
+        Assert.Equal(ordinary.Visit!.Prize.Drops[0].Affixes.ToArray(),
+            danger.Visit!.Prize.Drops[0].Affixes.ToArray());
+        var battle = Battle.Begin(run.Hero, danger with { Hazards = [Hazard.Miasma] });
+        Assert.Equal(15, Assert.Single(battle.Wounds.Active).Power);
+        var combat = new Combat(run.Hero, battle, run.Seed);
+        var before = combat.Preview(Command.Flask)!.Next;
+        Assert.Equal(1, before.Round);
+        Assert.NotNull(new Combat(run.Hero, before, run.Seed).Preview(Command.Guard));
+        Assert.Equal(0, atlas.CircleTurns);
+    }
+
+    [Fact]
+    public void LosingAnExpeditionPreservesBankAndBuildAndLeavesTheDefeatInTheChronicle()
+    {
+        var run = AtlasCheckpoint.Open();
+        var atlas = run.Atlas!;
+        var order = new Decision.Venture(District.Foundry, false);
+        Assert.True(run.Play(order));
+        AtlasCheckpoint.Finish(run);
+        Assert.True(run.Play(new Decision.Extract()));
+        var hero = run.Hero;
+        var bank = (hero.Gold, hero.Shards, hero.Inventory.Bag.Count, hero.Path);
+        Assert.True(run.Play(order));
+        AtlasCheckpoint.Finish(run);
+        Assert.Equal(CampaignState.Crossroads, run.State);
+        var cargo = atlas.Cargo;
+        int wins = run.Cleared;
+        Assert.True(run.Play(order with { Peril = true }));
+        AtlasCheckpoint.Lose(run);
+        Assert.Equal(ReturnKind.Lost, atlas.LastReturn!.Kind);
+        Assert.Equal(cargo, atlas.LastReturn.Cargo);
+        Assert.Empty(atlas.Cargo.Drops);
+        Assert.Equal(bank, (hero.Gold, hero.Shards, hero.Inventory.Bag.Count, hero.Path));
+        Assert.Equal(hero.Stats().Life, hero.Health);
+        Assert.Equal(Character.MaxFlasks, hero.Flasks);
+        Assert.Equal(wins, run.Cleared);
+        Assert.Equal(CampaignState.Camp, run.State);
+        Assert.Equal(run.Depth, Assert.Single(atlas.Losses));
+        int lost = run.Depth;
+        Assert.True(run.Play(order));
+        Assert.Equal(lost + 1, run.Depth);
+        var review = new BattleReview(run, lost);
+        Assert.NotNull(review.Defeat);
+        Assert.Equal(0, review.Turns[^1].Result.Next.Life);
+        Assert.Equal(2, review.Opening.Room.Visit!.Stage);
+        Assert.True(review.Opening.Room.Visit.Peril);
+        Assert.Equal(1, run.Battle!.Room.Visit!.Stage);
+    }
+
+    [Fact]
+    public void RepeatingADistrictBanksItemsButNeverDuplicatesSealsOrKeepsakes()
+    {
+        var run = AtlasCheckpoint.Open();
+        var atlas = run.Atlas!;
+        int pages = run.Hero.Trophies.Count;
+        int bag = run.Hero.Inventory.Bag.Count;
+        AtlasCheckpoint.Conquer(run, District.Foundry);
+        Assert.Equal(Keepsake.Bellows, atlas.LastReturn!.Unlocked);
+        Assert.True(run.Play(new Decision.Carry(Keepsake.Bellows)));
+        Assert.False(run.Play(new Decision.Carry(Keepsake.Bellows)));
+        Assert.True(run.Play(new Decision.Carry(Keepsake.None)));
+        Assert.False(run.Play(new Decision.Carry((Keepsake)999)));
+        Assert.Equal(3, atlas.LastReturn.Cargo.Drops.Length);
+        Assert.Equal(bag + 3, run.Hero.Inventory.Bag.Count);
+        Assert.Equal(pages + 1, run.Hero.Trophies.Count);
+        AtlasCheckpoint.Conquer(run, District.Foundry);
+        Assert.Equal(Keepsake.None, atlas.LastReturn!.Unlocked);
+        Assert.Equal(District.Foundry, Assert.Single(atlas.Seals));
+        Assert.Equal(Keepsake.Bellows, Assert.Single(atlas.Unlocked));
+        Assert.Equal(pages + 2, run.Hero.Trophies.Count);
+        Assert.False(atlas.HeartOpen);
+        Assert.Equal(0, atlas.Crowns);
+    }
+
+    [Fact]
+    public void ThreeDifferentSealsOpenTheHeartWhichResetsOnlyTheCircle()
+    {
+        var run = AtlasCheckpoint.Open();
+        var atlas = run.Atlas!;
+        int turns = run.Turns;
+        for (int circle = 1; circle <= 4; circle++)
+        {
+            Assert.Equal(Math.Min(circle, 3), atlas.Rank);
+            Assert.False(atlas.HeartOpen);
+            foreach (var district in new[] { District.Gardens, District.Observatory, District.Foundry })
+                AtlasCheckpoint.Conquer(run, district);
+            Assert.True(atlas.HeartOpen);
+            Assert.Equal(run.Turns - turns, atlas.CircleTurns);
+            var heart = run.Scout(new Decision.Venture(District.Heart, false))!;
+            Assert.True(heart.Visit!.Final);
+            Assert.False(heart.TwinGate);
+            Assert.Equal(EnemyKind.Namesake, Assert.Single(heart.Enemies).Kind);
+            int? previous = atlas.BestThird;
+            AtlasCheckpoint.Conquer(run, District.Heart);
+            Assert.Equal(ReturnKind.Crowned, atlas.LastReturn!.Kind);
+            Assert.Equal(circle, atlas.Crowns);
+            Assert.Equal(0, atlas.CircleTurns);
+            Assert.Equal(circle >= 3, atlas.Complete);
+            if (circle >= 3) Assert.Equal(Math.Min(previous ?? int.MaxValue, run.Turns - turns), atlas.BestThird);
+            else Assert.Null(atlas.BestThird);
+            Assert.Empty(atlas.Seals);
+            Assert.Equal(4, atlas.Unlocked.Count);
+            Assert.Equal(Grimoire.All.Length, run.Hero.Trophies.Count);
+            Assert.True(run.Play(new Decision.Carry(circle % 2 == 1 ? Keepsake.Lens : Keepsake.Coin)));
+            turns = run.Turns;
+        }
+    }
+
+    [Fact]
+    public void TheCrossroadsOnlyAllowSwitchingSetsContinuingOrBankingOnce()
+    {
+        var run = AtlasCheckpoint.Open();
+        var venture = new Decision.Venture(District.Foundry, false);
+        int gold = run.Hero.Gold, shards = run.Hero.Shards, bag = run.Hero.Inventory.Bag.Count;
+        Assert.True(run.Play(venture));
+        AtlasCheckpoint.Finish(run);
+        Assert.Equal(CampaignState.Crossroads, run.State);
+        var loot = run.Atlas!.Cargo;
+        Assert.Single(loot.Drops);
+        Assert.Equal((gold, shards, bag), (run.Hero.Gold, run.Hero.Shards, run.Hero.Inventory.Bag.Count));
+        Assert.Equal(Math.Clamp(run.LastTurn!.Next.Round - 4, 0, 4), run.Atlas.Alarm);
+        Assert.Equal(2, run.Scout(venture)!.Visit!.Stage);
+        Assert.Null(run.Scout(venture with { District = District.Gardens }));
+        int count = run.History.Count;
+        Assert.False(run.Play(venture with { District = District.Gardens }));
+        Assert.False(run.Play(new Decision.Rest()));
+        Assert.False(run.Play(new Decision.Buy(0)));
+        Assert.False(run.Play(new Decision.Unequip(Slot.Weapon1)));
+        Assert.False(run.Play(new Decision.Enter(Route.Boss)));
+        Assert.Equal(count, run.History.Count);
+        Assert.True(run.Play(new Decision.SwitchSkills()));
+        Assert.True(run.Play(new Decision.Extract()));
+        Assert.Equal(CampaignState.Camp, run.State);
+        Assert.Equal((gold + loot.Gold, shards + loot.Shards, bag + 1),
+            (run.Hero.Gold, run.Hero.Shards, run.Hero.Inventory.Bag.Count));
+        Assert.Same(loot.Drops[0], run.Hero.Inventory.Bag[^1]);
+        Assert.Equal(Character.MaxFlasks, run.Hero.Flasks);
+        Assert.Equal(run.Hero.Stats().Life, run.Hero.LifeAt(run.Hero.Stats().Life));
+        Assert.Empty(run.Atlas.Cargo.Drops);
+        Assert.Empty(run.Atlas.Seals);
+        Assert.Equal(0, run.Atlas.Alarm);
+        Assert.False(run.Play(new Decision.Extract()));
+    }
+}

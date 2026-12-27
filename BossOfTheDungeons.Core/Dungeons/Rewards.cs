@@ -4,9 +4,12 @@ public sealed record Rewards(int Gold, int Experience, int Shards, int HealPerce
 {
     public ImmutableArray<SkillId> Trophies { get; init; } = [];
 
-    // Scouting only needs fixed amounts. Item rolls stay on the victory path.
+    // In the Atlas the entire stake is known before entry, including the exact item.
     public static (int Gold, int Experience, int Shards, int HealPercent) Guaranteed(Dungeon room)
     {
+        if (room.Visit is { Prize: var prize })
+            return (prize.Gold, prize.Experience, prize.Shards, prize.HealPercent);
+
         int gold = 13 + room.Depth * 2;
         int xp = 42 + room.Depth * 7;
         return room.Route switch
@@ -21,6 +24,7 @@ public sealed record Rewards(int Gold, int Experience, int Shards, int HealPerce
 
     internal static Rewards Roll(Dice random, Dungeon room)
     {
+        if (room.Visit is { Prize: var prize }) return prize;
         var (gold, xp, shards, heal) = Guaranteed(room);
         Item Drop(ItemRate? rate = null) => ItemGenerator.Generate(random, room.Depth, rate);
         ImmutableArray<Item> drops = room.Route switch

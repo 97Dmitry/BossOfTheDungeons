@@ -2,7 +2,7 @@ using BossOfTheDungeons.Shopping;
 
 namespace BossOfTheDungeons.Dungeons;
 
-public enum CampaignState { Camp, Fighting, Fallen, Crowned, Completed }
+public enum CampaignState { Camp, Fighting, Fallen, Crowned, Completed, Crossroads }
 
 public sealed class Campaign
 {
@@ -16,22 +16,24 @@ public sealed class Campaign
     public int Turns { get; private set; }
     public int Kills { get; private set; }
     public bool EnteredEcho { get; private set; }
+    public Atlas? Atlas { get; private set; }
     public EchoContract? Contract { get; private set; }
-    public bool OffersContracts => State == CampaignState.Camp && EnteredEcho &&
+    public bool OffersContracts => Atlas == null && State == CampaignState.Camp && EnteredEcho &&
         Cleared % Dungeon.BossInterval == 0 && Contract == null;
     public Battle? Battle { get; private set; }
     public Rewards? LastRewards { get; private set; }
     public PlayedTurn? LastAction { get; private set; }
     public Forecast? LastTurn => LastAction?.Result;
-    public int Depth => Math.Min(Dungeon.FinalDepth, Cleared + 1);
+    public int Depth => Atlas == null ? Math.Min(Dungeon.FinalDepth, Cleared + 1) : Dungeon.FinalDepth + Atlas.Encounters;
     public int DisplayDepth => State == CampaignState.Crowned ? Cleared : Depth;
-    public int RestPrice => 12 + Depth * 2;
+    public int RestPrice => 12 + Math.Min(Depth, Dungeon.FinalDepth) * 2;
     private RunRandom Random => new(Seed);
 
     public CampaignState State => !Hero.Alive ? CampaignState.Fallen
-        : Cleared == Dungeon.FinalDepth ? CampaignState.Completed
+        : Atlas == null && Cleared == Dungeon.FinalDepth ? CampaignState.Completed
         : Cleared == Dungeon.CampaignDepth && !EnteredEcho ? CampaignState.Crowned
-        : Battle == null ? CampaignState.Camp : CampaignState.Fighting;
+        : Battle != null ? CampaignState.Fighting
+        : Atlas?.Active != null ? CampaignState.Crossroads : CampaignState.Camp;
 
     private Campaign(Character hero, int seed)
     {
@@ -58,6 +60,10 @@ public sealed class Campaign
         {
             CampaignState.Fighting when decision is Decision.Act turn => Act(turn.Command),
             CampaignState.Crowned when decision is Decision.EnterEcho => EnteredEcho = true,
+            CampaignState.Completed when decision is Decision.OpenAtlas => OpenAtlas(),
+            CampaignState.Camp or CampaignState.Crossroads when decision is Decision.Venture venture => Venture(venture),
+            CampaignState.Crossroads when decision is Decision.SwitchSkills => Hero.SwitchSkills(),
+            CampaignState.Crossroads when decision is Decision.Extract => Extract(),
             CampaignState.Camp => AtCamp(decision),
             _ => false
         };
@@ -67,7 +73,8 @@ public sealed class Campaign
 
     private bool AtCamp(Decision decision) => decision switch
     {
-        Decision.Enter d => Enter(d.Route),
+        Decision.Enter d when Atlas == null => Enter(d.Route),
+        Decision.Carry d when Atlas != null => Carry(d.Keepsake),
         Decision.Sign d => Sign(d),
         Decision.Rest => Rest(),
         Decision.Infuse d => Hero.Infuse(d.Infusion, Cleared),
@@ -92,6 +99,43 @@ public sealed class Campaign
     };
 
     public Dungeon Scout(Route route) => Dungeon.Generate(Random, Depth, route);
+
+    public Dungeon? Scout(Decision.Venture order) => State is CampaignState.Camp or CampaignState.Crossroads
+        ? Atlas?.Scout(Random, order, Hero.Trophies) : null;
+
+    private bool OpenAtlas()
+    {
+        Atlas = new Atlas();
+        return true;
+    }
+
+    private bool Carry(Keepsake keepsake)
+    {
+        if (keepsake == Hero.Keepsake || keepsake != Keepsake.None && !Atlas!.Unlocked.Contains(keepsake))
+            return false;
+        Hero.Keepsake = keepsake;
+        return true;
+    }
+
+    private bool Venture(Decision.Venture order)
+    {
+        if (Scout(order) is not { Visit: { } visit } room) return false;
+        Atlas!.Depart(visit);
+        Battle = Battle.Begin(Hero, room);
+        LastRewards = null;
+        LastAction = null;
+        return true;
+    }
+
+    private bool Extract()
+    {
+        Atlas!.Extract(Hero);
+        RefreshRefuge();
+        return true;
+    }
+
+    private void RefreshRefuge() =>
+        Shop.Refresh(Random.For(StreamId.AtlasShop, 0, Atlas!.Encounters), ItemGenerator.LevelCap);
 
     public EchoContract? Offer(Decision.Sign order) =>
         OffersContracts ? EchoContract.Offer(Random, Depth, order) : null;
@@ -128,6 +172,14 @@ public sealed class Campaign
         if (!Battle.Over) return true;
 
         Hero.EndFight(Battle.Life, Battle.Flasks, Battle.KillsToCharge);
+        if (Atlas != null)
+        {
+            LastRewards = Atlas.Finish(Battle, Hero);
+            if (Battle.Won) Cleared++;
+            if (Atlas.Active == null) RefreshRefuge();
+            Battle = null;
+            return true;
+        }
         if (Battle.Won)
         {
             LastRewards = Rewards.Roll(Random.For(StreamId.Loot, Depth, (int)Battle.Room.Route), Battle.Room);
@@ -179,7 +231,7 @@ public sealed class Campaign
         var item = bag[index];
         int cost = replace == null ? item.UpgradeCost : ItemGenerator.ReforgeCost;
         if (item.Relic != Relic.None || Hero.Shards < cost) return false;
-        var dice = Random.For(StreamId.Forge, Depth, Crafts);
+        var dice = Random.For(StreamId.Forge, Math.Min(Depth, Dungeon.FinalDepth), Crafts);
         if (replace is int affix)
         {
             if (affix < 0 || affix >= item.Affixes.Length || item.Affixes[affix].Bound) return false;

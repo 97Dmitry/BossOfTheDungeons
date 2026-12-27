@@ -110,13 +110,16 @@ internal sealed class BattleView
         int depth = battle.Room.Depth;
         var scene = new BattleScene(Hero, battle, combat.Stats, Target, _alive, _lastTurn, interrupt, empower);
         string prefix = !_review ? "" : battle.Drank ? "После фляги · " : "Разбор · ";
-        string floor = Labels.Floor(depth);
+        string floor = Labels.Encounter(battle.Room);
+        string location = battle.Room.Visit is { } visit
+            ? $"Круг {visit.Rank} · {(visit.Peril ? "Пролом" : "Дозор")} · Тревога {visit.Alarm}"
+            : $"{Dungeon.Region(depth)} · {Dungeon.Describe(battle.Room.Route, depth).Name}";
         string heading = $"{prefix}{floor} · Ход {battle.Round}/{Battle.RoundLimit}";
         string? status = battle.Contract is { } contract ? ContractScreen.Status(contract) : null;
         return new Page(status == null ? heading : $"{heading} · {status}", options, i => Details(i, Preview(i)))
         {
             CompactTitle = _review || status == null ? heading : $"{floor} Ход {battle.Round} {status}",
-            Tag = _review ? "ТОЛЬКО ПРОГНОЗ" : $"{Dungeon.Region(depth)} · {Dungeon.Describe(battle.Room.Route, depth).Name}".ToUpperInvariant(),
+            Tag = _review ? "ТОЛЬКО ПРОГНОЗ" : location.ToUpperInvariant(),
             Draw = layout =>
             {
                 var turn = Preview(layout.Choice);
@@ -149,6 +152,8 @@ internal sealed class BattleView
                 after.Life < battle.Life ? Tone.Red : Tone.Teal, $"{life}  Б {after.Barrier}  М {after.Mana}");
             foreach (var e in turn.Events)
             {
+                if (e.Kind == EventKind.Wave) panel.Add($"Волна Пролома: −{e.Amount} после ответа врагов", Tone.Red);
+                if (e.Kind == EventKind.WaveStopped) panel.Add("Волна погашена.", Tone.Teal);
                 if (e.Kind == EventKind.Reaction) panel.Add($"↳ {Skill.Get(e.Skill).Name} · −{e.Amount} м.", Tone.Teal);
                 if (e.Kind == EventKind.ReactionMissed)
                     panel.Add($"× Нет реакции: {Skill.Get(e.Skill).Name} · нужно {e.Amount} м.", Tone.Red,

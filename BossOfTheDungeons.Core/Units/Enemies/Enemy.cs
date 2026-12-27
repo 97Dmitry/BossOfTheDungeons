@@ -1,8 +1,16 @@
 namespace BossOfTheDungeons.Units;
 
-public enum EnemyKind { Guard, Hound, Viper, Chimera, Revenant, Oracle, Leech, Bear, Keeper, Widow, Kiln, Ringer }
+public enum EnemyKind
+{
+    Guard, Hound, Viper, Chimera, Revenant, Oracle, Leech, Bear, Keeper, Widow, Kiln, Ringer,
+    Cinderling, Briar, Wisp, Smelter, Gardener, Astronomer, Namesake
+}
 public enum Trait { None, Plated, Vampiric, Insulated, Savage }
-public enum Move { Strike, Slam, Bleed, Fracture, Burn, Shock, Poison, Siphon, Block, Crush, Feed, Flare, Toll }
+public enum Move
+{
+    Strike, Slam, Bleed, Fracture, Burn, Shock, Poison, Siphon, Block, Crush, Feed, Flare, Toll,
+    Cast, Bloom, Eclipse, Oblivion
+}
 
 public sealed record EnemyType(string Name, int LifePercent, Defense Defense, ImmutableArray<Move> Pattern,
     ImmutableArray<Move> SecondPhase = default, string? Warning = null, Status? Legacy = null)
@@ -31,7 +39,7 @@ public sealed record Enemy
     public Move Intent => Pattern[Step];
     public bool Stoked => Kind == EnemyKind.Kiln && Effects.Has(Status.Burn);
     public bool CanFeed(Effects wounds) => Trait == Trait.Vampiric ||
-        Kind == EnemyKind.Widow && Intent == Move.Feed && wounds.Has(Status.Poison);
+        (Kind == EnemyKind.Widow && Intent == Move.Feed || Intent == Move.Bloom) && wounds.Has(Status.Poison);
     public bool BreaksOnGuard => Kind == EnemyKind.Keeper && Intent is Move.Crush or Move.Slam;
 
     internal Enemy Copy() => this with { Effects = Effects.Copy() };

@@ -1,0 +1,198 @@
+using BossOfTheDungeons.GUI;
+using BossOfTheDungeons.Persistence;
+using BossOfTheDungeons.Tests.Simulation;
+
+namespace BossOfTheDungeons.Tests.Interface;
+
+public sealed class AtlasScreenTests : IDisposable
+{
+    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("botd-atlas-");
+    private SaveStore Store => new(Path.Combine(_directory.FullName, "run.json"));
+    public void Dispose() => _directory.Delete(recursive: true);
+
+    private List<string> Play(int width, int height, params string[] inputs)
+    {
+        var terminal = new ScriptedTerminal(inputs) { Width = width, Height = height };
+        Assert.Equal(0, new Game(new Menu(terminal), Store, null).Run());
+        Assert.Equal(0, terminal.Remaining);
+        Assert.DoesNotContain(terminal.Frames, f => f.Contains("/24") && f.Contains("Этаж 25/"));
+        return terminal.Frames;
+    }
+
+    [Theory]
+    [InlineData(42, 16)]
+    [InlineData(75, 20)]
+    [InlineData(76, 16)]
+    [InlineData(120, 36)]
+    public void AtlasOnlyStartsAtThePlayersRequestAndBothStakesHaveExactScouting(int width, int height)
+    {
+        var run = AtlasCheckpoint.Completed();
+        Store.Write(run);
+        var end = Play(width, height, "1", "q");
+        Assert.Contains("Открыть Атлас", end[^1]);
+        Assert.Null(Store.Read()!.Atlas);
+        var frames = Play(width, height, "1", "1", "1", "4", "1", "s", "q");
+        Assert.Contains(frames, f => f.Contains("Убежище") && f.Contains("Печати 0/3"));
+        Assert.Contains(frames, f => f.Contains("Литейная") && f.Contains("Сердце города"));
+        Assert.Contains("Пролом", frames[^1]);
+        Assert.Contains("60 з.", frames[^2]);
+        Assert.Contains("120 з.", frames[^1]);
+        Assert.Contains("6 оск.", frames[^1]);
+        var saved = Store.Read()!;
+        int damage = Crossing.WaveDamage(saved.Hero.Stats().Life);
+        Assert.Contains($"Волна −{damage}", frames[^1]);
+        Assert.DoesNotContain("Волна", frames[^2]);
+        Assert.Equal(run.History.Count + 1, saved.History.Count);
+        var treasure = saved.Scout(new Decision.Venture(District.Foundry, true))!.Visit!.Prize;
+        Assert.Contains(treasure.Drops.Single().Name, frames[^1]);
+        var battle = Play(width, height, "1", "1", "1", "2", "q");
+        Assert.Contains("Литейная 1/3", battle[^1]);
+        Assert.Contains($"Волна: ход 3 · −{damage}", battle[^1]);
+        Assert.True(Store.Read()!.Battle!.Room.Visit!.Peril);
+    }
+
+    [Theory]
+    [InlineData(42, 16)]
+    [InlineData(75, 16)]
+    [InlineData(76, 16)]
+    [InlineData(120, 36)]
+    public void WaveWarningReflectsTheSelectedActionEvenWhenTheBattleIsCrowded(int width, int height)
+    {
+        var run = AtlasCheckpoint.Open();
+        Assert.True(run.Play(new Decision.Venture(District.Foundry, false)));
+        AtlasCheckpoint.Finish(run);
+        var room = run.Scout(new Decision.Venture(District.Foundry, true))!;
+        var state = Battle.Begin(run.Hero, room);
+        state.Round = 3;
+        state.Wounds.Apply(Status.Bleed, 2, 1);
+        var view = new BattleView(run.Hero, state, run.Seed, 0);
+        var page = view.Build();
+        int loss = Crossing.WaveDamage(run.Hero.Stats().Life);
+
+        var attack = Layout.Render(page, 0, 0, width, height, false).Text;
+        Assert.Contains($"Волна сейчас: −{loss}", attack);
+        Assert.Contains("ПРОГНОЗ", attack);
+        int choice = view.IndexOfAction(Command.Guard);
+        var guard = Layout.Render(page, choice, 0, width, height, false).Text;
+        Assert.Contains("Волна погашена", guard);
+        Assert.Contains("Защита", guard);
+        Assert.Equal(3, state.Round);
+        var log = new Panel();
+        BattleLog.Append(log, new Combat(run.Hero, state, run.Seed).Preview(Command.Guard)!);
+        Assert.Contains(log, l => l.Text.Contains("Волна погашена"));
+    }
+
+    [Theory]
+    [InlineData(42, 16)]
+    [InlineData(75, 16)]
+    [InlineData(76, 16)]
+    [InlineData(120, 36)]
+    public void PreviewWarnsWhenGuardWillNotBeAvailableForTheNextWave(int width, int height)
+    {
+        var run = AtlasCheckpoint.Open();
+        Assert.True(run.Play(new Decision.Venture(District.Foundry, false)));
+        AtlasCheckpoint.Finish(run);
+        var room = run.Scout(new Decision.Venture(District.Foundry, true))!;
+        var state = Battle.Begin(run.Hero, room);
+        var view = new BattleView(run.Hero, state, run.Seed, 0);
+        int guard = view.IndexOfAction(Command.Guard);
+        string Frame(int choice) => Layout.Render(view.Build(), choice, 0, width, height, false).Text;
+        Assert.DoesNotContain("без защиты", Frame(guard));
+        state.Round = 2;
+        Assert.DoesNotContain("без защиты", Frame(0));
+        Assert.Contains("без защиты", Frame(guard));
+        Assert.False(state.Guarded);
+        var next = new Combat(run.Hero, state, run.Seed).Preview(Command.Guard)!.Next;
+        view = new BattleView(run.Hero, next, run.Seed, 0);
+        Assert.Contains("без защиты", Frame(0));
+        Assert.Contains("Волна сейчас", Frame(0));
+    }
+
+    [Theory]
+    [InlineData(42, 16)]
+    [InlineData(75, 18)]
+    [InlineData(76, 18)]
+    [InlineData(120, 36)]
+    public void CrossroadsShowTheStakesAndAllowCancellingOrBanking(int width, int height)
+    {
+        var run = AtlasCheckpoint.Open();
+        Assert.True(run.Play(new Decision.Venture(District.Foundry, false)));
+        AtlasCheckpoint.Finish(run);
+        var cargo = run.Atlas!.Cargo;
+        Store.Write(run);
+        var frames = Play(width, height, "1", "4", "0", "3", "1", "q");
+        Assert.Contains(frames, f => f.Contains("Поклажа") && f.Contains($"{cargo.Gold} з.") && f.Contains("Тревога"));
+        Assert.Contains(frames, f => f.Contains(cargo.Drops.Single().Name));
+        Assert.Contains("Забрать поклажу", frames[^1]);
+        Assert.Equal(run.History, Store.Read()!.History);
+        var saved = Play(width, height, "1", "3", "2", "1", "q");
+        Assert.Contains("Убежище", saved[^1]);
+        Assert.Equal(run.Hero.Gold + cargo.Gold, Store.Read()!.Hero.Gold);
+    }
+
+    [Fact]
+    public void SealsOpenTheHeartAndTheRefugeLetsYouEquipOneKeepsake()
+    {
+        var run = AtlasCheckpoint.Open();
+        foreach (var district in new[] { District.Foundry, District.Gardens, District.Observatory })
+            AtlasCheckpoint.Conquer(run, district);
+        Store.Write(run);
+        var frames = Play(100, 26, "1", "7", "2", "1", "4", "1", "q");
+        Assert.Contains(frames, f => f.Contains("Мехи") && f.Contains("Оберег"));
+        Assert.Contains("Сердце", frames[^1]);
+        var current = Store.Read()!;
+        Assert.Equal(Keepsake.Bellows, current.Hero.Keepsake);
+        Assert.Equal(EnemyKind.Namesake, current.Battle!.Enemies.Single().Kind);
+    }
+
+    [Fact]
+    public void AFailedExpeditionRemainsReviewableAfterReturningToTheRefuge()
+    {
+        var run = AtlasCheckpoint.Open();
+        foreach (var slot in run.Hero.Inventory.Equipped.Keys.ToArray())
+            Assert.True(run.Play(new Decision.Unequip(slot)));
+        Assert.True(run.Play(new Decision.Venture(District.Gardens, true)));
+        AtlasCheckpoint.Lose(run);
+        var history = run.History.Count;
+        var terminal = new ScriptedTerminal("", "q");
+        Chronicle.ReadOnly(run, new Menu(terminal));
+        Assert.Contains("Солёные сады", terminal.Frames[0]);
+        Assert.Contains("Поражение", terminal.Frames[0]);
+        Assert.Contains("Разбор боя", terminal.Frames[1]);
+        Assert.Equal(history, run.History.Count);
+    }
+
+    [Fact]
+    public void ASealLightsTheSelectedDistrictButLeavesTheHeartLocked()
+    {
+        var run = AtlasCheckpoint.Open();
+        AtlasCheckpoint.Conquer(run, District.Gardens);
+        Store.Write(run);
+        var frames = Play(100, 28, "1", "1", "s", "q");
+        var map = frames[^1];
+        Assert.Contains("◆ Солёные сады", map);
+        Assert.Contains("◇ Литейная", map);
+        Assert.Contains("◇ Обсерватория", map);
+        Assert.Contains("Сердце города · 1/3", map);
+        Assert.Contains("Садовница", map);
+        Assert.Contains("Печать получена", map);
+        Assert.Equal(run.History, Store.Read()!.History);
+    }
+
+    [Fact]
+    public void AllAtlasEnemiesHaveTheirOwnPortraitThatFitsOneCombatLane()
+    {
+        EnemyKind[] kinds = [EnemyKind.Cinderling, EnemyKind.Briar, EnemyKind.Wisp, EnemyKind.Smelter,
+            EnemyKind.Gardener, EnemyKind.Astronomer, EnemyKind.Namesake];
+        var silhouettes = new HashSet<string>();
+        foreach (var kind in kinds.Append(EnemyKind.Guard))
+        {
+            var art = Sprites.Monster(kind);
+            Assert.InRange(art.Width, 1, 15);
+            Assert.InRange(art.Height, 1, 7);
+            var screen = new Canvas(15, 7, false);
+            art.Paint(screen, 7, 6, Tone.Red, Tone.Gold);
+            Assert.True(silhouettes.Add(screen.Encode(false, false, true)), kind.ToString());
+        }
+    }
+}

@@ -11,7 +11,7 @@ internal static class Chronicle
     ];
 
     // Keep the selected section when moving up and down between encounters.
-    private static int Browse(Menu menu, Page page, int selected, Func<int, Character> hero)
+    private static (int Index, Key Key) Browse(Menu menu, Page page, int selected, Func<int, Character> hero)
     {
         int section = 0;
         int count = Sections.Length + 1;
@@ -26,7 +26,7 @@ internal static class Chronicle
                 Details = section == 0 ? page.Details : i => Sections[section - 1].Show(hero(i))
             };
         }
-        return menu.Choose(Build, selected, (_, delta) => section = (section + delta + count) % count);
+        return menu.Select(Build, selected, (_, delta) => section = (section + delta + count) % count);
     }
 
     public static void OpenCurrent(Campaign run, Menu menu) =>
@@ -34,7 +34,7 @@ internal static class Chronicle
 
     public static void ReadOnly(Campaign run, Menu menu)
     {
-        if (run.State is CampaignState.Fighting or CampaignState.Camp) Open(run, menu);
+        if (run.State is CampaignState.Fighting or CampaignState.Camp or CampaignState.Crossroads) Open(run, menu);
         else End(run, menu, readOnly: true);
     }
 
@@ -59,15 +59,22 @@ internal static class Chronicle
             menu.Show("Разбор боёв", new Panel { "В этом походе ещё нет боёв." });
             return;
         }
-        var options = battles.Select((battle, index) =>
+        var options = new List<Option>();
+        void Add(string name, bool lost)
         {
-            string name = Dungeon.Describe(battle.Route, index + 1).Name;
-            bool won = index < run.Cleared;
-            if (!won && run.Battle != null) return new Option($"{index + 1:00}  {name}", "в бою", Tone.Gold);
-            return new Option($"{index + 1:00}  {name}", won ? "✓" : "×", won ? Tone.Teal : Tone.Red);
-        }).ToArray();
-        int selected = options.Length - 1;
-        var reviews = new BattleReview?[options.Length];
+            int number = options.Count + 1;
+            bool active = run.Battle?.Room.Depth == number && !lost;
+            options.Add(new Option($"{number:00}  {name}", active ? "в бою" : lost ? "×" : "✓",
+                active ? Tone.Gold : lost ? Tone.Red : Tone.Teal));
+        }
+        foreach (var battle in battles)
+            Add(Dungeon.Describe(battle.Route, options.Count + 1).Name,
+                run.State == CampaignState.Fallen && options.Count == run.Cleared);
+        if (run.Atlas is { } city)
+            foreach (var visit in city.Visits)
+                Add($"{visit.Name} {visit.Position}", city.Losses.Contains(options.Count + 1));
+        int selected = options.Count - 1;
+        var reviews = new BattleReview?[options.Count];
         reviews[^1] = last;
         BattleReview Review(int i) => reviews[i] ??= new BattleReview(run, i + 1);
         Panel Details(int i)
@@ -75,7 +82,14 @@ internal static class Chronicle
             var review = Review(i);
             var room = review.Opening.Room;
             var panel = new Panel();
-            panel.Title($"{Labels.Floor(room.Depth)} · {Dungeon.Region(room.Depth)}");
+            panel.Title(room.Visit is { } visit
+                ? $"{Labels.Encounter(room)} · Круг {visit.Rank} · {(visit.Peril ? "Пролом" : "Дозор")}"
+                : $"{Labels.Floor(room.Depth)} · {Dungeon.Region(room.Depth)}");
+            if (room.Visit is { } crossing)
+            {
+                if (review.Defeat != null) panel.Add("Поражение · поклажа утрачена", Tone.Red);
+                panel.Hint($"Тревога {crossing.Alarm}/{Atlas.MaxAlarm} · Оберег: {Keepsakes.Describe(review.Hero.Keepsake).Name}");
+            }
             var lastState = review.Turns.Count == 0 ? review.Opening : review.Turns[^1].Result.Next;
             if (lastState.Contract is { } contract)
                 panel.Add($"{ContractScreen.Status(contract)} · {contract.Reward.Name}", contract.Broken ? Tone.Red : Tone.Violet);
@@ -102,7 +116,7 @@ internal static class Chronicle
         };
         while (!menu.Exiting)
         {
-            selected = Browse(menu, page, selected, i => Review(i).Hero);
+            selected = Browse(menu, page, selected, i => Review(i).Hero).Index;
             if (selected < 0) return;
             ShowTurns(Review(selected), menu);
         }
@@ -136,16 +150,25 @@ internal static class Chronicle
             BattleLog.Append(panel, turn.Result);
             return panel;
         }
-        var page = new Page($"Разбор боя · {Labels.Floor(review.Opening.Room.Depth)}", options, Details)
+        bool failedTrip = review.Opening.Room.Visit != null && review.Defeat is { Escapes.IsEmpty: false };
+        var page = new Page($"Разбор боя · {Labels.Encounter(review.Opening.Room)}", options, Details)
         {
             Tag = "БЕЗ ИЗМЕНЕНИЙ",
+            Shortcuts = failedTrip ? [Key.C] : [],
+            Footer = failedTrip ? "C причина  Enter сравнить  Esc назад" : null,
             Aside = _ => Illustrations.Hero(review.Hero.Class)
         };
         int selected = turns.Count - 1;
         while (!menu.Exiting)
         {
-            selected = Browse(menu, page, selected, _ => review.Hero);
+            var result = Browse(menu, page, selected, _ => review.Hero);
+            selected = result.Index;
             if (selected < 0) return;
+            if (result.Key == Key.C)
+            {
+                DefeatScreen.Open(review, menu);
+                continue;
+            }
             Compare(review, turns[selected], menu);
         }
     }

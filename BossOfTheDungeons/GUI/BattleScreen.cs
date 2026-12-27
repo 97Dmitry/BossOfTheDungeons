@@ -33,14 +33,23 @@ internal sealed class BattleScreen(Session session)
                     ContractScreen.Violation(contract.Kind, command, view.Combat.Stats.Life) + " Выполнить действие?",
                     "Сорвать контракт"))
                 continue;
-            if (next?.Life == 0 &&
-                !session.Menu.Confirm("Последний ход",
-                    "По прогнозу герой погибнет, и поход завершится. Выполнить действие?", "Принять гибель"))
-                continue;
+            if (next?.Life == 0)
+            {
+                bool proceed = Run.Atlas is { } trip
+                    ? session.Menu.Confirm("Поражение в Изнанке", new Panel
+                    {
+                        { AtlasScreen.AtRisk(trip), Tone.Gold },
+                        "Герой вернётся в убежище без поклажи. Печати останутся. Выполнить действие?"
+                    }, "Принять поражение")
+                    : session.Menu.Confirm("Последний ход",
+                        "По прогнозу герой погибнет, и поход завершится. Выполнить действие?", "Принять гибель");
+                if (!proceed) continue;
+            }
             int level = Hero.Level;
             if (!session.Play(new Decision.Act(command))) continue;
             fresh = true;
-            if (Run.LastRewards is { } rewards) Victory(rewards, level);
+            if (Run.Atlas?.LastReturn is { } tripResult) new AtlasScreen(session).Returned(tripResult);
+            else if (Run.Atlas == null && Run.LastRewards is { } rewards) Victory(rewards, level);
             if (!command.TargetsEnemy()) selected = 0;
         }
         return true;

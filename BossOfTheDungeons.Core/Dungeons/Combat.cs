@@ -46,8 +46,12 @@ public sealed class Combat(Character hero, Battle battle, int seed)
     public Forecast? Preview(Command command)
     {
         if (Validate(command, out var flask) != null) return null;
-        var result = flask ?? new TurnResolver(hero, Stats, battle.Copy(),
-            new RunRandom(seed).For(StreamId.Combat, battle.Room.Depth, battle.Round)).Resolve(command);
+        var random = new RunRandom(seed);
+        // In the Atlas only the round is byte-sized; the encounter number uses the wider field.
+        var dice = battle.Room.Visit == null
+            ? random.For(StreamId.Combat, battle.Room.Depth, battle.Round)
+            : random.For(StreamId.AtlasCombat, battle.Round, battle.Room.Depth - Dungeon.FinalDepth);
+        var result = flask ?? new TurnResolver(hero, Stats, battle.Copy(), dice).Resolve(command);
         result.Next.Contract = battle.Contract?.Advance(command, result.Next, Stats.Life);
         return result;
     }

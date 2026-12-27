@@ -27,6 +27,65 @@ public sealed class ReplayTests
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
+    [Fact]
+    public void AtlasCheckpointsPreserveTheStakeAndNeverDepositItTwice()
+    {
+        var run = AtlasCheckpoint.Completed();
+        Assert.DoesNotContain("\"Version\":7", Save(run));
+        Assert.True(run.Play(new Decision.OpenAtlas()));
+        var order = new Decision.Venture(District.Foundry, false);
+        Assert.True(run.Play(order));
+        var turn = new Decision.Act(Command.Guard);
+        Assert.True(run.Play(turn));
+        string save = Save(run);
+        Assert.Contains("\"Version\":7", save);
+        Assert.Throws<InvalidDataException>(() => Load(save.Replace("\"Version\":7", "\"Version\":6")));
+        var revived = Load(save);
+        Assert.Equal(run.LastTurn!.Events, revived.LastTurn!.Events);
+        Assert.Equal(run.Battle!.Room.Visit!.Prize.Drops[0].Affixes.ToArray(),
+            revived.Battle!.Room.Visit!.Prize.Drops[0].Affixes.ToArray());
+        AtlasCheckpoint.Finish(revived);
+        var fork = Reload(revived);
+        Assert.Equal(CampaignState.Crossroads, fork.State);
+        Assert.Equal(revived.Hero.Health, fork.Hero.Health);
+        Assert.Equal(revived.Atlas!.TripTurns, fork.Atlas!.TripTurns);
+        Assert.Equal(revived.Atlas.Alarm, fork.Atlas.Alarm);
+        int coins = fork.Hero.Gold, items = fork.Hero.Inventory.Bag.Count;
+        var cargo = fork.Atlas.Cargo;
+        Assert.True(fork.Play(new Decision.Extract()));
+        var home = Reload(Reload(fork));
+        Assert.Equal(coins + cargo.Gold, home.Hero.Gold);
+        Assert.Equal(items + 1, home.Hero.Inventory.Bag.Count);
+        Assert.Equal(fork.History, home.History);
+        Assert.Equal(ReturnKind.Extracted, home.Atlas!.LastReturn!.Kind);
+        Assert.False(home.Play(new Decision.Extract()));
+    }
+
+    [Fact]
+    public void FallenExpeditionAndEarlierSealsSurviveTheNextLoadAndAttempt()
+    {
+        var run = AtlasCheckpoint.Open();
+        AtlasCheckpoint.Conquer(run, District.Observatory);
+        Assert.True(run.Play(new Decision.Carry(Keepsake.Lens)));
+        // A geared Berserker can clear this district with basic attacks alone.
+        foreach (var slot in run.Hero.Inventory.Equipped.Keys.ToArray())
+            Assert.True(run.Play(new Decision.Unequip(slot)));
+        var order = new Decision.Venture(District.Gardens, true);
+        Assert.True(run.Play(order));
+        AtlasCheckpoint.Lose(run);
+        var again = Reload(run);
+        Assert.Equal(Keepsake.Lens, again.Hero.Keepsake);
+        Assert.Equal(District.Observatory, Assert.Single(again.Atlas!.Seals));
+        Assert.Equal(ReturnKind.Lost, again.Atlas.LastReturn!.Kind);
+        int failed = again.Depth;
+        Assert.Equal(failed, Assert.Single(again.Atlas.Losses));
+        Assert.True(again.Play(order));
+        var review = new BattleReview(Reload(again), failed);
+        Assert.Equal(Keepsake.Lens, review.Hero.Keepsake);
+        Assert.NotNull(review.Defeat);
+        Assert.Equal(run.LastTurn!.Events, review.Turns[^1].Result.Events);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

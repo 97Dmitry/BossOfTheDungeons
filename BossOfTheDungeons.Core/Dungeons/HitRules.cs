@@ -24,6 +24,7 @@ internal static class HitRules
             _ => 1
         };
         if (skill.Id == SkillId.Crucible && enemy.Effects.Has(Status.Burn)) damage *= 2.1;
+        if (hero.Keepsake == Keepsake.Bellows && enemy.Effects.Has(Status.Burn)) damage *= 1.4;
         if (skill.Id == SkillId.Sparks && enemy.Effects.Has(Status.Bleed)) damage *= 1.7;
         if (hero.School == Discipline.Thunder && shock) damage *= 1.28;
         if (hero.Mastery == Discipline.Verdict && enemy.Effects.HasDifferentKinds) damage *= 1.25;

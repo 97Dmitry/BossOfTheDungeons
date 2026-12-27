@@ -56,9 +56,11 @@ public sealed record HeroStats(
             barrier += defense.Armor * 60 / 100;
         if (Has(Sigil.Bastion)) barrier += defense.Armor / 2;
         if (Has(Sigil.Unarmed)) barrier += hp * 18 / 100;
+        if (hero.Keepsake == Keepsake.Lens) barrier += hp * 30 / 100;
         int mana = 7 + intelligence / 4 + Sum(ItemPropertyType.Mana) + Bonus(Talent.Reservoir, 3)
             - (Wears(Relic.Bell) ? 2 : 0) + Bonus(Talent.Outbreak, -2);
         if (Has(Sigil.Cistern)) mana += 3;
+        if (hero.Keepsake == Keepsake.Bellows) mana -= 2;
         int reserved = Math.Min(mana - 1, Auras.Describe(aura).Reserve);
         int power = 5 + hero.Level + Math.Max(str, Math.Max(dex, intelligence)) / 2 + Sum(ItemPropertyType.Power);
         if (Has(Sigil.Unarmed)) power += 10 + hero.Level;
@@ -74,6 +76,11 @@ public sealed record HeroStats(
         int dot = Sum(ItemPropertyType.Affliction) + Bonus(Talent.Blight, 25) + Bonus(Talent.Venom, 15);
         if (aura == Aura.Miasma) dot += 30;
         if (Has(Sigil.Marrow)) dot += 40;
+        if (hero.Keepsake == Keepsake.Seed)
+        {
+            dot += 55;
+            hit -= 20;
+        }
         int crit = 5 + dex + Sum(ItemPropertyType.CriticalChance) + Bonus(Talent.Precision, 12);
         if (Has(Sigil.Twins)) crit += 15;
         int multiplier = 160 + Bonus(Talent.Ambush, 60) + (dual && hero.Mastery == Discipline.Paired ? 45 : 0);

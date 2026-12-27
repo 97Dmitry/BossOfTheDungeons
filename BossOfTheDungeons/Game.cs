@@ -104,9 +104,13 @@ internal sealed class Game(Menu menu, SaveStore? store, int? seed)
                 case CampaignState.Fighting:
                     if (!new BattleScreen(session).Open()) return;
                     break;
+                case CampaignState.Crossroads:
+                    if (!new AtlasScreen(session).Continue()) return;
+                    break;
                 default:
                     var action = Chronicle.End(run, menu);
                     if (action == EndAction.EnterEcho) session.Play(new Decision.EnterEcho());
+                    else if (action == EndAction.OpenAtlas) session.Play(new Decision.OpenAtlas());
                     else if (action == EndAction.Retry)
                     {
                         if (NewRun(run.Seed)) session = new Session(_current!, menu, Checkpoint);

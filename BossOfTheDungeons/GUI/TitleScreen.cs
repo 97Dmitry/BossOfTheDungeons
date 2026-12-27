@@ -1,6 +1,6 @@
 namespace BossOfTheDungeons.GUI;
 
-internal enum EndAction { Close, Defeat, Review, Retry, EnterEcho }
+internal enum EndAction { Close, Defeat, Review, Retry, EnterEcho, OpenAtlas }
 
 internal static class TitleScreen
 {
@@ -9,7 +9,7 @@ internal static class TitleScreen
         var choices = new List<Option>();
         if (run != null)
             choices.Add(new(run.State is CampaignState.Fallen or CampaignState.Completed ? "Итоги похода" : "Продолжить",
-                Labels.Floor(run.DisplayDepth), Tone.Teal));
+                run.Atlas is { } atlas ? $"Атлас · {atlas.Rank}" : Labels.Floor(run.DisplayDepth), Tone.Teal));
         choices.AddRange([new("Новый поход", Color: Tone.Gold), new("Полевой справочник"), new("Выйти")]);
 
         Panel Intro(int index)
@@ -21,13 +21,18 @@ internal static class TitleScreen
                 string state = run.State switch
                 {
                     CampaignState.Fighting => $"Бой · ход {run.Battle!.Round}",
+                    CampaignState.Camp when run.Atlas != null => "Убежище",
+                    CampaignState.Crossroads => "Развилка",
                     CampaignState.Camp => $"Лагерь перед этажом {run.Depth}",
                     CampaignState.Crowned => "Корона собора",
                     CampaignState.Fallen => "Герой пал",
                     _ => "Эхо пройдено"
                 };
-                panel.Add($"{Dungeon.Region(run.DisplayDepth)} · {state}");
+                string region = run.Atlas == null ? Dungeon.Region(run.DisplayDepth)
+                    : run.Atlas.Active is { } district ? Atlas.Describe(district).Name : "Атлас Изнанки";
+                panel.Add($"{region} · {state}");
                 panel.Add(Labels.Progress(run), Tone.Teal);
+                if (run.Atlas is { Active: not null } trip) panel.Title(AtlasScreen.AtRisk(trip));
                 panel.Hint($"Зерно {run.Seed} · Убито {run.Kills} · Ходов {run.Turns}");
             }
             else
@@ -131,6 +136,11 @@ internal static class TitleScreen
         if (fallen) actions.Add((EndAction.Defeat, new("Причина гибели", Color: Tone.Gold)));
         if (crowned && !readOnly) actions.Add((EndAction.EnterEcho,
             new("Войти в Эхо", $"Этажи {Dungeon.CampaignDepth + 1}–{Dungeon.FinalDepth}", Tone.Violet)));
+        if (run.State == CampaignState.Completed && !readOnly)
+        {
+            actions.Add((EndAction.OpenAtlas, new("Открыть Атлас", "Изнанка", Tone.Gold)));
+            panel.Insert(0, new Line("Изнанка · Три района и Сердце города. При поражении вы вернётесь в убежище без поклажи. Герой и победа в Эхе сохранятся.", Tone.Teal));
+        }
         actions.Add((EndAction.Review, new("Разбор боёв", Color: Tone.Teal)));
         if (fallen && !readOnly) actions.Add((EndAction.Retry, new("То же зерно заново")));
         actions.Add((EndAction.Close, new(readOnly ? "Закрыть журнал" : "Главное меню")));

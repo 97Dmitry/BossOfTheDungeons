@@ -77,6 +77,76 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void EveryPathCanClearThreeBreachesWithoutUniqueItemsOrRareSkills()
+    {
+        var missing = new List<Ascendancy>();
+        foreach (var kind in Enum.GetValues<CharacterClassEnum>())
+            foreach (var path in Talents.Paths(kind))
+            {
+                var totals = new Voyage();
+                int entrants = 0;
+                foreach (int seed in Enumerable.Range(7100, 24))
+                {
+                    var game = new Expedition(kind, seed, Strategy.Tactical, ClassBuilds.For(kind, path))
+                    {
+                        IgnoreUniques = true
+                    };
+                    var run = game.Play(training: Training.Path);
+                    if (run.State != CampaignState.Completed) continue;
+                    entrants++;
+                    Sail(run, totals, peril: true, refit: game.Refit);
+                    Assert.DoesNotContain(run.History, d => d is Decision.SetSkill skill && Grimoire.All.Contains(skill.Skill));
+                }
+                Report($"{path} without uniques or pages, {entrants}/24 entered", totals);
+                if (totals.Finished[^1] == 0) missing.Add(path);
+            }
+        Assert.Empty(missing);
+    }
+
+    [Theory]
+    [InlineData(CharacterClassEnum.Warrior, Ascendancy.Guardian)]
+    [InlineData(CharacterClassEnum.Thief, Ascendancy.Acrobat)]
+    [InlineData(CharacterClassEnum.Rogue, Ascendancy.Corsair)]
+    [InlineData(CharacterClassEnum.Paladin, Ascendancy.Cantor)]
+    public void CompareTalentRefundsAfterTheSameEchoHistory(CharacterClassEnum kind, Ascendancy path)
+    {
+        var plan = ClassBuilds.For(kind, path);
+        var general = ClassBuilds.Shared(kind);
+        var focused = new Voyage();
+        var shared = new Voyage();
+        int entrants = 0, gained = 0, lost = 0;
+        foreach (int seed in Enumerable.Range(7200, 24))
+        {
+            Expedition Start() => new(kind, seed, Strategy.Tactical, plan) { IgnoreUniques = true };
+            var original = Start().Play(training: Training.Path);
+            if (original.State != CampaignState.Completed) continue;
+            entrants++;
+
+            bool Finish(Talent[] priorities, Voyage totals)
+            {
+                var game = Start();
+                var copy = game.Replay(original.History);
+                Sail(copy, totals, peril: true, refit: game.Refit, retrain: run =>
+                {
+                    Assert.True(run.Play(new Decision.Refund()));
+                    foreach (var id in priorities) Assert.True(run.Play(new Decision.Learn(id)));
+                    Assert.Equal(0, run.Hero.Points);
+                });
+                return copy.Atlas!.Complete;
+            }
+
+            bool before = Finish(plan.Priorities, focused), after = Finish(general, shared);
+            if (!before && after) gained++;
+            if (before && !after) lost++;
+        }
+        output.WriteLine($"{path} refund: {entrants}/24 entered, shared third crowns +{gained} -{lost}");
+        Report("Focused", focused);
+        Report("Shared", shared);
+        Assert.True(entrants > 0);
+        Assert.Equal(focused.Finished[^1] + gained - lost, shared.Finished[^1]);
+    }
+
+    [Fact]
     public void CompareTricksterBreachBuildsAfterTheSameEchoHistory()
     {
         var options = new (Aura Aura, bool Shroud)[]
@@ -97,7 +167,15 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
             {
                 var (aura, shroud) = options[i];
                 var variant = new Expedition(run.Hero.Class, run.Seed, Strategy.Tactical, plan);
-                Sail(variant.Replay(run.History), voyages[i], peril: true, aura, shroud, refit: variant.Refit);
+                Sail(variant.Replay(run.History), voyages[i], peril: true, refit: variant.Refit, retrain: copy =>
+                {
+                    // Pay the same retraining fee in both arms; only the fourth point changes.
+                    Assert.True(copy.Play(new Decision.RefundPath()));
+                    foreach (var id in new[] { Discipline.Lingering, Discipline.Erosion, Discipline.FalseTrail,
+                                 shroud ? Discipline.Shroud : Discipline.VenomBlade })
+                        Assert.True(copy.Play(new Decision.Train(id)));
+                    if (aura != Aura.None) Assert.True(copy.Play(new Decision.Attune(aura)));
+                });
             }
         }
         Assert.True(entrants > 0);
@@ -124,21 +202,12 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
             $" gold {voyage.Gold}, shards {voyage.Shards}, items lost {voyage.LostGear}");
 
     // Only refit at the refuge. Optional paired fights follow the frozen patrol branch.
-    private static void Sail(Campaign run, Voyage totals, bool peril, Aura aura = Aura.None,
-        bool? shroud = null, Pair[]? pairs = null, Action? refit = null)
+    private static void Sail(Campaign run, Voyage totals, bool peril, Pair[]? pairs = null,
+        Action? refit = null, Action<Campaign>? retrain = null)
     {
         Assert.True(run.Play(new Decision.OpenAtlas()));
         var city = run.Atlas!;
-        if (shroud.HasValue)
-        {
-            // Pay the same retraining fee in both arms; only the fourth point changes.
-            Assert.Equal(Ascendancy.Trickster, run.Hero.Path);
-            Assert.True(run.Play(new Decision.RefundPath()));
-            foreach (var id in new[] { Discipline.Lingering, Discipline.Erosion, Discipline.FalseTrail,
-                         shroud.Value ? Discipline.Shroud : Discipline.VenomBlade })
-                Assert.True(run.Play(new Decision.Train(id)));
-        }
-        if (aura != Aura.None) Assert.True(run.Play(new Decision.Attune(aura)));
+        retrain?.Invoke(run);
         foreach (var skill in run.Hero.Skills)
             Assert.True(run.Play(new Decision.Shape(skill, Facets.For(skill).First)));
 

@@ -25,7 +25,8 @@ internal static class TrainingExamples
         for (int mode = 0; mode < extra + 3; mode++)
         {
             var first = Foe(mode == extra ? EnemyKind.Keeper : EnemyKind.Guard,
-                life: 3000, step: mode == 2 || mode == extra + 1 ? 1 : 0) with { Defense = new(85, 32, 28) };
+                life: 3000, step: mode == 2 || mode == extra + 1 ? 1 : 0) with
+            { Defense = new(85, 32, 28) };
             if (mode == 1) first.Health = 290;
             if (mode == 3) first.Health = 1;
             if (mode >= 6 && mode < extra)

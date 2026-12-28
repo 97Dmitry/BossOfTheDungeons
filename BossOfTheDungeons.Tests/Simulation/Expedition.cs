@@ -146,8 +146,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             Choose(new Decision.Equip(index, slot));
             Assert.True(Hero.Stats().Has(rune));
         }
-        for (int i = Inventory.Bag.Count - 1; i >= 0; i--)
-            Choose(new Decision.Trade(i, Hero.Shards < Sigils.Cost));
+        TradeSpareGear(saveForRunes: true);
     }
 
     private void Prepare(Build? target, bool craft)
@@ -170,8 +169,17 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             RewardsEarned++;
             if (Inventory.Equipped.Values.Any(item => ReferenceEquals(item, reward))) RewardsEquipped++;
         }
+        TradeSpareGear(saveForRunes: false);
+    }
+
+    private void TradeSpareGear(bool saveForRunes)
+    {
+        if (IgnoreUniques) Assert.All(Inventory.Equipped.Values, item => Assert.Equal(UniqueId.None, item.Unique));
         for (int i = Inventory.Bag.Count - 1; i >= 0; i--)
-            if (!IgnoreUniques || Inventory.Bag[i].Unique == UniqueId.None) Choose(new Decision.Trade(i, false));
+        {
+            if (IgnoreUniques && Inventory.Bag[i].Unique != UniqueId.None) continue;
+            Choose(new Decision.Trade(i, saveForRunes && Hero.Shards < Sigils.Cost));
+        }
     }
 
     // Invest at most once per camp, in the best new drop within reach of the current gear.

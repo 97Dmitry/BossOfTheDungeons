@@ -8,7 +8,7 @@ public sealed class EndgameTests(ITestOutputHelper output)
     public void LateVictoriesRequirePreparationAndTheBreachCostsMoreThanPatrol()
     {
         int starts = 0, campaign = 0, echo = 0, patrol = 0, breach = 0;
-        int frozen = 0, scattered = 0, basic = 0, finals = 0;
+        int frozen = 0, scattered = 0, basic = 0, alternating = 0, finals = 0;
         int frozenCrowns = 0, scatteredCrowns = 0;
         foreach (var kind in Enum.GetValues<CharacterClassEnum>())
             foreach (var path in Talents.Paths(kind))
@@ -41,7 +41,9 @@ public sealed class EndgameTests(ITestOutputHelper output)
                     if (run.Depth >= Dungeon.FinalDepth)
                     {
                         finals++;
-                        if (BasicWins(new BattleReview(run, Dungeon.FinalDepth))) basic++;
+                        var fight = new BattleReview(run, Dungeon.FinalDepth);
+                        if (BasicWins(fight, alternate: false)) basic++;
+                        if (BasicWins(fight, alternate: true)) alternating++;
                     }
                     if (run.State != CampaignState.Completed) continue;
                     echo++;
@@ -50,12 +52,14 @@ public sealed class EndgameTests(ITestOutputHelper output)
                 }
             }
         output.WriteLine($"Started {starts}, campaign {campaign}, Echo {echo}, gear 9 {frozen}, random groups {scattered}, " +
-            $"basic vs tactical on floor 24 {basic}→{echo}/{finals}, patrol {patrol}, breach {breach}, " +
+            $"basic/flask, guard/basic, tactical on floor 24 {basic}/{alternating}/{echo} of {finals}, " +
+            $"patrol {patrol}, breach {breach}, " +
             $"gear 9 breach {frozenCrowns}, random groups breach {scatteredCrowns}");
         Assert.Equal(24 * 12, starts);
         Assert.True(echo >= 2 * frozen);
         Assert.True(100 * (echo - scattered) >= 15 * starts);
         Assert.True(2 * basic < echo);
+        Assert.True(2 * alternating < echo);
         Assert.True(breach < patrol);
         Assert.True(5 * breach < 4 * echo);
         Assert.True(100 * (breach - Math.Max(frozenCrowns, scatteredCrowns)) >= 15 * starts);
@@ -73,12 +77,13 @@ public sealed class EndgameTests(ITestOutputHelper output)
     }
 
     // Same health, flasks, reactions and opponents as in the real run.
-    private static bool BasicWins(BattleReview fight)
+    private static bool BasicWins(BattleReview fight, bool alternate)
     {
         var battle = fight.Opening;
         while (!battle.Over)
         {
-            var move = Expedition.Move(fight.Hero, battle, fight.Seed, Strategy.Equipped);
+            var move = alternate && battle.Round % 2 == 1 ? Command.Guard
+                : Expedition.Move(fight.Hero, battle, fight.Seed, alternate ? Strategy.Basic : Strategy.Equipped);
             battle = new Combat(fight.Hero, battle, fight.Seed).Preview(move)!.Next;
         }
         return battle.Won;

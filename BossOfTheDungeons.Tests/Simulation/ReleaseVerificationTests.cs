@@ -3,6 +3,40 @@ namespace BossOfTheDungeons.Tests.Simulation;
 public sealed class ReleaseVerificationTests(ITestOutputHelper output)
 {
     [Fact]
+    public void FirstPageFrequencyMatchesEachEnemyCategory()
+    {
+        const int samples = 10_000;
+        var empty = new HashSet<SkillId>();
+        Check("Plain", 4, random => Dungeon.Generate(random, 1, Route.Shelter));
+        Check("Trait", 8, random => Dungeon.Generate(random, 1, Route.Altar));
+        Check("Hunter", 12, random => Dungeon.Generate(random, 5, Route.Altar));
+        Check("Guardian", 25, random => Dungeon.Generate(random, 4, Route.Boss));
+        Check("Twin", 30, random => Dungeon.Generate(random, 20, Route.Boss));
+        Check("Ruler", 35, random => AtlasRooms.Generate(random, 3, new Decision.Venture(District.Foundry, false),
+            1, Atlas.Stages, 0, empty));
+
+        void Check(string label, int chance, Func<RunRandom, Dungeon> generate)
+        {
+            int drops = 0;
+            foreach (int seed in Enumerable.Range(20_000, samples))
+            {
+                var random = new RunRandom(seed);
+                var room = generate(random);
+                // Keep the first position's stream intact and exclude all other rolls.
+                var foe = room.Enemies[0];
+                Assert.Equal(chance, Grimoire.Chance(room, foe));
+                var pages = Grimoire.Roll(random, room with { Enemies = [foe] }, empty);
+                if (pages.IsEmpty) continue;
+                Assert.Contains(Assert.Single(pages), Grimoire.Pages(foe.Kind));
+                drops++;
+            }
+            output.WriteLine($"{label}: {drops}/{samples} at {chance}%");
+            double p = chance / 100.0;
+            Assert.True(Math.Abs(drops - samples * p) <= 4 * Math.Sqrt(samples * p * (1 - p)), label);
+        }
+    }
+
+    [Fact]
     public void EachGuardianCanDropOneUnknownPageInCampaignAndEcho()
     {
         const int samples = 4096;

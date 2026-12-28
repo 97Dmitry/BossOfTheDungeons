@@ -3,7 +3,7 @@ namespace BossOfTheDungeons.Dungeons;
 internal static class AtlasRooms
 {
     internal static Dungeon Generate(RunRandom random, int encounter, Decision.Venture order, int rank,
-        int stage, int alarm, IReadOnlySet<SkillId> known, EncounterRules encounters = EncounterRules.Classic)
+        int stage, int alarm, IReadOnlySet<SkillId> known)
     {
         var district = order.District;
         var dice = random.For(StreamId.AtlasRoom, (int)district, encounter);
@@ -21,11 +21,10 @@ internal static class AtlasRooms
             var trait = !final && i == 0 && stage == 2 ? (Trait)dice.Next(1, 5) : Trait.None;
             enemies.Add(Spawn(kinds[i], trait, i, visit, hazards));
         }
-        if (encounters == EncounterRules.Hunts)
-            Hunt.Protect(enemies, random.For(StreamId.AtlasAura, (int)district, encounter));
+        Hunt.Protect(enemies, random.For(StreamId.AtlasAura, (int)district, encounter));
         var room = new Dungeon(Dungeon.FinalDepth + encounter, final ? Route.Boss : Route.Treasury,
             Array.AsReadOnly(hazards), enemies.AsReadOnly())
-        { Visit = visit, Encounters = encounters };
+        { Visit = visit };
         return room with { Visit = visit with { Prize = MonsterLoot.Include(random, room, prize) } };
     }
 

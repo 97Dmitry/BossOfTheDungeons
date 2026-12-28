@@ -50,7 +50,7 @@ public sealed class ReleaseVerificationTests(ITestOutputHelper output)
             foreach (int seed in Enumerable.Range(1200, 24))
             {
                 Campaign Play(Training policy) =>
-                    Expedition.Classic(heroClass, seed, Strategy.Tactical, Build.For(path)).Play(training: policy);
+                    new Expedition(heroClass, seed, Strategy.Tactical, Build.For(path)).Play(training: policy);
                 var control = Play(Training.Schools);
                 var variant = Play(Training.Trophies);
                 var prefix = variant.History.TakeWhile(d => d is not Decision.SetSkill { Index: 3 }).ToArray();

@@ -3,7 +3,6 @@ using BossOfTheDungeons.Shopping;
 namespace BossOfTheDungeons.Dungeons;
 
 public enum CampaignState { Camp, Fighting, Fallen, Crowned, Completed, Crossroads }
-public enum EncounterRules { Classic, Hunts }
 
 public sealed class Campaign
 {
@@ -12,7 +11,6 @@ public sealed class Campaign
     public IReadOnlyList<Decision> History { get; }
     public int DecisionsLeft => DecisionLimit - _history.Count;
     public int Seed { get; }
-    public EncounterRules Encounters { get; }
     public Character Hero { get; }
     public Shop Shop { get; } = new();
     public int Cleared { get; private set; }
@@ -39,23 +37,19 @@ public sealed class Campaign
         : Battle != null ? CampaignState.Fighting
         : Atlas?.Active != null ? CampaignState.Crossroads : CampaignState.Camp;
 
-    private Campaign(Character hero, int seed, EncounterRules encounters)
+    private Campaign(Character hero, int seed)
     {
         Hero = hero;
         Seed = seed;
-        Encounters = encounters;
         History = _history.AsReadOnly();
     }
 
-    internal Campaign Restart() => Start(Hero.Name, Hero.Class, Seed, Encounters);
+    internal Campaign Restart() => Start(Hero.Name, Hero.Class, Seed);
 
-    public static Campaign Start(string name, CharacterClassEnum heroClass, int seed,
-        EncounterRules encounters = EncounterRules.Hunts)
+    public static Campaign Start(string name, CharacterClassEnum heroClass, int seed)
     {
-        if (!Enum.IsDefined(encounters) || encounters == EncounterRules.Classic && heroClass >= CharacterClassEnum.ShadowMage)
-            throw new ArgumentOutOfRangeException(nameof(encounters));
         var hero = Character.Create(name, heroClass);
-        var run = new Campaign(hero, seed, encounters);
+        var run = new Campaign(hero, seed);
         hero.Inventory.Backpack.Add(new Item(ItemTypeEnum.Weapon, WeaponItemTypeEnum.OneHanded, 1, ItemRate.Common, []));
         hero.Inventory.Equip(0, Slot.Weapon1);
         hero.Inventory.Backpack.Add(ItemGenerator.Generate(run.Random.For(StreamId.Start), 1, ItemRate.Magical));
@@ -109,10 +103,10 @@ public sealed class Campaign
         _ => false
     };
 
-    public Dungeon Scout(Route route) => Dungeon.Generate(Random, Depth, route, Encounters);
+    public Dungeon Scout(Route route) => Dungeon.Generate(Random, Depth, route);
 
     public Dungeon? Scout(Decision.Venture order) => State is CampaignState.Camp or CampaignState.Crossroads
-        ? Atlas?.Scout(Random, order, Hero.Trophies, Encounters) : null;
+        ? Atlas?.Scout(Random, order, Hero.Trophies) : null;
 
     private bool OpenAtlas()
     {

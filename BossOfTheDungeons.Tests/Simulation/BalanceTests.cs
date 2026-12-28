@@ -13,7 +13,7 @@ public sealed class BalanceTests(ITestOutputHelper output)
         {
             var build = Build.For(path);
             var expeditions = Enumerable.Range(100, count)
-                .Select(seed => Expedition.Classic(heroClass, seed, Strategy.Tactical, build)).ToArray();
+                .Select(seed => new Expedition(heroClass, seed, Strategy.Tactical, build)).ToArray();
             var runs = expeditions.Select(p => p.Play()).ToArray();
             int victories = runs.Count(r => r.Cleared >= Dungeon.CampaignDepth);
             int echo = runs.Count(r => r.Cleared == Dungeon.FinalDepth);
@@ -34,7 +34,7 @@ public sealed class BalanceTests(ITestOutputHelper output)
         foreach (var strategy in Enum.GetValues<Strategy>())
         {
             var parties = Enumerable.Range(0, count)
-                .Select(seed => Expedition.Classic(heroClass, seed, strategy)).ToArray();
+                .Select(seed => new Expedition(heroClass, seed, strategy)).ToArray();
             var runs = parties.Select(p => p.Play()).ToArray();
             var clears = Enumerable.Range(1, Dungeon.FinalDepth / Dungeon.BossInterval)
                 .Select(i => runs.Count(r => r.Cleared >= Dungeon.BossInterval * i)).ToArray();

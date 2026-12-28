@@ -11,7 +11,7 @@ public sealed class ContractComparisonTests(ITestOutputHelper output)
         var build = Build.For(path);
         var plan = new EchoPlan(Links: path == Ascendancy.Berserker ? null : EchoPlan.For(path).Links, Scout: true);
         var controls = Enumerable.Range(300, 16)
-            .Select(seed => Expedition.Classic(heroClass, seed, Strategy.Tactical, build).Play(plan))
+            .Select(seed => new Expedition(heroClass, seed, Strategy.Tactical, build).Play(plan))
             .Where(r => r.EnteredEcho).ToArray();
         Assert.NotEmpty(controls);
         output.WriteLine($"{path}, 300–315: entered {controls.Length}/16, cleared {controls.Count(Won)}.");
@@ -20,7 +20,7 @@ public sealed class ContractComparisonTests(ITestOutputHelper output)
         // members of each pair use the same crafting policy, even if one runs out.
         var smiths = controls.Select(original =>
         {
-            var smith = Expedition.Classic(heroClass, original.Seed, Strategy.Tactical, build)
+            var smith = new Expedition(heroClass, original.Seed, Strategy.Tactical, build)
                 .Play(plan with { Craft = true });
             Assert.Equal(Prefix(original), Prefix(smith));
             return smith;
@@ -36,7 +36,7 @@ public sealed class ContractComparisonTests(ITestOutputHelper output)
                 int signed = 0, earned = 0, worn = 0, forged = 0, crafts = 0, changed = 0, gained = 0, lost = 0;
                 foreach (var original in pairs)
                 {
-                    var bot = Expedition.Classic(heroClass, original.Seed, Strategy.Tactical, build);
+                    var bot = new Expedition(heroClass, original.Seed, Strategy.Tactical, build);
                     var result = bot.Play(plan with { Contract = kind, Craft = craft });
                     Assert.Equal(Prefix(original), Prefix(result));
                     var orders = result.History.OfType<Decision.Sign>().ToArray();

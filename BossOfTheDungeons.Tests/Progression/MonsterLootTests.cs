@@ -16,8 +16,7 @@ public sealed class MonsterLootTests
         {
             var enemy = Foe(kind);
             var room = new Dungeon(5, Route.Treasury, [], [enemy]);
-            Assert.Null(MonsterLoot.For(room, enemy));
-            room = room with { Encounters = EncounterRules.Hunts };
+            Assert.Null(MonsterLoot.For(room with { Depth = 3 }, enemy));
             if (kind is EnemyKind.Bran or EnemyKind.Iva or EnemyKind.Roy or
                 EnemyKind.Cinderling or EnemyKind.Briar or EnemyKind.Wisp)
             {
@@ -26,7 +25,7 @@ public sealed class MonsterLootTests
             }
             if (!enemy.Boss)
             {
-                Assert.Null(MonsterLoot.For(room with { Depth = 3 }, enemy));
+                Assert.Null(MonsterLoot.For(room with { Depth = 4 }, enemy));
                 var paths = Check(room, enemy, 3, 6);
                 foreach (var trait in Enum.GetValues<Trait>().Where(t => t != Trait.None))
                     Assert.Equal(paths, Check(room, enemy with { Trait = trait }, 3, 12));
@@ -42,7 +41,7 @@ public sealed class MonsterLootTests
             {
                 var district = Enum.GetValues<District>().Single(d => Atlas.Ruler(d) == kind);
                 var atlas = AtlasRooms.Generate(new(7), 1, new(district, false), 1, 3, 0,
-                    new HashSet<SkillId>(), EncounterRules.Hunts);
+                    new HashSet<SkillId>());
                 foreach (var path in Check(atlas, Assert.Single(atlas.Enemies), 6, 70))
                     Assert.True(rulers.Add(path));
             }
@@ -71,7 +70,7 @@ public sealed class MonsterLootTests
         for (int seed = 1; seed <= 400; seed++)
         {
             var random = new RunRandom(seed);
-            var room = Dungeon.Generate(random, 9, Route.Altar, EncounterRules.Hunts);
+            var room = Dungeon.Generate(random, 9, Route.Altar);
             var baseLoot = Rewards.Roll(random.For(StreamId.Loot, 9, (int)Route.Altar), room);
             var result = MonsterLoot.Include(random, room, baseLoot);
             Assert.Same(baseLoot.Drops[0], result.Drops[0]);
@@ -83,7 +82,7 @@ public sealed class MonsterLootTests
                 Assert.Contains(extra.RequiredPath, others);
                 extras.Add(extra.RequiredPath);
             }
-            Assert.Same(baseLoot, MonsterLoot.Include(random, room with { Encounters = EncounterRules.Classic }, baseLoot));
+            Assert.Same(baseLoot, MonsterLoot.Include(random, room with { Enemies = [room.Enemies[0]] }, baseLoot));
         }
         Assert.NotEmpty(extras);
     }
@@ -96,7 +95,7 @@ public sealed class MonsterLootTests
         int seed = Enumerable.Range(1, 500).First(value =>
         {
             var random = new RunRandom(value);
-            var room = Dungeon.Generate(random, floor, Route.Boss, EncounterRules.Hunts);
+            var room = Dungeon.Generate(random, floor, Route.Boss);
             return MonsterLoot.Include(random, room, empty).Drops.Length == 2;
         });
         var build = ClassBuilds.For(CharacterClassEnum.Warrior, Ascendancy.Berserker);
@@ -139,16 +138,16 @@ public sealed class MonsterLootTests
         var hero = Hero();
         var atlas = new Atlas();
         int seed = Enumerable.Range(0, 2000).First(s =>
-            atlas.Scout(new(s), order, known, EncounterRules.Hunts)!.Visit!.Prize.Drops.Length > 1);
-        var room = atlas.Scout(new(seed), order, known, EncounterRules.Hunts)!;
+            atlas.Scout(new(s), order, known)!.Visit!.Prize.Drops.Length > 1);
+        var room = atlas.Scout(new(seed), order, known)!;
         var visit = room.Visit!;
         var extra = Assert.Single(visit.Prize.Drops.Skip(1));
         Assert.Contains(extra.RequiredPath, MonsterLoot.For(room, room.Enemies[1])!.Value.Paths);
-        var peril = atlas.Scout(new(seed), order with { Peril = true }, known, EncounterRules.Hunts)!;
+        var peril = atlas.Scout(new(seed), order with { Peril = true }, known)!;
         Assert.Same(extra, peril.Visit!.Prize.Drops[1]);
-        var legacy = atlas.Scout(new(seed), order, known, EncounterRules.Classic)!;
-        Assert.Single(legacy.Visit!.Prize.Drops);
-        Assert.Equal(legacy.Visit.Prize.Drops[0].Affixes.ToArray(), visit.Prize.Drops[0].Affixes.ToArray());
+        var repeat = atlas.Scout(new(seed), order, known)!;
+        Assert.Equal(repeat.Visit!.Prize.Drops[0].Affixes.ToArray(), visit.Prize.Drops[0].Affixes.ToArray());
+        Assert.Same(extra, repeat.Visit.Prize.Drops[1]);
         atlas.Depart(visit);
         var battle = Battle.Begin(hero, room);
         foreach (var enemy in battle.Enemies) enemy.Health = 0;

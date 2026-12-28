@@ -181,7 +181,7 @@ internal sealed class CampScreen(Session session)
             SchoolScreen.Append(panel, Hero, false);
             panel.Hint("Enter — обучение или смена ступени.");
             panel.Add($"{path.Name} · {path.Effect}", Tone.Violet);
-            TalentScreen.AppendPathItem(panel, Run.Encounters, Hero.Path);
+            TalentScreen.AppendPathItem(panel, Hero.Path);
             return panel;
         }
         foreach (var id in Talents.Paths(Hero.Class))

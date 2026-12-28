@@ -14,21 +14,21 @@ public sealed class HuntTests
             var prizes = new HashSet<UniqueId>();
             foreach (int depth in depths)
             {
-                var room = Dungeon.Generate(streams, depth, Route.Altar, EncounterRules.Hunts);
-                var old = Dungeon.Generate(streams, depth, Route.Altar);
-                Assert.Null(old.Hunt);
+                var room = Dungeon.Generate(streams, depth, Route.Altar);
+                var repeat = Dungeon.Generate(streams, depth, Route.Altar);
+                Assert.Equal(room.Hunt, repeat.Hunt);
                 Assert.NotNull(room.Hunt);
                 var hunter = room.Enemies[0];
                 Assert.Equal(room.Hunt.Kind, hunter.Kind);
                 Assert.Equal(Trait.None, hunter.Trait);
                 Assert.Equal(room.Hunt.Catalyst, hunter.Catalyst);
                 Assert.True(prizes.Add(room.Hunt.Prize.Unique));
-                Assert.Equal(old.Hazards, room.Hazards);
-                Assert.Equal(old.Enemies.Skip(1).Select(e => (e.Kind, e.Trait, e.MaxHealth)),
-                    room.Enemies.Skip(1).Select(e => (e.Kind, e.Trait, e.MaxHealth)));
+                Assert.Equal(repeat.Hazards, room.Hazards);
+                Assert.Equal(repeat.Enemies.Select(e => (e.Kind, e.Trait, e.MaxHealth)),
+                    room.Enemies.Select(e => (e.Kind, e.Trait, e.MaxHealth)));
                 var rewards = Rewards.Roll(streams.For(StreamId.Loot, depth, 2), room);
                 Assert.Equal(room.Hunt.Prize, rewards.Drops[1]);
-                Assert.Equal(Rewards.Roll(streams.For(StreamId.Loot, depth, 2), old).Drops[0].Affixes.ToArray(),
+                Assert.Equal(Rewards.Roll(streams.For(StreamId.Loot, depth, 2), room with { Hunt = null }).Drops[0].Affixes.ToArray(),
                     rewards.Drops[0].Affixes.ToArray());
                 kinds.Add(hunter.Kind);
             }
@@ -48,9 +48,9 @@ public sealed class HuntTests
                 foreach (var route in Dungeon.Routes(depth))
                 {
                     var random = new RunRandom(seed);
-                    var room = Dungeon.Generate(random, depth, route, EncounterRules.Hunts);
+                    var room = Dungeon.Generate(random, depth, route);
                     var bearers = room.Enemies.Where(e => e.Catalyst != Catalyst.None).ToArray();
-                    Assert.DoesNotContain(Dungeon.Generate(random, depth, route).Enemies, e => e.Catalyst != Catalyst.None);
+                    if (route != Route.Altar) Assert.Null(room.Hunt);
                     if (depth < 5 || route == Route.Shelter || room.Enemies.Count == 1) Assert.Empty(bearers);
                     if (bearers.Length > 0) hosts.Add((route, Assert.Single(bearers).Catalyst));
                 }

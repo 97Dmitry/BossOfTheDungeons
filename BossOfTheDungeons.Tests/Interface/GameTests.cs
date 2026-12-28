@@ -270,7 +270,7 @@ public sealed class GameTests : IDisposable
     [InlineData(100, 25)]
     public void ComparingASecondStepShowsWhyTheSameSpellHasADifferentOutcome(int width, int height)
     {
-        var run = Expedition.Classic(CharacterClassEnum.Mage, 200, Strategy.Tactical,
+        var run = new Expedition(CharacterClassEnum.Mage, 200, Strategy.Tactical,
             Build.For(Ascendancy.Elementalist)).Play();
         var history = run.History.ToArray();
         var terminal = new ScriptedTerminal("2", "", "w", "", "5", "2", "", "q") { Width = width, Height = height };
@@ -294,7 +294,7 @@ public sealed class GameTests : IDisposable
     [InlineData(100, 25)]
     public void GuidedReviewTargetsTheHeavyMoveAndCarriesInterruptsAcrossTwoRounds(int width, int height)
     {
-        var run = Expedition.Classic(CharacterClassEnum.Mage, 200, Strategy.Tactical,
+        var run = new Expedition(CharacterClassEnum.Mage, 200, Strategy.Tactical,
             Build.For(Ascendancy.Elementalist)).Play();
         var terminal = new ScriptedTerminal("1", "", "", "q") { Width = width, Height = height };
         Chronicle.ReadOnly(run, new Menu(terminal));
@@ -305,7 +305,7 @@ public sealed class GameTests : IDisposable
         Assert.DoesNotContain("Проверить ход", terminal.Frames[^1]);
         Assert.Equal(CampaignState.Fallen, run.State);
 
-        var forced = Expedition.Classic(CharacterClassEnum.Mage, 203, Strategy.Tactical,
+        var forced = new Expedition(CharacterClassEnum.Mage, 203, Strategy.Tactical,
             Build.For(Ascendancy.Elementalist)).Play();
         var second = new ScriptedTerminal("1", "d", "", "", "q") { Width = width, Height = height };
         Chronicle.ReadOnly(forced, new Menu(second));

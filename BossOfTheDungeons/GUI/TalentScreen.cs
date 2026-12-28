@@ -269,14 +269,9 @@ internal sealed class TalentScreen(Session session)
         return branch;
     }
 
-    internal static void AppendPathItem(Panel panel, EncounterRules encounters, Ascendancy path)
+    internal static void AppendPathItem(Panel panel, Ascendancy path)
     {
         panel.Space();
-        if (encounters == EncounterRules.Classic)
-        {
-            panel.Hint("Уникальные вещи специализаций выпадают только в новых походах.");
-            return;
-        }
         var item = Uniques.For(path);
         panel.Add($"Редкая добыча · {item.Name}", GearInfo.Color(item));
         panel.Add(item.Effect);
@@ -299,7 +294,7 @@ internal sealed class TalentScreen(Session session)
             var panel = new Panel { { path.Name, Tone.Gold }, path.Effect, "", { "Нельзя изменить до конца похода.", Tone.Red } };
             if (paths[i] == Ascendancy.Assassin && Hero.Has(Talent.Meteor))
                 panel.Add("Сначала сбросьте Метеор: он отключает критические удары.", Tone.Red);
-            AppendPathItem(panel, session.Run.Encounters, paths[i]);
+            AppendPathItem(panel, paths[i]);
             return panel;
         })
         { Header = Labels.Overview(Hero) });

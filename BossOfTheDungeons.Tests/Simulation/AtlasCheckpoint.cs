@@ -2,12 +2,12 @@ namespace BossOfTheDungeons.Tests.Simulation;
 
 internal static class AtlasCheckpoint
 {
-    private static readonly Decision[] Decisions = Expedition.Classic(CharacterClassEnum.Warrior, 100,
+    private static readonly Decision[] Decisions = new Expedition(CharacterClassEnum.Warrior, 100,
         Strategy.Tactical, Build.For(Ascendancy.Berserker)).Play().History.ToArray();
 
     public static Campaign Completed()
     {
-        var run = Campaign.Start("Дозор", CharacterClassEnum.Warrior, 100, EncounterRules.Classic);
+        var run = Campaign.Start("Дозор", CharacterClassEnum.Warrior, 100);
         foreach (var action in Decisions) Assert.True(run.Play(action));
         Assert.Equal(CampaignState.Completed, run.State);
         return run;

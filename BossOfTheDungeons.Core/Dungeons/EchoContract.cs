@@ -62,8 +62,8 @@ public sealed record EchoContract
             _ => throw new ArgumentOutOfRangeException(nameof(order))
         };
         var item = new Item(type, order.Weapon, depth + Rooms, ItemRate.Magical, [prefix]);
-        item = ItemGenerator.Upgrade(dice, item);
-        return new(order, ItemGenerator.Upgrade(dice, item));
+        item = ItemGenerator.Upgrade(dice, item, universalOnly: true);
+        return new(order, ItemGenerator.Upgrade(dice, item, universalOnly: true));
     }
 
     public bool BreaksOn(Route route) => Active && Kind == ContractKind.Pilgrimage && Visited.Contains(route);

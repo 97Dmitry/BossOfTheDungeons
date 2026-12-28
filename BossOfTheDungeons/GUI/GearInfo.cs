@@ -136,6 +136,12 @@ internal static class GearInfo
             else if (after.Has(item.Unique))
                 panel.Hint($"{item.Name}: свойство остаётся, эффект двух копий не суммируется.");
         }
+        CompareBuild(panel, hero, hero, before, after, gear);
+    }
+
+    internal static void CompareBuild(Panel panel, Character hero, Character candidate, HeroStats before,
+        HeroStats after, Item[] gear)
+    {
         var gains = new List<string>();
         var losses = new List<string>();
         void Change(string stat, int diff, bool percent = false)
@@ -146,7 +152,8 @@ internal static class GearInfo
         Change("жизнь", after.Life - before.Life);
         Change("барьер", after.Barrier - before.Barrier);
         Change("мана", after.Mana - before.Mana);
-        Change("мана за Удар", hero.ManaGainWith(gear) - hero.ManaGain);
+        Change("мана за Удар", candidate.ManaGainWith(gear) - hero.ManaGain);
+        Change("мана за защиту", candidate.GuardManaGain - hero.GuardManaGain);
         Change("Строй: барьер", after.ShieldLineBarrier - before.ShieldLineBarrier);
         Change("Рассечение по крови", after.GreatCutBonus - before.GreatCutBonus, true);
         Change("экономия маны", before.SkillCostModifier - after.SkillCostModifier);
@@ -159,15 +166,21 @@ internal static class GearInfo
         Change("сила умений", after.Power - before.Power);
         Change("удары", after.HitBonus - before.HitBonus, true);
         Change("состояния", after.DotBonus - before.DotBonus, true);
+        foreach (var type in DamageParts.Types)
+        {
+            Change(Labels.Damage(type), after.Added[type] - before.Added[type]);
+            Change(Labels.Damage(type), after.Increased[type] - before.Increased[type], true);
+        }
+        Change("яд", after.PoisonOnHit - before.PoisonOnHit, true);
         Change("крит", after.CriticalChance - before.CriticalChance, true);
         Change("множитель крита", after.CriticalMultiplier - before.CriticalMultiplier, true);
         if (gains.Count > 0) panel.Add(string.Join(" · ", gains), Tone.Green);
         if (losses.Count > 0) panel.Add(string.Join(" · ", losses), Tone.Red);
-        if (gains.Count + losses.Count == 0) panel.Hint("Характеристики не изменятся.");
+        if (gains.Count + losses.Count == 0 && candidate == hero) panel.Hint("Характеристики не изменятся.");
         if (before.Blast != after.Blast) CompareBlasts(panel, before.Blast, after.Blast);
         if (before.Has(UniqueId.AshSeal) != after.Has(UniqueId.AshSeal))
-            panel.Add(after.Has(UniqueId.AshSeal) ? "Поджог: маг. → хаос" : "Поджог: хаос → маг.", Tone.Violet);
-        CompareSkills(panel, hero, before, after, gear);
+            panel.Add(after.Has(UniqueId.AshSeal) ? "Поджог: огонь → хаос" : "Поджог: хаос → огонь", Tone.Violet);
+        CompareSkills(panel, hero, candidate, before, after, gear);
     }
 
     private static void CompareBlasts(Panel panel, DeathBlast before, DeathBlast after)
@@ -179,49 +192,59 @@ internal static class GearInfo
         if (after.Burning > 0)
             panel.Add($"Поджог: {before.Percent(burn: true)} → {after.Percent(burn: true)}%", Tone.Violet);
         if (after.Pyre > 0)
-            panel.Add($"Поджог Шара: {before.Percent(marked: true)} → {after.Percent(marked: true)}%", Tone.Violet);
+            panel.Add($"Ваш поджог: {before.Percent(marked: true)} → {after.Percent(marked: true)}%", Tone.Violet);
         if (after.Bleeding > 0)
             panel.Add($"Кровотечение: {before.Percent(bleed: true)} → {after.Percent(bleed: true)}%", Tone.Violet);
     }
 
-    private static void CompareSkills(Panel panel, Character hero, HeroStats before, HeroStats after, Item[] gear)
+    private static void CompareSkills(Panel panel, Character hero, Character candidate, HeroStats before, HeroStats after,
+        Item[] gear)
     {
         bool shown = false;
-        foreach (var id in hero.Skills.Prepend(SkillId.Basic))
+        foreach (var id in hero.Skills.Append(SkillId.Basic))
         {
             var old = SkillPlan.Build(hero, before, id);
-            var plan = SkillPlan.Build(hero, after, id);
+            var plan = SkillPlan.Build(candidate, after, id);
             var changes = new List<string>();
             if (old.Type != plan.Type) changes.Add($"{Labels.Damage(old.Type)} → {Labels.Damage(plan.Type)}");
             if (old.Hit != plan.Hit) changes.Add($"{old.Hit} → {plan.Hit}");
-            var prior = old.Inflicts(hero).ToArray();
-            var next = plan.Inflicts(hero, equipment: gear).ToArray();
-            CompareEffects(prior, next, "");
-            CompareEffects(old.Inflicts(hero, fullHealth: true).Except(prior).ToArray(),
-                plan.Inflicts(hero, fullHealth: true, equipment: gear).Except(next).ToArray(), "по невредимой цели: ");
-            if (after.CriticalChance > 0)
-                CompareEffects(old.Inflicts(hero, critical: true).Except(prior).ToArray(),
-                    plan.Inflicts(hero, critical: true, equipment: gear).Except(next).ToArray(), "крит: ");
+            if (old.Parts[old.Type] != old.Hit || plan.Parts[plan.Type] != plan.Hit)
+                foreach (var type in DamageParts.Types)
+                    if (old.Parts[type] != plan.Parts[type])
+                        changes.Add($"{Labels.Damage(type)} {old.Parts[type]} → {plan.Parts[type]}");
+            void Change(string name, int from, int to, string suffix = "")
+            {
+                if (from != to) changes.Add($"{name} {from} → {to}{suffix}");
+            }
+            Change("ударов", old.Hits, plan.Hits);
+            Change("похищение", old.Leech, plan.Leech, "%");
+            Change("барьер", old.TalentBarrierPercent, plan.TalentBarrierPercent, "%");
+            if (after.CriticalChance > 0) Change("крит", old.ExtraCriticalChance, plan.ExtraCriticalChance, " п. п.");
+            if (old.Cull != plan.Cull) changes.Add(plan.Cull ? "+казнь" : "−казнь");
+            var prior = SkillInfo.Conditions(hero, old, before.CriticalChance).ToArray();
+            var next = SkillInfo.Conditions(candidate, plan, after.CriticalChance, gear).ToArray();
+            if (prior.Length + next.Length > 0) Change("срок", old.Duration, plan.Duration, " х.");
+            foreach (var key in prior.Union(next))
+            {
+                var (condition, effect) = key;
+                string name = (condition == "При попадании" ? "" : condition + ": ") + Labels.StatusName(effect);
+                int previous = prior.Count(e => e == key);
+                int current = next.Count(e => e == key);
+                if (current == 0) changes.Add($"−{name}");
+                else if (previous == 0) changes.Add($"+{name}" + (plan.Power(effect) > 0
+                    ? $" {plan.Power(effect)}/ход · {plan.Duration} х." : ""));
+                else Change(name, old.Power(effect), plan.Power(effect), "/ход");
+                if (Math.Max(previous, current) > 1) Change("доз яда", previous, current);
+            }
             if (old.Cost != plan.Cost || old.LifeCost != plan.LifeCost)
                 changes.Add($"{Labels.Cost(old)} → {Labels.Cost(plan)}");
-            if (plan.Cost > after.Mana) changes.Add("не хватит маны");
+            if (plan.Cost > after.Mana && (old.Cost <= before.Mana || changes.Count > 0))
+                changes.Add("не хватит маны");
             if (changes.Count == 0) continue;
-            if (!shown) panel.Hint("Умения · за одно попадание до защиты цели");
+            if (!shown) panel.Hint("За одно попадание до защиты цели");
             shown = true;
             panel.Add($"{Skill.Get(id).Name}: {string.Join(" · ", changes)}",
                 plan.Cost > after.Mana ? Tone.Red : Tone.Blue);
-
-            void CompareEffects(Status[] from, Status[] to, string condition)
-            {
-                foreach (var effect in from.Union(to))
-                {
-                    string name = condition + Labels.StatusName(effect);
-                    if (!to.Contains(effect)) changes.Add($"−{name}");
-                    else if (!from.Contains(effect)) changes.Add($"+{name}");
-                    else if (old.Power(effect) != plan.Power(effect))
-                        changes.Add($"{name} {old.Power(effect)} → {plan.Power(effect)}/ход");
-                }
-            }
         }
     }
 }

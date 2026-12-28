@@ -26,13 +26,13 @@ public sealed class UniqueCombatTests
         Assert.Equal(DamageType.MagicalDamage, SkillPlan.Build(mage, stats, SkillId.Lance).Type);
         var before = Fight(mage, Foe(EnemyKind.Chimera));
         var storm = Play(mage, before, Command.Attack(SkillId.Storm));
-        Assert.Equal(DamageType.MagicalDamage, Assert.Single(storm.Next.Wounds.Active).Type);
+        Assert.Equal(DamageType.FireDamage, Assert.Single(storm.Next.Wounds.Active).Type);
         var burn = Assert.Single(storm.Next.Enemies[0].Effects.Active, e => e.Kind == Status.Burn);
         Assert.Equal(DamageType.ChaosDamage, burn.Type);
         Assert.True(mage.Inventory.Unequip(Slot.Amulet));
-        Assert.Equal(DamageType.MagicalDamage, SkillPlan.Build(mage, mage.Stats(), SkillId.FireBall).Type);
+        Assert.Equal(DamageType.FireDamage, SkillPlan.Build(mage, mage.Stats(), SkillId.FireBall).Type);
         var normal = Play(mage, Fight(mage, Foe()), Command.Attack(SkillId.Storm));
-        Assert.Equal(DamageType.MagicalDamage, Assert.Single(normal.Next.Enemies[0].Effects.Active, e => e.Kind == Status.Burn).Type);
+        Assert.Equal(DamageType.FireDamage, Assert.Single(normal.Next.Enemies[0].Effects.Active, e => e.Kind == Status.Burn).Type);
     }
 
     [Theory]
@@ -42,6 +42,7 @@ public sealed class UniqueCombatTests
     {
         var mage = Veteran(CharacterClassEnum.Mage);
         Equip(mage, UniqueId.AshSeal, enabled);
+        mage.Study(SkillId.Harvest);
         Assert.True(mage.SetSkill(2, SkillId.Harvest));
         Assert.True(mage.Link(Support.OnGuard, SkillId.FireBall));
         var plan = SkillPlan.Build(mage, mage.Stats(), SkillId.FireBall);
@@ -61,8 +62,9 @@ public sealed class UniqueCombatTests
         var mage = Veteran(CharacterClassEnum.Mage);
         Equip(mage, UniqueId.AshSeal);
         Assert.True(mage.Specialize(Ascendancy.Elementalist, 4));
-        Assert.True(mage.Train(Discipline.Thunder, 8));
-        Assert.True(mage.Train(Discipline.Wildfire, 12));
+        mage.GuardiansDefeated = 2;
+        Assert.True(mage.Train(Discipline.Thunder));
+        Assert.True(mage.Train(Discipline.Wildfire));
         foreach (var id in Talents.ShortestPath(Talent.Pyre, mage.Learned)) Assert.True(mage.Learn(id));
         var lit = Play(mage, Fight(mage, Foe(), Foe(life: 2000)), Command.Attack(SkillId.FireBall)).Next;
         lit.Enemies[0].Health = 1;

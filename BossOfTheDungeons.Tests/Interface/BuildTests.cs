@@ -6,6 +6,25 @@ namespace BossOfTheDungeons.Tests.Interface;
 public sealed class BuildTests
 {
     [Fact]
+    public void FittingAnEnvenomedFireBladePredictsThePartsAndPoisonOfTheEquippedSkill()
+    {
+        var hero = Arena.Hero();
+        var sword = new Item(ItemTypeEnum.Weapon, WeaponItemTypeEnum.OneHanded, 1, ItemRate.Magical,
+            [new(ItemPropertyType.AddedFire, 3), new(ItemPropertyType.PoisonOnHit, 8)]);
+        var fitting = GearInfo.Compare(hero, sword, Slot.Weapon1);
+        Assert.Empty(hero.Inventory.Equipped);
+        Arena.Wear(hero, sword);
+        var plan = SkillPlan.Build(hero, hero.Stats(), SkillId.SteelStrike);
+        var line = Assert.Single(fitting, l => l.Text.StartsWith("Стальной удар:", StringComparison.Ordinal));
+        Assert.Contains($"огонь 0 → {plan.Parts.Fire}", line.Text);
+        Assert.Contains($"+яд {plan.Power(Status.Poison)}/ход · {plan.Duration} х.", line.Text);
+        var panel = new Panel();
+        SkillInfo.Append(panel, hero, plan);
+        Assert.Contains(panel, l => l.Text.Contains($"{plan.Parts.Physical} физ. + {plan.Parts.Fire} огонь"));
+        Assert.Contains(panel, l => l.Text == "Основной тип: физ.");
+    }
+
+    [Fact]
     public void FittingShowsTheRequiredPathAndDoesNotPromiseTwoRingPowers()
     {
         var hero = TrainingExamples.Veteran(CharacterClassEnum.Paladin);
@@ -46,8 +65,10 @@ public sealed class BuildTests
     {
         var hero = TrainingExamples.Veteran(CharacterClassEnum.Mage);
         Assert.True(hero.Specialize(Ascendancy.Necromancer, 4));
-        Assert.True(hero.Train(Discipline.Infection, 8));
-        Assert.True(hero.Train(Discipline.Detonation, 12));
+        hero.GuardiansDefeated = 3;
+        Assert.True(hero.Train(Discipline.Infection));
+        Assert.True(hero.Train(Discipline.Tithe));
+        Assert.True(hero.Train(Discipline.Detonation));
         foreach (var id in new[] { Talent.Spark, Talent.HotCore, Talent.FireTrail, Talent.Pyre })
             Assert.True(hero.Learn(id));
         var bell = new Item(ItemTypeEnum.Weapon, WeaponItemTypeEnum.TwoHanded, 10, ItemRate.Legendary, [], Relic.Bell);
@@ -146,17 +167,17 @@ public sealed class BuildTests
         var hero = Arena.Hero();
         var panel = new Panel();
         TalentScreen.Map(panel, hero, Talent.Outbreak);
-        Assert.Contains(panel, l => l.Text.StartsWith("▸ Мор", StringComparison.Ordinal) &&
-            l.Text.EndsWith("1──2──[3│·]──[·│4]", StringComparison.Ordinal));
+        Assert.Contains(panel, l => l.Text.Contains("Урон состояниями"));
+        Assert.Contains(panel, l => l.Text == "1──2──[3│·]──[·│4]");
         Assert.All(panel, l => Assert.InRange(l.Text.Length, 1, Layout.MinimumWidth - 7));
 
         hero.GainExperience(500);
-        foreach (var id in new[] { Talent.Blood, Talent.Alchemy, Talent.Plates, Talent.Shieldcraft })
+        foreach (var id in new[] { Talent.Blood, Talent.Alchemy, Talent.Vigor, Talent.Plates, Talent.Shieldcraft })
             Assert.True(hero.Learn(id));
         panel.Clear();
         TalentScreen.Map(panel, hero, Talent.Shelter);
-        Assert.Contains(panel, l => l.Text.StartsWith("▸ Крепость", StringComparison.Ordinal) &&
-            l.Text.EndsWith("◇──●──[×│●]──[◇│◇]", StringComparison.Ordinal));
+        Assert.Contains(panel, l => l.Text.Contains("Здоровье и броня"));
+        Assert.Contains(panel, l => l.Text == "●──●──[×│●]──[◇│◇]");
         Assert.DoesNotContain(panel, l => l.Text.Contains("путь"));
     }
 

@@ -1,6 +1,9 @@
 # Восемь классов и личные ветви
 
-[План развития](../../README.md) → Прогрессия · **В игре**
+[План развития](../../README.md) → Прогрессия · **Архив версии 8**
+
+С версии 9 действуют [общее дерево и отдельные ветви подкласса](free-builds.md).
+Ниже сохранены прежние ограничения и примеры для сопоставления выпусков.
 
 ## Задача игрока
 
@@ -70,9 +73,9 @@
 - [Классовые приёмы и шкалы](../../../../BossOfTheDungeons.Tests/Battles/ClassCombatTests.cs),
   [специализации и обучение](../../../../BossOfTheDungeons.Tests/Battles/AdvancedPathTests.cs),
   [доступность узлов](../../../../BossOfTheDungeons.Tests/Progression/ClassTreeTests.cs)
-  и [эффекты отдельных очков](../../../../BossOfTheDungeons.Tests/Battles/PersonalTalentTests.cs).
+  и [эффекты отдельных очков после переработки](../../../../BossOfTheDungeons.Tests/Battles/SharedTalentTests.cs).
 - [Выбор героя](../../../../BossOfTheDungeons.Tests/Interface/ClassSelectionTests.cs)
-  и [управление ветвями](../../../../BossOfTheDungeons.Tests/Interface/PersonalTreeScreenTests.cs).
+  и [управление группами после переработки](../../../../BossOfTheDungeons.Tests/Interface/SharedTreeScreenTests.cs).
   В терминале проверены выбор, отмена, изучение и повторная загрузка при
   `42×16`, `75×24`, `76×16` и `120×36`. Пример с «Огненным шаром» есть
   в [руководстве по классам](../../../player/builds/classes.md).

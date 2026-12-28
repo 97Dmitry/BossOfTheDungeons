@@ -17,13 +17,14 @@ internal sealed class GearScreen(Session session)
         var slots = items.Select(Inventory.PreferredSlot).ToArray();
         while (!Menu.Exiting)
         {
-            if (items.Count == 0)
+            if (items.Count == 0 && !shopping)
             {
-                Menu.Show(title, new Panel { shopping ? "Новый товар будет после боя." : "Сумка пуста." });
+                Menu.Show(title, new Panel { "Сумка пуста." });
                 return;
             }
             var choices = items.Select(item => new Option(item.Name, shopping ? $"{item.Price} з." : $"ур. {item.Level}",
-                GearInfo.Color(item), shopping && Hero.Gold < item.Price ? "Не хватает золота." : null)).ToArray();
+                GearInfo.Color(item), shopping && Hero.Gold < item.Price ? "Не хватает золота." : null)).ToList();
+            if (shopping) choices.Add(new("Купить умения", $"{Shopping.Shop.SkillPrice} з.", Tone.Teal));
             Page Create()
             {
                 var header = Labels.Overview(Hero);
@@ -35,6 +36,10 @@ internal sealed class GearScreen(Session session)
                         "C сравнить  E надеть  F кузня  R / X");
                 return new Page(title, choices, i =>
                 {
+                    if (i == items.Count)
+                        return new Panel { "Все обычные умения доступны любому классу.",
+                            "Покупка откроет умение в обоих наборах. В лагере нажмите 2 и выберите место на панели.",
+                            "Редкие умения можно найти у противников." };
                     var panel = GearInfo.Compare(Hero, items[i], slots[i]);
                     panel.Space();
                     panel.Hint(shopping ? "Enter — купить в сумку." : "Enter — все действия с вещью.");
@@ -42,15 +47,23 @@ internal sealed class GearScreen(Session session)
                 })
                 {
                     Header = header,
-                    Aside = i => Illustrations.Gear(items[i]),
+                    Aside = i => i < items.Count ? Illustrations.Gear(items[i]) : null,
                     Shortcuts = shopping ? [Key.C] : [Key.C, Key.E, Key.F, Key.R, Key.X],
                     Adjust = items.Any(item => Inventory.Slots(item).Length > 1) ? "слот" : null,
                     Tag = $"{items.Count} ПРЕДМ."
                 };
             }
-            var (chosen, key) = Menu.Select(Create, index, (i, _) => slots[i] = OtherSlot(items[i], slots[i]));
+            var (chosen, key) = Menu.Select(Create, index, (i, _) =>
+            {
+                if (i < items.Count) slots[i] = OtherSlot(items[i], slots[i]);
+            });
             index = chosen;
             if (index < 0) return;
+            if (index == items.Count)
+            {
+                if (key != Key.C) BuySkills();
+                continue;
+            }
             var item = items[index];
             var slot = slots[index];
             if (key == Key.C)
@@ -86,8 +99,37 @@ internal sealed class GearScreen(Session session)
                     default: Edit(index, slot); break;
                 }
             }
-            if (items.Count == 0) return;
+            if (items.Count == 0 && !shopping) return;
             slots = items.Select(Inventory.PreferredSlot).ToArray();
+        }
+    }
+
+    private void BuySkills()
+    {
+        const int price = Shopping.Shop.SkillPrice;
+        int selected = 0;
+        while (!Menu.Exiting)
+        {
+            var choices = Skill.Ordinary.Select(id => Hero.Knows(id)
+                ? new Option(Skill.Get(id).Name, "изучено", Tone.Dim, "Уже изучено.")
+                : new Option(Skill.Get(id).Name, $"{price} з.", Tone.Teal,
+                    Hero.Gold < price ? "Не хватает золота." : null)).ToArray();
+            selected = Menu.Choose(new Page("Купить умения", choices, i =>
+            {
+                var panel = new Panel();
+                var plan = SkillPlan.Preview(Hero, Hero.Stats(), Skill.Ordinary[i], [], Facet.None);
+                SkillInfo.Append(panel, Hero, plan, []);
+                panel.Hint("Оба набора · без замены на панели.");
+                return panel;
+            })
+            {
+                Tag = $"Золото {Hero.Gold}",
+                Aside = i => SkillScene.Portrait(Skill.Ordinary[i])
+            }, selected);
+            if (selected < 0) return;
+            var id = Skill.Ordinary[selected];
+            if (Menu.Confirm("Изучить умение", $"«{Skill.Get(id).Name}» за {price} золота. Чтобы поставить на панель, откройте в лагере «Умения».", "Купить"))
+                session.Play(new Decision.BuySkill(id));
         }
     }
 

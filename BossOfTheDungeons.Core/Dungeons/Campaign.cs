@@ -3,7 +3,6 @@ using BossOfTheDungeons.Shopping;
 namespace BossOfTheDungeons.Dungeons;
 
 public enum CampaignState { Camp, Fighting, Fallen, Crowned, Completed, Crossroads }
-public enum EncounterRules { Classic, Hunts }
 
 public sealed class Campaign
 {
@@ -12,7 +11,6 @@ public sealed class Campaign
     public IReadOnlyList<Decision> History { get; }
     public int DecisionsLeft => DecisionLimit - _history.Count;
     public int Seed { get; }
-    public EncounterRules Encounters { get; }
     public Character Hero { get; }
     public Shop Shop { get; } = new();
     public int Cleared { get; private set; }
@@ -39,23 +37,19 @@ public sealed class Campaign
         : Battle != null ? CampaignState.Fighting
         : Atlas?.Active != null ? CampaignState.Crossroads : CampaignState.Camp;
 
-    private Campaign(Character hero, int seed, EncounterRules encounters)
+    private Campaign(Character hero, int seed)
     {
         Hero = hero;
         Seed = seed;
-        Encounters = encounters;
         History = _history.AsReadOnly();
     }
 
-    internal Campaign Restart() => Start(Hero.Name, Hero.Class, Seed, Encounters);
+    internal Campaign Restart() => Start(Hero.Name, Hero.Class, Seed);
 
-    public static Campaign Start(string name, CharacterClassEnum heroClass, int seed,
-        EncounterRules encounters = EncounterRules.Hunts)
+    public static Campaign Start(string name, CharacterClassEnum heroClass, int seed)
     {
-        if (!Enum.IsDefined(encounters) || encounters == EncounterRules.Classic && heroClass >= CharacterClassEnum.ShadowMage)
-            throw new ArgumentOutOfRangeException(nameof(encounters));
         var hero = Character.Create(name, heroClass);
-        var run = new Campaign(hero, seed, encounters);
+        var run = new Campaign(hero, seed);
         hero.Inventory.Backpack.Add(new Item(ItemTypeEnum.Weapon, WeaponItemTypeEnum.OneHanded, 1, ItemRate.Common, []));
         hero.Inventory.Equip(0, Slot.Weapon1);
         hero.Inventory.Backpack.Add(ItemGenerator.Generate(run.Random.For(StreamId.Start), 1, ItemRate.Magical));
@@ -92,7 +86,8 @@ public sealed class Campaign
         Decision.Learn d => Hero.Learn(d.Talent),
         Decision.Refund => Hero.Refund(),
         Decision.Specialize d => Hero.Specialize(d.Path, Cleared),
-        Decision.Train d => Hero.Train(d.Choice, Cleared),
+        Decision.Train d => Hero.Train(d.Choice),
+        Decision.RefundPath => Hero.RefundPath(),
         Decision.Inscribe d => Inscribe(d.Index, d.Sigil),
         Decision.SwitchSkills => Hero.SwitchSkills(),
         Decision.Shape d => Hero.Level >= Facets.UnlockLevel && Hero.ActiveSet.Shape(d.Skill, d.Facet),
@@ -101,6 +96,7 @@ public sealed class Campaign
         Decision.Link d => Hero.Link(d.Support, d.Skill),
         Decision.Unlink d => Hero.Unlink(d.Support),
         Decision.Buy d => Shop.Buy(Hero, d.Index),
+        Decision.BuySkill d => Shop.BuySkill(Hero, d.Skill),
         Decision.Trade d => Shop.Trade(Hero, d.Index, d.Salvage),
         Decision.Equip d => Hero.Inventory.Equip(d.Index, d.Slot),
         Decision.Unequip d => Hero.Inventory.Unequip(d.Slot),
@@ -109,10 +105,10 @@ public sealed class Campaign
         _ => false
     };
 
-    public Dungeon Scout(Route route) => Dungeon.Generate(Random, Depth, route, Encounters);
+    public Dungeon Scout(Route route) => Dungeon.Generate(Random, Depth, route);
 
     public Dungeon? Scout(Decision.Venture order) => State is CampaignState.Camp or CampaignState.Crossroads
-        ? Atlas?.Scout(Random, order, Hero.Trophies, Encounters) : null;
+        ? Atlas?.Scout(Random, order, Hero.Trophies) : null;
 
     private bool OpenAtlas()
     {
@@ -195,12 +191,12 @@ public sealed class Campaign
         {
             LastRewards = Rewards.Roll(Random.For(StreamId.Loot, Depth, (int)Battle.Room.Route), Battle.Room);
             LastRewards = MonsterLoot.Include(Random, Battle.Room, LastRewards);
-            if (Battle.Room.Route == Route.Boss)
-                LastRewards = LastRewards with { Trophies = Rewards.GuardianPages(Random, Battle.Room, Hero.Trophies) };
+            LastRewards = LastRewards with { Trophies = Grimoire.Roll(Random, Battle.Room, Hero.Trophies) };
             if (Contract is { Fulfilled: true })
                 LastRewards = LastRewards with { Drops = [.. LastRewards.Drops, Contract.Reward] };
             LastRewards.Grant(Hero);
             if (Battle.Room.LeavesSeal) Hero.ResistancePenalty += Dungeon.SealPenalty;
+            if (Battle.Room.Route == Route.Boss && !EnteredEcho) Hero.GuardiansDefeated++;
             Cleared++;
             Shop.Refresh(Random.For(StreamId.Shop, Cleared), Depth);
         }

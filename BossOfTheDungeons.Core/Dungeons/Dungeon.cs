@@ -12,7 +12,6 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
     public bool LeavesSeal => Route == Route.Boss && Depth < CampaignDepth;
     public Crossing? Visit { get; init; }
     public Hunt? Hunt { get; init; }
-    public EncounterRules Encounters { get; init; }
     public bool TwinGate => Route == Route.Boss && Depth > CampaignDepth && Visit == null;
     private static readonly string[] Regions =
         ["Ржавые врата", "Паучьи мосты", "Пепельные шахты", "Немой собор", "Эхо: склеп имён", "Эхо: сердце звона"];
@@ -54,7 +53,7 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
         return depth == FinalDepth ? [order[2], EnemyKind.Ringer] : order[..2];
     }
 
-    internal static Dungeon Generate(RunRandom streams, int depth, Route route, EncounterRules encounters = EncounterRules.Classic)
+    internal static Dungeon Generate(RunRandom streams, int depth, Route route)
     {
         if (depth is < 1 or > FinalDepth) throw new ArgumentOutOfRangeException(nameof(depth));
         if (!Routes(depth).Contains(route)) throw new ArgumentException("Проход закрыт.", nameof(route));
@@ -68,7 +67,7 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
         var guardians = boss ? Guardians(streams, depth) : [];
         int count = boss ? guardians.Length : depth == 1 ? 1 : random.Next(2, depth > 3 ? 4 : 3);
         var enemies = new List<Enemy>(count);
-        var hunt = encounters == EncounterRules.Hunts && route == Route.Altar ? Hunt.At(streams, depth) : null;
+        var hunt = route == Route.Altar ? Hunt.At(streams, depth) : null;
         var roster = Enum.GetValues<EnemyKind>().Where(k => !Bestiary.Get(k).Boss)
             .Take(Math.Min(8, 3 + depth)).ToArray();
         random.Shuffle(roster);
@@ -82,15 +81,15 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
             var type = Bestiary.Get(kind);
             double life = (22 + depth * 21 + depth * depth * 1.7) * type.LifePercent / 100;
             double strength = 5 + depth * 4 + depth * depth * .048;
-            // Bosses outpace ordinary monsters as the build comes together. Echo
-            // already has extra hazards and the hero's level eventually stops rising.
+            // The campaign curve ends at the coronation. Twin guardians each
+            // take a share of the solo boss budget, in addition to the extra seal.
             int act = Math.Min(depth, CampaignDepth) / BossInterval;
             life *= boss ? 2.8 + .25 * act : count switch { 1 => 1.3, 2 => .88, _ => .67 };
             strength *= boss ? 1.15 + .15 * act : count switch { 1 => 1, 2 => .8, _ => .67 };
-            if (boss && count == 2)
+            if (depth > CampaignDepth)
             {
-                life *= .6;
-                strength *= .6;
+                life *= boss ? .75 : 1.16;
+                strength *= boss ? .69 : 1.12;
             }
             if (hazards.Contains(Hazard.Fury)) strength *= 1.25;
             if (hazards.Contains(Hazard.Vitality)) life *= 1.3;
@@ -112,9 +111,9 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
                 Step = i % type.Pattern.Length
             });
         }
-        if (encounters == EncounterRules.Hunts && hunt == null && depth >= 5 && route != Route.Shelter)
+        if (hunt == null && depth >= 5 && route != Route.Shelter)
             Hunt.Protect(enemies, streams.For(StreamId.Aura, depth, (int)route));
         return new Dungeon(depth, route, Array.AsReadOnly(hazards), enemies.AsReadOnly())
-        { Hunt = hunt, Encounters = encounters };
+        { Hunt = hunt };
     }
 }

@@ -19,7 +19,7 @@ public enum EventKind
     Strike, Ailment, Afflicted, Death, Explosion, Execution, Harvest, Leech, Reflection,
     EnemyStrike, EnemyBlocked, EnemyHeal, Enrage, Resonance, Barrier, Wound, WoundDamage, Recharge, Guard, Flask, Collapse,
     Reaction, ReactionMissed, Inherit, Cleanse, Mana, Extinguish, Extend, Interrupted, Empowered, Forget, DrainMana,
-    Wave, WaveStopped, Purge
+    Wave, WaveStopped, Purge, Antidote
 }
 
 // The subject is the index in the encounter roster. Defeated enemies keep their indices.
@@ -37,6 +37,8 @@ public sealed record Battle
 {
     public const int RoundLimit = 30;
     public const int InterruptCost = 2;
+    public const int HealingPercentPerTurn = 15;
+    public const int BarrierPercentPerTurn = 20;
     public required Dungeon Room { get; init; }
     public EchoContract? Contract { get; internal set; }
     public int Life { get; internal set; }

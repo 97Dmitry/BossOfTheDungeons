@@ -1,18 +1,13 @@
 namespace BossOfTheDungeons.Tests.Simulation;
 
 internal enum Strategy { Basic, Equipped, Tactical }
-internal enum Training { Standard, Schools, Trophies }
+internal enum Training { Standard, Path, Trophies }
 
 // A reproducible playtest using only player-visible information and legal decisions.
 // Basic: no camp decisions. Equipped: same build as Tactical, but just swings the weapon.
-internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strategy strategy, Build? build = null,
-    EncounterRules encounters = EncounterRules.Hunts)
+internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strategy strategy, Build? build = null)
 {
-    // Preserve the measurements published for pre-hunt versions of the game.
-    public static Expedition Classic(CharacterClassEnum heroClass, int seed, Strategy strategy, Build? build = null) =>
-        new(heroClass, seed, strategy, build, EncounterRules.Classic);
-
-    private readonly Campaign _run = Campaign.Start("Дозор", heroClass, seed, encounters);
+    private readonly Campaign _run = Campaign.Start("Дозор", heroClass, seed);
     private Character Hero => _run.Hero;
     private Inventory Inventory => Hero.Inventory;
     private readonly List<int> _rounds = [];
@@ -45,7 +40,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             if (_run.OffersContracts && echo?.Contract is { } kind && Hero.Shards >= EchoContract.Price)
             {
                 var order = EchoContract.Options(kind)
-                    .MaxBy(o => Value(HeroStats.Calculate(Hero, Inventory.Preview(_run.Offer(o)!.Reward, o.Slot))));
+                    .MaxBy(o => Value(Inventory.Preview(_run.Offer(o)!.Reward, o.Slot)));
                 Choose(order!);
             }
             var current = target;
@@ -79,13 +74,17 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
 
     private void Train(Training training, Build? plan)
     {
-        if (_run.Cleared < Schools.SchoolFloor || Hero.Path == Ascendancy.None) return;
-        var choices = Schools.For(Hero.Path);
-        if (Hero.School == Discipline.None) Choose(new Decision.Train(plan?.School ?? choices[0]));
-        if (_run.Cleared >= Schools.MasteryFloor && Hero.Mastery == Discipline.None)
-            Choose(new Decision.Train(plan?.Mastery ?? choices[2]));
-        if (training == Training.Trophies && _run.LastRewards is { Trophies.Length: > 0 } reward)
-            Choose(new Decision.SetSkill(3, reward.Trophies[0]));
+        if (Hero.Path == Ascendancy.None) return;
+        while (Hero.PathPoints > 0)
+        {
+            int next = Hero.Disciplines.Count;
+            Choose(new Decision.Train(plan?.PathOrder?[next] ?? PathTalents.For(Hero.Path)[next]));
+        }
+        if (training == Training.Trophies && Hero.SkillSlots == 4 && Hero.Trophies.Count > 0)
+        {
+            if (_run.LastRewards is { Trophies.Length: > 0 } reward) Choose(new Decision.SetSkill(3, reward.Trophies[0]));
+            else if (Hero.Skills.Count == 3) Choose(new Decision.SetSkill(3, Hero.Trophies.Min()));
+        }
     }
 
     private Route Passage(bool scout)
@@ -116,11 +115,47 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             throw new InvalidOperationException($"{heroClass} / {seed} / {_run.Depth}: {decision}");
     }
 
+    public Campaign Replay(IReadOnlyList<Decision> history)
+    {
+        Assert.Empty(_run.History);
+        foreach (var decision in history) Choose(decision);
+        return _run;
+    }
+
+    public void Refit()
+    {
+        Assert.Equal(CampaignState.Camp, _run.State);
+        if (_run.Atlas!.Unlocked.Contains(Keepsake.Lens) && Hero.Keepsake != Keepsake.Lens)
+            Choose(new Decision.Carry(Keepsake.Lens));
+        while (Upgrade(0)) { }
+        var stats = Hero.Stats();
+        Sigil[] runes =
+        [
+            stats.Aura == Aura.None ? Sigil.Cistern : Sigil.Flame,
+            stats.TwoHanded ? Sigil.Anvil : stats.DualWield ? Sigil.Twins : stats.HasShield ? Sigil.Bastion : Sigil.None,
+            Inventory.Equipped.Values.Count(i => i.Type == ItemTypeEnum.Ring) == 2 ? Sigil.Chorus : Sigil.None
+        ];
+        var slots = Inventory.Equipped.Where(p => Sigils.Accepts(p.Value) && p.Value.Sigil == Sigil.None)
+            .Select(p => p.Key).ToArray();
+        foreach (var (rune, slot) in runes.Where(r => r != Sigil.None && !stats.Has(r)).Zip(slots))
+        {
+            if (Hero.Shards < Sigils.Cost) break;
+            Choose(new Decision.Unequip(slot));
+            int index = Inventory.Bag.Count - 1;
+            Choose(new Decision.Inscribe(index, rune));
+            Choose(new Decision.Equip(index, slot));
+            Assert.True(Hero.Stats().Has(rune));
+        }
+        TradeSpareGear(saveForRunes: true);
+    }
+
     private void Prepare(Build? target, bool craft)
     {
         if (target == null) DefaultBuild();
         else Apply(target);
-        if (Hero.Health * 4 < Hero.Stats().Life * 3 && Hero.Gold >= _run.RestPrice) Choose(new Decision.Rest());
+        int reserve = Shopping.Shop.SkillPrice * (target?.Skills.Count(id => !Hero.Knows(id))
+            ?? (Hero.Skills.Count == 2 ? 1 : 0));
+        if (Hero.Health * 4 < Hero.Stats().Life * 3 && Hero.Gold >= _run.RestPrice + reserve) Choose(new Decision.Rest());
         var reward = _run.LastTurn?.Next.Contract is { Fulfilled: true } contract ? contract.Reward : null;
         if (craft && Craft() is { } fitted && ReferenceEquals(fitted.Original, reward))
         {
@@ -128,14 +163,23 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             RewardsForged++;
         }
         if (_run.Depth <= LastGearFloor)
-            while (Upgrade()) { }
+            while (Upgrade(reserve)) { }
         if (reward != null)
         {
             RewardsEarned++;
             if (Inventory.Equipped.Values.Any(item => ReferenceEquals(item, reward))) RewardsEquipped++;
         }
+        TradeSpareGear(saveForRunes: false);
+    }
+
+    private void TradeSpareGear(bool saveForRunes)
+    {
+        if (IgnoreUniques) Assert.All(Inventory.Equipped.Values, item => Assert.Equal(UniqueId.None, item.Unique));
         for (int i = Inventory.Bag.Count - 1; i >= 0; i--)
-            if (!IgnoreUniques || Inventory.Bag[i].Unique == UniqueId.None) Choose(new Decision.Trade(i, false));
+        {
+            if (IgnoreUniques && Inventory.Bag[i].Unique != UniqueId.None) continue;
+            Choose(new Decision.Trade(i, saveForRunes && Hero.Shards < Sigils.Cost));
+        }
     }
 
     // Invest at most once per camp, in the best new drop within reach of the current gear.
@@ -143,12 +187,12 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
     private (Item Original, Item Forged)? Craft()
     {
         int index = -1;
-        double best = Value(Hero.Stats()) - 10;
+        double best = Value(Inventory.Equipped.Values) - 10;
         for (int i = 0; i < Inventory.Bag.Count; i++)
         {
             var item = Inventory.Bag[i];
             if (!item.CanUpgrade || Hero.Shards < item.UpgradeCost) continue;
-            double score = Inventory.Slots(item).Max(s => Value(HeroStats.Calculate(Hero, Inventory.Preview(item, s))));
+            double score = Inventory.Slots(item).Max(s => Value(Inventory.Preview(item, s)));
             if (score <= best) continue;
             best = score;
             index = i;
@@ -169,6 +213,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             if (target.Path != Ascendancy.None) Choose(new Decision.Specialize(target.Path));
             if (target.Aura != Aura.None) Choose(new Decision.Attune(target.Aura));
             Choose(new Decision.Unlink(Support.Thrift));
+            foreach (var id in target.Skills.Where(id => !Hero.Knows(id))) Choose(new Decision.BuySkill(id));
             for (int i = 0; i < target.Skills.Length; i++)
                 if (i >= Hero.Skills.Count || Hero.Skills[i] != target.Skills[i])
                     Choose(new Decision.SetSkill(i, target.Skills[i]));
@@ -197,7 +242,11 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             if (Hero.Points > 0 && Talents.CanReach(id, Hero.Learned)) Choose(new Decision.Learn(id));
         if (_run.Cleared >= Dungeon.BossInterval && Hero.Path == Ascendancy.None)
             Choose(new Decision.Specialize(path));
-        if (Hero.Skills.Count == 2 && Hero.SkillSlots >= 3) Choose(new Decision.SetSkill(2, third));
+        if (Hero.Skills.Count == 2 && Hero.SkillSlots >= 3)
+        {
+            Choose(new Decision.BuySkill(third));
+            Choose(new Decision.SetSkill(2, third));
+        }
         if (Hero.LinkSlots > 1 && Hero.Links.Count == 1)
         {
             Choose(new Decision.Link(heroClass == CharacterClassEnum.Mage ? Support.Echo : Support.Fan, Hero.Skills[0]));
@@ -207,10 +256,13 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             Choose(new Decision.Link(Support.Cull, third));
     }
 
-    private bool Upgrade()
+    private bool Upgrade(int reserve)
     {
-        double best = Value(Hero.Stats());
+        double best = Value(Inventory.Equipped.Values);
         (int Index, Slot Slot, bool Buy)? candidate = null;
+        (int Index, bool Buy)? offHand = null;
+        // Neither blade alone may beat a two-handed weapon. Price the pair together.
+        List<(int Index, bool Buy, Item Item)>? blades = Hero.Has(Talent.PairedFangs) ? [] : null;
         foreach (bool buy in new[] { false, true })
         {
             var items = buy ? _run.Shop.Products : Inventory.Bag;
@@ -218,25 +270,61 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             {
                 var item = items[i];
                 if (IgnoreUniques && item.Unique != UniqueId.None) continue;
-                if (buy && item.Price > Hero.Gold) continue;
+                if (buy && item.Price > Hero.Gold - reserve) continue;
                 foreach (var slot in Inventory.Slots(item))
                 {
-                    double score = Value(HeroStats.Calculate(Hero, Inventory.Preview(item, slot)));
+                    double score = Value(Inventory.Preview(item, slot));
                     if (score <= best + .01) continue;
                     candidate = (i, slot, buy);
+                    offHand = null;
                     best = score;
                 }
+                if (blades == null || item.Weapon != WeaponItemTypeEnum.OneHanded) continue;
+                foreach (var blade in blades)
+                {
+                    int price = (buy ? item.Price : 0) + (blade.Buy ? blade.Item.Price : 0);
+                    if (price > Hero.Gold - reserve) continue;
+                    var armor = Inventory.Equipped.Values.Where(it => it.Weapon == null);
+                    double score = Value(armor.Append(item).Append(blade.Item));
+                    if (score <= best + .01) continue;
+                    // The later index goes first so the other index stays valid in either list.
+                    candidate = (i, Slot.Weapon1, buy);
+                    offHand = (blade.Index, blade.Buy);
+                    best = score;
+                }
+                blades.Add((i, buy, item));
             }
         }
         if (candidate is not { } pick) return false;
-        if (pick.Buy) Choose(new Decision.Buy(pick.Index));
-        Choose(new Decision.Equip(pick.Buy ? Inventory.Bag.Count - 1 : pick.Index, pick.Slot));
+        Equip(pick.Index, pick.Buy, pick.Slot);
+        if (offHand is { } second) Equip(second.Index, second.Buy, Slot.Weapon2);
         return true;
+
+        void Equip(int index, bool buy, Slot slot)
+        {
+            if (buy) Choose(new Decision.Buy(index));
+            Choose(new Decision.Equip(buy ? Inventory.Bag.Count - 1 : index, slot));
+        }
     }
 
-    private static double Value(HeroStats stats) =>
-        stats.Life + stats.Barrier + stats.Defense.Armor * .4 + stats.Defense.Chaos + stats.Defense.Magic +
-        stats.Power * 6 + stats.HitBonus * 1.3 + stats.DotBonus * .45 + stats.CriticalChance * 1.5 + stats.Mana * 2;
+    // Compare the active bar on one unarmored target. Count one tick of guaranteed
+    // wounds: repeated hits stack poison, but refresh bleed and burn.
+    private double Value(IEnumerable<Item> equipment)
+    {
+        var items = equipment.ToArray();
+        var stats = HeroStats.Calculate(Hero, items);
+        double damage = 0;
+        foreach (var id in Hero.Skills.Append(SkillId.Basic))
+        {
+            var plan = SkillPlan.Build(Hero, stats, id);
+            int crit = Math.Min(100, stats.CriticalChance + plan.ExtraCriticalChance);
+            damage += plan.Hit * plan.Hits * (1 + crit * (stats.CriticalMultiplier - 100) / 10000.0);
+            foreach (var wound in plan.Inflicts(Hero, equipment: items))
+                damage += plan.Power(wound) * (wound == Status.Poison ? plan.Hits : 1);
+        }
+        return stats.Life + stats.Barrier + stats.Defense.Armor * .4 + stats.Defense.Chaos + stats.Defense.Magic +
+            stats.Mana * 2 + 2 * damage / (Hero.Skills.Count + 1);
+    }
 
     internal static Command Move(Character hero, Battle battle, int seed, Strategy strategy, int? priority = null,
         bool interrupt = false, bool empower = false, int flaskPercent = 50)

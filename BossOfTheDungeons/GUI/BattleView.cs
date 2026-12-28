@@ -155,6 +155,7 @@ internal sealed class BattleView
                 if (e.Kind == EventKind.Wave) panel.Add($"Волна Пролома: −{e.Amount} после ответа врагов", Tone.Red);
                 if (e.Kind == EventKind.WaveStopped) panel.Add("Волна погашена.", Tone.Teal);
                 if (e.Kind == EventKind.Purge) panel.Add($"Чистильщик снимет ран с отряда: {e.Amount}.", Tone.Red);
+                if (e.Kind == EventKind.Antidote) panel.Add($"Противоядие: расход доз яда — {e.Amount}.", Tone.Teal);
                 if (e.Kind == EventKind.Reaction) panel.Add($"↳ {Skill.Get(e.Skill).Name} · −{e.Amount} м.", Tone.Teal);
                 if (e.Kind == EventKind.ReactionMissed)
                     panel.Add($"× Нет реакции: {Skill.Get(e.Skill).Name} · нужно {e.Amount} м.", Tone.Red,

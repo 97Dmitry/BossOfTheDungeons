@@ -11,7 +11,7 @@ public sealed class GuardianComparisonTests(ITestOutputHelper output)
         // Keep loot, flasks, build and health fixed at the entrance to each fight.
         // An additional victory does not give the second strategy another test case.
         var runs = Enumerable.Range(600, 24).Select(seed =>
-            Expedition.Classic(heroClass, seed, Strategy.Tactical).Play()).ToArray();
+            new Expedition(heroClass, seed, Strategy.Tactical).Play()).ToArray();
         int uses = 0;
         for (int depth = Dungeon.BossInterval; depth <= Dungeon.FinalDepth; depth += Dungeon.BossInterval)
         {
@@ -46,7 +46,7 @@ public sealed class GuardianComparisonTests(ITestOutputHelper output)
         var build = Build.For(Ascendancy.Assassin);
         var plan = new EchoPlan(Links: EchoPlan.For(build.Path).Links);
         var runs = Enumerable.Range(start, 32).Select(seed =>
-            Expedition.Classic(CharacterClassEnum.Shadow, seed, Strategy.Tactical, build).Play(plan)).ToArray();
+            new Expedition(CharacterClassEnum.Shadow, seed, Strategy.Tactical, build).Play(plan)).ToArray();
         foreach (int depth in new[] { 20, 24 })
         {
             var fights = runs.Where(r => r.Depth >= depth).Select(r => new BattleReview(r, depth)).ToArray();
@@ -131,7 +131,7 @@ public sealed class GuardianComparisonTests(ITestOutputHelper output)
             List<int> lengths = [];
             foreach (int seed in Enumerable.Range(300, 16))
             {
-                var bot = Expedition.Classic(heroClass, seed, Strategy.Tactical, build);
+                var bot = new Expedition(heroClass, seed, Strategy.Tactical, build);
                 var run = bot.Play(plan);
                 signed += run.History.OfType<Decision.Sign>().Count();
                 earned += bot.RewardsEarned;

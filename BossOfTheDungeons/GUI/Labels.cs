@@ -44,6 +44,8 @@ internal static class Labels
     {
         DamageType.PhysicalDamage => "физ.",
         DamageType.MagicalDamage => "маг.",
+        DamageType.FireDamage => "огонь",
+        DamageType.HolyDamage => "свет",
         DamageType.ChaosDamage => "хаос",
         _ => throw new ArgumentOutOfRangeException(nameof(type))
     };

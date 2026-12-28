@@ -5,31 +5,47 @@ namespace BossOfTheDungeons.Tests.Interface;
 public sealed class HuntScreenTests
 {
     [Fact]
-    public void EachPathShowsItsThreeSourcesOnlyInNewCampaigns()
+    public void HandbookWarriorCanScoutAndWinTheFirstHuntWithThePublishedKeys()
+    {
+        const string start = "1 1 Борис 3 1 1 0 4 e 1 1 3 2 1";
+        const string second = "3 d 1 1 0 1 1 3 2 2 1";
+        const string third = "3 d 1 2 0 4 w e 0 1 1 3 2 2 1";
+        const string keeper = "1 1 2 x 2 2 1 4 f 2 5 2 2 1";
+        const string hunt = "1 d d ] ] ] ] ] ] ] ] ] ] ] ] enter 4 2 d f 3 5 a 3 4 2 q";
+        var keys = $"{start} {second} {third} {keeper} {hunt}".Split(' ');
+        var terminal = new ScriptedTerminal(keys) { Width = 120, Height = 36 };
+        Assert.Equal(0, new Game(new Menu(terminal), null, 37).Run());
+        Assert.Equal(0, terminal.Remaining);
+        var frames = terminal.Frames;
+        Assert.Contains(frames, f => f.Contains("Итог: Срыв + Стальной удар"));
+        Assert.Contains(frames, f => f.Contains("Веретено охоты") && f.Contains("152/152")
+            && f.Contains("Шанс на страницу 12%") && f.Contains("Ловчая сеть / Три иглы"));
+        Assert.Contains("Добыча · Кровяная гадюка", frames[^12]);
+        Assert.Contains("по 0,6%, всего 1,8%", frames[^12]);
+        Assert.Contains("Открыт этаж 6", frames[^1]);
+        Assert.Contains("Веретено охоты", frames[^1]);
+        Assert.Contains("139/168", frames[^1]);
+    }
+
+    [Fact]
+    public void EachPathShowsItsThreeSources()
     {
         foreach (var path in Enum.GetValues<Ascendancy>().Where(p => p != Ascendancy.None))
         {
-            string Report(EncounterRules rules)
-            {
-                var panel = new Panel();
-                TalentScreen.AppendPathItem(panel, rules, path);
-                return string.Join('\n', panel.Select(line => line.Text));
-            }
+            var panel = new Panel();
+            TalentScreen.AppendPathItem(panel, path);
             var item = Uniques.For(path);
-            var report = Report(EncounterRules.Hunts);
+            var report = string.Join('\n', panel.Select(line => line.Text));
             Assert.Contains(item.Name, report);
             Assert.Contains(item.Effect, report);
             var sources = MonsterLoot.SourcesFor(path).ToArray();
             Assert.Equal(3, sources.Distinct().Count());
             foreach (var kind in sources)
             {
-                var room = new Dungeon(12, Route.Treasury, [], []) { Encounters = EncounterRules.Hunts };
+                var room = new Dungeon(12, Route.Treasury, [], []);
                 Assert.Contains(path, MonsterLoot.For(room, Battles.Arena.Foe(kind))!.Value.Paths);
                 Assert.Contains(Bestiary.Get(kind).Name, report);
             }
-            var classic = Report(EncounterRules.Classic);
-            Assert.DoesNotContain(item.Name, classic);
-            Assert.Contains("только в новых походах", classic);
         }
     }
 
@@ -43,8 +59,7 @@ public sealed class HuntScreenTests
     {
         var run = Campaign.Start("Иней", CharacterClassEnum.Ranger, 37);
         var enemy = Battles.Arena.Foe(kind, trait: trait);
-        var room = new Dungeon(depth, enemy.Boss ? Route.Boss : Route.Treasury, [], [enemy])
-        { Encounters = run.Encounters };
+        var room = new Dungeon(depth, enemy.Boss ? Route.Boss : Route.Treasury, [], [enemy]);
         string Report(Dungeon current)
         {
             var panel = new Panel();
@@ -62,7 +77,6 @@ public sealed class HuntScreenTests
             Assert.Equal(paths.Contains(path), scout.Contains(item.Name));
             if (paths.Contains(path)) Assert.Contains(item.Effect, scout);
         }
-        Assert.DoesNotContain("Добыча ·", Report(room with { Encounters = EncounterRules.Classic }));
         Assert.DoesNotContain("Добыча ·", Report(room with { Depth = 3 }));
         Assert.Equal(scout, Report(room));
         Assert.Empty(run.History);
@@ -79,7 +93,7 @@ public sealed class HuntScreenTests
         var art = new HashSet<Sprite>();
         foreach (int depth in new[] { 5, 9, 13 })
         {
-            var room = Dungeon.Generate(new(run.Seed), depth, Route.Altar, run.Encounters);
+            var room = Dungeon.Generate(new(run.Seed), depth, Route.Altar);
             var hunter = room.Enemies[0];
             var aura = Bestiary.Aura(hunter.Catalyst);
             var prize = room.Hunt!.Prize;

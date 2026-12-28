@@ -38,7 +38,7 @@ public sealed class CharacterTests
     }
 
     [Fact]
-    public void TalentRingRequiresAConnectedPathAndWrapsAround()
+    public void ASecondTalentRequiresTheFirstFromItsOwnGroup()
     {
         var hero = Character.Create("Лёд", CharacterClassEnum.Shadow);
         Assert.False(hero.Learn(Talent.Alchemy));
@@ -48,8 +48,9 @@ public sealed class CharacterTests
         Assert.False(hero.Learn(Talent.Vigor));
         Assert.True(hero.Learn(Talent.Plates));
         Assert.False(hero.Learn(Talent.Precision));
-        Assert.True(hero.Learn(Talent.Alchemy)); // Last branch connects to the first.
-        Assert.True(hero.Learn(Talent.Harvest));
+        Assert.False(hero.Learn(Talent.Alchemy));
+        Assert.True(hero.Learn(Talent.Blood));
+        Assert.True(hero.Learn(Talent.Alchemy));
         Assert.Equal(0, hero.Points);
         int after = hero.Gold - hero.RefundCost;
         Assert.True(hero.Refund());
@@ -77,8 +78,8 @@ public sealed class CharacterTests
         Assert.Equal([Talent.Blood, Talent.Alchemy, Talent.Harvest, Talent.Pact],
             Talents.ShortestPath(Talent.Pact, learned));
         learned.UnionWith([Talent.Vigor, Talent.Plates]);
-        Assert.Equal([Talent.Alchemy, Talent.Thirst], Talents.ShortestPath(Talent.Thirst, learned));
-        learned.UnionWith([Talent.Alchemy, Talent.Thirst, Talent.Transfusion]);
+        Assert.Equal([Talent.Blood, Talent.Alchemy, Talent.Thirst], Talents.ShortestPath(Talent.Thirst, learned));
+        learned.UnionWith([Talent.Blood, Talent.Alchemy, Talent.Thirst, Talent.Transfusion]);
         Assert.Empty(Talents.ShortestPath(Talent.Harvest, learned));
         Assert.Empty(Talents.ShortestPath(Talent.Pact, learned));
         Assert.Empty(Talents.ShortestPath(Talent.Transfusion, learned));
@@ -118,6 +119,7 @@ public sealed class CharacterTests
         Assert.True(hero.Link(Support.Kindling, SkillId.SteelStrike));
         Assert.Empty(hero.Supports(SkillId.Sunder));
         Assert.False(hero.SetSkill(0, SkillId.Sunder));
+        hero.Study(SkillId.Lance);
         Assert.True(hero.SetSkill(0, SkillId.Lance));
         Assert.Empty(hero.Links);
     }

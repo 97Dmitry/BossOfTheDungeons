@@ -4,6 +4,55 @@ namespace BossOfTheDungeons.Tests.Progression;
 
 public sealed class AtlasTests
 {
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void PagesTravelInCargoAndCannotBeRolledAgainBeforeReturning(bool lose)
+    {
+        var hero = Battles.Arena.Hero();
+        var atlas = new Atlas();
+        var order = new Decision.Venture(District.Gardens, false);
+        // Choose a roll where ignoring the first page would produce a duplicate.
+        var random = Enumerable.Range(0, 10000).Select(seed => new RunRandom(seed)).First(r =>
+        {
+            var prize = atlas.Scout(r, order, hero.Trophies)!.Visit!.Prize;
+            if (prize.Trophies.IsEmpty) return false;
+            var again = AtlasRooms.Generate(r, 2, order, 1, 2, 0, hero.Trophies);
+            return again.Visit!.Prize.Trophies.Intersect(prize.Trophies).Any();
+        });
+        var pending = new List<SkillId>();
+        for (int stage = 1; stage <= 2; stage++)
+        {
+            var room = atlas.Scout(random, order, hero.Trophies)!;
+            var stake = atlas.Scout(random, order with { Peril = true }, hero.Trophies)!.Visit!;
+            var pages = room.Visit!.Prize.Trophies;
+            Assert.NotEmpty(pages);
+            Assert.Equal(pages.ToArray(), stake.Prize.Trophies.ToArray());
+            pending.AddRange(pages);
+            Assert.Distinct(pending);
+            atlas.Depart(room.Visit);
+            var battle = Battle.Begin(hero, room);
+            foreach (var foe in battle.Enemies) foe.Health = 0;
+            atlas.Finish(battle, hero);
+            Assert.Equal(pending, atlas.Cargo.Trophies);
+            Assert.Empty(hero.Trophies);
+        }
+        if (lose)
+        {
+            var final = atlas.Scout(random, order, hero.Trophies)!;
+            atlas.Depart(final.Visit!);
+            atlas.Finish(Battle.Begin(hero, final) with { Life = 0 }, hero);
+            Assert.Empty(hero.Trophies);
+        }
+        else
+        {
+            atlas.Extract(hero);
+            Assert.True(hero.Trophies.SetEquals(pending));
+        }
+        Assert.Equal(pending, atlas.LastReturn!.Cargo.Trophies);
+        Assert.Empty(atlas.Cargo.Trophies);
+    }
+
     [Fact]
     public void OnlyAnEchoVictorCanEnterTheRefugeAndTheCampaignCannotBeReopened()
     {
@@ -70,6 +119,31 @@ public sealed class AtlasTests
     }
 
     [Fact]
+    public void LaterCirclesScaleBothStakesWithoutRerollingEnemiesOrGear()
+    {
+        var random = new RunRandom(37);
+        foreach (bool peril in new[] { false, true })
+        {
+            var order = new Decision.Venture(District.Foundry, peril);
+            Dungeon Scout(int rank) => AtlasRooms.Generate(random, 1, order, rank, 1, 0, new HashSet<SkillId>());
+            var first = Scout(1);
+            foreach (int rank in new[] { 2, 3 })
+            {
+                var later = Scout(rank);
+                Assert.Equal(first.Hazards, later.Hazards);
+                Assert.Equal(first.Visit!.Prize.Drops[0].Affixes.ToArray(), later.Visit!.Prize.Drops[0].Affixes.ToArray());
+                Assert.Equal(first.Enemies.Select(e => e.Kind), later.Enemies.Select(e => e.Kind));
+                foreach (var (before, after) in first.Enemies.Zip(later.Enemies))
+                {
+                    // First-circle stats have already been rounded after hazard modifiers.
+                    Assert.InRange(Math.Abs(after.Strength - before.Strength * (1 + .22 * (rank - 1))), 0, 1.25);
+                    Assert.InRange(Math.Abs(after.MaxHealth - before.MaxHealth * (1 + .32 * (rank - 1))), 0, 1.5);
+                }
+            }
+        }
+    }
+
+    [Fact]
     public void AlarmScalesTheNextEncounterNotThePrizeAndCountersContinuePastAByte()
     {
         var run = AtlasCheckpoint.Open();
@@ -81,8 +155,8 @@ public sealed class AtlasTests
         var random = new RunRandom(run.Seed);
         var ordinary = AtlasRooms.Generate(random, 256, order, 1, 1, 0, run.Hero.Trophies);
         var danger = AtlasRooms.Generate(random, 256, order, 1, 1, 4, run.Hero.Trophies);
-        Assert.Equal(121, danger.Enemies[0].Strength);
-        Assert.Equal(101, ordinary.Enemies[0].Strength);
+        Assert.Equal(167, danger.Enemies[0].Strength);
+        Assert.Equal(139, ordinary.Enemies[0].Strength);
         Assert.Equal(ordinary.Visit!.Prize.Drops[0].Affixes.ToArray(),
             danger.Visit!.Prize.Drops[0].Affixes.ToArray());
         var battle = Battle.Begin(run.Hero, danger with { Hazards = [Hazard.Miasma] });
@@ -145,14 +219,17 @@ public sealed class AtlasTests
         Assert.False(run.Play(new Decision.Carry(Keepsake.Bellows)));
         Assert.True(run.Play(new Decision.Carry(Keepsake.None)));
         Assert.False(run.Play(new Decision.Carry((Keepsake)999)));
-        Assert.Equal(3, atlas.LastReturn.Cargo.Drops.Length);
-        Assert.Equal(bag + 3, run.Hero.Inventory.Bag.Count);
-        Assert.Equal(pages + 1, run.Hero.Trophies.Count);
+        var prizes = atlas.Visits.TakeLast(3).SelectMany(v => v.Prize.Drops).ToArray();
+        Assert.Equal(3, prizes.Count(i => i.Rarity == ItemRate.Rare));
+        Assert.Equal(prizes, atlas.LastReturn.Cargo.Drops);
+        Assert.Equal(prizes, run.Hero.Inventory.Bag.Skip(bag));
+        pages += atlas.LastReturn.Cargo.Trophies.Length;
+        Assert.Equal(pages, run.Hero.Trophies.Count);
         AtlasCheckpoint.Conquer(run, District.Foundry);
         Assert.Equal(Keepsake.None, atlas.LastReturn!.Unlocked);
         Assert.Equal(District.Foundry, Assert.Single(atlas.Seals));
         Assert.Equal(Keepsake.Bellows, Assert.Single(atlas.Unlocked));
-        Assert.Equal(pages + 2, run.Hero.Trophies.Count);
+        Assert.Equal(pages + atlas.LastReturn.Cargo.Trophies.Length, run.Hero.Trophies.Count);
         Assert.False(atlas.HeartOpen);
         Assert.Equal(0, atlas.Crowns);
     }
@@ -185,7 +262,7 @@ public sealed class AtlasTests
             else Assert.Null(atlas.BestThird);
             Assert.Empty(atlas.Seals);
             Assert.Equal(4, atlas.Unlocked.Count);
-            Assert.Equal(Grimoire.All.Length, run.Hero.Trophies.Count);
+            Assert.All(run.Hero.Trophies, id => Assert.Contains(id, Grimoire.All));
             Assert.True(run.Play(new Decision.Carry(circle % 2 == 1 ? Keepsake.Lens : Keepsake.Coin)));
             turns = run.Turns;
         }

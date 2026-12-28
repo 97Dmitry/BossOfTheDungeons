@@ -36,20 +36,15 @@ public sealed class ReplayTests
     [InlineData(CharacterClassEnum.Thief)]
     [InlineData(CharacterClassEnum.Paladin)]
     [InlineData(CharacterClassEnum.Ranger)]
-    public void NewRunsRequireEightEvenBeforeTheFirstDecision(CharacterClassEnum kind)
+    public void EveryClassUsesTheCurrentRulesFromTheFirstDecision(CharacterClassEnum kind)
     {
         var run = Campaign.Start("Сова", kind, 37);
         var initial = Save(run);
-        Assert.Contains("\"Version\":8", initial);
-        Assert.Contains("\"Encounters\":\"Hunts\"", initial);
-        Assert.Throws<InvalidDataException>(() => Load(initial.Replace(",\"Encounters\":\"Hunts\"", "")));
-        Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Hunts\"", "null")));
-        Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Hunts\"", "\"Unknown\"")));
-        if (kind >= CharacterClassEnum.ShadowMage)
-            Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Hunts\"", "\"Classic\"")));
-        Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Version\":8", "\"Version\":7")));
+        Assert.Contains("\"Version\":9", initial);
+        Assert.DoesNotContain("Encounters", initial);
+        Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Version\":9", "\"Version\":9,\"Encounters\":\"Hunts\"")));
         Assert.Equal(kind, Load(initial).Hero.Class);
-        Assert.True(run.Play(new Decision.Learn(Talents.Personal(kind)[0].Root)));
+        Assert.True(run.Play(new Decision.Learn(Talent.Vigor)));
         Assert.True(run.Play(new Decision.Enter(Route.Altar)));
         Assert.True(run.Play(new Decision.Act(Command.Attack(run.Hero.Profile.First))));
         var copy = Reload(run);
@@ -145,47 +140,35 @@ public sealed class ReplayTests
     }
 
     [Theory]
-    [InlineData("talent")]
-    [InlineData("skill")]
-    [InlineData("support")]
-    public void OldRunsKeepClassicEncountersWhenUsingNewContent(string feature)
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    [InlineData(7)]
+    [InlineData(8)]
+    public void IncompatibleVersionIsExplainedBeforeReadingObsoleteActions(int version)
     {
-        var run = EchoCheckpoint.Before(9);
-        Assert.Equal(Save(run), Save(Reload(run)));
-        Assert.Contains("\"Version\":1", Save(run));
-        Assert.DoesNotContain("Encounters", Save(run));
-        if (feature == "talent") Assert.True(run.Play(new Decision.Refund()));
-        if (feature == "support")
-            foreach (var link in run.Hero.Supports(SkillId.SteelStrike))
-                Assert.True(run.Play(new Decision.Unlink(link)));
-        Decision change = feature switch
-        {
-            "talent" => new Decision.Learn(Talent.Temper),
-            "skill" => new Decision.SetSkill(0, SkillId.Hex),
-            _ => new Decision.Link(Support.Confluence, SkillId.SteelStrike)
-        };
-        Assert.True(run.Play(change));
-        Assert.True(run.Play(new Decision.SwitchSkills()));
-        var saved = Save(run);
-        Assert.Contains("\"Version\":8", saved);
-        Assert.Contains("\"Encounters\":\"Classic\"", saved);
-        Assert.Throws<InvalidDataException>(() => Load(saved.Replace("\"Version\":8", "\"Version\":7")));
-        Assert.Equal(saved, Save(Load(saved)));
+        string field = version == 8 ? "\"Encounters\":\"Hunts\"," : "";
+        var json = $$"""{"Version":{{version}},{{field}}"Name":"Ива","Class":"Mage","Seed":1,"Actions":[{"action":"obsolete"}]}""";
+        var error = Assert.Throws<InvalidDataException>(() => Load(json));
+        Assert.Contains($"Версия журнала {version}", error.Message);
+        Assert.Contains("несовместима", error.Message);
     }
 
     [Fact]
     public void AtlasCheckpointsPreserveTheStakeAndNeverDepositItTwice()
     {
         var run = AtlasCheckpoint.Completed();
-        Assert.DoesNotContain("\"Version\":7", Save(run));
+        Assert.Contains("\"Version\":9", Save(run));
         Assert.True(run.Play(new Decision.OpenAtlas()));
         var order = new Decision.Venture(District.Foundry, false);
         Assert.True(run.Play(order));
         var turn = new Decision.Act(Command.Guard);
         Assert.True(run.Play(turn));
         string save = Save(run);
-        Assert.Contains("\"Version\":7", save);
-        Assert.Throws<InvalidDataException>(() => Load(save.Replace("\"Version\":7", "\"Version\":6")));
+        Assert.Contains("\"Version\":9", save);
         var revived = Load(save);
         Assert.Equal(run.LastTurn!.Events, revived.LastTurn!.Events);
         Assert.Equal(run.Battle!.Room.Visit!.Prize.Drops[0].Affixes.ToArray(),
@@ -201,7 +184,7 @@ public sealed class ReplayTests
         Assert.True(fork.Play(new Decision.Extract()));
         var home = Reload(Reload(fork));
         Assert.Equal(coins + cargo.Gold, home.Hero.Gold);
-        Assert.Equal(items + 1, home.Hero.Inventory.Bag.Count);
+        Assert.Equal(items + cargo.Drops.Length, home.Hero.Inventory.Bag.Count);
         Assert.Equal(fork.History, home.History);
         Assert.Equal(ReturnKind.Extracted, home.Atlas!.LastReturn!.Kind);
         Assert.False(home.Play(new Decision.Extract()));
@@ -235,43 +218,59 @@ public sealed class ReplayTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void SchoolsAndEngravingRebuildTheHistoricalLoadout(bool trainFirst)
+    public void PathTalentsAndEngravingRebuildTheHistoricalLoadout(bool trainFirst)
     {
         var run = EchoCheckpoint.Before(13);
         var hero = run.Hero;
-        var school = new Decision.Train(Discipline.Rend);
-        if (trainFirst) Assert.True(run.Play(school));
+        var root = new Decision.Train(Discipline.Rend);
+        if (trainFirst) Assert.True(run.Play(root));
         var slot = hero.Inventory.Equipped.First(p => Sigils.Accepts(p.Value)).Key;
         Assert.True(run.Play(new Decision.Unequip(slot)));
         int index = hero.Inventory.Bag.Count - 1;
         Assert.True(run.Play(new Decision.Inscribe(index, Sigil.Cistern)));
-        Assert.Contains("\"Version\":6", Save(run));
         Assert.True(run.Play(new Decision.Equip(index, slot)));
-        if (!trainFirst) Assert.True(run.Play(school));
+        if (!trainFirst) Assert.True(run.Play(root));
         Assert.True(run.Play(new Decision.Train(Discipline.Feast)));
         Assert.True(run.Play(new Decision.Enter(Route.Treasury)));
         var saved = Save(run);
-        Assert.Throws<InvalidDataException>(() => Load(saved.Replace("\"Version\":6", "\"Version\":5")));
         var loaded = Load(saved);
         Assert.Equal(run.History, loaded.History);
         Assert.Equal(hero.Shards, loaded.Hero.Shards);
         Assert.Equal(hero.Stats(), loaded.Hero.Stats());
         Assert.True(loaded.Hero.Stats().Has(Sigil.Cistern));
-        Assert.Equal(Discipline.Rend, loaded.Hero.School);
-        Assert.Equal(Discipline.Feast, loaded.Hero.Mastery);
+        Assert.True(loaded.Hero.Disciplines.SetEquals([Discipline.Rend, Discipline.Feast]));
+        Assert.Equal(1, loaded.Hero.PathPoints);
         Assert.Equal(loaded.Hero.Stats().Mana, loaded.Battle!.Mana);
+    }
+
+    [Fact]
+    public void ARefundAndNewBranchAreReplayedBeforeTheNextFight()
+    {
+        var run = EchoCheckpoint.Before(17);
+        var gold = run.Hero.Gold;
+        Assert.True(run.Play(new Decision.Train(Discipline.BloodOath)));
+        Assert.True(run.Play(new Decision.Train(Discipline.LastWall)));
+        Assert.True(run.Play(new Decision.RefundPath()));
+        Assert.True(run.Play(new Decision.Train(Discipline.Bloodlust)));
+        Assert.True(run.Play(new Decision.Train(Discipline.Frenzy)));
+        var restored = Reload(run);
+        Assert.Equal(run.History, restored.History);
+        Assert.Equal(gold - PathTalents.RefundPrice, restored.Hero.Gold);
+        Assert.True(restored.Hero.Disciplines.SetEquals([Discipline.Bloodlust, Discipline.Frenzy]));
+        Assert.Equal(2, restored.Hero.PathPoints);
+        Assert.Equal(Ascendancy.Berserker, restored.Hero.Path);
+        Assert.True(restored.Hero.Learned.SetEquals(run.Hero.Learned));
     }
 
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void ChargeAndFreeDrinksRemainDeterministicAcrossVersionFive(bool attune)
+    public void ChargeAndFreeDrinksRemainDeterministicWithBothSkillSets(bool attune)
     {
         var run = EchoCheckpoint.Before(4);
         if (attune)
         {
             Assert.True(run.Play(new Decision.Attune(Aura.Ward)));
-            Assert.Contains("\"Version\":5", Save(run));
             Assert.True(run.Play(new Decision.SwitchSkills()));
             Assert.True(run.Play(new Decision.Attune(Aura.Ember)));
         }
@@ -280,15 +279,13 @@ public sealed class ReplayTests
         Assert.True(run.Play(new Decision.Act(Command.Attack(SkillId.Basic))));
         var charged = Reload(run);
         Assert.True(charged.Battle!.CanEmpower(charged.Hero));
-        if (!attune) Assert.Contains("\"Version\":1", Save(charged));
         var attack = Command.Empower(SkillId.Basic);
         var preview = new Combat(charged.Hero, charged.Battle, charged.Seed).Preview(attack)!;
         Assert.True(charged.Play(new Decision.Act(attack)));
         Assert.Equal(preview.Events, charged.LastTurn!.Events);
         Assert.True(charged.Play(new Decision.Act(Command.Flask)));
         var json = Save(charged);
-        Assert.Contains("\"Version\":5", json);
-        Assert.Throws<InvalidDataException>(() => Load(json.Replace("\"Version\":5", "\"Version\":4")));
+        Assert.Contains("\"Version\":9", json);
         var restored = Load(json);
         var review = new BattleReview(restored, 4);
         Assert.Equal(preview.Events, review.Turns[^2].Result.Events);
@@ -300,15 +297,13 @@ public sealed class ReplayTests
     }
 
     [Fact]
-    public void TrophySlotAndFacetAreVersionedAndSurviveCombatReplay()
+    public void TrophySlotAndFacetSurviveCombatReplay()
     {
-        var run = EchoCheckpoint.Before(9);
+        var run = EchoCheckpoint.Before(17);
         var older = Save(run);
-        Assert.Contains("\"Version\":1", older);
         Assert.True(run.Hero.Trophies.SetEquals(Load(older).Hero.Trophies));
         var id = run.Hero.Trophies.First();
         Assert.True(run.Play(new Decision.SetSkill(3, id)));
-        Assert.Contains("\"Version\":4", Save(run));
         var (first, second) = Facets.For(id);
         Assert.True(run.Play(new Decision.Shape(id, first)));
         Assert.True(run.Play(new Decision.SwitchSkills()));
@@ -316,11 +311,10 @@ public sealed class ReplayTests
         Assert.True(run.Play(new Decision.Enter(Route.Shelter)));
         Assert.True(run.Play(new Decision.Act(Command.Attack(id))));
         var json = Save(run);
-        Assert.Throws<InvalidDataException>(() => Load(json.Replace("\"Version\":4", "\"Version\":3")));
         var restored = Load(json);
         Assert.Equal(second, restored.Hero.ActiveSet.FacetOf(id));
         Assert.Equal(first, restored.Hero.ReserveSet!.FacetOf(id));
-        Assert.Equal(run.LastTurn!.Events, new BattleReview(restored, 9).Turns[^1].Result.Events);
+        Assert.Equal(run.LastTurn!.Events, new BattleReview(restored, 17).Turns[^1].Result.Events);
     }
 
     [Fact]
@@ -331,14 +325,10 @@ public sealed class ReplayTests
         Assert.True(run.Play(new Decision.Act(Command.Guard)));
         var command = Command.Interrupt(SkillId.Basic);
         var forecast = new Combat(run.Hero, run.Battle!, run.Seed).Preview(command)!;
-        Assert.Contains("\"Version\":1", Save(run));
         Assert.True(run.Play(new Decision.Act(command)));
         Assert.Equal(forecast.Events, run.LastTurn!.Events);
         var json = Save(run);
-        Assert.Contains("\"Version\":3", json);
         Assert.Contains("\"Kind\":\"Interrupt\"", json);
-        Assert.Throws<InvalidDataException>(() => Load(json.Replace("\"Version\":3", "\"Version\":2")));
-        Assert.Throws<InvalidDataException>(() => Load(json.Replace("\"Version\":3", "\"Version\":1")));
         var restored = Load(json);
         var last = new BattleReview(restored, 4).Turns[^1];
         Assert.True(last.Before.CanInterrupt(0));
@@ -360,12 +350,11 @@ public sealed class ReplayTests
         var order = new Decision.Sign(ContractKind.Haste, Slot.Belt);
         if (signFirst) Assert.True(run.Play(order));
         Assert.True(run.Play(new Decision.SwitchSkills()));
+        Assert.True(run.Play(new Decision.BuySkill(SkillId.FireBall)));
         Assert.True(run.Play(new Decision.SetSkill(1, SkillId.FireBall)));
         if (!signFirst) Assert.True(run.Play(order));
         var json = Save(run);
-        Assert.Contains("\"Version\":3", json);
         Assert.Contains("\"action\":\"switchSkills\"", json);
-        Assert.Throws<InvalidDataException>(() => Load(json.Replace("\"Version\":3", "\"Version\":2")));
         var restored = Load(json);
         Assert.Equal(json, Save(restored));
         Assert.Equal(2, restored.Hero.ActiveSet.Number);
@@ -381,11 +370,10 @@ public sealed class ReplayTests
     }
 
     [Fact]
-    public void SigningUpgradesOnlyThisReplayAndRestoresItsMidBattlePromise()
+    public void SigningRestoresTheMidBattlePromiseWithoutChangingTheOriginal()
     {
         var campaign = EchoCheckpoint.Before();
         string unsigned = Save(campaign);
-        Assert.Contains("\"Version\":1", unsigned);
         var run = Load(unsigned);
         var order = new Decision.Sign(ContractKind.Pilgrimage, Slot.Weapon2, WeaponItemTypeEnum.Shield);
         var expected = run.Offer(order)!.Reward;
@@ -393,9 +381,7 @@ public sealed class ReplayTests
         Assert.True(run.Play(new Decision.Enter(Route.Altar)));
         Assert.True(run.Play(new Decision.Act(Command.Guard)));
         string signed = Save(run);
-        Assert.Contains("\"Version\":2", signed);
         Assert.Contains("\"action\":\"contract\"", signed);
-        Assert.Throws<InvalidDataException>(() => Load(signed.Replace("\"Version\":2", "\"Version\":1")));
         Assert.Throws<InvalidDataException>(() => Load(signed.Replace("\"Kind\":\"Pilgrimage\"", "\"Kind\":\"Unknown\"")));
         var restored = Load(signed);
         var contract = restored.Contract!;
@@ -448,11 +434,11 @@ public sealed class ReplayTests
     }
 
     [Fact]
-    public void VersionOneRecordingKeepsItsFightAndLoot()
+    public void FixedRecordingKeepsItsFightAndLoot()
     {
         // A recorded playthrough, independent of the current writer and simulation strategy.
         var run = Load("""
-            {"Version":1,"Name":"Тарра","Class":"Mage","Seed":6557,"Actions":[
+            {"Version":9,"Name":"Тарра","Class":"Mage","Seed":6557,"Actions":[
               {"action":"equip","Index":0,"Slot":"Weapon1"},
               {"action":"equip","Index":0,"Slot":"Weapon2"},
               {"action":"enter","Route":"Treasury"},
@@ -493,8 +479,8 @@ public sealed class ReplayTests
             new Decision.Learn(Talent.Might), new Decision.Refund(), new Decision.Learn(Talent.Vigor),
             new Decision.Forge(0, 0), new Decision.Trade(0, true), new Decision.Buy(0),
             new Decision.Unequip(Slot.Weapon1), new Decision.Forge(1), new Decision.Equip(1, Slot.Weapon1),
-            new Decision.Unlink(Support.Thrift), new Decision.SetSkill(1, SkillId.DoubleStrike),
-            new Decision.Link(Support.Rot, SkillId.DoubleStrike), new Decision.Enter(Route.Altar),
+            new Decision.Unlink(Support.Thrift), new Decision.Link(Support.Rot, SkillId.SteelStrike),
+            new Decision.Enter(Route.Altar),
             new Decision.Act(Command.Guard)
         ];
         foreach (var decision in preparation) Assert.True(run.Play(decision), decision.ToString());
@@ -537,16 +523,18 @@ public sealed class ReplayTests
     [Theory]
     [InlineData("")]
     [InlineData("null")]
-    [InlineData("{\"Version\":1}")]
-    [InlineData("""{"Version":1,"Name":null,"Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":1,"Name":"a","Class":"Mage","Seed":9,"Actions":null}""")]
-    [InlineData("""{"Version":1,"Name":"a","Class":"Mage","Seed":9,"Actions":[null]}""")]
-    [InlineData("""{"Version":1,"Name":"a","Class":"Mage","Actions":[]}""")]
-    [InlineData("""{"Version":1,"Name":"a","Class":"Other","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":1,"Name":"a","Class":1,"Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":1,"Name":"a","Class":"Mage","Seed":9,"Seed":7,"Actions":[]}""")]
-    [InlineData("""{"Version":1,"Name":"\u001b[H","Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":1,"Name":"a","Class":"Mage","Seed":9,"Gold":999,"Actions":[]}""")]
+    [InlineData("{\"Version\":9}")]
+    [InlineData("""{"Version":9,"Name":null,"Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":9,"Name":"a","Class":"Mage","Seed":9,"Actions":null}""")]
+    [InlineData("""{"Version":9,"Name":"a","Class":"Mage","Seed":9,"Actions":[null]}""")]
+    [InlineData("""{"Version":9,"Name":"a","Class":"Mage","Actions":[]}""")]
+    [InlineData("""{"Version":9,"Name":"a","Class":"Other","Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":9,"Name":"a","Class":1,"Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":9,"Name":"a","Class":"Mage","Seed":9,"Seed":7,"Actions":[]}""")]
+    [InlineData("""{"Version":9,"Name":"\u001b[H","Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":9,"Name":"a","Class":"Mage","Seed":9,"Gold":999,"Actions":[]}""")]
+    [InlineData("""{"Version":9,"Version":9,"Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":"9","Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
     public void MalformedOrAmbiguousHeaderIsRejected(string json) =>
         Assert.Throws<InvalidDataException>(() => Load(json));
 
@@ -563,7 +551,7 @@ public sealed class ReplayTests
     [InlineData("""{"action":"enter","Route":"Shelter"},{"action":"act","Command":{"Kind":"Guard","Skill":"Basic","Target":2}}""")]
     public void InvalidHistoryNeverReturnsAPartialRun(string actions)
     {
-        var json = $$"""{"Version":1,"Name":"a","Class":"Mage","Seed":9,"Actions":[{{actions}}]}""";
+        var json = $$"""{"Version":9,"Name":"a","Class":"Mage","Seed":9,"Actions":[{{actions}}]}""";
         Assert.Throws<InvalidDataException>(() => Load(json));
     }
 

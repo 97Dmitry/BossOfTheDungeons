@@ -8,7 +8,17 @@ public sealed record Modifier(ItemPropertyType Stat, int Value, int Tier = 0, bo
 
     public static bool IsPrefixStat(ItemPropertyType stat) => stat is ItemPropertyType.Life
         or ItemPropertyType.Armor or ItemPropertyType.Power or ItemPropertyType.HitDamage
-        or ItemPropertyType.Affliction;
+        or ItemPropertyType.Affliction or >= ItemPropertyType.AddedPhysical and <= ItemPropertyType.AddedHoly;
+
+    // A null base restricts a contract to properties that fit every slot.
+    internal static bool Fits(ItemPropertyType stat, Item? item) => stat switch
+    {
+        >= ItemPropertyType.AddedPhysical and <= ItemPropertyType.AddedHoly or ItemPropertyType.PoisonOnHit =>
+            item?.Weapon is WeaponItemTypeEnum.OneHanded or WeaponItemTypeEnum.TwoHanded,
+        >= ItemPropertyType.PhysicalDamage and <= ItemPropertyType.HolyDamage =>
+            item?.Type is ItemTypeEnum.Amulet or ItemTypeEnum.Ring,
+        _ => true
+    };
 
     public override string ToString() => $"{Value:+0;−0;0}" + (Stat switch
     {
@@ -24,6 +34,17 @@ public sealed record Modifier(ItemPropertyType Stat, int Value, int Tier = 0, bo
         ItemPropertyType.ChaosResistance => "% защиты от хаоса",
         ItemPropertyType.CriticalChance => "% шанса крита",
         ItemPropertyType.Mana => " к запасу маны",
+        ItemPropertyType.AddedPhysical => " физического урона к умениям",
+        ItemPropertyType.AddedMagic => " магического урона к умениям",
+        ItemPropertyType.AddedChaos => " урона хаосом к умениям",
+        ItemPropertyType.AddedFire => " урона огнём к умениям",
+        ItemPropertyType.AddedHoly => " святого урона к умениям",
+        ItemPropertyType.PhysicalDamage => "% физического урона",
+        ItemPropertyType.MagicDamage => "% магического урона",
+        ItemPropertyType.ChaosDamage => "% урона хаосом",
+        ItemPropertyType.FireDamage => "% урона огнём",
+        ItemPropertyType.HolyDamage => "% святого урона",
+        ItemPropertyType.PoisonOnHit => "% урона ядом. Попадания отравляют",
         _ => throw new ArgumentOutOfRangeException()
     });
 }
@@ -85,6 +106,12 @@ public sealed record Item(ItemTypeEnum Type, WeaponItemTypeEnum? Weapon, int Lev
         ItemPropertyType.ChaosResistance => "затмения",
         ItemPropertyType.CriticalChance => "иглы",
         ItemPropertyType.Mana => "сна",
+        ItemPropertyType.AddedPhysical or ItemPropertyType.PhysicalDamage => "стали",
+        ItemPropertyType.AddedMagic or ItemPropertyType.MagicDamage => "чародея",
+        ItemPropertyType.AddedChaos or ItemPropertyType.ChaosDamage => "хаоса",
+        ItemPropertyType.AddedFire or ItemPropertyType.FireDamage => "пламени",
+        ItemPropertyType.AddedHoly or ItemPropertyType.HolyDamage => "света",
+        ItemPropertyType.PoisonOnHit => "гадюки",
         _ => "дозора"
     };
 

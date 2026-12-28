@@ -3,38 +3,62 @@ using BossOfTheDungeons.Tests.Simulation;
 
 namespace BossOfTheDungeons.Tests.Interface;
 
-public sealed class SchoolScreenTests
+public sealed class PathScreenTests
 {
     [Theory]
     [InlineData(42, 16)]
     [InlineData(75, 16)]
     [InlineData(76, 16)]
     [InlineData(120, 36)]
-    public void GiftsShowBothForksAndConfirmOnlyTheChangedTier(int width, int height)
+    public void GiftsShowThreeBranchesAndConfirmSpendingAndIndependentRefunds(int width, int height)
     {
         var run = EchoCheckpoint.Before(13);
         var hero = run.Hero;
         hero.Gold = 80;
-        var term = new ScriptedTerminal("9", "1", "1", "2", "4", "2", "2", "0", "2", "2", "0", "0", "q")
+        var general = hero.Learned.ToArray();
+        var term = new ScriptedTerminal("9", "1", "2", "1", "0", "3", "2", "4", "2", "5", "2",
+            "1", "r", "1", "к", "2", "1", "2", "2", "2", "3", "2", "0", "0", "q")
         { Width = width, Height = height };
         int saves = 0;
         new CampScreen(new Session(run, new Menu(term), () => saves++)).Open();
-        var school = term.Frames[2];
-        Assert.Contains("Школа: 1 или 2", school);
-        Assert.Contains("Мастерство: 3 или 4", school);
-        foreach (var choice in Schools.For(hero.Path))
-            Assert.Contains(Schools.Describe(choice).Name, school);
-        Assert.Contains("Утрата: Зарок крови", term.Frames[7]);
-        Assert.Contains("Рваная рана", term.Frames[7]);
-        Assert.Contains("40 золота", term.Frames[7]);
-        Assert.Equal(Discipline.Rend, hero.School);
-        Assert.Equal(Discipline.LastWall, hero.Mastery);
+        var tree = term.Frames[2];
+        Assert.Contains("1→2  ·  3→4  ·  5→6", tree);
+        Assert.Contains("Очки: 3", tree);
+        Assert.Contains("R сброс", tree);
+        foreach (var choice in PathTalents.For(hero.Path))
+            Assert.Contains(PathTalents.Describe(choice).Name, tree);
+        Assert.Contains("Сначала: Зарок крови", term.Frames[3]);
+        Assert.Contains("Изучить за 1 очко", term.Frames[4]);
+        Assert.Contains("Очки: 3", term.Frames[5]);
+        Assert.Contains("Следующее очко: этаж 16", term.Frames[12]);
+        Assert.Contains("Утрата: Рваная рана", term.Frames[13]);
+        Assert.Contains("40 золота", term.Frames[13]);
+        Assert.Equal(term.Frames[13], term.Frames[15]);
+        Assert.Contains("Очки: 3", term.Frames[16]);
+        Assert.True(hero.Disciplines.SetEquals([Discipline.Rend, Discipline.LastWall, Discipline.BloodOath]));
+        Assert.True(hero.Learned.SetEquals(general));
         Assert.Equal(40, hero.Gold);
-        Assert.Equal(3, saves);
+        Assert.Equal(7, saves);
         Assert.Equal(0, term.Remaining);
         var profile = CharacterSheet.Profile(hero);
         Assert.Contains(profile, line => line.Text.Contains("Рваная рана"));
-        Assert.Contains(profile, line => line.Text.Contains("Последний рубеж"));
+        Assert.Contains(profile, line => line.Text.Contains("Кровавая стена"));
+    }
+
+    [Fact]
+    public void AllPathsCanBeInspectedBeforeTheIrreversibleChoice()
+    {
+        foreach (var kind in Enum.GetValues<CharacterClassEnum>())
+            foreach (var path in Talents.Paths(kind))
+            {
+                var panel = new Panel();
+                PathScreen.Branches(panel, path);
+                foreach (var choice in PathTalents.For(path))
+                {
+                    var node = PathTalents.Describe(choice);
+                    Assert.Contains(panel, line => line.Text.Contains(node.Name) && line.Text.Contains(node.Effect));
+                }
+            }
     }
 
     [Theory]

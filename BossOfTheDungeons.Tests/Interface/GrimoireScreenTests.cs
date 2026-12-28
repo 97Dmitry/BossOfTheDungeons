@@ -12,7 +12,7 @@ public sealed class GrimoireScreenTests
     [InlineData(120, 36)]
     public void LearnTrophyAndChangeFacetInOneSet(int width, int height)
     {
-        var run = EchoCheckpoint.Before(9);
+        var run = EchoCheckpoint.Before(17);
         var hero = run.Hero;
         var id = hero.Trophies.Order().First();
         var (first, second) = Facets.For(id);
@@ -44,6 +44,29 @@ public sealed class GrimoireScreenTests
         Assert.Contains("Трофей", term.Frames[2]);
         Assert.Equal(0, saved);
         Assert.Empty(run.Hero.Trophies);
+    }
+
+    [Theory]
+    [InlineData(42, 16)]
+    [InlineData(75, 24)]
+    [InlineData(76, 16)]
+    [InlineData(120, 36)]
+    public void ShopOffersOtherClassesSkillsAndOnlyChargesAfterConfirmation(int width, int height)
+    {
+        var run = Campaign.Start("Ива", CharacterClassEnum.Warrior, 37);
+        var panel = run.Hero.Skills.ToArray();
+        var term = new ScriptedTerminal("7", "3", "1", "3", "2", "3", "2", "0", "0")
+        { Width = width, Height = height };
+        int saved = 0;
+        new GearScreen(new Session(run, new Menu(term), () => saved++)).Shop();
+        Assert.Equal(0, term.Remaining);
+        Assert.Contains("Огненный шар", term.Frames[2]);
+        Assert.Equal(term.Frames[2], term.Frames[4]);
+        Assert.Equal(1, saved);
+        Assert.Equal(new Decision.BuySkill(SkillId.FireBall), Assert.Single(run.History));
+        Assert.Equal(2, run.Hero.Gold);
+        Assert.True(run.Hero.Knows(SkillId.FireBall));
+        Assert.Equal(panel, run.Hero.Skills);
     }
 
     [Fact]

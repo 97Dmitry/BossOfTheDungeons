@@ -18,8 +18,8 @@ public sealed class TalentTests
     public void EveryBranchHasFourDistinctPathsWithSymmetricExclusions()
     {
         var nodes = Talents.Branches.SelectMany(b => b.Nodes).Order().ToArray();
-        Assert.Equal(36, nodes.Length);
-        Assert.Equal(Enum.GetValues<Talent>().Where(id => Talents.Rule(id).Owner is null), nodes);
+        Assert.Equal(180, nodes.Length);
+        Assert.Equal(Enum.GetValues<Talent>(), nodes);
         foreach (var branch in Talents.Branches)
             foreach (var focus in new[] { branch.Focus, branch.OtherFocus })
                 foreach (var keystone in new[] { branch.Keystone, branch.OtherKeystone })
@@ -43,7 +43,7 @@ public sealed class TalentTests
     [Fact]
     public void WeaponTalentsUseThePreviewedLoadoutAndTheCostCannotFallToZero()
     {
-        var hero = Build(Vigor, Plates, Shieldcraft, Edge, Heavy, Precision, TwinBlades);
+        var hero = Build(Vigor, Plates, Shieldcraft, Might, Edge, Heavy, Agility, Precision, TwinBlades);
         var blade = new Item(ItemTypeEnum.Weapon, WeaponItemTypeEnum.OneHanded, 1, ItemRate.Common, []);
         var axe = blade with { Weapon = WeaponItemTypeEnum.TwoHanded };
         var shield = blade with { Weapon = WeaponItemTypeEnum.Shield };
@@ -63,7 +63,7 @@ public sealed class TalentTests
     [Fact]
     public void RiposteGivesUpManaForOneEmpoweredActionEvenAfterDrinking()
     {
-        var hero = Build(Vigor, Plates, Shelter, Riposte, Edge, Heavy, Meteor);
+        var hero = Build(Vigor, Plates, Shelter, Riposte, Might, Edge, Heavy, Meteor);
         var start = Fight(hero, Foe(life: 2000, step: 2));
         start.Mana = 0;
         var guarded = Play(hero, start, Guard).Next;
@@ -104,9 +104,28 @@ public sealed class TalentTests
     }
 
     [Fact]
+    public void EchoScalesEachHitAndWoundByTheFinalAreaTag()
+    {
+        var hero = Build();
+        var stats = hero.Stats() with { Power = 100 };
+        void Check(SkillId id, double scale, params Support[] supports)
+        {
+            var plan = SkillPlan.Preview(hero, stats, id, supports);
+            double power = stats.BaseDamage(Skill.Get(id).Type) * Skill.Get(id).Percent / 100.0 * scale;
+            Assert.Equal(2, plan.Hits);
+            Assert.Equal(DamageCalculation.Round(power), plan.Hit);
+            Assert.Equal(DamageCalculation.Round(power), plan.AilmentBase);
+        }
+        Check(SkillId.SteelStrike, .68, Support.Echo);
+        Check(SkillId.FireBall, .56, Support.Echo);
+        Check(SkillId.SteelStrike, .7 * .56, Support.Fan, Support.Echo);
+    }
+
+    [Fact]
     public void CorrosionPreparesTheNextHitWithoutDoublingItsOwnPoison()
     {
         var hero = Build(Blight, Venom, Corrosion);
+        hero.Study(SkillId.Plague);
         Assert.True(hero.SetSkill(2, SkillId.Plague));
         Assert.True(hero.Link(Support.Echo, SkillId.Plague));
         var enemy = Play(hero, Fight(hero, Foe()), Attack(SkillId.Plague)).Next.Enemies[0];
@@ -134,6 +153,7 @@ public sealed class TalentTests
     public void OverloadChecksManaOnceAndConductivityNeedsAnExistingBurn()
     {
         var hero = Build(Insight, Reservoir, Conductivity, Overload, Might, Edge, Heavy, Meteor);
+        hero.Study(SkillId.FireBall);
         Assert.True(hero.SetSkill(2, SkillId.FireBall));
         Assert.True(hero.Link(Support.Echo, SkillId.FireBall));
         var skill = SkillPlan.Build(hero, hero.Stats(), SkillId.FireBall);

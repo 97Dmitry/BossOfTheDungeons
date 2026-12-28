@@ -23,6 +23,66 @@ public sealed class SignatureBalanceTests(ITestOutputHelper output)
     }
 
     [Theory]
+    [InlineData(CharacterClassEnum.Rogue, Ascendancy.Breaker)]
+    [InlineData(CharacterClassEnum.Thief, Ascendancy.Arsonist)]
+    [InlineData(CharacterClassEnum.Ranger, Ascendancy.Falconer)]
+    public void ASecondSourceOfTheSameWoundFreesTalentPoints(CharacterClassEnum kind, Ascendancy path)
+    {
+        var build = ClassBuilds.For(kind, path);
+        var item = Uniques.For(path);
+        int gates = 0, changed = 0, saved = 0, lost = 0, before = 0, gained = 0, dropped = 0;
+        foreach (int seed in Enumerable.Range(7500, 16))
+        {
+            var run = new Expedition(kind, seed, Strategy.Tactical, build) { IgnoreUniques = true }
+                .Play(training: Training.Path);
+            for (int depth = Dungeon.CampaignDepth; depth <= run.Depth; depth += Dungeon.BossInterval)
+            {
+                var original = Compare(new BattleReview(run, depth), item);
+                Assert.Equal(original.Plain, original.Unique);
+                var copy = new BattleReview(run, depth);
+                Reinvest(copy.Hero, build);
+                var (plain, unique) = Compare(copy, item);
+                gates++;
+                if (plain != unique) changed++;
+                if (!plain.Won && unique.Won) saved++;
+                if (plain.Won && !unique.Won) lost++;
+                if (original.Unique.Won) before++;
+                if (!original.Unique.Won && unique.Won) gained++;
+                if (original.Unique.Won && !unique.Won) dropped++;
+            }
+        }
+        output.WriteLine($"{path} reallocated: power changed {changed}/{gates} (+{saved} -{lost}), " +
+            $"wins wearing the item {before}→{before + gained - dropped} (+{gained} -{dropped})");
+        Assert.True(changed > 0, path.ToString());
+    }
+
+    // Cover only the refund on the copy; preserve the original life fraction, gear and point budget.
+    private static void Reinvest(Character hero, Build build)
+    {
+        if (build.Path == Ascendancy.Breaker)
+        {
+            Assert.True(hero.Has(Talent.Splinter));
+            hero.Gold += hero.RefundCost;
+            Assert.True(hero.Refund());
+            foreach (var node in build.Priorities.Take(hero.Level))
+                Assert.True(hero.Learn(node == Talent.Splinter ? Talent.Barb : node));
+            Assert.Equal(0, hero.Points);
+            return;
+        }
+        Assert.True(hero.Has(build.Path == Ascendancy.Arsonist ? Discipline.Fumes : Discipline.Talons));
+        Discipline[] order = build.Path switch
+        {
+            Ascendancy.Arsonist => [Discipline.Torch, Discipline.Oil, Discipline.SmokeBlast, Discipline.Gleam],
+            Ascendancy.Falconer => [Discipline.Kite, Discipline.Crosswind, Discipline.Swift, Discipline.Hunt],
+            _ => throw new ArgumentOutOfRangeException(nameof(build))
+        };
+        hero.Gold += PathTalents.RefundPrice;
+        Assert.True(hero.RefundPath());
+        foreach (var node in order.Take(hero.GuardiansDefeated)) Assert.True(hero.Train(node));
+        Assert.Equal(0, hero.PathPoints);
+    }
+
+    [Theory]
     [InlineData(CharacterClassEnum.Warrior, Ascendancy.Berserker)]
     [InlineData(CharacterClassEnum.Shadow, Ascendancy.Raider)]
     public void RevisitManaAndBasicAttacksWhenTheOriginalBuildPaysWithLife(CharacterClassEnum kind, Ascendancy path)
@@ -31,7 +91,7 @@ public sealed class SignatureBalanceTests(ITestOutputHelper output)
         var item = Uniques.For(path);
         var runs = Enumerable.Range(6200, 32).Select(seed =>
             new Expedition(kind, seed, Strategy.Tactical, build) { IgnoreUniques = true }
-                .Play(training: Training.Schools)).ToArray();
+                .Play(training: Training.Path)).ToArray();
         int baseline = 0;
         foreach (var (useMana, flaskPercent) in new[] { (false, 50), (true, 50), (false, 25), (true, 25) })
         {
@@ -78,7 +138,7 @@ public sealed class SignatureBalanceTests(ITestOutputHelper output)
             foreach (int seed in Enumerable.Range(6000, 16))
             {
                 var run = new Expedition(kind, seed, Strategy.Tactical, build) { IgnoreUniques = true }
-                    .Play(training: Training.Schools);
+                    .Play(training: Training.Path);
                 Assert.DoesNotContain(run.Hero.Inventory.Equipped.Values, gear => gear.Unique != UniqueId.None);
                 if (run.Cleared >= Dungeon.CampaignDepth) campaign++;
                 for (int depth = Dungeon.CampaignDepth; depth <= run.Depth; depth += Dungeon.BossInterval)

@@ -6,6 +6,39 @@ public sealed class EquipmentTests
         new(ItemTypeEnum.Weapon, hands, 1, ItemRate.Common, []);
 
     [Fact]
+    public void ElementalPropertiesRemainInTheirPoolsThroughRollsReforgingAndTransfers()
+    {
+        var dice = new Dice(601);
+        var found = new HashSet<ItemPropertyType>();
+        for (int i = 0; i < 1500; i++)
+        {
+            var item = ItemGenerator.Generate(dice, 24, ItemRate.Rare);
+            Check(item);
+            Check(ItemGenerator.Reforge(dice, item, i % item.Affixes.Length));
+            if (item.CanUpgrade) Check(ItemGenerator.Upgrade(dice, item));
+        }
+        Assert.Equal(Enum.GetValues<ItemPropertyType>().Length, found.Count);
+        var blade = Weapon(WeaponItemTypeEnum.OneHanded) with
+        {
+            Affixes = [new(ItemPropertyType.AddedFire, 3, 4), new(ItemPropertyType.PoisonOnHit, 10, 4)]
+        };
+        Assert.Empty(TransferPlan.Options(Weapon(WeaponItemTypeEnum.Shield), blade));
+        Assert.Equal(2, TransferPlan.Options(Weapon(WeaponItemTypeEnum.TwoHanded), blade).Count());
+
+        void Check(Item item)
+        {
+            foreach (var modifier in item.Affixes)
+            {
+                found.Add(modifier.Stat);
+                if (modifier.Stat is >= ItemPropertyType.AddedPhysical and <= ItemPropertyType.AddedHoly or ItemPropertyType.PoisonOnHit)
+                    Assert.True(item.Weapon is WeaponItemTypeEnum.OneHanded or WeaponItemTypeEnum.TwoHanded);
+                if (modifier.Stat is >= ItemPropertyType.PhysicalDamage and <= ItemPropertyType.HolyDamage)
+                    Assert.True(item.Type is ItemTypeEnum.Ring or ItemTypeEnum.Amulet);
+            }
+        }
+    }
+
+    [Fact]
     public void UniqueRewardsAreFixedAndCannotEnterTheRandomPoolOrForge()
     {
         var dice = new Dice(722);

@@ -87,6 +87,7 @@ public sealed class LayoutTests
     {
         var hero = Arena.Hero();
         hero.GainExperience(1000);
+        hero.Study(SkillId.FireBall);
         Assert.True(hero.SetSkill(2, SkillId.FireBall));
         var start = Battle.Begin(hero, new Dungeon(5, Route.Treasury, [Hazard.Miasma],
             [Arena.Foe(), Arena.Foe(EnemyKind.Viper), Arena.Foe(EnemyKind.Bear)]));

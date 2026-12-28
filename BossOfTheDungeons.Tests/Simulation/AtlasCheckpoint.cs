@@ -2,12 +2,13 @@ namespace BossOfTheDungeons.Tests.Simulation;
 
 internal static class AtlasCheckpoint
 {
-    private static readonly Decision[] Decisions = Expedition.Classic(CharacterClassEnum.Warrior, 100,
-        Strategy.Tactical, Build.For(Ascendancy.Berserker)).Play().History.ToArray();
+    private static readonly Decision[] Decisions = new Expedition(CharacterClassEnum.Warrior, 100,
+        Strategy.Tactical, ClassBuilds.For(CharacterClassEnum.Warrior, Ascendancy.Berserker))
+        .Play(training: Training.Path).History.ToArray();
 
     public static Campaign Completed()
     {
-        var run = Campaign.Start("Дозор", CharacterClassEnum.Warrior, 100, EncounterRules.Classic);
+        var run = Campaign.Start("Дозор", CharacterClassEnum.Warrior, 100);
         foreach (var action in Decisions) Assert.True(run.Play(action));
         Assert.Equal(CampaignState.Completed, run.State);
         return run;
@@ -40,7 +41,7 @@ internal static class AtlasCheckpoint
             }
         }
         Assert.Equal(1, run.Atlas!.Crowns);
-        Assert.True(run.Hero.Trophies.SetEquals(Grimoire.All));
+        Assert.True(source.Hero.Trophies.IsSubsetOf(run.Hero.Trophies));
         return true;
     }
 

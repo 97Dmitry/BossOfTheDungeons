@@ -28,6 +28,8 @@ public sealed class Atlas
     public const int MaxAlarm = 4;
     public const int AlarmPower = 5;
     public const int Recovery = 15;
+    public static int EnemyLifeBonus(int rank) => 32 * (rank - 1);
+    public static int EnemyPowerBonus(int rank) => 22 * (rank - 1);
     private static readonly Rewards Empty = new(0, 0, 0, 0, []);
     private readonly HashSet<District> _seals = [];
     private readonly HashSet<Keepsake> _unlocked = [];
@@ -77,13 +79,13 @@ public sealed class Atlas
         _ => throw new ArgumentOutOfRangeException(nameof(district))
     };
 
-    internal Dungeon? Scout(RunRandom random, Decision.Venture venture, IReadOnlySet<SkillId> known,
-        EncounterRules encounters)
+    internal Dungeon? Scout(RunRandom random, Decision.Venture venture, IReadOnlySet<SkillId> known)
     {
         if (!Enum.IsDefined(venture.District) || venture.District == District.Heart && !HeartOpen ||
             Active != null && Active != venture.District) return null;
         int stage = Active == null ? 1 : _visits[^1].Stage + 1;
-        return AtlasRooms.Generate(random, Encounters + 1, venture, Rank, stage, Alarm, known, encounters);
+        var reserved = Cargo.Trophies.IsEmpty ? known : known.Concat(Cargo.Trophies).ToHashSet();
+        return AtlasRooms.Generate(random, Encounters + 1, venture, Rank, stage, Alarm, reserved);
     }
 
     internal void Depart(Crossing visit)
@@ -110,7 +112,7 @@ public sealed class Atlas
         var prize = visit.Prize;
         Cargo = new Rewards(Cargo.Gold + prize.Gold, 0, Cargo.Shards + prize.Shards, 100,
             [.. Cargo.Drops, .. prize.Drops])
-        { Trophies = prize.Trophies };
+        { Trophies = [.. Cargo.Trophies, .. prize.Trophies] };
         if (!visit.Final)
         {
             Alarm = AlarmAfter(battle.Round);

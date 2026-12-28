@@ -43,7 +43,7 @@ public static class MonsterLoot
 
     public static LootPool? For(Dungeon room, Enemy enemy)
     {
-        if (room.Encounters != EncounterRules.Hunts || room.Depth < (enemy.Boss ? 4 : 5) ||
+        if (room.Depth < (enemy.Boss ? 4 : 5) ||
             !Sources.TryGetValue(enemy.Kind, out var paths)) return null;
         if (!enemy.Boss) return new(paths, enemy.Trait == Trait.None ? 6 : 12);
         return new(paths, room.Visit != null ? 70 : room.TwinGate ? 60 : 40);
@@ -51,7 +51,6 @@ public static class MonsterLoot
 
     internal static Rewards Include(RunRandom random, Dungeon room, Rewards prize)
     {
-        if (room.Encounters != EncounterRules.Hunts) return prize;
         var dice = room.Visit is { } visit
             ? random.For(StreamId.AtlasMonsterLoot, (int)visit.District, room.Depth - Dungeon.FinalDepth)
             : random.For(StreamId.MonsterLoot, room.Depth, (int)room.Route);

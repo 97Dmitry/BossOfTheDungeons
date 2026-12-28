@@ -17,6 +17,7 @@ public abstract record Decision
     public sealed record Refund : Decision;
     public sealed record Specialize(Ascendancy Path) : Decision;
     public sealed record Train(Discipline Choice) : Decision;
+    public sealed record RefundPath : Decision;
     public sealed record Inscribe(int Index, Sigil Sigil) : Decision;
     public sealed record SwitchSkills : Decision;
     public sealed record SetSkill(int Index, SkillId Skill) : Decision;
@@ -25,6 +26,7 @@ public abstract record Decision
     public sealed record Link(Support Support, SkillId Skill) : Decision;
     public sealed record Unlink(Support Support) : Decision;
     public sealed record Buy(int Index) : Decision;
+    public sealed record BuySkill(SkillId Skill) : Decision;
     public sealed record Trade(int Index, bool Salvage) : Decision;
     public sealed record Equip(int Index, Slot Slot) : Decision;
     public sealed record Unequip(Slot Slot) : Decision;

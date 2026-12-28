@@ -5,54 +5,41 @@ namespace BossOfTheDungeons.Tests.Progression;
 public sealed class ClassTreeTests
 {
     [Fact]
-    public void EveryNodeHasOneOwnerAndEveryHeroHasFiftyFourOptions()
+    public void AllHeroesCanStartInAnyOfThirtyGroupsWithUniqueTalentNames()
     {
-        var seen = Talents.Branches.SelectMany(branch => branch.Nodes).ToHashSet();
-        Assert.Equal(36, seen.Count);
+        Assert.Equal(30, Talents.Branches.Length);
+        var nodes = Talents.Branches.SelectMany(branch => branch.Nodes).ToArray();
+        Assert.Equal(180, nodes.Length);
+        Assert.Equal(Enum.GetValues<Talent>(), nodes.Order());
+        Assert.Equal(180, nodes.Select(t => Talents.Describe(t).Name).Distinct().Count());
+        Assert.All(nodes, t => Assert.NotEmpty(Talents.Describe(t).Effect));
         foreach (var kind in Enum.GetValues<CharacterClassEnum>())
-        {
-            var hero = Veteran(kind);
-            var branches = Talents.Personal(kind);
-            Assert.Equal(3, branches.Length);
-            Assert.Equal(hero.Profile.First, branches[0].Skill);
-            Assert.Equal(hero.Profile.Second, branches[1].Skill);
-            Assert.Null(branches[2].Skill);
-            Assert.Equal(54, Talents.Branches.Concat(branches).SelectMany(b => b.Nodes).Distinct().Count());
-            foreach (var branch in branches)
+            foreach (var branch in Talents.Branches)
             {
+                var run = Campaign.Start("Искатель", kind, 7);
                 Assert.Equal(6, branch.Nodes.Length);
-                foreach (var node in branch.Nodes)
-                {
-                    Assert.True(seen.Add(node));
-                    Assert.Equal(kind, Talents.Rule(node).Owner);
-                    var description = Talents.Describe(node);
-                    Assert.NotEmpty(description.Name);
-                    Assert.NotEmpty(description.Effect);
-                }
+                Assert.False(run.Play(new Decision.Learn(branch.Junction)));
+                Assert.True(run.Play(new Decision.Learn(branch.Root)));
+                Assert.False(run.Play(new Decision.Learn(branch.Junction)));
+                Assert.Single(run.History);
+                Assert.Equal(0, run.Hero.Points);
             }
-        }
-        Assert.Equal(180, seen.Count);
-        Assert.Equal(Enum.GetValues<Talent>(), seen.Order());
     }
 
     [Fact]
-    public void ClassBranchesShareTheBudgetButCannotCrossUnlockOrLeakBetweenHeroes()
+    public void AllForksAreReachableAndResettableWithoutCrossUnlockingOtherGroups()
     {
         foreach (var kind in Enum.GetValues<CharacterClassEnum>())
         {
-            var other = kind == CharacterClassEnum.Mage ? CharacterClassEnum.Shadow : CharacterClassEnum.Mage;
-            var wrong = Campaign.Start("Чужак", other, 7);
-            foreach (var branch in Talents.Personal(kind))
+            foreach (var branch in Talents.Branches)
             {
-                Assert.False(wrong.Play(new Decision.Learn(branch.Root)));
-                Assert.Empty(wrong.History);
-                Assert.Equal(1, wrong.Hero.Points);
                 foreach (var focus in new[] { branch.Focus, branch.OtherFocus })
                     foreach (var key in new[] { branch.Keystone, branch.OtherKeystone })
                     {
                         var hero = Veteran(kind);
-                        Assert.True(hero.Learn(Talent.Vigor));
-                        Assert.True(hero.Learn(Talent.Plates));
+                        var other = branch.Root == Talent.Vigor ? Talents.Branches[^1] : Talents.Branches[0];
+                        Assert.True(hero.Learn(other.Root));
+                        Assert.True(hero.Learn(other.Junction));
                         Assert.False(hero.Learn(branch.Junction));
                         Assert.Equal(4, Talents.ShortestPath(key, hero.Learned).Length);
                         Assert.True(hero.Learn(branch.Root));

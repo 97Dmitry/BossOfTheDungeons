@@ -52,9 +52,9 @@ public sealed class GrowthTests(ITestOutputHelper output)
                     Assert.True(hero.Learned.SetEquals(points));
                     var chaos = EncounterTrial.Play(hero, room, source.Seed);
                     Relearn(hero, points.Select(t => t == Talent.FireTrail ? Talent.FireWick : t));
-                    var magic = EncounterTrial.Play(hero, room, source.Seed);
+                    var fire = EncounterTrial.Play(hero, room, source.Seed);
                     Relearn(hero, points);
-                    trial.Add(magic, chaos);
+                    trial.Add(fire, chaos);
                 }
                 Assert.True(copy.Play(choice));
             }
@@ -62,10 +62,13 @@ public sealed class GrowthTests(ITestOutputHelper output)
         Assert.True(full[Dungeon.FinalDepth] > 0);
         foreach (var (label, trial) in trials) output.WriteLine($"{label}: {trial}");
         Assert.Equal(4, trials.Count);
-        foreach (var stage in new[] { "campaign groups", "echo groups" })
+        // Conversion should have a use and a cost. Short fights can end before
+        // wounds tick; measure their share on the durable guardians instead.
+        Assert.True(trials["campaign groups"].Faster > trials["campaign groups"].Slower);
+        Assert.True(trials["pairs"].Slower > trials["pairs"].Faster);
+        foreach (var stage in new[] { "solo", "pairs" })
         {
             var trial = trials[stage];
-            Assert.True(trial.Faster > trial.Slower);
             Assert.True(trial.Wounds * 2 > trial.Damage);
         }
     }
@@ -82,7 +85,7 @@ public sealed class GrowthTests(ITestOutputHelper output)
             {
                 LastGearFloor = lastGear,
                 IgnoreUniques = true
-            }.Play(training: Training.Schools);
+            }.Play(training: Training.Path);
             for (int i = 1; i <= run.Cleared; i++) clears[i]++;
             Assert.DoesNotContain(run.Hero.Inventory.Equipped.Values, item => item.Unique != UniqueId.None);
             if (run.Cleared >= Dungeon.BossInterval)
@@ -109,31 +112,31 @@ public sealed class GrowthTests(ITestOutputHelper output)
 
     private sealed class Fork
     {
-        private int _count, _magic, _chaos, _both, _magicTurns, _chaosTurns, _magicWounds, _magicDamage;
+        private int _count, _fire, _chaos, _both, _fireTurns, _chaosTurns, _fireWounds, _fireDamage;
         public int Faster { get; private set; }
         public int Slower { get; private set; }
         public int Wounds { get; private set; }
         public int Damage { get; private set; }
 
-        public void Add(EncounterTrial magic, EncounterTrial chaos)
+        public void Add(EncounterTrial fire, EncounterTrial chaos)
         {
             _count++;
-            if (magic.Won) _magic++;
+            if (fire.Won) _fire++;
             if (chaos.Won) _chaos++;
-            if (!magic.Won || !chaos.Won) return;
+            if (!fire.Won || !chaos.Won) return;
             _both++;
-            if (chaos.Rounds < magic.Rounds) Faster++;
-            if (chaos.Rounds > magic.Rounds) Slower++;
-            _magicTurns += magic.Rounds;
+            if (chaos.Rounds < fire.Rounds) Faster++;
+            if (chaos.Rounds > fire.Rounds) Slower++;
+            _fireTurns += fire.Rounds;
             _chaosTurns += chaos.Rounds;
-            _magicWounds += magic.Wounds;
-            _magicDamage += magic.Damage;
+            _fireWounds += fire.Wounds;
+            _fireDamage += fire.Damage;
             Wounds += chaos.Wounds;
             Damage += chaos.Damage;
         }
 
         public override string ToString() =>
-            $"won {_magic}→{_chaos}/{_count}, turns {_magicTurns}→{_chaosTurns}/{_both}, " +
-            $"faster {Faster}, slower {Slower}, wounds {100.0 * _magicWounds / _magicDamage:F1}→{100.0 * Wounds / Damage:F1}%";
+            $"won {_fire}→{_chaos}/{_count}, turns {_fireTurns}→{_chaosTurns}/{_both}, " +
+            $"faster {Faster}, slower {Slower}, wounds {100.0 * _fireWounds / _fireDamage:F1}→{100.0 * Wounds / Damage:F1}%";
     }
 }

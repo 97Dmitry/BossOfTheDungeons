@@ -9,7 +9,7 @@ public sealed record Effect(Status Kind, int Power, int Turns)
     public bool Damaging => Kind is Status.Bleed or Status.Burn or Status.Poison;
     public DamageType Type => Kind switch
     {
-        Status.Burn => ChaosBurn ? DamageType.ChaosDamage : DamageType.MagicalDamage,
+        Status.Burn => ChaosBurn ? DamageType.ChaosDamage : DamageType.FireDamage,
         Status.Poison => DamageType.ChaosDamage,
         _ => DamageType.PhysicalDamage
     };
@@ -30,17 +30,16 @@ public sealed class Effects
     }
     internal Effects Copy() => new([.. _active]);
     internal void Cleanse() => _active.Clear();
-    internal void ConsumeDamage(bool retainTick = false)
-    {
-        if (!retainTick)
-        {
-            _active.RemoveAll(e => e.Damaging);
-            return;
-        }
-        for (int i = 0; i < _active.Count; i++)
-            if (_active[i].Damaging) _active[i] = _active[i] with { Turns = 1 };
-    }
+    internal void ConsumeDamage() => _active.RemoveAll(e => e.Damaging);
     internal void Remove(Status kind) => _active.RemoveAll(e => e.Kind == kind);
+
+    internal int ConsumeWeakestDoses(int limit)
+    {
+        var doses = _active.Where(e => e.Kind == Status.Poison)
+            .OrderBy(e => e.Power * e.Turns).Take(limit).ToArray();
+        foreach (var dose in doses) _active.Remove(dose);
+        return doses.Length;
+    }
 
     internal bool Apply(Status kind, int power, int turns, bool explosive = false, bool chaosBurn = false)
     {

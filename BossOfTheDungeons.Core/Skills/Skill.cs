@@ -15,7 +15,7 @@ public enum Support
 }
 
 public sealed record Skill(string Name, string Description, DamageType Type, int Percent, int Cost,
-    Status? Effect = null, int Hits = 1, bool Area = false, int Level = 1, EnemyKind? Source = null)
+    Status? Effect = null, int Hits = 1, bool Area = false, EnemyKind? Source = null)
 {
     public static Skill Get(SkillId id) => id switch
     {
@@ -24,7 +24,7 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
             Status.Bleed),
         SkillId.DoubleStrike => new("Двойной удар", "Два отравляющих удара.", PhysicalDamage, 85, 4,
             Status.Poison, Hits: 2),
-        SkillId.FireBall => new("Огненный шар", "Поджигает всех врагов.", MagicalDamage, 110, 5,
+        SkillId.FireBall => new("Огненный шар", "Поджигает всех врагов.", FireDamage, 110, 5,
             Status.Burn, Area: true),
         SkillId.Sunder => new("Разлом", "Излом: броня целей падает втрое.", PhysicalDamage, 115, 3,
             Status.Fracture, Area: true),
@@ -33,11 +33,11 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
         SkillId.Harvest => new("Отсечение", "После удара сразу наносит весь остаток урона состояний и снимает их.",
             ChaosDamage, 130, 3),
         SkillId.Drain => new("Сбор дани", "По цели с состоянием похищает 40% урона ударов.", ChaosDamage,
-            140, 4, Level: 2),
+            140, 4),
         SkillId.Lance => new("Грозовая пика", "Расходует шок цели: урон этого удара ×1,8.", MagicalDamage,
-            155, 4, Level: 3),
+            155, 4),
         SkillId.Plague => new("Споровый дождь", "Яд по всем. Цели с изломом получают две дозы.", ChaosDamage,
-            90, 4, Status.Poison, Area: true, Level: 5),
+            90, 4, Status.Poison, Area: true),
         SkillId.Bulwark => new("Заслон", "Даёт барьер на 12% здоровья перед ответом врагов.",
             PhysicalDamage, 125, 4, Source: EnemyKind.Keeper),
         SkillId.Ram => new("Таран", "Пробивает блок. По цели с изломом игнорирует защиту.",
@@ -51,11 +51,11 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
         SkillId.Web => new("Ловчая сеть", "Продлевает кровь, яд и поджог всех целей на ход, до 5.",
             ChaosDamage, 105, 3, Area: true, Source: EnemyKind.Widow),
         SkillId.Crucible => new("Горнило", "Гасит старый поджог. По горящей цели удар ×2,1.",
-            MagicalDamage, 145, 4, Source: EnemyKind.Kiln),
+            FireDamage, 145, 4, Source: EnemyKind.Kiln),
         SkillId.Sparks => new("Сноп искр", "Шок по всем. Удары по кровоточащим целям ×1,7.",
             MagicalDamage, 95, 4, Status.Shock, Area: true, Source: EnemyKind.Kiln),
         SkillId.Cauterize => new("Прижигание", "Снимает с героя весь яд и поджигает цель.",
-            MagicalDamage, 135, 4, Status.Burn, Source: EnemyKind.Kiln),
+            FireDamage, 135, 4, Status.Burn, Source: EnemyKind.Kiln),
         SkillId.Overtone => new("Обертон", "Накладывает шок и обходит резонанс Звонаря.",
             ChaosDamage, 140, 4, Status.Shock, Source: EnemyKind.Ringer),
         SkillId.Vespers => new("Вечерня", "Возвращает 2 маны, если хотя бы одна цель уже под шоком.",
@@ -63,42 +63,42 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
         SkillId.Requiem => new("Реквием", "Удары ×1,7, если в начале применения остался один враг.",
             ChaosDamage, 135, 5, Source: EnemyKind.Ringer),
         SkillId.Hex => new("Метка тлена", "Если цель уже отравлена, даёт барьер в 7% здоровья.",
-            ChaosDamage, 145, 4, Status.Poison, Level: 4),
+            ChaosDamage, 145, 4, Status.Poison),
         SkillId.Nightfall => new("Сумерки", "По всем. Удары ×1,55 по целям с кровью, поджогом или ядом.",
-            ChaosDamage, 103, 4, Area: true, Level: 7),
+            ChaosDamage, 103, 4, Area: true),
         SkillId.Hook => new("Крюк", "Пробивает блок.",
-            PhysicalDamage, 155, 3, Status.Fracture, Level: 3),
+            PhysicalDamage, 155, 3, Status.Fracture),
         SkillId.Sweep => new("Рубка", "Удары ×1,5 по целям с изломом.",
-            PhysicalDamage, 105, 4, Status.Bleed, Area: true, Level: 6),
+            PhysicalDamage, 105, 4, Status.Bleed, Area: true),
         SkillId.Filch => new("Кража", "Возвращает 2 маны, если хотя бы на одной цели есть состояние.",
-            PhysicalDamage, 128, 3, Level: 4),
+            PhysicalDamage, 128, 3),
         SkillId.Smoke => new("Ядовитый дым", "Даёт барьер в 6% здоровья.",
-            ChaosDamage, 93, 4, Status.Poison, Area: true, Level: 7),
+            ChaosDamage, 93, 4, Status.Poison, Area: true),
         SkillId.Smite => new("Кара", "После защиты удары ×1,4.",
-            MagicalDamage, 135, 4, Status.Shock, Level: 5),
+            HolyDamage, 135, 4, Status.Shock),
         SkillId.Sanctuary => new("Освящение", "По всем. Если хотя бы одна цель под шоком, даёт барьер в 12% здоровья.",
-            MagicalDamage, 112, 4, Area: true, Level: 8),
+            HolyDamage, 112, 4, Area: true),
         SkillId.Pin => new("Пригвоздить", "Удары по предыдущей цели ×1,2.",
-            PhysicalDamage, 145, 4, Status.Bleed, Level: 5),
+            PhysicalDamage, 145, 4, Status.Bleed),
         SkillId.Volley => new("Залп", "По всем. Удары по предыдущей цели ×1,6, если выбрали её снова.",
-            PhysicalDamage, 101, 4, Area: true, Level: 8),
+            PhysicalDamage, 101, 4, Area: true),
         _ => throw new ArgumentOutOfRangeException(nameof(id))
     };
 
-    public static IEnumerable<SkillId> Available(int level) =>
-        Enum.GetValues<SkillId>().Where(id => id != SkillId.Basic && Get(id) is { Source: null } skill && skill.Level <= level);
+    public static readonly ImmutableArray<SkillId> Ordinary =
+        [.. Enum.GetValues<SkillId>().Where(id => id != SkillId.Basic && Get(id).Source == null)];
 
     public static Node Describe(Support support) => support switch
     {
         Support.Fan => new("Веер", "По всем целям. Удары и состояния ×0,70. Цена +2."),
-        Support.Echo => new("Эхо", "Два удара вместо одного. Удары и состояния ×0,68. Цена +2."),
+        Support.Echo => new("Эхо", "Два удара. Удары и состояния ×0,68 по одной цели, ×0,56 по площади. Цена +2."),
         Support.Rot => new("Гниение", "Урон состояниями ×1,8; удары ×0,7. Цена +1."),
         Support.Thrift => new("Бережливость", "Цена −2. Удары и состояния ×0,8."),
         Support.Brutality => new("Жестокость", "Удары ×1,45. Не накладывает никаких состояний."),
         Support.BloodPrice => new("Кровная цена", "Вместо маны тратит 12% максимального здоровья."),
         Support.Leech => new("Пиявка", "Похищает 16% урона ударов. Цена +2."),
         Support.Cull => new("Казнь", "Убивает при остатке до 18% здоровья (у хранителей 8%). Цена +1."),
-        Support.Kindling => new("Огниво", "Физический удар становится магическим и поджигает вместо исходного эффекта. Цена +1."),
+        Support.Kindling => new("Огниво", "Превращает физический урон в огонь. Поджигает вместо исходного эффекта. Цена +1."),
         Support.OnGuard => new("Дозор", "При защите применяет умение к первому живому врагу после восстановления маны."),
         Support.OnCritical => new("Искра", "Крит другим умением или обычным ударом запускает умение по выбранной цели. Если она пала, цель — первый живой враг."),
         Support.OnKill => new("Погоня", "Если другая атака убила врага до срабатывания состояний, применяет умение к первому выжившему. Имеет приоритет перед Искрой."),

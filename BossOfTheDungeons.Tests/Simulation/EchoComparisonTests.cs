@@ -28,7 +28,7 @@ public sealed class EchoComparisonTests(ITestOutputHelper output)
     {
         var build = Build.For(path);
         var control = Enumerable.Range(start, count)
-            .Select(seed => Expedition.Classic(heroClass, seed, Strategy.Tactical, build).Play())
+            .Select(seed => new Expedition(heroClass, seed, Strategy.Tactical, build).Play())
             .Where(run => run.EnteredEcho).ToArray();
         Assert.NotEmpty(control);
         int wins = control.Count(Won);
@@ -43,7 +43,7 @@ public sealed class EchoComparisonTests(ITestOutputHelper output)
             int gained = 0, lost = 0;
             foreach (var original in control)
             {
-                var test = Expedition.Classic(heroClass, original.Seed, Strategy.Tactical, build).Play(plan);
+                var test = new Expedition(heroClass, original.Seed, Strategy.Tactical, build).Play(plan);
                 Assert.Equal(CampaignPrefix(original), CampaignPrefix(test));
                 Assert.Equal(plan.Infusion, test.Hero.Infusion);
                 Assert.True(test.State is CampaignState.Completed or CampaignState.Fallen);

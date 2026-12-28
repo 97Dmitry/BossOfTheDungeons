@@ -29,7 +29,7 @@ public sealed class LootRouteTests(ITestOutputHelper output)
                 var best = new Offer[Paths.Length + 1];
                 foreach (var route in routes)
                 {
-                    var room = Dungeon.Generate(random, depth, route, EncounterRules.Hunts);
+                    var room = Dungeon.Generate(random, depth, route);
                     foreach (var offer in Offers(random, room))
                     {
                         int index = (int)offer.Path;
@@ -46,8 +46,7 @@ public sealed class LootRouteTests(ITestOutputHelper output)
             foreach (var district in Enum.GetValues<District>())
                 for (int stage = 1; stage <= (district == District.Heart ? 1 : Atlas.Stages); stage++)
                 {
-                    var room = AtlasRooms.Generate(random, ++encounter, new(district, false), 1, stage, 0, known,
-                        EncounterRules.Hunts);
+                    var room = AtlasRooms.Generate(random, ++encounter, new(district, false), 1, stage, 0, known);
                     foreach (var offer in Offers(random, room)) atlas[(int)offer.Path].Add(offer);
                 }
             standard.Record(usual);

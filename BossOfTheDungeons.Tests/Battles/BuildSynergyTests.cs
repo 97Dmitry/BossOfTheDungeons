@@ -53,7 +53,9 @@ public sealed class BuildSynergyTests
         Assert.True(hero.Specialize(Ascendancy.Occultist, 4));
         Assert.Equal(seal, Plan().Inflicts(hero).Contains(Status.Poison));
         var before = Plan();
-        var preview = SkillPlan.PreviewLearning(hero, FireTrail);
+        var candidate = hero.PreviewLearning(FireTrail)!;
+        var preview = SkillPlan.Build(candidate, candidate.Stats(), SkillId.FireBall);
+        Assert.False(hero.Has(FireTrail));
         Assert.True(hero.Learn(FireTrail));
         Assert.Equal(preview, Plan());
         Assert.Equal(DamageType.ChaosDamage, Plan().Type);
@@ -63,7 +65,7 @@ public sealed class BuildSynergyTests
         foreach (var foe in wave.Next.Enemies)
         {
             var burn = Assert.Single(foe.Effects.Active, e => e.Kind == Status.Burn);
-            Assert.Equal(seal ? DamageType.ChaosDamage : DamageType.MagicalDamage, burn.Type);
+            Assert.Equal(seal ? DamageType.ChaosDamage : DamageType.FireDamage, burn.Type);
             Assert.Single(foe.Effects.Active, e => e.Kind == Status.Poison);
         }
     }
@@ -77,8 +79,10 @@ public sealed class BuildSynergyTests
     {
         var hero = Veteran(CharacterClassEnum.Mage);
         Assert.True(hero.Specialize(Ascendancy.Necromancer, 4));
-        Assert.True(hero.Train(Discipline.Infection, 8));
-        Assert.True(hero.Train(Discipline.Detonation, 12));
+        hero.GuardiansDefeated = 3;
+        Assert.True(hero.Train(Discipline.Infection));
+        Assert.True(hero.Train(Discipline.Tithe));
+        Assert.True(hero.Train(Discipline.Detonation));
         foreach (var id in new[] { Spark, HotCore, FireTrail, Pyre }) Assert.True(hero.Learn(id));
         Wear(hero, new Item(ItemTypeEnum.Weapon, WeaponItemTypeEnum.TwoHanded, 10, ItemRate.Legendary,
             [], bell ? Relic.Bell : Relic.None));

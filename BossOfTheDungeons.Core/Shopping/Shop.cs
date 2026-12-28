@@ -2,6 +2,7 @@ namespace BossOfTheDungeons.Shopping;
 
 public sealed class Shop
 {
+    public const int SkillPrice = 30;
     private readonly List<Item> _products = [];
     public IReadOnlyList<Item> Products { get; }
 
@@ -22,6 +23,14 @@ public sealed class Shop
         hero.Gold -= item.Price;
         hero.Inventory.Backpack.Add(item);
         _products.RemoveAt(index);
+        return true;
+    }
+
+    internal static bool BuySkill(Character hero, SkillId id)
+    {
+        if (hero.Gold < SkillPrice || hero.Knows(id) || !Skill.Ordinary.Contains(id)) return false;
+        hero.Study(id);
+        hero.Gold -= SkillPrice;
         return true;
     }
 

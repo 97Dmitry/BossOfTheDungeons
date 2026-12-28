@@ -34,7 +34,7 @@ internal sealed class SkillScreen(Session session)
                 else panel.Add($"C · {Auras.Describe(Hero.ActiveSet.Aura).Name} · Мана {Hero.Stats().Mana}", Tone.Blue);
                 if (!Hero.CanSwitchSkills) panel.Hint($"Второй набор и вторая поддержка с уровня {SkillSet.UnlockLevel}.");
                 if (Hero.SkillSlots < 3) panel.Hint("Третье умение с уровня 5.");
-                if (Hero.SkillSlots < 4) panel.Hint($"Четвёртое место: трофеи хранителей {Hero.Trophies.Count}/2.");
+                if (Hero.SkillSlots < 4) panel.Hint("Четвёртое место откроется после этажа 8.");
                 return panel;
             }
             var title = Hero.CanSwitchSkills ? $"Умения и связи · {SkillSets.Name(Hero.ActiveSet)}" : "Умения и связи";
@@ -193,7 +193,8 @@ internal sealed class SkillScreen(Session session)
     private void Replace(int slot)
     {
         var skills = Enum.GetValues<SkillId>().Where(id => id != SkillId.Basic)
-            .OrderByDescending(Hero.Trophies.Contains).ThenBy(id => Skill.Get(id).Source != null).ToArray();
+            .OrderByDescending(Hero.Trophies.Contains).ThenByDescending(Hero.Knows)
+            .ThenBy(id => Skill.Get(id).Source != null).ToArray();
         var options = skills.Select(id =>
         {
             var skill = Skill.Get(id);
@@ -202,17 +203,18 @@ internal sealed class SkillScreen(Session session)
                 string guardian = Bestiary.Get(source).Name;
                 bool known = Hero.Knows(id);
                 return new Option(skill.Name, known ? "трофей" : guardian, known ? Tone.Gold : Tone.Dim,
-                    !known ? $"Трофей: {guardian}. При победе выпадет один из трёх приёмов." :
+                    !known ? $"Трофей: {guardian}. Страница может выпасть после победы." :
                     Hero.Skills.Contains(id) ? "Уже на панели." : null);
             }
-            return new Option(skill.Name, Hero.Profile.StartsWith(id) ? "старт" : $"ур. {skill.Level}", Blocked:
-                Hero.Skills.Contains(id) ? "Уже на панели." : !Hero.Knows(id) ? $"Требуется уровень {skill.Level}." : null);
+            return new Option(skill.Name, Hero.Profile.StartsWith(id) ? "старт" : Hero.Knows(id) ? "изучено" : "лавка", Blocked:
+                Hero.Skills.Contains(id) ? "Уже на панели." : !Hero.Knows(id) ? $"В лавке за {Shopping.Shop.SkillPrice} золота." : null);
         }).ToArray();
         int index = Menu.Choose(new Page("Выберите умение", options, i =>
         {
             var panel = new Panel();
             var plan = SkillPlan.Preview(Hero, Hero.Stats(), skills[i], [], Facet.None);
-            if (Hero.Trophies.Contains(skills[i])) panel.Add("Трофей · " + Bestiary.Get(Skill.Get(skills[i]).Source!.Value).Name, Tone.Gold);
+            if (Skill.Get(skills[i]).Source != null)
+                panel.Add("Трофей · " + string.Join(", ", Grimoire.Sources(skills[i]).Select(k => Bestiary.Get(k).Name)), Tone.Gold);
             SkillInfo.Append(panel, Hero, plan, []);
             if (slot < Hero.Skills.Count)
             {

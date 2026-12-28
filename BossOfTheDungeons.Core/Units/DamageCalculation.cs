@@ -11,7 +11,8 @@ public static class DamageCalculation
         {
             DamageType.PhysicalDamage when periodic => 0,
             DamageType.PhysicalDamage => Math.Min(.8, armor / (armor + 4.0 * raw)),
-            DamageType.MagicalDamage => Math.Min(75, defense.Magic) / 100.0,
+            DamageType.MagicalDamage or DamageType.FireDamage or DamageType.HolyDamage =>
+                Math.Min(75, defense.Magic) / 100.0,
             DamageType.ChaosDamage => Math.Min(75, defense.Chaos) / 100.0,
             _ => throw new ArgumentOutOfRangeException(nameof(type))
         };

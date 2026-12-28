@@ -134,13 +134,19 @@ public sealed class GameTests : IDisposable
     public void ForecastWarnsBeforeFallingBelowTheLifeThresholdAndDecliningDoesNotSpendATurn()
     {
         var run = EchoCheckpoint.Before();
+        foreach (var slot in run.Hero.Inventory.Equipped.Keys.ToArray())
+            Assert.True(run.Play(new Decision.Unequip(slot)));
         Assert.True(run.Play(new Decision.Sign(ContractKind.Abstinence, Slot.Boots)));
-        Assert.True(run.Play(new Decision.Enter(Route.Altar)));
+        Assert.True(run.Play(new Decision.Enter(Route.Shelter)));
         var attack = Command.Attack(SkillId.Basic);
         while (run.Battle is { } state)
         {
             var next = new Combat(run.Hero, state, run.Seed).Preview(attack)!.Next;
-            if (next.Contract!.Broken) break;
+            if (next.Contract!.Broken)
+            {
+                Assert.True(next.Life > 0);
+                break;
+            }
             Assert.True(run.Play(new Decision.Act(attack)));
             if (run.Battle != null)
                 attack = Command.Attack(SkillId.Basic, Enumerable.Range(0, state.Enemies.Count).First(i => next.Enemies[i].Alive));
@@ -270,7 +276,7 @@ public sealed class GameTests : IDisposable
     [InlineData(100, 25)]
     public void ComparingASecondStepShowsWhyTheSameSpellHasADifferentOutcome(int width, int height)
     {
-        var run = Expedition.Classic(CharacterClassEnum.Mage, 200, Strategy.Tactical,
+        var run = new Expedition(CharacterClassEnum.Mage, 195, Strategy.Tactical,
             Build.For(Ascendancy.Elementalist)).Play();
         var history = run.History.ToArray();
         var terminal = new ScriptedTerminal("2", "", "w", "", "5", "2", "", "q") { Width = width, Height = height };
@@ -280,9 +286,9 @@ public sealed class GameTests : IDisposable
         Assert.Contains("ходы 2–3", frame);
         Assert.Contains("2: Грозовая пика → Ключник в цепях", frame);
         Assert.Contains("2: Защита", frame);
-        Assert.Equal(2, frame.Split("3: Огненный шар → Горн без сна").Length - 1);
+        Assert.Equal(2, frame.Split("3: Огненный шар → Ключник в цепях").Length - 1);
         Assert.Contains("Жизнь 0 ", frame);
-        Assert.Contains("Жизнь 252 ", frame);
+        Assert.Contains("Жизнь 106 ", frame);
         Assert.Equal(CampaignState.Fallen, run.State);
         Assert.Equal(history, run.History);
     }
@@ -294,18 +300,19 @@ public sealed class GameTests : IDisposable
     [InlineData(100, 25)]
     public void GuidedReviewTargetsTheHeavyMoveAndCarriesInterruptsAcrossTwoRounds(int width, int height)
     {
-        var run = Expedition.Classic(CharacterClassEnum.Mage, 200, Strategy.Tactical,
+        var run = new Expedition(CharacterClassEnum.Mage, 185, Strategy.Tactical,
             Build.For(Ascendancy.Elementalist)).Play();
         var terminal = new ScriptedTerminal("1", "", "", "q") { Width = width, Height = height };
         Chronicle.ReadOnly(run, new Menu(terminal));
         Assert.Contains("Срыв ВКЛ", terminal.Frames[^2]);
         Assert.Contains("×Молот", terminal.Frames[^2]);
         Assert.Contains("Срыв + Огненный шар", terminal.Frames[^1]);
-        Assert.Contains("Жизнь 24 ", terminal.Frames[^1]);
+        Assert.Contains("Ключник в цепях", terminal.Frames[^1]);
+        Assert.Contains("Жизнь 188 ", terminal.Frames[^1]);
         Assert.DoesNotContain("Проверить ход", terminal.Frames[^1]);
         Assert.Equal(CampaignState.Fallen, run.State);
 
-        var forced = Expedition.Classic(CharacterClassEnum.Mage, 203, Strategy.Tactical,
+        var forced = new Expedition(CharacterClassEnum.Mage, 182, Strategy.Tactical,
             Build.For(Ascendancy.Elementalist)).Play();
         var second = new ScriptedTerminal("1", "d", "", "", "q") { Width = width, Height = height };
         Chronicle.ReadOnly(forced, new Menu(second));
@@ -313,7 +320,7 @@ public sealed class GameTests : IDisposable
         Assert.Contains("ходы 2–3", second.Frames[^1]);
         Assert.Contains("2: Срыв + Огненный шар", second.Frames[^1]);
         Assert.Contains("3: Защита", second.Frames[^1]);
-        Assert.Contains("Жизнь 226 ", second.Frames[^1]);
+        Assert.Contains("Жизнь 292 ", second.Frames[^1]);
         Assert.DoesNotContain("Проверить ход", second.Frames[^1]);
         Assert.Equal(CampaignState.Fallen, forced.State);
     }
@@ -585,7 +592,8 @@ public sealed class GameTests : IDisposable
     {
         var branch = Talents.Branches[1];
         var frames = Play("1", "1", "Грач", "3", "1", "s", "d", "1", "q");
-        Assert.Contains($"‹{branch.Name}›", frames[7]);
+        Assert.Contains($"◆ {branch.Name}", frames[7]);
+        Assert.Contains("← Основы · 2/6 →", frames[7]);
         Assert.Contains($"→ {Talents.Describe(branch.Junction).Name}", frames[7]);
         Assert.Contains($"▸ 2 {branch.Name}", frames[^1]);
         Assert.Equal(new Decision.Learn(branch.Root), Assert.Single(Store.Read()!.History));
@@ -610,13 +618,14 @@ public sealed class GameTests : IDisposable
     [Fact]
     public void SupportsToggleInPlaceAndReplaceWorksEvenWhileHoveringABlockedSupport()
     {
-        var frames = Play("1", "1", "Грач", "2", "1", "", "1", "s", "к", "2", "q");
-        Assert.Contains("После снятия", frames[5]);
-        Assert.Contains("Нет поддержек", frames[6]);
-        Assert.Contains("Сначала снимите поддержку", frames[8]);
-        Assert.Contains("Выберите умение", frames[9]);
+        var frames = Play("1", "1", "Грач", "6", "7", "2", "2", "0", "0", "2", "1", "", "1", "s", "к", "2", "q");
+        Assert.Contains("После снятия", frames[11]);
+        Assert.Contains("Нет поддержек", frames[12]);
+        Assert.Contains("Сначала снимите поддержку", frames[14]);
+        Assert.Contains("Выберите умение", frames[15]);
         var run = Store.Read()!;
         Assert.Collection(run.History,
+            d => Assert.Equal(new Decision.BuySkill(SkillId.DoubleStrike), d),
             d => Assert.Equal(new Decision.Unlink(Support.Thrift), d),
             d => Assert.Equal(new Decision.Link(Support.Fan, SkillId.SteelStrike), d),
             d => Assert.Equal(new Decision.SetSkill(0, SkillId.DoubleStrike), d));

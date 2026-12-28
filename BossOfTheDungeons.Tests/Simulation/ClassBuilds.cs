@@ -1,12 +1,13 @@
 using static BossOfTheDungeons.Skills.Support;
 using static BossOfTheDungeons.Units.Talent;
+using D = BossOfTheDungeons.Units.Discipline;
 
 namespace BossOfTheDungeons.Tests.Simulation;
 
 internal static class ClassBuilds
 {
-    // Eight points are identical and taken at the same levels. The other twelve can
-    // complete either three personal branches or investments in the shared ring.
+    // Eight points at identical levels. Compare a general-purpose build from
+    // the first six groups with three groups chosen for the same loadout.
     public static Talent[] Shared(CharacterClassEnum kind)
     {
         var first = Skill.Get(Archetypes.For(kind).First);
@@ -17,84 +18,86 @@ internal static class ClassBuilds
 
     private static Talent[] Order(Talent[] first, Talent[] second, Talent[] style) =>
     [
-        Vigor, .. first, Plates, Shelter, .. second, Insight, Reservoir,
-        Blood, Blight, Venom, .. style
+        Vigor, .. first, Plates, Shelter, Blood, .. second, Insight, Reservoir,
+        Blight, Venom, .. style
     ];
 
     public static Build For(CharacterClassEnum kind, Ascendancy path)
     {
         var profile = Archetypes.For(kind);
-        var branches = Talents.Personal(kind);
         Build Plan((Talent, Talent) first, (Talent, Talent) second, (Talent, Talent) style,
             (Support, Support) primary, (Support, Support) secondary, SkillId third, Support extra,
-            Discipline school, Discipline mastery, Aura aura = Aura.None)
+            Discipline[] pathOrder, Aura aura = Aura.None)
         {
-            Talent[] Pick(int branch, (Talent Focus, Talent Keystone) choice) =>
-                [branches[branch].Root, branches[branch].Junction, choice.Focus, choice.Keystone];
-            return new Build(path, Order(Pick(0, first), Pick(1, second), Pick(2, style)),
+            static Talent[] Pick((Talent Focus, Talent Keystone) choice)
+            {
+                var branch = Talents.Branches.Single(b => b.Nodes.Contains(choice.Focus));
+                return [branch.Root, branch.Junction, choice.Focus, choice.Keystone];
+            }
+            return new Build(path, Order(Pick(first), Pick(second), Pick(style)),
                 [profile.First, profile.Second, third],
                 [(primary.Item1, profile.First), (primary.Item2, profile.First),
                  (secondary.Item1, profile.Second), (secondary.Item2, profile.Second), (extra, third)],
-                aura, school, mastery);
+                aura, pathOrder);
         }
 
         return path switch
         {
-            Ascendancy.Berserker => Plan((DeepBite, GreatCut), (Quake, RivenEarth), (FieldRation, WarDrum),
-                (Echo, BloodPrice), (OnGuard, Thrift), SkillId.Drain, Cull, Discipline.BloodOath, Discipline.Feast),
-            Ascendancy.Guardian => Plan((SteelGrip, HalfSword), (DustWall, Chasm), (ShieldLine, SecondWind),
-                (Leech, Cull), (OnGuard, Thrift), SkillId.Drain, Breach, Discipline.ShieldBash, Discipline.Mirror),
-            Ascendancy.Inquisitor => Plan((SteelGrip, GreatCut), (DustWall, Chasm), (ShieldLine, WarDrum),
-                (Confluence, Contagion), (Echo, Thrift), SkillId.Lance, OnGuard, Discipline.Judgment, Discipline.Verdict),
+            Ascendancy.Berserker => Plan((DeepBite, GreatCut), (RedFangs, PowderKeg), (HeavyGuard, GiantSlayer),
+                (Echo, BloodPrice), (OnGuard, Thrift), SkillId.Drain, Cull, [D.BloodOath, D.Bloodlust, D.Frenzy, D.LastWall]),
+            Ascendancy.Guardian => Plan((SteelGrip, HalfSword), (BroadGuard, Chasm), (ShieldLine, Retribution),
+                (Leech, Cull), (OnGuard, Thrift), SkillId.Drain, Breach, [D.ThunderGuard, D.Shelter, D.Mirror, D.Discharge]),
+            Ascendancy.Inquisitor => Plan((Envenom, BlackSap), (BlackVeil, Solstice), (ReflexWard, Rejoinder),
+                (Confluence, Contagion), (Echo, Thrift), SkillId.Lance, OnGuard, [D.Judgment, D.Verdict, D.Stigma, D.Penance]),
 
-            Ascendancy.Assassin => Plan((QuickCut, ThirdFang), (LastCut, BlackReap), (CatStep, BlackSap),
-                (Fan, Leech), (OnCritical, Thrift), SkillId.Plague, Rot, Discipline.Clarity, Discipline.Execute),
-            Ascendancy.Raider => Plan((Silk, RedFangs), (LastCut, Aftertaste), (Counterbeat, Syncopation),
-                (BloodPrice, Leech), (Cull, Confluence), SkillId.Plague, OnGuard, Discipline.Weave, Discipline.Slipstream),
-            Ascendancy.Trickster => Plan((Silk, ThirdFang), (SilentCut, Aftertaste), (CatStep, BlackSap),
-                (Rot, Thrift), (OnGuard, Cull), SkillId.Plague, Echo, Discipline.Lingering, Discipline.VenomBlade),
+            Ascendancy.Assassin => Plan((QuickHands, ThirdFang), (DeepBite, GreatCut), (SteadyAim, KillZone),
+                (Fortify, Thrift), (OnCritical, Breach), SkillId.Storm, OnGuard, [D.Incision, D.Clarity, D.Bounty, D.Execute]),
+            Ascendancy.Raider => Plan((Silk, FollowThrough), (OpenVeins, TwinDrain), (BlackVeil, DarkSustenance),
+                (BloodPrice, Fortify), (Cull, Confluence), SkillId.Plague, OnGuard, [D.LiveWire, D.Weave, D.Relentless, D.Paired]),
+            Ascendancy.Trickster => Plan((Silk, ThirdFang), (Envenom, BlackSap), (BlackVeil, DarkSustenance),
+                (Rot, Thrift), (OnGuard, Cull), SkillId.Plague, Echo, [D.Lingering, D.Erosion, D.Shroud, D.FalseTrail]),
 
-            Ascendancy.Elementalist => Plan((FireWick, FireLance), (Capacitor, ChainBolt), (GlassShell, HighTide),
-                (Echo, Thrift), (OnGuard, Confluence), SkillId.Lance, Cull, Discipline.Thunder, Discipline.Prism),
-            Ascendancy.Necromancer => Plan((FireTrail, Pyre), (StormShield, Cloudburst), (Ionize, Grounding),
-                (Contagion, Echo), (Thrift, OnCritical), SkillId.Plague, Rot, Discipline.Infection, Discipline.Detonation),
-            Ascendancy.Occultist => Plan((FireTrail, Pyre), (StormShield, Cloudburst), (GlassShell, Grounding),
-                (Rot, Thrift), (OnGuard, Confluence), SkillId.Plague, Echo, Discipline.BlackFlame, Discipline.Torment),
+            Ascendancy.Elementalist => Plan((FireWick, FireLance), (Capacitor, Cloudburst), (GlassShell, Beacon),
+                (Echo, Thrift), (OnGuard, Confluence), SkillId.Lance, Cull, [D.Thunder, D.HeatExchange, D.Plasma, D.Wildfire]),
+            Ascendancy.Necromancer => Plan((FireWick, Pyre), (StormShield, SpellPierce), (WardFocus, Beacon),
+                (Contagion, Echo), (Thrift, OnCritical), SkillId.Plague, Rot, [D.Infection, D.Tithe, D.Detonation, D.SoulDrain]),
+            Ascendancy.Occultist => Plan((FireTrail, Pyre), (NightWard, HollowMoon), (Mercy, Grounding),
+                (Rot, Thrift), (OnGuard, Confluence), SkillId.Plague, Echo, [D.BlackFlame, D.Hex, D.BlackRite, D.Void]),
 
-            Ascendancy.Alchemist => Plan((LastingHex, Twinsign), (QuietNight, EndlessNight), (BlackVeil, DarkSustenance),
-                (Rot, Echo), (OnGuard, Thrift), SkillId.Harvest, Confluence, Discipline.Solvent, Discipline.Panacea),
-            Ascendancy.EclipseWeaver => Plan((Whisper, SoulSeal), (Starfall, Solstice), (Meditation, HollowMoon),
-                (Fan, BloodPrice), (Echo, Confluence), SkillId.Lance, OnGuard, Discipline.Starlight, Discipline.NightSun),
-            Ascendancy.VoidCaller => Plan((Whisper, Twinsign), (QuietNight, Solstice), (Meditation, DarkSustenance),
-                (Echo, Thrift), (OnGuard, Confluence), SkillId.Storm, Breach, Discipline.DuskHarvest, Discipline.RendVeil),
+            Ascendancy.Alchemist => Plan((Envenom, BlackSap), (NightWard, HollowMoon), (BlackVeil, DarkSustenance),
+                (Rot, Echo), (OnGuard, Thrift), SkillId.Harvest, Confluence, [D.Concentrate, D.Panacea, D.Solvent, D.Distillation]),
+            Ascendancy.EclipseWeaver => Plan((Whisper, SoulSeal), (VeinTap, Solstice), (WardFocus, Beacon),
+                (Fan, BloodPrice), (Echo, Confluence), SkillId.Lance, OnGuard, [D.AstralBody, D.Starlight, D.NightSun, D.Afterglow]),
+            Ascendancy.VoidCaller => Plan((Whisper, HollowMoon), (Refraction, Fusion), (WardFocus, Beacon),
+                (Echo, Thrift), (OnGuard, Confluence), SkillId.Storm, Breach, [D.Oblivion, D.DuskHarvest, D.RendVeil, D.DarkExchange]),
 
-            Ascendancy.Breaker => Plan((Rust, Board), (CheapSweep, BloodyDeck), (Scavenger, Knuckles),
-                (Echo, Thrift), (OnGuard, Leech), SkillId.Plague, Rot, Discipline.Battering, Discipline.Ruins),
-            Ascendancy.Corsair => Plan((Harpoon, Tow), (BroadGuard, BoardingAxe), (Taunt, PowderKeg),
-                (OnCritical, Fortify), (Thrift, Echo), SkillId.Drain, Cull, Discipline.Bloodguard, Discipline.Broadside),
-            Ascendancy.Swashbuckler => Plan((Harpoon, Board), (CheapSweep, BoardingAxe), (Scavenger, PowderKeg),
-                (Leech, BloodPrice), (Thrift, OnCritical), SkillId.Drain, OnGuard, Discipline.Backstep, Discipline.Clinch),
+            Ascendancy.Breaker => Plan((Scavenger, Splinter), (CheapSweep, Chasm), (SteelGrip, GreatCut),
+                (Echo, Thrift), (OnGuard, Leech), SkillId.Plague, Rot, [D.Quake, D.IronTeeth, D.Ruins, D.Rampart]),
+            Ascendancy.Corsair => Plan((DeepBite, GreatCut), (BroadGuard, Chasm), (RedFangs, PowderKeg),
+                (OnCritical, Fortify), (Thrift, Echo), SkillId.Drain, Cull, [D.Bloodguard, D.Broadside, D.Plunder, D.SeaWolf]),
+            Ascendancy.Swashbuckler => Plan((Sidestep, Cadence), (QuickCut, Isolation), (Rust, Board),
+                (Leech, Echo), (Thrift, OnCritical), SkillId.Drain, OnGuard, [D.Backstep, D.Razor, D.Clinch, D.Feint]),
 
-            Ascendancy.Pickpocket => Plan((Swipe, QuickHands), (CheapSmoke, Suffocate), (Bread, Smokescreen),
-                (Leech, Breach), (Echo, Thrift), SkillId.Drain, OnGuard, Discipline.Scrape, Discipline.Fingers),
-            Ascendancy.Arsonist => Plan((BloodPurse, Ransack), (DenseSmoke, Tar), (Bread, Stiletto),
-                (Echo, Confluence), (Rot, Thrift), SkillId.Harvest, OnGuard, Discipline.Torch, Discipline.Oil),
-            Ascendancy.Acrobat => Plan((BloodPurse, QuickHands), (CheapSmoke, Tar), (Scoundrel, Stiletto),
-                (OnCritical, Thrift), (Echo, Fortify), SkillId.Drain, Cull, Discipline.FanKnives, Discipline.Dance),
+            Ascendancy.Pickpocket => Plan((DeepBite, GreatCut), (Silk, FollowThrough), (RedFangs, BloodTrail),
+                (Confluence, Fortify), (Echo, Thrift), SkillId.Storm, OnGuard, [D.Scrape, D.Fingers, D.Reserve, D.Escape]),
+            Ascendancy.Arsonist => Plan((FireWick, FireLance), (Scorch, KindledLife), (Economy, Isolation),
+                (Echo, Confluence), (OnGuard, Thrift), SkillId.Drain, Breach, [D.Torch, D.Oil, D.Fumes, D.AshMantle]),
+            Ascendancy.Acrobat => Plan((WardFocus, Beacon), (QuickHands, FollowThrough), (Scoundrel, Smokescreen),
+                (OnCritical, Thrift), (Echo, Fortify), SkillId.Drain, Cull, [D.FanKnives, D.Dance, D.Rebound, D.Grasp]),
 
-            Ascendancy.Templar => Plan((GoldenEdge, SunHammer), (QuietHymn, SilverDawn), (Pilgrim, Retribution),
-                (Echo, Thrift), (OnGuard, Fortify), SkillId.Lance, Cull, Discipline.ArmorOfLight, Discipline.Reprisal),
-            Ascendancy.Justicar => Plan((Prayer, JudgmentDay), (SanctuaryLight, Purification), (Mercy, Beacon),
-                (Echo, Confluence), (Thrift, OnGuard), SkillId.Lance, Breach, Discipline.Chains, Discipline.Exalt),
-            Ascendancy.Cantor => Plan((Prayer, SunHammer), (SanctuaryLight, SilverDawn), (Mercy, Retribution),
-                (OnGuard, Echo), (Thrift, Fortify), SkillId.Lance, Cull, Discipline.Choir, Discipline.Liturgy, Aura.Ward),
+            Ascendancy.Templar => Plan((GoldenEdge, SunHammer), (GlassShell, Beacon), (ShieldLine, Retribution),
+                (Echo, Thrift), (OnGuard, Fortify), SkillId.Lance, Cull, [D.ArmorOfLight, D.ShieldVow, D.Reprisal, D.Providence]),
+            Ascendancy.Justicar => Plan((Prayer, SunHammer), (Flux, Spectrum), (Mercy, Grounding),
+                (Echo, Confluence), (Thrift, OnGuard), SkillId.Lance, Breach, [D.Chains, D.Inquest, D.Exalt, D.Sentence]),
+            Ascendancy.Cantor => Plan((Prayer, SunHammer), (ReflexWard, Rejoinder), (Meditation, SecondWind),
+                (OnGuard, Echo), (Thrift, Fortify), SkillId.Lance, Cull, [D.Choir, D.Liturgy, D.FireHymn, D.Chord], Aura.Ward),
 
-            Ascendancy.Marksman => Plan((Tension, TwinShot), (LightQuiver, RazorRain), (SteadyAim, KillZone),
-                (Leech, Thrift), (OnGuard, Contagion), SkillId.Drain, Cull, Discipline.EagleEye, Discipline.Heartshot),
-            Ascendancy.Falconer => Plan((Economy, Sniper), (Hail, WindTunnel), (Camouflage, FirstArrow),
-                (Fan, Thrift), (BloodPrice, Leech), SkillId.Drain, OnGuard, Discipline.Kite, Discipline.Hunt),
-            Ascendancy.Trapper => Plan((Economy, TwinShot), (LightQuiver, RazorRain), (SteadyAim, FirstArrow),
-                (Rot, Fortify), (OnGuard, Thrift), SkillId.Harvest, Cull, Discipline.Snare, Discipline.Toxic),
+            Ascendancy.Marksman => Plan((DeepBite, GreatCut), (Economy, Isolation), (SteadyAim, KillZone),
+                (Echo, Fortify), (Contagion, Thrift), SkillId.Storm, OnGuard, [D.FirstBlood, D.EagleEye, D.Heartshot, D.Bolt]),
+            Ascendancy.Falconer => Plan((BroadGuard, Chasm), (DeepBite, GreatCut), (SteadyAim, KillZone),
+                (Fan, Thrift), (BloodPrice, Leech), SkillId.Drain, OnGuard, [D.Kite, D.Crosswind, D.Talons, D.Roundup]),
+            Ascendancy.Trapper => Plan((Envenom, Twinsign), (BlackVeil, DarkSustenance), (DeepBite, GreatCut),
+                (Rot, Echo), (OnGuard, Thrift), SkillId.Harvest, Cull, [D.Snare, D.Toxic, D.VenomTrail, D.Antidote]),
             _ => throw new ArgumentOutOfRangeException(nameof(path))
         };
     }

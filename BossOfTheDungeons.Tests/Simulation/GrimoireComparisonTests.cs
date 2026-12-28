@@ -20,7 +20,7 @@ public sealed class GrimoireComparisonTests(ITestOutputHelper output)
                 {
                     var hero = Hero(heroClass);
                     hero.GainExperience(5000);
-                    if (Skill.Get(id).Source != null) hero.Study(id);
+                    if (!hero.Knows(id)) hero.Study(id);
                     if (!hero.Skills.Contains(id)) Assert.True(hero.SetSkill(0, id));
                     foreach (var link in links) Assert.True(hero.Link(link, id));
                     if (facet != Facet.None) Assert.True(hero.ActiveSet.Shape(id, facet));

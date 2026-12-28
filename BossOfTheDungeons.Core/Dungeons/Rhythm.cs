@@ -10,7 +10,7 @@ public sealed record Rhythm(string Resource, int Limit, string Name, string Buil
         "Удары по целям с состоянием ×1,4. Смена атаки возвращает 2 маны в конце хода.");
     private static readonly Rhythm Mage = new("Заряд", 6, "Прилив",
         "+1 за единицу маны, потраченную на приём или реакцию. Доплата за срыв не считается.",
-        "+3 маны перед оплатой первого приёма. Магические удары ×1,2. +1 маны в конце каждого хода.");
+        "+3 маны перед оплатой первого приёма. Магия и огонь в ударах ×1,2. +1 маны в конце каждого хода.");
     private static readonly Rhythm ShadowMage = new("Сумрак", 4, "Затмение",
         "+1 за каждого врага, получившего урон от ран или Отсечения за ход, до двух.",
         "Удары хаосом ×1,3. Урон от ран восстанавливает барьер на 25% нанесённого урона.");
@@ -54,7 +54,7 @@ public sealed record Rhythm(string Resource, int Limit, string Name, string Buil
     {
         CharacterClassEnum.Warrior when type == DamageType.PhysicalDamage => 1.35,
         CharacterClassEnum.Shadow when target.Effects.Active.Count > 0 => 1.4,
-        CharacterClassEnum.Mage when type == DamageType.MagicalDamage => 1.2,
+        CharacterClassEnum.Mage when type is DamageType.MagicalDamage or DamageType.FireDamage => 1.2,
         CharacterClassEnum.ShadowMage when type == DamageType.ChaosDamage => 1.3,
         CharacterClassEnum.Rogue when target.Effects.Has(Status.Fracture) || target.Effects.Has(Status.Bleed) => 1.4,
         _ => 1
@@ -62,7 +62,7 @@ public sealed record Rhythm(string Resource, int Limit, string Name, string Buil
 
     // Called once per paid turn. Reactions spend mana but do not replace the last manual attack.
     internal static int Finish(Character hero, Battle state, Command action,
-        IReadOnlyList<BattleEvent> events, int spent, bool lowMana, bool hitShocked)
+        IReadOnlyList<BattleEvent> events, int spent, bool lowMana, bool hitShocked, bool pathCharge)
     {
         var heroClass = hero.Class;
         bool changed = action.TargetsEnemy() && action.Skill != state.LastAttack;
@@ -102,18 +102,15 @@ public sealed record Rhythm(string Resource, int Limit, string Name, string Buil
             CharacterClassEnum.Ranger when action.TargetsEnemy() => 1,
             _ => 0
         };
-        if (hero.Mastery == Discipline.Harmonize && hero.ActiveSet.Aura != Aura.None && state.Guarded) gain++;
-        if (hero.Mastery == Discipline.Swift && action.TargetsEnemy() && !repeat) gain++;
-        if (action.Skill != SkillId.Basic && hero.Has(Talent.WarDrum)) gain++;
+        if (hero.Has(Discipline.Harmonize) && hero.ActiveSet.Aura != Aura.None && state.Guarded) gain++;
+        if (hero.Has(Discipline.Swift) && action.TargetsEnemy() && !repeat) gain++;
+        if (hero.Has(Discipline.Rebound) && events.Any(e => e.Kind == EventKind.Reaction)) gain++;
+        if (pathCharge || hitShocked && hero.Has(Discipline.Afterglow)) gain++;
         if (alternated && hero.Has(Talent.Counterbeat)) gain++;
         if (spent > 0 && hero.Has(Talent.Ionize)) gain++;
         if (hero.Has(Talent.Scoundrel) && events.Any(e => e.Critical)) gain++;
         if (repeat && hero.Has(Talent.SteadyAim)) gain++;
-        if (state.Guarded)
-        {
-            if (hero.Has(Talent.Meditation) || hero.Has(Talent.Pilgrim)) gain++;
-            if (hero.Has(Talent.Taunt)) gain += 2;
-        }
+        if (state.Guarded && hero.Has(Talent.Meditation)) gain++;
         state.Charge = Math.Min(For(heroClass).Limit, state.Charge + gain);
         return 0;
     }

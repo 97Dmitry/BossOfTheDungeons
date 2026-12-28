@@ -23,9 +23,10 @@ internal static class AtlasRooms
         }
         if (encounters == EncounterRules.Hunts)
             Hunt.Protect(enemies, random.For(StreamId.AtlasAura, (int)district, encounter));
-        return new Dungeon(Dungeon.FinalDepth + encounter, final ? Route.Boss : Route.Treasury,
+        var room = new Dungeon(Dungeon.FinalDepth + encounter, final ? Route.Boss : Route.Treasury,
             Array.AsReadOnly(hazards), enemies.AsReadOnly())
         { Visit = visit, Encounters = encounters };
+        return room with { Visit = visit with { Prize = MonsterLoot.Include(random, room, prize) } };
     }
 
     private static EnemyKind[] Residents(District district, int stage, Dice dice)

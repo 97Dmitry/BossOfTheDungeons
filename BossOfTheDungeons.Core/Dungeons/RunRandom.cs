@@ -4,7 +4,7 @@ internal enum StreamId : byte
 {
     Start = 0, Shop = 1, Passage = 2, Combat = 3, Loot = 4, Forge = 5, Twins = 6, Contract = 7, Grimoire = 8,
     AtlasRoom = 9, AtlasLoot = 10, AtlasCombat = 11, AtlasShop = 12, AtlasPage = 13,
-    Hunt = 14, Aura = 15, AtlasAura = 16
+    Hunt = 14, Aura = 15, AtlasAura = 16, MonsterLoot = 17, AtlasMonsterLoot = 18
 }
 
 // Each event has its own stream. Looking at a route, previewing an attack or

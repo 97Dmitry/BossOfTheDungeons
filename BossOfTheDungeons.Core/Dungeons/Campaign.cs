@@ -194,6 +194,7 @@ public sealed class Campaign
         if (Battle.Won)
         {
             LastRewards = Rewards.Roll(Random.For(StreamId.Loot, Depth, (int)Battle.Room.Route), Battle.Room);
+            LastRewards = MonsterLoot.Include(Random, Battle.Room, LastRewards);
             if (Battle.Room.Route == Route.Boss)
                 LastRewards = LastRewards with { Trophies = Rewards.GuardianPages(Random, Battle.Room, Hero.Trophies) };
             if (Contract is { Fulfilled: true })

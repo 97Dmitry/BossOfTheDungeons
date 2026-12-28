@@ -70,6 +70,50 @@ public sealed class ReplayTests
     }
 
     [Fact]
+    public void FirstGuardianDropSurvivesScoutingPreviewsAFlaskAndReload()
+    {
+        var source = new Expedition(CharacterClassEnum.Warrior, 11, Strategy.Tactical).Play();
+        var baseline = source.Restart();
+        foreach (var decision in source.History)
+        {
+            if (baseline.Depth == 4 && decision is Decision.Enter) break;
+            Assert.True(baseline.Play(decision));
+        }
+        var run = Reload(baseline);
+        for (int i = 0; i < 3; i++)
+        {
+            var room = run.Scout(Route.Boss);
+            var keeper = Assert.Single(room.Enemies);
+            Assert.Equal(EnemyKind.Keeper, keeper.Kind);
+            Assert.Contains(Ascendancy.Inquisitor, MonsterLoot.For(room, keeper)!.Value.Paths);
+        }
+        Assert.Equal(baseline.History, run.History);
+        foreach (var copy in new[] { baseline, run })
+        {
+            Assert.True(copy.Play(new Decision.Enter(Route.Boss)));
+            Assert.True(copy.Play(new Decision.Act(Command.Attack(SkillId.Basic))));
+        }
+        Assert.True(run.Play(new Decision.Act(Command.Flask)));
+        run = Reload(run);
+        var combat = new Combat(run.Hero, run.Battle!, run.Seed);
+        foreach (var skill in run.Hero.Skills) Assert.NotNull(combat.Preview(Command.Attack(skill)));
+        Assert.Null(run.LastRewards);
+        AtlasCheckpoint.Finish(baseline);
+        AtlasCheckpoint.Finish(run);
+        var expected = Uniques.For(Ascendancy.Inquisitor);
+        Assert.Same(expected, Assert.Single(baseline.LastRewards!.Drops.Skip(2)));
+        foreach (var copy in new[] { run, Reload(run) })
+        {
+            Assert.Equal(4, copy.Cleared);
+            Assert.Same(expected, Assert.Single(copy.LastRewards!.Drops.Skip(2)));
+            Assert.Same(expected, copy.Hero.Inventory.Bag[^1]);
+            Assert.Equal(baseline.LastRewards.Trophies.ToArray(), copy.LastRewards.Trophies.ToArray());
+            Assert.Equal(baseline.LastRewards.Drops.SelectMany(i => i.Affixes),
+                copy.LastRewards.Drops.SelectMany(i => i.Affixes));
+        }
+    }
+
+    [Fact]
     public void EnteringAnAltarReplaysTheAnnouncedHunterPrizeAndTurnForecast()
     {
         var played = new Expedition(CharacterClassEnum.Warrior, 100, Strategy.Tactical).Play();

@@ -17,6 +17,7 @@ public abstract record Decision
     public sealed record Refund : Decision;
     public sealed record Specialize(Ascendancy Path) : Decision;
     public sealed record Train(Discipline Choice) : Decision;
+    public sealed record RefundPath : Decision;
     public sealed record Inscribe(int Index, Sigil Sigil) : Decision;
     public sealed record SwitchSkills : Decision;
     public sealed record SetSkill(int Index, SkillId Skill) : Decision;

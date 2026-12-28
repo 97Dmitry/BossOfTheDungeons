@@ -218,18 +218,18 @@ public sealed class ReplayTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void SchoolsAndEngravingRebuildTheHistoricalLoadout(bool trainFirst)
+    public void PathTalentsAndEngravingRebuildTheHistoricalLoadout(bool trainFirst)
     {
         var run = EchoCheckpoint.Before(13);
         var hero = run.Hero;
-        var school = new Decision.Train(Discipline.Rend);
-        if (trainFirst) Assert.True(run.Play(school));
+        var root = new Decision.Train(Discipline.Rend);
+        if (trainFirst) Assert.True(run.Play(root));
         var slot = hero.Inventory.Equipped.First(p => Sigils.Accepts(p.Value)).Key;
         Assert.True(run.Play(new Decision.Unequip(slot)));
         int index = hero.Inventory.Bag.Count - 1;
         Assert.True(run.Play(new Decision.Inscribe(index, Sigil.Cistern)));
         Assert.True(run.Play(new Decision.Equip(index, slot)));
-        if (!trainFirst) Assert.True(run.Play(school));
+        if (!trainFirst) Assert.True(run.Play(root));
         Assert.True(run.Play(new Decision.Train(Discipline.Feast)));
         Assert.True(run.Play(new Decision.Enter(Route.Treasury)));
         var saved = Save(run);
@@ -238,9 +238,28 @@ public sealed class ReplayTests
         Assert.Equal(hero.Shards, loaded.Hero.Shards);
         Assert.Equal(hero.Stats(), loaded.Hero.Stats());
         Assert.True(loaded.Hero.Stats().Has(Sigil.Cistern));
-        Assert.Equal(Discipline.Rend, loaded.Hero.School);
-        Assert.Equal(Discipline.Feast, loaded.Hero.Mastery);
+        Assert.True(loaded.Hero.Disciplines.SetEquals([Discipline.Rend, Discipline.Feast]));
+        Assert.Equal(1, loaded.Hero.PathPoints);
         Assert.Equal(loaded.Hero.Stats().Mana, loaded.Battle!.Mana);
+    }
+
+    [Fact]
+    public void ARefundAndNewBranchAreReplayedBeforeTheNextFight()
+    {
+        var run = EchoCheckpoint.Before(17);
+        var gold = run.Hero.Gold;
+        Assert.True(run.Play(new Decision.Train(Discipline.BloodOath)));
+        Assert.True(run.Play(new Decision.Train(Discipline.LastWall)));
+        Assert.True(run.Play(new Decision.RefundPath()));
+        Assert.True(run.Play(new Decision.Train(Discipline.Bloodlust)));
+        Assert.True(run.Play(new Decision.Train(Discipline.Frenzy)));
+        var restored = Reload(run);
+        Assert.Equal(run.History, restored.History);
+        Assert.Equal(gold - PathTalents.RefundPrice, restored.Hero.Gold);
+        Assert.True(restored.Hero.Disciplines.SetEquals([Discipline.Bloodlust, Discipline.Frenzy]));
+        Assert.Equal(2, restored.Hero.PathPoints);
+        Assert.Equal(Ascendancy.Berserker, restored.Hero.Path);
+        Assert.True(restored.Hero.Learned.SetEquals(run.Hero.Learned));
     }
 
     [Theory]

@@ -8,6 +8,7 @@ public sealed class Character
     public CharacterClassEnum Class { get; }
     public Archetype Profile { get; }
     private HashSet<Talent> _learned = [];
+    private HashSet<Discipline> _disciplines = [];
     private readonly HashSet<SkillId> _trophies = [];
     private readonly HashSet<SkillId> _purchased = [];
     public IReadOnlySet<SkillId> Trophies { get; }
@@ -32,8 +33,8 @@ public sealed class Character
     public int KillsToCharge { get; internal set; } = 3;
     public Infusion Infusion { get; private set; }
     public Ascendancy Path { get; private set; }
-    public Discipline School { get; private set; }
-    public Discipline Mastery { get; private set; }
+    public IReadOnlySet<Discipline> Disciplines { get; private set; }
+    public int PathPoints => Math.Min(GuardiansDefeated, PathTalents.PointLimit) - Disciplines.Count;
     public int Level { get; private set; } = 1;
     public int Experience { get; private set; }
     public int ResistancePenalty { get; internal set; }
@@ -50,8 +51,8 @@ public sealed class Character
     public int LinkSlots => Level >= 4 ? 2 : 1;
     public int ManaGain => ManaGainWith(Inventory.Equipped.Values);
     public int ManaGainWith(IEnumerable<Item> gear) =>
-        (Path == Ascendancy.Raider || Mastery == Discipline.Feint ? 5 : 3) - (gear.Any(i => i.Unique == UniqueId.Reaper) ? 1 : 0);
-    public int GuardManaGain => Has(Talent.Riposte) ? 0 : Path == Ascendancy.Raider || School == Discipline.Balance ? 5 : 3;
+        (Path == Ascendancy.Raider || Has(Discipline.Feint) ? 5 : 3) - (gear.Any(i => i.Unique == UniqueId.Reaper) ? 1 : 0);
+    public int GuardManaGain => Has(Talent.Riposte) ? 0 : Path == Ascendancy.Raider || Has(Discipline.Balance) ? 5 : 3;
     public int FlaskPercent => HealingWith(Infusion);
 
     public int HealingWith(Infusion infusion) => Has(Talent.Pact) ? 0 :
@@ -69,6 +70,7 @@ public sealed class Character
         Name = name;
         Class = heroClass;
         Learned = new ReadOnlySet<Talent>(_learned);
+        Disciplines = new ReadOnlySet<Discipline>(_disciplines);
         Trophies = new ReadOnlySet<SkillId>(_trophies);
         Profile = Archetypes.For(heroClass);
         ActiveSet = new SkillSet(1, [Profile.First, Profile.Second]);
@@ -81,6 +83,7 @@ public sealed class Character
     }
 
     public bool Has(Talent talent) => Learned.Contains(talent);
+    public bool Has(Discipline discipline) => _disciplines.Contains(discipline);
     public bool Wears(Relic relic) => Inventory.Equipped.Values.Any(i => i.Relic == relic);
     public HeroStats Stats() => HeroStats.Calculate(this, Inventory.Equipped.Values);
     public int LifeAt(int maximum) => Alive ? Math.Max(1, (int)Math.Round(maximum * LifeFraction)) : 0;
@@ -142,12 +145,23 @@ public sealed class Character
         return true;
     }
 
-    internal bool Train(Discipline choice, int cleared)
+    public Character? PreviewLearning(Discipline choice)
     {
-        if (Schools.Blocked(this, choice, cleared) != null) return false;
-        Gold -= Schools.Price(this, choice);
-        if (Schools.Mastery(Path, choice)) Mastery = choice;
-        else School = choice;
+        if (PathTalents.Blocked(this, choice) != null) return null;
+        var preview = (Character)MemberwiseClone();
+        preview._disciplines = [.. Disciplines, choice];
+        preview.Disciplines = new ReadOnlySet<Discipline>(preview._disciplines);
+        return preview;
+    }
+
+    internal bool Train(Discipline choice) =>
+        PathTalents.Blocked(this, choice) == null && _disciplines.Add(choice);
+
+    internal bool RefundPath()
+    {
+        if (Disciplines.Count == 0 || Gold < PathTalents.RefundPrice) return false;
+        Gold -= PathTalents.RefundPrice;
+        _disciplines.Clear();
         return true;
     }
 

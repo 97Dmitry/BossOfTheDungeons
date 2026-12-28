@@ -1,7 +1,7 @@
 namespace BossOfTheDungeons.Tests.Simulation;
 
 internal enum Strategy { Basic, Equipped, Tactical }
-internal enum Training { Standard, Schools, Trophies }
+internal enum Training { Standard, Path, Trophies }
 
 // A reproducible playtest using only player-visible information and legal decisions.
 // Basic: no camp decisions. Equipped: same build as Tactical, but just swings the weapon.
@@ -74,11 +74,12 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
 
     private void Train(Training training, Build? plan)
     {
-        if (_run.Cleared < Schools.SchoolFloor || Hero.Path == Ascendancy.None) return;
-        var choices = Schools.For(Hero.Path);
-        if (Hero.School == Discipline.None) Choose(new Decision.Train(plan?.School ?? choices[0]));
-        if (_run.Cleared >= Schools.MasteryFloor && Hero.Mastery == Discipline.None)
-            Choose(new Decision.Train(plan?.Mastery ?? choices[2]));
+        if (Hero.Path == Ascendancy.None) return;
+        while (Hero.PathPoints > 0)
+        {
+            int next = Hero.Disciplines.Count;
+            Choose(new Decision.Train(plan?.PathOrder?[next] ?? PathTalents.For(Hero.Path)[next]));
+        }
         if (training == Training.Trophies && Hero.SkillSlots == 4 && Hero.Trophies.Count > 0)
         {
             if (_run.LastRewards is { Trophies.Length: > 0 } reward) Choose(new Decision.SetSkill(3, reward.Trophies[0]));

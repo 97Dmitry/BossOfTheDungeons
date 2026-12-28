@@ -62,7 +62,7 @@ public sealed record HeroStats(
         armor += Sum(ItemPropertyType.Armor) + Bonus(Talent.Plates, 25) + Bonus(Talent.Rivets, 20);
         if (heavy) armor += Bonus(Talent.Counterweight, 20);
         if (dual) armor += Bonus(Talent.Parry, 30);
-        if (hero.School == Discipline.ShieldVow) armor += 55;
+        if (hero.Has(Discipline.ShieldVow)) armor += 55;
         int shelter = Bonus(Talent.Shelter, 18) + (shield ? Bonus(Talent.Buckler, 14) : 0);
         var magic = intelligence + Sum(ItemPropertyType.MagicResistance) + shelter + Bonus(Talent.Insulation, 12)
             - (Wears(Relic.Rod) ? 20 : 0) - hero.ResistancePenalty;
@@ -82,14 +82,14 @@ public sealed record HeroStats(
         if (Has(Sigil.Bastion)) barrier += defense.Armor / 2;
         if (Has(Sigil.Unarmed)) barrier += hp * 18 / 100;
         if (hero.Keepsake == Keepsake.Lens) barrier += hp * 30 / 100;
-        if (hero.School == Discipline.AstralBody) barrier += hp * 22 / 100;
-        if (hero.School == Discipline.Choir && aura != Aura.None) barrier += hp * 18 / 100;
+        if (hero.Has(Discipline.AstralBody)) barrier += hp * 22 / 100;
+        if (hero.Has(Discipline.Choir) && aura != Aura.None) barrier += hp * 18 / 100;
         if (hero.Has(Talent.Halo)) barrier += hp * 12 / 100;
         int mana = 7 + intelligence / 4 + Sum(ItemPropertyType.Mana) + Bonus(Talent.Reservoir, 3)
             - (Wears(Relic.Bell) ? 2 : 0) + Bonus(Talent.Outbreak, -2)
             + Bonus(Talent.DeepWell, 2) + Bonus(Talent.Pockets, 2) + Bonus(Talent.Reflex, 1);
         if (Has(Sigil.Cistern)) mana += 3;
-        if (hero.School == Discipline.Reserve) mana += 3;
+        if (hero.Has(Discipline.Reserve)) mana += 3;
         if (hero.Keepsake == Keepsake.Bellows) mana -= 2;
         mana = Math.Max(1, mana);
         bool cantor = hero.Path == Ascendancy.Cantor && aura != Aura.None;
@@ -123,7 +123,7 @@ public sealed record HeroStats(
         if (dual) crit += Bonus(Talent.Balance, 6);
         int multiplier = 160 + Bonus(Talent.Ambush, 60) + Bonus(Talent.Hawkeye, 35)
             + (dual ? Bonus(Talent.TwinFocus, 65) : 0)
-            + (dual && hero.Mastery == Discipline.Paired ? 45 : 0);
+            + (dual && hero.Has(Discipline.Paired) ? 45 : 0);
         return new HeroStats(hp, mana - reserved, barrier, defense, str, dex, intelligence, power, hit, dot,
             hero.Has(Talent.Meteor) ? 0 : Math.Min(85, crit), multiplier, cost, reserved, active, aura, uniques)
         {
@@ -133,7 +133,8 @@ public sealed record HeroStats(
             Added = new(Sum(ItemPropertyType.AddedPhysical) + Bonus(Talent.SawEdge, 2) + Bonus(Talent.Alloy, 1),
                 Sum(ItemPropertyType.AddedMagic) + Bonus(Talent.Scholar, 2) + Bonus(Talent.Alloy, 1),
                 Sum(ItemPropertyType.AddedChaos) + Bonus(Talent.Nocturne, 2),
-                Sum(ItemPropertyType.AddedFire) + Bonus(Talent.HotCore, 2),
+                Sum(ItemPropertyType.AddedFire) + Bonus(Talent.HotCore, 2) +
+                    (aura != Aura.None && hero.Has(Discipline.FireHymn) ? 4 : 0),
                 Sum(ItemPropertyType.AddedHoly) + Bonus(Talent.Blessing, 2)),
             Increased = new(Sum(ItemPropertyType.PhysicalDamage) + Bonus(Talent.Temper, 16),
                 Sum(ItemPropertyType.MagicDamage) + Bonus(Talent.Arc, 22),

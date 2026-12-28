@@ -22,7 +22,7 @@ public sealed class SupportComparisonTests(ITestOutputHelper output)
             int campaign = 0, echo = 0, patrol = 0, breach = 0;
             foreach (int seed in Enumerable.Range(1500, 24))
             {
-                var run = new Expedition(kind, seed, Strategy.Tactical, build).Play(training: Training.Schools);
+                var run = new Expedition(kind, seed, Strategy.Tactical, build).Play(training: Training.Path);
                 if (run.Cleared >= Dungeon.CampaignDepth) campaign++;
                 if (run.State != CampaignState.Completed) continue;
                 echo++;

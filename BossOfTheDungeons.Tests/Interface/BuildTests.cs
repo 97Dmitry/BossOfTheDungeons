@@ -64,8 +64,10 @@ public sealed class BuildTests
     {
         var hero = TrainingExamples.Veteran(CharacterClassEnum.Mage);
         Assert.True(hero.Specialize(Ascendancy.Necromancer, 4));
-        Assert.True(hero.Train(Discipline.Infection, 8));
-        Assert.True(hero.Train(Discipline.Detonation, 12));
+        hero.GuardiansDefeated = 3;
+        Assert.True(hero.Train(Discipline.Infection));
+        Assert.True(hero.Train(Discipline.Tithe));
+        Assert.True(hero.Train(Discipline.Detonation));
         foreach (var id in new[] { Talent.Spark, Talent.HotCore, Talent.FireTrail, Talent.Pyre })
             Assert.True(hero.Learn(id));
         var bell = new Item(ItemTypeEnum.Weapon, WeaponItemTypeEnum.TwoHanded, 10, ItemRate.Legendary, [], Relic.Bell);

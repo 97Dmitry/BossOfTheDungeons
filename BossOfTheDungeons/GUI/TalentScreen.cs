@@ -282,18 +282,19 @@ internal sealed class TalentScreen(Session session)
     {
         if (Hero.Path != Ascendancy.None)
         {
-            SchoolScreen.Open(session);
+            PathScreen.Open(session);
             return;
         }
         var paths = Talents.Paths(Hero.Class);
         var options = paths.Select(id => new Option(Talents.Describe(id).Name, Color: Tone.Violet)).ToArray();
-        int choice = Menu.Choose(new Page("Специализация", options, i =>
+        int choice = Menu.Choose(new Page("Подкласс", options, i =>
         {
             var path = Talents.Describe(paths[i]);
             var panel = new Panel { { path.Name, Tone.Gold }, path.Effect, "", { "Нельзя изменить до конца похода.", Tone.Red } };
             if (paths[i] == Ascendancy.Assassin && Hero.Has(Talent.Meteor))
                 panel.Add("Сначала сбросьте Метеор: он отключает критические удары.", Tone.Red);
             AppendPathItem(panel, paths[i]);
+            PathScreen.Branches(panel, paths[i]);
             return panel;
         })
         { Header = Labels.Overview(Hero) });

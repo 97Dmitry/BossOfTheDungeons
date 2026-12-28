@@ -27,7 +27,7 @@ public sealed class AtlasScreenTests : IDisposable
     public void ExtraItemAppearsOnBothStakesWithoutChangingTheOffer(int width, int height)
     {
         var build = ClassBuilds.For(CharacterClassEnum.Warrior, Ascendancy.Berserker);
-        var run = new Expedition(CharacterClassEnum.Warrior, 4, Strategy.Tactical, build).Play(training: Training.Schools);
+        var run = new Expedition(CharacterClassEnum.Warrior, 4, Strategy.Tactical, build).Play(training: Training.Path);
         Assert.True(run.Play(new Decision.OpenAtlas()));
         var order = new Decision.Venture(District.Foundry, false);
         var drops = run.Scout(order)!.Visit!.Prize.Drops;

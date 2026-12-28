@@ -35,7 +35,7 @@ public sealed class CorsairTests(ITestOutputHelper output)
             int campaign = 0, patrol = 0, breach = 0;
             foreach (int seed in Enumerable.Range(5100, 64))
             {
-                var run = new Expedition(kind, seed, Strategy.Tactical, build).Play(training: Training.Schools);
+                var run = new Expedition(kind, seed, Strategy.Tactical, build).Play(training: Training.Path);
                 if (run.Cleared >= Dungeon.CampaignDepth) campaign++;
                 if (run.State != CampaignState.Completed) continue;
                 Assert.True(run.Hero.Learned.SetEquals(build.Priorities));

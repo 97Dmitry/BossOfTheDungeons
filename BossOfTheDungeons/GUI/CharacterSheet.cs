@@ -35,7 +35,7 @@ internal static class CharacterSheet
             panel.Space();
             var path = Talents.Describe(hero.Path);
             panel.Add($"{path.Name} · {path.Effect}", Tone.Violet);
-            SchoolScreen.Append(panel, hero, true);
+            PathScreen.Append(panel, hero, true);
         }
         foreach (var rune in hero.Inventory.Equipped.Values.Select(i => i.Sigil).Distinct().Where(s => s != Sigil.None))
         {

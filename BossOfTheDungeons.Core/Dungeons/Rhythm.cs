@@ -62,7 +62,7 @@ public sealed record Rhythm(string Resource, int Limit, string Name, string Buil
 
     // Called once per paid turn. Reactions spend mana but do not replace the last manual attack.
     internal static int Finish(Character hero, Battle state, Command action,
-        IReadOnlyList<BattleEvent> events, int spent, bool lowMana, bool hitShocked)
+        IReadOnlyList<BattleEvent> events, int spent, bool lowMana, bool hitShocked, bool pathCharge)
     {
         var heroClass = hero.Class;
         bool changed = action.TargetsEnemy() && action.Skill != state.LastAttack;
@@ -102,8 +102,10 @@ public sealed record Rhythm(string Resource, int Limit, string Name, string Buil
             CharacterClassEnum.Ranger when action.TargetsEnemy() => 1,
             _ => 0
         };
-        if (hero.Mastery == Discipline.Harmonize && hero.ActiveSet.Aura != Aura.None && state.Guarded) gain++;
-        if (hero.Mastery == Discipline.Swift && action.TargetsEnemy() && !repeat) gain++;
+        if (hero.Has(Discipline.Harmonize) && hero.ActiveSet.Aura != Aura.None && state.Guarded) gain++;
+        if (hero.Has(Discipline.Swift) && action.TargetsEnemy() && !repeat) gain++;
+        if (hero.Has(Discipline.Rebound) && events.Any(e => e.Kind == EventKind.Reaction)) gain++;
+        if (pathCharge || hitShocked && hero.Has(Discipline.Afterglow)) gain++;
         if (alternated && hero.Has(Talent.Counterbeat)) gain++;
         if (spent > 0 && hero.Has(Talent.Ionize)) gain++;
         if (hero.Has(Talent.Scoundrel) && events.Any(e => e.Critical)) gain++;

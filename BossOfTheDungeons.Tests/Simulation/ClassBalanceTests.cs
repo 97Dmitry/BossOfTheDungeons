@@ -29,8 +29,14 @@ public sealed class ClassBalanceTests(ITestOutputHelper output)
                 hero.GainExperience(10000);
                 foreach (var talent in build.Priorities) Assert.True(hero.Learn(talent), $"{path}: {talent}");
                 Assert.Equal(0, hero.Points);
-                Assert.Contains(build.School!.Value, Schools.For(path).Take(2));
-                Assert.Contains(build.Mastery!.Value, Schools.For(path).Skip(2));
+                Assert.True(hero.Specialize(path, Dungeon.BossInterval));
+                Assert.Equal(PathTalents.PointLimit, build.PathOrder!.Length);
+                foreach (var id in build.PathOrder)
+                {
+                    hero.GuardiansDefeated++;
+                    Assert.True(hero.Train(id), $"{path}: {id}");
+                    Assert.Equal(0, hero.PathPoints);
+                }
             }
         Assert.Equal(24, paths.Count);
         Assert.All(Talents.Branches, group => Assert.Contains(group.Root, learned.Union(ClassBuilds.Shared(CharacterClassEnum.Warrior))));
@@ -59,9 +65,9 @@ public sealed class ClassBalanceTests(ITestOutputHelper output)
             var twins = new Matches();
             foreach (int seed in Enumerable.Range(Start, Count))
             {
-                var control = new Expedition(kind, seed, Strategy.Tactical, shared).Play(training: Training.Schools);
+                var control = new Expedition(kind, seed, Strategy.Tactical, shared).Play(training: Training.Path);
                 var personal = new Expedition(kind, seed, Strategy.Tactical, build);
-                var run = personal.Play(training: Training.Schools);
+                var run = personal.Play(training: Training.Path);
                 auto1 += personal.Triggered.Count(id => id == run.Hero.Profile.First);
                 auto2 += personal.Triggered.Count(id => id == run.Hero.Profile.Second);
                 if (control.Cleared >= 4) oldFirst++;
@@ -90,8 +96,8 @@ public sealed class ClassBalanceTests(ITestOutputHelper output)
                 }
                 if (control.State != CampaignState.Completed) gained++;
                 Assert.Equal(build.Path, run.Hero.Path);
-                Assert.Equal(build.School, run.Hero.School);
-                Assert.Equal(build.Mastery, run.Hero.Mastery);
+                Assert.True(run.Hero.Disciplines.SetEquals(build.PathOrder!));
+                Assert.Equal(0, run.Hero.PathPoints);
                 Assert.True(run.Hero.Learned.SetEquals(build.Priorities));
                 echo++;
                 if (AtlasCheckpoint.FirstCrown(run, peril: false)) patrol++;

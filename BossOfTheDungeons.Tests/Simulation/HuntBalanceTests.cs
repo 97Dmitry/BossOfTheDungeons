@@ -12,7 +12,7 @@ public sealed class HuntBalanceTests(ITestOutputHelper output)
                 {
                     // The next camp always comes from the original run, even if a trial loses.
                     var journey = new Expedition(kind, seed, Strategy.Tactical, ClassBuilds.For(kind, path))
-                        .Play(training: Training.Schools);
+                        .Play(training: Training.Path);
                     var run = journey.Restart();
                     foreach (var decision in journey.History)
                     {

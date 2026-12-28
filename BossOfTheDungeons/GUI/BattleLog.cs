@@ -68,6 +68,7 @@ internal static class BattleLog
                 EventKind.Flask => (n > 0 ? $"Фляга: +{n} здоровья" : "Выпит заряд фляги.", Tone.Green),
                 EventKind.Cleanse => ($"Снято состояний: {n}", Tone.Green),
                 EventKind.Purge => ($"{name} · Чистильщик: снято ран с отряда — {n}", Tone.Red),
+                EventKind.Antidote => ($"Противоядие: израсходовано доз яда — {n}", Tone.Teal),
                 EventKind.Mana => ($"Мана +{n}", Tone.Blue),
                 EventKind.DrainMana => ($"Затмение: мана −{n}", Tone.Red),
                 EventKind.Forget => ($"Забвение: шкала класса −{n}", Tone.Red),

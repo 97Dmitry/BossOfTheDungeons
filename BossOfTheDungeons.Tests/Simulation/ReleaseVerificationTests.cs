@@ -40,6 +40,11 @@ public sealed class ReleaseVerificationTests(ITestOutputHelper output)
     [InlineData(CharacterClassEnum.Warrior)]
     [InlineData(CharacterClassEnum.Shadow)]
     [InlineData(CharacterClassEnum.Mage)]
+    [InlineData(CharacterClassEnum.ShadowMage)]
+    [InlineData(CharacterClassEnum.Rogue)]
+    [InlineData(CharacterClassEnum.Thief)]
+    [InlineData(CharacterClassEnum.Paladin)]
+    [InlineData(CharacterClassEnum.Ranger)]
     public void AFreeFourthSlotIsComparedWithRealTrophiesOnFreshSeeds(CharacterClassEnum heroClass)
     {
         foreach (var path in Talents.Paths(heroClass))
@@ -49,15 +54,15 @@ public sealed class ReleaseVerificationTests(ITestOutputHelper output)
             foreach (int seed in Enumerable.Range(1200, 24))
             {
                 Campaign Play(Training policy) =>
-                    new Expedition(heroClass, seed, Strategy.Tactical, Build.For(path)).Play(training: policy);
-                var control = Play(Training.Schools);
+                    new Expedition(heroClass, seed, Strategy.Tactical, ClassBuilds.For(heroClass, path)).Play(training: policy);
+                var control = Play(Training.Path);
                 var variant = Play(Training.Trophies);
                 var prefix = variant.History.TakeWhile(d => d is not Decision.SetSkill { Index: 3 }).ToArray();
                 Assert.Equal(prefix, control.History.Take(prefix.Length));
                 Assert.DoesNotContain(control.History, d => d is Decision.SetSkill { Index: 3 });
                 if (prefix.Length == variant.History.Count)
                 {
-                    Assert.True(variant.Cleared < Schools.SchoolFloor || variant.Hero.Trophies.Count == 0 ||
+                    Assert.True(variant.Hero.SkillSlots < 4 || variant.Hero.Trophies.Count == 0 ||
                         variant.LastRewards is { Trophies.Length: > 0 } && variant.Cleared == Dungeon.FinalDepth);
                     Assert.Equal(control.History.Count, prefix.Length);
                     continue;

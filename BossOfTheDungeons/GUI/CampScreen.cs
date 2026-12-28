@@ -80,7 +80,7 @@ internal sealed class CampScreen(Session session)
             Run.Atlas == null ? new("Отдых", $"{Run.RestPrice} з.", Tone.Green, rest)
                 : new("Оберег", Hero.Keepsake == Keepsake.None ? "—" : Keepsakes.Describe(Hero.Keepsake).Name, Tone.Violet),
             new("Персонаж"),
-            new("Дары хранителей", locked ? $"этаж {Dungeon.BossInterval}" : SchoolScreen.Available(Run) != null ? "◆" : "✓",
+            new("Дары хранителей", locked ? $"этаж {Dungeon.BossInterval}" : PathScreen.Available(Hero) != null ? "◆" : "✓",
                 Tone.Violet, locked ? path.Effect : null)
         ];
         Panel Describe(int choice)
@@ -167,12 +167,12 @@ internal sealed class CampScreen(Session session)
     private Panel Specialization()
     {
         var panel = new Panel();
-        panel.Title("Специализация");
+        panel.Title("Подкласс");
         if (Hero.Path != Ascendancy.None)
         {
             var path = Talents.Describe(Hero.Path);
-            SchoolScreen.Append(panel, Hero, false);
-            panel.Hint("Enter — обучение или смена ступени.");
+            PathScreen.Append(panel, Hero, false);
+            panel.Hint("Enter — три ветви развития и сброс очков.");
             panel.Add($"{path.Name} · {path.Effect}", Tone.Violet);
             TalentScreen.AppendPathItem(panel, Hero.Path);
             return panel;
@@ -182,7 +182,7 @@ internal sealed class CampScreen(Session session)
             var node = Talents.Describe(id);
             panel.Add($"{node.Name} · {node.Effect}");
         }
-        panel.Hint("Выбор специализации необратим.");
+        panel.Hint("Выбор подкласса необратим. Перед выбором можно изучить все три ветви.");
         return panel;
     }
 
@@ -194,8 +194,8 @@ internal sealed class CampScreen(Session session)
         {
             var options = new List<Option>
             {
-                new(Hero.Path == Ascendancy.None ? "Специализация" : "Школа и мастерство",
-                    SchoolScreen.Available(Run) != null ? "◆" : "✓", Tone.Violet)
+                new(Hero.Path == Ascendancy.None ? "Подкласс" : "Таланты подкласса",
+                    PathScreen.Available(Hero) != null ? "◆" : "✓", Tone.Violet)
             };
             foreach (var id in recipes)
             {
@@ -256,7 +256,7 @@ internal sealed class CampScreen(Session session)
             panel.Add($"Печать: −{Dungeon.SealPenalty} п. п. к обоим сопротивлениям.", Tone.Red);
         panel.AddRange(Labels.Prize(room));
         panel.Space();
-        if (SchoolScreen.Available(Run) is { } gift)
+        if (PathScreen.Available(Hero) is { } gift)
             panel.Add($"◆ Новый дар: {gift} [9]", Tone.Violet);
         if (Hero.Points > 0) panel.Add($"◇ Распределите очки талантов [3]: {Hero.Points}", Tone.Teal);
         if (Hero.SkillSlots > Hero.Skills.Count) panel.Add("◇ Есть свободное место для умения [2]", Tone.Teal);

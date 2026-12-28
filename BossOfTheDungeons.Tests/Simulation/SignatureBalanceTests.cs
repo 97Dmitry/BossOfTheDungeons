@@ -31,7 +31,7 @@ public sealed class SignatureBalanceTests(ITestOutputHelper output)
         var item = Uniques.For(path);
         var runs = Enumerable.Range(6200, 32).Select(seed =>
             new Expedition(kind, seed, Strategy.Tactical, build) { IgnoreUniques = true }
-                .Play(training: Training.Schools)).ToArray();
+                .Play(training: Training.Path)).ToArray();
         int baseline = 0;
         foreach (var (useMana, flaskPercent) in new[] { (false, 50), (true, 50), (false, 25), (true, 25) })
         {
@@ -78,7 +78,7 @@ public sealed class SignatureBalanceTests(ITestOutputHelper output)
             foreach (int seed in Enumerable.Range(6000, 16))
             {
                 var run = new Expedition(kind, seed, Strategy.Tactical, build) { IgnoreUniques = true }
-                    .Play(training: Training.Schools);
+                    .Play(training: Training.Path);
                 Assert.DoesNotContain(run.Hero.Inventory.Equipped.Values, gear => gear.Unique != UniqueId.None);
                 if (run.Cleared >= Dungeon.CampaignDepth) campaign++;
                 for (int depth = Dungeon.CampaignDepth; depth <= run.Depth; depth += Dungeon.BossInterval)

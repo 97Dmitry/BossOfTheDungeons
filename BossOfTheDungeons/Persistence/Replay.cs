@@ -44,6 +44,7 @@ internal sealed record Replay(int Version, string Name, CharacterClassEnum Class
                 new(typeof(Decision.Refund), "refund"),
                 new(typeof(Decision.Specialize), "specialize"),
                 new(typeof(Decision.Train), "train"),
+                new(typeof(Decision.RefundPath), "refundPath"),
                 new(typeof(Decision.Inscribe), "inscribe"),
                 new(typeof(Decision.SwitchSkills), "switchSkills"),
                 new(typeof(Decision.SetSkill), "skill"),

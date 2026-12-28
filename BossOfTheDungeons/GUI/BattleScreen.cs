@@ -90,9 +90,11 @@ internal sealed class BattleScreen(Session session)
         foreach (var support in Enum.GetValues<Support>().Where(Skill.IsReaction))
             if (previousLevel < Skill.Unlock(support) && Hero.Level >= Skill.Unlock(support))
                 summary.Add($"Доступна реакция «{Skill.Describe(support).Name}» в меню связей.", Tone.Violet);
-        if (Run.Cleared == Dungeon.BossInterval) summary.Add("В лагере доступна специализация!", Tone.Violet);
-        if (Run.Cleared == Schools.SchoolFloor) summary.Add("Дары [9]: школа · Кузня: руны", Tone.Violet);
-        if (Run.Cleared == Schools.MasteryFloor) summary.Add("Дары [9]: выберите мастерство", Tone.Violet);
+        if (Run.LastTurn.Next.Room.Route == Route.Boss && !Run.EnteredEcho)
+            summary.Add(Run.Cleared == Dungeon.BossInterval
+                ? "Дары [9]: выберите подкласс и первый талант."
+                : $"Дары [9]: +1 очко подкласса. Свободно: {Hero.PathPoints}.", Tone.Violet);
+        if (Run.Cleared == Sigils.UnlockFloor) summary.Add("Кузня: открыты руны.", Tone.Violet);
         foreach (var infusion in Enum.GetValues<Infusion>())
             if (Infusions.Unlock(infusion) == Run.Cleared)
                 summary.Add($"Открыт настой «{Infusions.Describe(infusion).Name}» · Дары хранителей [9].", Tone.Teal);

@@ -100,7 +100,7 @@ public sealed class MonsterLootTests
         });
         var build = ClassBuilds.For(CharacterClassEnum.Warrior, Ascendancy.Berserker);
         var source = new Expedition(CharacterClassEnum.Warrior, seed, Strategy.Tactical, build)
-            .Play(training: Training.Schools);
+            .Play(training: Training.Path);
         var win = source.Restart();
         foreach (var decision in source.History)
         {

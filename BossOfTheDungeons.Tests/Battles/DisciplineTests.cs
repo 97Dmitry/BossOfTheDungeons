@@ -4,12 +4,13 @@ namespace BossOfTheDungeons.Tests.Battles;
 
 public sealed class DisciplineTests
 {
-    private static Character Trained(Ascendancy path, Discipline school, Discipline mastery)
+    private static Character Trained(Ascendancy path, Discipline root, Discipline upgrade)
     {
         var hero = Hero(Enum.GetValues<CharacterClassEnum>().Single(c => Talents.Paths(c).Contains(path)));
         Assert.True(hero.Specialize(path, 4));
-        Assert.True(hero.Train(school, 8));
-        Assert.True(hero.Train(mastery, 12));
+        hero.GuardiansDefeated = 2;
+        Assert.True(hero.Train(root));
+        Assert.True(hero.Train(upgrade));
         return hero;
     }
 

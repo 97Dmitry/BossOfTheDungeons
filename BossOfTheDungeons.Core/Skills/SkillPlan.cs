@@ -63,9 +63,9 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
         if (hits > 1) cost -= Bonus(Talent.Silk, 1);
         if (reaction) cost -= Bonus(Talent.Preparation, 1);
         if (reaction && stats.Has(Sigil.Chorus)) cost--;
-        if (reaction && hero.Mastery == Discipline.Liturgy && stats.Aura != Aura.None) cost -= 2;
+        if (reaction && hero.Has(Discipline.Liturgy) && stats.Aura != Aura.None) cost -= 2;
         if (reaction && stats.Has(UniqueId.ChoirRing) && stats.Aura != Aura.None) cost -= 2;
-        if (area && hero.Mastery == Discipline.Absence) cost--;
+        if (area && hero.Has(Discipline.Absence)) cost--;
         cost = id == SkillId.Basic ? 0 : Math.Max(1, cost + stats.SkillCostModifier);
         if (cost >= 5) cost -= Bonus(Talent.Frugality, 1);
         int lifeCost = Has(Support.BloodPrice) ? DamageCalculation.Round(stats.Life * .12) : 0;
@@ -79,7 +79,7 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
             hits++;
             basis *= .8;
         }
-        if (hero.Mastery == Discipline.Fingers && cost >= 4 && lifeCost == 0)
+        if (hero.Has(Discipline.Fingers) && cost >= 4 && lifeCost == 0)
         {
             hits++;
             basis *= .7;
@@ -107,12 +107,12 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
         if (Has(Support.Fortify)) hit *= .9;
         if (facet == Facet.Shelter) hit *= .9;
         if (facet == Facet.Grace) hit *= .88;
-        if (hero.School == Discipline.BloodOath && lifeCost > 0) hit *= 1.35;
-        if (hero.Mastery == Discipline.Torment) hit *= .9;
-        if (hero.Mastery == Discipline.Broadside && area) hit *= 1.22;
+        if (hero.Has(Discipline.BloodOath) && lifeCost > 0) hit *= 1.35;
+        if (hero.Has(Discipline.Torment)) hit *= .9;
+        if (hero.Has(Discipline.Broadside) && area) hit *= 1.22;
         double fireScale = (trail ? .8 : 1) * (hero.Has(Talent.FireLance) ? 1.4 : 1);
         var parts = DamageParts.Build(stats, source, hit, kindling, seal || trail, fireScale);
-        if (hero.School == Discipline.Concentrate && parts.Chaos > 0) dot *= 1.35;
+        if (hero.Has(Discipline.Concentrate) && parts.Chaos > 0) dot *= 1.35;
         int leech = (Has(Support.Leech) ? 16 : 0) + (hero.Has(Talent.Pact) ? 15 : 0);
         if (physical) leech += Bonus(Talent.DeepBite, 9);
         if (!area) leech += Bonus(Talent.QuickCut, 9);
@@ -120,11 +120,11 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
         if (stats.DualWield) leech += Bonus(Talent.TwinDrain, 14);
         if (facet == Facet.Siphon) leech += 10;
         int duration = (hero.Has(Talent.Duration) ? 4 : 3) + (facet == Facet.Tenacity ? 1 : 0);
-        if (hero.School == Discipline.Lingering) duration++;
-        if (hero.Mastery == Discipline.Torment) duration += 2;
-        if (hero.School == Discipline.Refrain && stats.Aura != Aura.None) duration += 2;
-        bool cull = Has(Support.Cull) || (hero.Mastery == Discipline.Execute || hero.Has(Talent.Executioner)) && !area ||
-            hero.Mastery == Discipline.Sentence && (parts.Magic > 0 || parts.Holy > 0);
+        if (hero.Has(Discipline.Lingering)) duration++;
+        if (hero.Has(Discipline.Torment)) duration += 2;
+        if (hero.Has(Discipline.Refrain) && stats.Aura != Aura.None) duration += 2;
+        bool cull = Has(Support.Cull) || (hero.Has(Discipline.Execute) || hero.Has(Talent.Executioner)) && !area ||
+            hero.Has(Discipline.Sentence) && (parts.Magic > 0 || parts.Holy > 0);
         return new SkillPlan(id, type, parts, DamageCalculation.Round(dot),
             duration, effect, hits,
             area, lifeCost > 0 ? 0 : cost, lifeCost, leech,
@@ -143,11 +143,11 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
             DualWield = stats.DualWield,
             PoisonOnHit = stats.PoisonOnHit > 0 || hero.Has(Talent.Envenom),
             BleedScale = (1 + (stats.Increased.Physical + Bonus(Talent.Barb, 25)) / 100.0)
-                * (hero.School == Discipline.Serration ? 1.45 : 1),
+                * (hero.Has(Discipline.Serration) ? 1.45 : 1),
             BurnScale = (1 + (stats.Increased.Fire + Bonus(Talent.Tinder, 25) + (seal ? stats.Increased.Chaos : 0)) / 100.0)
-                * (hero.Mastery == Discipline.Oil ? 1.5 : 1),
+                * (hero.Has(Discipline.Oil) ? 1.5 : 1),
             PoisonScale = (1 + (stats.Increased.Chaos + stats.PoisonOnHit + Bonus(Talent.VenomSac, 20)) / 100.0)
-                * (hero.Mastery == Discipline.Toxic ? 1.45 : 1) * (hero.Has(Talent.BlackSap) ? 1.35 : 1)
+                * (hero.Has(Discipline.Toxic) ? 1.45 : 1) * (hero.Has(Talent.BlackSap) ? 1.35 : 1)
         };
     }
 
@@ -176,39 +176,50 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
             physical && hero.Has(Talent.RedFangs) || poisoned && DualWield && hero.Has(Talent.OpenVeins) ||
             fractured && hero.Has(Talent.Splinter) ||
             fractured && Has(UniqueId.Lockpick) || secondary && Area && Has(UniqueId.Talon) ||
-            physical && hero.School == Discipline.Rend ||
-            magic && hero.School == Discipline.Stigma || critical && hero.School == Discipline.Incision;
+            physical && hero.Has(Discipline.Rend) || magic && hero.Has(Discipline.Stigma) ||
+            critical && (hero.Has(Discipline.Incision) || Area && hero.Has(Discipline.Boarding)) ||
+            secondary && Area && hero.Has(Discipline.Talons);
         bool burn = Effect == Status.Burn || bleeding && Aura == Aura.Ember ||
             poisoned && hero.Has(Talent.Tar) || HasFireSource && hero.Has(Talent.Scorch) ||
             shocked && hero.Has(Talent.ChainBolt) ||
-            poisoned && hero.Path == Ascendancy.Arsonist || shocked && hero.Path == Ascendancy.Justicar ||
+            poisoned && (hero.Path == Ascendancy.Arsonist || hero.Has(Discipline.Oblivion)) ||
+            shocked && hero.Path == Ascendancy.Justicar ||
             critical && (ActiveSigils & Sigil.Flame) != 0 ||
-            magic && hero.School == Discipline.Kindle || chaos && hero.School == Discipline.BlackFlame;
+            magic && hero.Has(Discipline.Kindle) || chaos && hero.Has(Discipline.BlackFlame) ||
+            Aura != Aura.None && Parts.Fire > 0 && Parts.Holy > 0 && hero.Has(Discipline.Chord);
         bool shock = Effect == Status.Shock || critical && (Wears(Relic.Rod) || hero.Has(Talent.ChargedEdge)) ||
             fractured && Parts.Holy > 0 && hero.Has(Talent.JudgmentDay) ||
             burning && Parts[Type] != Hit && hero.Has(Talent.Flux) ||
             critical && fullHealth && Has(UniqueId.DawnNeedle) ||
-            poisoned && hero.School == Discipline.Snare ||
+            poisoned && (hero.Has(Discipline.Snare) || hero.Has(Discipline.Hex) ||
+                Hits > 1 && hero.Has(Discipline.LiveWire)) ||
+            physical && fractured && hero.Has(Discipline.Quake) ||
+            Parts.Holy > 0 && hero.Has(Discipline.SacredSeal) ||
             chaos && hero.Path == Ascendancy.EclipseWeaver && (burning || bleeding || poisoned) ||
-            burning && hero.Has(Talent.Conductivity) && magic || physical && hero.School == Discipline.Judgment;
+            burning && hero.Has(Talent.Conductivity) && magic || physical && hero.Has(Discipline.Judgment);
         bool poison = PoisonOnHit || Effect == Status.Poison || fullHealth && hero.Has(Talent.FirstArrow) ||
             chaos && shocked && hero.Has(Talent.SoulSeal) ||
-            burning && Has(UniqueId.Firefly) ||
+            burning && (Has(UniqueId.Firefly) || hero.Has(Discipline.Pestilence) || hero.Has(Discipline.Fumes)) ||
+            fractured && hero.Has(Discipline.Reagent) ||
             Contagion && (bleeding || burning) ||
             bleeding && hero.Path == Ascendancy.Trapper ||
-            bleed && (Wears(Relic.Salt) || hero.School == Discipline.Blight) ||
-            critical && (hero.Has(Talent.Needle) || hero.School == Discipline.Infection) ||
-            chaos && hero.Path == Ascendancy.Occultist || physical && hero.Mastery == Discipline.VenomBlade;
+            bleed && (Wears(Relic.Salt) || hero.Has(Discipline.Blight)) ||
+            critical && (hero.Has(Talent.Needle) || hero.Has(Discipline.Infection) ||
+                fullHealth && hero.Has(Discipline.AmbushPoison) ||
+                (burning || bleeding || poisoned || shocked || fractured) && hero.Has(Discipline.TaintedGold)) ||
+            chaos && hero.Path == Ascendancy.Occultist || physical && hero.Has(Discipline.VenomBlade);
         if (hero.Path == Ascendancy.Elementalist && (burn || shock)) burn = shock = true;
-        if (hero.Mastery == Discipline.NightSun && shock) burn = true;
+        if (hero.Has(Discipline.NightSun) && shock) burn = true;
         if (bleed) yield return Status.Bleed;
         if (burn) yield return Status.Burn;
         if (shock) yield return Status.Shock;
         if (opening || Effect == Status.Fracture || blocking && hero.Has(Talent.Rust) ||
             bleeding && hero.Has(Talent.BloodTrail) || burn && hero.Has(Talent.BurnThrough) ||
             physical && (hero.Has(Talent.Crusher) || (ActiveSigils & Sigil.Anvil) != 0) ||
-            chaos && hero.School == Discipline.Erosion || bleeding && hero.School == Discipline.IronTeeth ||
-            poison && hero.School == Discipline.Solvent ||
+            chaos && hero.Has(Discipline.Erosion) || bleeding && hero.Has(Discipline.IronTeeth) ||
+            poison && hero.Has(Discipline.Solvent) || shocked && hero.Has(Discipline.Indictment) ||
+            burning && Parts.Holy > 0 && hero.Has(Discipline.Penalty) ||
+            critical && !Area && hero.Has(Discipline.WeakSpot) ||
             burn && Wears(Relic.Cinder) || poison && hero.Has(Talent.Corrosion)) yield return Status.Fracture;
         if (poison) yield return Status.Poison;
         if (poison && bleeding && hero.Has(Talent.Twinsign)) yield return Status.Poison;

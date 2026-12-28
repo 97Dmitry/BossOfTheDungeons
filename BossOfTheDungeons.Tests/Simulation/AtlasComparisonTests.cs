@@ -110,9 +110,9 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
     {
         Assert.True(run.Play(new Decision.OpenAtlas()));
         var city = run.Atlas!;
-        var choices = Schools.For(run.Hero.Path);
-        Assert.True(run.Play(new Decision.Train(choices[0])));
-        Assert.True(run.Play(new Decision.Train(shroud ? Discipline.Shroud : choices[2])));
+        var choices = PathTalents.For(run.Hero.Path);
+        foreach (int index in new[] { 0, 2, 4, shroud ? 3 : 1 })
+            Assert.True(run.Play(new Decision.Train(choices[index])));
         if (aura != Aura.None) Assert.True(run.Play(new Decision.Attune(aura)));
         foreach (var skill in run.Hero.Skills)
             Assert.True(run.Play(new Decision.Shape(skill, Facets.For(skill).First)));

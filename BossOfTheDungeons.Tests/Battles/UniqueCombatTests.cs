@@ -62,8 +62,9 @@ public sealed class UniqueCombatTests
         var mage = Veteran(CharacterClassEnum.Mage);
         Equip(mage, UniqueId.AshSeal);
         Assert.True(mage.Specialize(Ascendancy.Elementalist, 4));
-        Assert.True(mage.Train(Discipline.Thunder, 8));
-        Assert.True(mage.Train(Discipline.Wildfire, 12));
+        mage.GuardiansDefeated = 2;
+        Assert.True(mage.Train(Discipline.Thunder));
+        Assert.True(mage.Train(Discipline.Wildfire));
         foreach (var id in Talents.ShortestPath(Talent.Pyre, mage.Learned)) Assert.True(mage.Learn(id));
         var lit = Play(mage, Fight(mage, Foe(), Foe(life: 2000)), Command.Attack(SkillId.FireBall)).Next;
         lit.Enemies[0].Health = 1;

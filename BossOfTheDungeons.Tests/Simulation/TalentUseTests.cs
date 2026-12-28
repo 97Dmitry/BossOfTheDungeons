@@ -20,7 +20,7 @@ public sealed class TalentUseTests(ITestOutputHelper output)
             var counts = build.Priorities.ToDictionary(t => t, _ => 0);
             foreach (int seed in Enumerable.Range(1500, 8))
             {
-                var run = new Expedition(kind, seed, Strategy.Tactical, build).Play(training: Training.Schools);
+                var run = new Expedition(kind, seed, Strategy.Tactical, build).Play(training: Training.Path);
                 var used = new HashSet<Talent>();
                 // Start with the most complete tree. Count at most once per point and run.
                 for (int depth = run.Depth; depth >= 1 && used.Count < counts.Count; depth--)

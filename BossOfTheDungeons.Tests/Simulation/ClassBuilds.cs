@@ -66,7 +66,7 @@ internal static class ClassBuilds
 
             Ascendancy.Alchemist => Plan((Envenom, BlackSap), (NightWard, HollowMoon), (BlackVeil, DarkSustenance),
                 (Rot, Echo), (OnGuard, Thrift), SkillId.Harvest, Confluence, [D.Concentrate, D.Panacea, D.Solvent, D.Distillation]),
-            Ascendancy.EclipseWeaver => Plan((Whisper, SoulSeal), (VeinTap, Solstice), (Meditation, HighTide),
+            Ascendancy.EclipseWeaver => Plan((Whisper, SoulSeal), (VeinTap, Solstice), (WardFocus, Beacon),
                 (Fan, BloodPrice), (Echo, Confluence), SkillId.Lance, OnGuard, [D.AstralBody, D.Starlight, D.NightSun, D.Afterglow]),
             Ascendancy.VoidCaller => Plan((Whisper, HollowMoon), (Refraction, Fusion), (WardFocus, Beacon),
                 (Echo, Thrift), (OnGuard, Confluence), SkillId.Storm, Breach, [D.Oblivion, D.DuskHarvest, D.RendVeil, D.DarkExchange]),
@@ -76,7 +76,7 @@ internal static class ClassBuilds
             Ascendancy.Corsair => Plan((DeepBite, GreatCut), (BroadGuard, Chasm), (RedFangs, PowderKeg),
                 (OnCritical, Fortify), (Thrift, Echo), SkillId.Drain, Cull, [D.Bloodguard, D.Broadside, D.Plunder, D.SeaWolf]),
             Ascendancy.Swashbuckler => Plan((Sidestep, Cadence), (QuickCut, Isolation), (Rust, Board),
-                (Leech, BloodPrice), (Thrift, OnCritical), SkillId.Drain, OnGuard, [D.Backstep, D.Razor, D.Clinch, D.Feint]),
+                (Leech, Echo), (Thrift, OnCritical), SkillId.Drain, OnGuard, [D.Backstep, D.Razor, D.Clinch, D.Feint]),
 
             Ascendancy.Pickpocket => Plan((Envenom, BlackSap), (CheapSweep, WindTunnel), (Bread, Smokescreen),
                 (Leech, Breach), (Echo, Thrift), SkillId.Drain, OnGuard, [D.Scrape, D.Fingers, D.Reserve, D.Escape]),

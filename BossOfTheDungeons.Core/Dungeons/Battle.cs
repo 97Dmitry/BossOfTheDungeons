@@ -37,6 +37,8 @@ public sealed record Battle
 {
     public const int RoundLimit = 30;
     public const int InterruptCost = 2;
+    public const int HealingPercentPerTurn = 15;
+    public const int BarrierPercentPerTurn = 20;
     public required Dungeon Room { get; init; }
     public EchoContract? Contract { get; internal set; }
     public int Life { get; internal set; }

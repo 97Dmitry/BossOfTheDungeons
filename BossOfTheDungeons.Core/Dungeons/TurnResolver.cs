@@ -5,6 +5,9 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
 {
     private readonly List<BattleEvent> _events = [];
     private readonly Queue<(int Index, int Blast, bool SpreadShock, bool Lantern)> _deaths = new();
+    // Only actual gains count. Damage between enemy replies never refills these allowances.
+    private int _healingLeft = stats.Life * Battle.HealingPercentPerTurn / 100;
+    private int _barrierLeft = stats.Life * Battle.BarrierPercentPerTurn / 100;
     private int _skillMana;
     private bool _lowMana;
     private bool _hitShocked;
@@ -377,8 +380,9 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
 
     private void GrantBarrier(int amount)
     {
-        int gain = Math.Min(stats.Life / 2 - state.Barrier, amount);
+        int gain = Math.Min(_barrierLeft, Math.Min(stats.Life / 2 - state.Barrier, amount));
         if (gain <= 0) return;
+        _barrierLeft -= gain;
         state.Barrier += gain;
         _events.Add(new(EventKind.Barrier, Amount: gain));
     }
@@ -539,16 +543,12 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         return loss;
     }
 
-    private int Heal(int amount)
-    {
-        int gain = Math.Min(amount, stats.Life - state.Life);
-        state.Life += gain;
-        return gain;
-    }
-
     private void Recover(int amount)
     {
-        int gain = Heal(amount);
-        if (gain > 0) _events.Add(new(EventKind.Leech, Amount: gain));
+        int gain = Math.Min(_healingLeft, Math.Min(amount, stats.Life - state.Life));
+        if (gain <= 0) return;
+        _healingLeft -= gain;
+        state.Life += gain;
+        _events.Add(new(EventKind.Leech, Amount: gain));
     }
 }

@@ -91,7 +91,7 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
     public static Node Describe(Support support) => support switch
     {
         Support.Fan => new("Веер", "По всем целям. Удары и состояния ×0,70. Цена +2."),
-        Support.Echo => new("Эхо", "Два удара вместо одного. Удары и состояния ×0,68. Цена +2."),
+        Support.Echo => new("Эхо", "Два удара. Удары и состояния ×0,68 по одной цели, ×0,56 по площади. Цена +2."),
         Support.Rot => new("Гниение", "Урон состояниями ×1,8; удары ×0,7. Цена +1."),
         Support.Thrift => new("Бережливость", "Цена −2. Удары и состояния ×0,8."),
         Support.Brutality => new("Жестокость", "Удары ×1,45. Не накладывает никаких состояний."),

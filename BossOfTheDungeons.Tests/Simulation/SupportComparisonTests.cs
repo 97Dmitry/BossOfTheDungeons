@@ -8,7 +8,7 @@ public sealed class SupportComparisonTests(ITestOutputHelper output)
     [Theory]
     [InlineData(CharacterClassEnum.Mage, Ascendancy.Necromancer, OnGuard, OnCritical)]
     [InlineData(CharacterClassEnum.Shadow, Ascendancy.Raider, Rot, BloodPrice)]
-    [InlineData(CharacterClassEnum.Rogue, Ascendancy.Swashbuckler, Echo, BloodPrice)]
+    [InlineData(CharacterClassEnum.Rogue, Ascendancy.Swashbuckler, BloodPrice, Echo)]
     [InlineData(CharacterClassEnum.Ranger, Ascendancy.Trapper, Fortify, Echo)]
     public void AChangeOfOneSupportImprovesEchoCompletion(CharacterClassEnum kind, Ascendancy path,
         Support previous, Support selected)
@@ -20,7 +20,7 @@ public sealed class SupportComparisonTests(ITestOutputHelper output)
         {
             var build = plan with { Links = plan.Links.Select(l => l.Support == selected ? (support, l.Skill) : l).ToArray() };
             int campaign = 0, echo = 0, patrol = 0, breach = 0;
-            foreach (int seed in Enumerable.Range(1500, 24))
+            foreach (int seed in Enumerable.Range(1500, 64))
             {
                 var run = new Expedition(kind, seed, Strategy.Tactical, build).Play(training: Training.Path);
                 if (run.Cleared >= Dungeon.CampaignDepth) campaign++;

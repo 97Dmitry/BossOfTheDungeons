@@ -104,6 +104,24 @@ public sealed class TalentTests
     }
 
     [Fact]
+    public void EchoScalesEachHitAndWoundByTheFinalAreaTag()
+    {
+        var hero = Build();
+        var stats = hero.Stats() with { Power = 100 };
+        void Check(SkillId id, double scale, params Support[] supports)
+        {
+            var plan = SkillPlan.Preview(hero, stats, id, supports);
+            double power = stats.BaseDamage(Skill.Get(id).Type) * Skill.Get(id).Percent / 100.0 * scale;
+            Assert.Equal(2, plan.Hits);
+            Assert.Equal(DamageCalculation.Round(power), plan.Hit);
+            Assert.Equal(DamageCalculation.Round(power), plan.AilmentBase);
+        }
+        Check(SkillId.SteelStrike, .68, Support.Echo);
+        Check(SkillId.FireBall, .56, Support.Echo);
+        Check(SkillId.SteelStrike, .7 * .56, Support.Fan, Support.Echo);
+    }
+
+    [Fact]
     public void CorrosionPreparesTheNextHitWithoutDoublingItsOwnPoison()
     {
         var hero = Build(Blight, Venom, Corrosion);

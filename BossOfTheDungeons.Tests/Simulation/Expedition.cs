@@ -40,7 +40,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             if (_run.OffersContracts && echo?.Contract is { } kind && Hero.Shards >= EchoContract.Price)
             {
                 var order = EchoContract.Options(kind)
-                    .MaxBy(o => Value(HeroStats.Calculate(Hero, Inventory.Preview(_run.Offer(o)!.Reward, o.Slot))));
+                    .MaxBy(o => Value(Inventory.Preview(_run.Offer(o)!.Reward, o.Slot)));
                 Choose(order!);
             }
             var current = target;
@@ -144,12 +144,12 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
     private (Item Original, Item Forged)? Craft()
     {
         int index = -1;
-        double best = Value(Hero.Stats()) - 10;
+        double best = Value(Inventory.Equipped.Values) - 10;
         for (int i = 0; i < Inventory.Bag.Count; i++)
         {
             var item = Inventory.Bag[i];
             if (!item.CanUpgrade || Hero.Shards < item.UpgradeCost) continue;
-            double score = Inventory.Slots(item).Max(s => Value(HeroStats.Calculate(Hero, Inventory.Preview(item, s))));
+            double score = Inventory.Slots(item).Max(s => Value(Inventory.Preview(item, s)));
             if (score <= best) continue;
             best = score;
             index = i;
@@ -215,7 +215,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
 
     private bool Upgrade(int reserve)
     {
-        double best = Value(Hero.Stats());
+        double best = Value(Inventory.Equipped.Values);
         (int Index, Slot Slot, bool Buy)? candidate = null;
         foreach (bool buy in new[] { false, true })
         {
@@ -227,7 +227,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
                 if (buy && item.Price > Hero.Gold - reserve) continue;
                 foreach (var slot in Inventory.Slots(item))
                 {
-                    double score = Value(HeroStats.Calculate(Hero, Inventory.Preview(item, slot)));
+                    double score = Value(Inventory.Preview(item, slot));
                     if (score <= best + .01) continue;
                     candidate = (i, slot, buy);
                     best = score;
@@ -240,9 +240,24 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
         return true;
     }
 
-    private static double Value(HeroStats stats) =>
-        stats.Life + stats.Barrier + stats.Defense.Armor * .4 + stats.Defense.Chaos + stats.Defense.Magic +
-        stats.Power * 6 + stats.HitBonus * 1.3 + stats.DotBonus * .45 + stats.CriticalChance * 1.5 + stats.Mana * 2;
+    // Compare the active bar on one unarmored target. Count one tick of guaranteed
+    // wounds: repeated hits stack poison, but refresh bleed and burn.
+    private double Value(IEnumerable<Item> equipment)
+    {
+        var items = equipment.ToArray();
+        var stats = HeroStats.Calculate(Hero, items);
+        double damage = 0;
+        foreach (var id in Hero.Skills.Append(SkillId.Basic))
+        {
+            var plan = SkillPlan.Build(Hero, stats, id);
+            int crit = Math.Min(100, stats.CriticalChance + plan.ExtraCriticalChance);
+            damage += plan.Hit * plan.Hits * (1 + crit * (stats.CriticalMultiplier - 100) / 10000.0);
+            foreach (var wound in plan.Inflicts(Hero, equipment: items))
+                damage += plan.Power(wound) * (wound == Status.Poison ? plan.Hits : 1);
+        }
+        return stats.Life + stats.Barrier + stats.Defense.Armor * .4 + stats.Defense.Chaos + stats.Defense.Magic +
+            stats.Mana * 2 + 2 * damage / (Hero.Skills.Count + 1);
+    }
 
     internal static Command Move(Character hero, Battle battle, int seed, Strategy strategy, int? priority = null,
         bool interrupt = false, bool empower = false, int flaskPercent = 50)

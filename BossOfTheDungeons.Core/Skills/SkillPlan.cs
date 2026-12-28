@@ -70,7 +70,7 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
         if (cost >= 5) cost -= Bonus(Talent.Frugality, 1);
         int lifeCost = Has(Support.BloodPrice) ? DamageCalculation.Round(stats.Life * .12) : 0;
         double basis = skill.Percent / 100.0;
-        if (Has(Support.Echo)) basis *= .68;
+        if (Has(Support.Echo)) basis *= area ? .56 : .68;
         if (Has(Support.Fan)) basis *= .7;
         if (Has(Support.Thrift)) basis *= .8;
         if (reaction) basis *= .7;

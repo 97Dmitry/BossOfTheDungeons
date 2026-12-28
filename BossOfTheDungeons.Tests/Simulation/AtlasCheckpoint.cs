@@ -20,6 +20,30 @@ internal static class AtlasCheckpoint
         return run;
     }
 
+    // Each stake gets the same hero at the same instant. Do not spend earnings between attempts.
+    public static bool FirstCrown(Campaign source, bool peril)
+    {
+        var run = Campaign.Start(source.Hero.Name, source.Hero.Class, source.Seed);
+        foreach (var decision in source.History) Assert.True(run.Play(decision));
+        Assert.True(run.Play(new Decision.OpenAtlas()));
+        foreach (var district in Enum.GetValues<District>())
+        {
+            for (int attempt = 1; attempt <= 4; attempt++)
+            {
+                do
+                {
+                    Assert.True(run.Play(new Decision.Venture(district, peril)));
+                    Finish(run);
+                } while (run.State == CampaignState.Crossroads);
+                if (run.Atlas!.LastReturn!.Kind != ReturnKind.Lost) break;
+                if (attempt == 4) return false;
+            }
+        }
+        Assert.Equal(1, run.Atlas!.Crowns);
+        Assert.True(run.Hero.Trophies.SetEquals(Grimoire.All));
+        return true;
+    }
+
     public static void Finish(Campaign run)
     {
         Assert.NotNull(run.Battle);

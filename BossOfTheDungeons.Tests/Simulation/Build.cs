@@ -6,7 +6,9 @@ namespace BossOfTheDungeons.Tests.Simulation;
 
 // Alternate builds switch skills on reaching the first guardian and add links as they unlock.
 // Each one has at least one reaction and a distinct combination of talents, skills and links.
-internal sealed record Build(Ascendancy Path, Talent[] Priorities, SkillId[] Skills, (Support Support, SkillId Skill)[] Links)
+internal sealed record Build(Ascendancy Path, Talent[] Priorities, SkillId[] Skills,
+    (Support Support, SkillId Skill)[] Links, Aura Aura = Aura.None,
+    Discipline? School = null, Discipline? Mastery = null)
 {
     public static Build For(Ascendancy path)
     {

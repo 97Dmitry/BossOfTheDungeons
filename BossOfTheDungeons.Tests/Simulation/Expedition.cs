@@ -12,14 +12,17 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
     private Inventory Inventory => Hero.Inventory;
     private readonly List<int> _rounds = [];
     public IReadOnlyList<int> Rounds => _rounds;
-    public int Reactions { get; private set; }
+    private readonly List<SkillId> _triggered = [];
+    public IReadOnlyList<SkillId> Triggered => _triggered;
+    public int Reactions => _triggered.Count;
     public int RewardsEarned { get; private set; }
     public int RewardsEquipped { get; private set; }
     public int RewardsForged { get; private set; }
 
     public Campaign Play(EchoPlan? echo = null, Training training = Training.Standard)
     {
-        var target = build;
+        var target = build ?? (heroClass >= CharacterClassEnum.ShadowMage
+            ? ClassBuilds.For(heroClass, Talents.Paths(heroClass)[0]) : null);
         while (_run.State is CampaignState.Camp or CampaignState.Crowned)
         {
             if (_run.State == CampaignState.Crowned)
@@ -52,27 +55,28 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
                 if (!guardian) current = target with { Links = halls };
             }
             if (strategy != Strategy.Basic) Prepare(current, _run.EnteredEcho && echo is { Craft: true });
-            if (training != Training.Standard) Train(training);
+            if (training != Training.Standard) Train(training, target);
             Choose(new Decision.Enter(Passage(_run.EnteredEcho && echo is { Scout: true })));
             while (_run.Battle is { } battle)
             {
                 Choose(new Decision.Act(Move(Hero, battle, _run.Seed, strategy,
                     interrupt: training != Training.Standard || _run.EnteredEcho && echo is { Interrupt: true },
                     empower: training != Training.Standard)));
-                if (_run.LastTurn!.Events.Any(e => e.Kind == EventKind.Reaction)) Reactions++;
+                foreach (var effect in _run.LastTurn!.Events)
+                    if (effect.Kind == EventKind.Reaction) _triggered.Add(effect.Skill);
                 if (_run.Battle == null) _rounds.Add(battle.Round);
             }
         }
         return _run;
     }
 
-    private void Train(Training training)
+    private void Train(Training training, Build? plan)
     {
         if (_run.Cleared < Schools.SchoolFloor) return;
         var choices = Schools.For(Hero.Path);
-        if (Hero.School == Discipline.None) Choose(new Decision.Train(choices[0]));
+        if (Hero.School == Discipline.None) Choose(new Decision.Train(plan?.School ?? choices[0]));
         if (_run.Cleared >= Schools.MasteryFloor && Hero.Mastery == Discipline.None)
-            Choose(new Decision.Train(choices[2]));
+            Choose(new Decision.Train(plan?.Mastery ?? choices[2]));
         if (training == Training.Trophies && _run.LastRewards is { Trophies.Length: > 0 } reward)
             Choose(new Decision.SetSkill(3, reward.Trophies[0]));
     }
@@ -154,6 +158,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
         if (Hero.Path == Ascendancy.None)
         {
             Choose(new Decision.Specialize(target.Path));
+            if (target.Aura != Aura.None) Choose(new Decision.Attune(target.Aura));
             Choose(new Decision.Unlink(Support.Thrift));
             for (int i = 0; i < target.Skills.Length; i++)
                 if (i >= Hero.Skills.Count || Hero.Skills[i] != target.Skills[i])

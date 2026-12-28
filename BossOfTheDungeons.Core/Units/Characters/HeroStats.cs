@@ -9,6 +9,9 @@ public sealed record HeroStats(
 {
     public bool Has(Sigil sigil) => (ActiveSigils & sigil) != 0;
     public bool Has(UniqueId id) => (Uniques & id) != 0;
+    public int GreatCutBonus { get; private init; }
+    public int ShieldLineBarrier { get; private init; }
+    public DeathBlast Blast { get; private init; }
 
     public int BaseDamage(DamageType type) => Power + type switch
     {
@@ -60,7 +63,8 @@ public sealed record HeroStats(
             _ => 0
         };
         barrier += hp * (Bonus(Talent.Conduit, 40) + (Wears(Relic.Furnace) ? 30 : 0)) / 100;
-        if (hero.Has(Talent.Shieldcraft) && items.Any(i => i.Weapon == WeaponItemTypeEnum.Shield))
+        bool shield = items.Any(i => i.Weapon == WeaponItemTypeEnum.Shield);
+        if (hero.Has(Talent.Shieldcraft) && shield)
             barrier += defense.Armor * 60 / 100;
         if (Has(Sigil.Bastion)) barrier += defense.Armor / 2;
         if (Has(Sigil.Unarmed)) barrier += hp * 18 / 100;
@@ -82,7 +86,8 @@ public sealed record HeroStats(
         int hit = Sum(ItemPropertyType.HitDamage) + Bonus(Talent.Edge, 18) + Bonus(Talent.Blood, 8)
             + Bonus(Talent.Distill, -25) + Bonus(Talent.Bastion, -15) - (Wears(Relic.Salt) ? 20 : 0)
             + (hero.Path == Ascendancy.Raider ? 15 : 0);
-        if (items.Any(i => i.Weapon == WeaponItemTypeEnum.TwoHanded)) hit += Bonus(Talent.Heavy, 28);
+        bool heavy = items.Any(i => i.Weapon == WeaponItemTypeEnum.TwoHanded);
+        if (heavy) hit += Bonus(Talent.Heavy, 28);
         if (Has(Sigil.Anvil)) hit += 18;
         if (Has(Sigil.Cistern)) hit += 12;
         if (cantor) hit += 20;
@@ -104,6 +109,11 @@ public sealed record HeroStats(
         int multiplier = 160 + Bonus(Talent.Ambush, 60) + Bonus(Talent.Hawkeye, 35)
             + (dual && hero.Mastery == Discipline.Paired ? 45 : 0);
         return new HeroStats(hp, mana - reserved, barrier, defense, str, dex, intelligence, power, hit, dot,
-            hero.Has(Talent.Meteor) ? 0 : Math.Min(85, crit), multiplier, cost, reserved, active, aura, uniques);
+            hero.Has(Talent.Meteor) ? 0 : Math.Min(85, crit), multiplier, cost, reserved, active, aura, uniques)
+        {
+            GreatCutBonus = Bonus(Talent.GreatCut, heavy ? 65 : 25),
+            ShieldLineBarrier = Bonus(Talent.ShieldLine, hp * 9 / 100 + (shield ? defense.Armor / 5 : 0)),
+            Blast = DeathBlast.For(hero, Wears(Relic.Bell))
+        };
     }
 }

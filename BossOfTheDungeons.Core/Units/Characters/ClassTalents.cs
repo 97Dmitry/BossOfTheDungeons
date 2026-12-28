@@ -35,7 +35,7 @@ internal static class ClassTalents
                 Hit(Temper, "Закалённое лезвие", 16), Wounds(SawEdge, "Зазубрины", 35),
                 Cheap(SteelGrip, "Хват"), Drain(DeepBite, "До кости", 14),
                 new(HalfSword, "Полумеч", "Игнорирует защиту цели."),
-                new(GreatCut, "Рассечение", "Удары по кровоточащей цели ×1,45.")),
+                new(GreatCut, "Рассечение", "Удары по кровоточащей цели ×1,25, с двуручным оружием ×1,65.")),
             Branch(SkillId.Sunder,
                 Hit(Fault, "Разлом плит", 15), Longer(LongFault, "Глубокая трещина"),
                 Mark(Quake, "Сотрясение", Status.Shock, "Накладывает шок."),
@@ -44,7 +44,7 @@ internal static class ClassTalents
                 new(Chasm, "Провал", "Удары по выбранной цели ×1,55.")),
             Style("Ярость",
                 new(IronFrame, "Мускулы", "+4 к силе."), new(Rivets, "Заклёпки", "+20 к броне."),
-                new(ShieldLine, "Строй", "Защита даёт барьер в 9% здоровья."),
+                new(ShieldLine, "Строй", "Защита даёт барьер в 9% здоровья. Со щитом добавляет 20% брони к барьеру."),
                 new(FieldRation, "Передышка", "Обычный Удар похищает 25% урона."),
                 new(WarDrum, "Барабан", "+1 ярости за атаку не базовым приёмом."),
                 new(SecondWind, "Второе дыхание", "Во время Натиска каждая ручная атака лечит на 9% здоровья."))
@@ -72,7 +72,8 @@ internal static class ClassTalents
         [
             Branch(SkillId.FireBall,
                 Hit(Spark, "Всполох", 16), Wounds(HotCore, "Жар ядра", 35),
-                Longer(FireTrail, "Огненный след"), Cheap(FireWick, "Фитиль"),
+                new(FireTrail, "Огненный след", "Состояния длятся на ход дольше. У Оккультиста удар становится хаосом и наносит ×0,8 урона.",
+                    new() { Duration = 1 }), Cheap(FireWick, "Фитиль"),
                 new(FireLance, "Огненное копьё", "Шар бьёт только выбранную цель. Удары ×1,65."),
                 new(Pyre, "Погребальный костёр", "Смерть под поджогом Шара наносит всем остальным 16% здоровья павшего хаосом.")),
             Branch(SkillId.Storm,

@@ -21,6 +21,8 @@ internal static class TalentProjection
         }
         if (before.Area != after.Area)
             panel.Add(after.Area ? "одна цель → все цели" : "все цели → одна цель", Tone.Copper);
+        if (before.Type != after.Type)
+            panel.Add($"Тип удара: {Labels.Damage(before.Type)} → {Labels.Damage(after.Type)}", Tone.Violet);
         Change("Мана", before.Cost, after.Cost, lowerIsBetter: true);
         Change("Удар", before.Hit, after.Hit);
         Change("Ударов", before.Hits, after.Hits);

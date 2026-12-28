@@ -18,6 +18,8 @@ internal static class SkillInfo
             panel.Add($"Грань · {node.Name}: {node.Effect}", Tone.Copper);
         }
         var stats = hero.Stats();
+        if (plan.Id == SkillId.SteelStrike && stats.GreatCutBonus > 0)
+            panel.Add($"С этим оружием по кровоточащей цели: +{stats.GreatCutBonus}% к удару.", Tone.Copper);
         if (plan.NoEffects) panel.Add("Наложение состояний отключено.", Tone.Red);
         else Effects(panel, hero, plan, stats.CriticalChance);
         if (plan.Id == SkillId.Harvest && hero.Has(Talent.Aftertaste))
@@ -61,7 +63,8 @@ internal static class SkillInfo
             string Describe(Status status)
             {
                 int power = plan.Power(status);
-                return Labels.StatusName(status) + (power == 0 ? "" : $" {power}/ход");
+                string type = status == Status.Burn && plan.ChaosBurn ? " (хаос)" : "";
+                return Labels.StatusName(status) + type + (power == 0 ? "" : $" {power}/ход");
             }
             var text = string.Join(", ", statuses.Select(Describe));
             if (text.Length > 0) panel.Add($"{condition}: {text} · {plan.Duration} х.", Tone.Violet);

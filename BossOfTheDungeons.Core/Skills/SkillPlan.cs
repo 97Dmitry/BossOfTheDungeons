@@ -43,7 +43,8 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, int Hit, int Ailment
         bool kindling = Has(Support.Kindling);
         bool fire = kindling || id is SkillId.FireBall or SkillId.Crucible or SkillId.Cauterize;
         bool seal = stats.Has(UniqueId.AshSeal);
-        if (fire) type = seal ? DamageType.ChaosDamage : DamageType.MagicalDamage;
+        bool trail = id == SkillId.FireBall && hero.Path == Ascendancy.Occultist && Trained(Talent.FireTrail);
+        if (fire) type = seal || trail ? DamageType.ChaosDamage : DamageType.MagicalDamage;
         var effect = kindling ? Status.Burn : skill.Effect;
         int cost = skill.Cost - training.Discount + links.Sum(link => link switch
         {
@@ -86,6 +87,7 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, int Hit, int Ailment
         if (training.Hit != 0) hit *= 1 + training.Hit / 100.0;
         if (training.Wounds != 0) dot *= 1 + training.Wounds / 100.0;
         if (lance) hit *= 1.65;
+        if (trail) hit *= .8;
         if (id == SkillId.Basic && hero.Has(Talent.Knuckles)) hit *= 1.65;
         if (hero.Has(Talent.Meteor)) hit *= 1.35;
         if (hero.Has(Talent.Duelist)) hit *= area ? .7 : 1.35;

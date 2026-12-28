@@ -131,6 +131,9 @@ internal static class GearInfo
         Change("жизнь", after.Life - before.Life);
         Change("барьер", after.Barrier - before.Barrier);
         Change("мана", after.Mana - before.Mana);
+        Change("мана за Удар", hero.ManaGainWith(gear) - hero.ManaGain);
+        Change("Строй: барьер", after.ShieldLineBarrier - before.ShieldLineBarrier);
+        Change("Рассечение по крови", after.GreatCutBonus - before.GreatCutBonus, true);
         Change("экономия маны", before.SkillCostModifier - after.SkillCostModifier);
         Change("броня", after.Defense.Armor - before.Defense.Armor);
         Change("маг. защ.", after.Defense.Magic - before.Defense.Magic, true);
@@ -146,7 +149,24 @@ internal static class GearInfo
         if (gains.Count > 0) panel.Add(string.Join(" · ", gains), Tone.Green);
         if (losses.Count > 0) panel.Add(string.Join(" · ", losses), Tone.Red);
         if (gains.Count + losses.Count == 0) panel.Hint("Характеристики не изменятся.");
+        if (before.Blast != after.Blast) CompareBlasts(panel, before.Blast, after.Blast);
+        if (before.Has(UniqueId.AshSeal) != after.Has(UniqueId.AshSeal))
+            panel.Add(after.Has(UniqueId.AshSeal) ? "Поджог: маг. → хаос" : "Поджог: хаос → маг.", Tone.Violet);
         CompareSkills(panel, hero, before, after, gear);
+    }
+
+    private static void CompareBlasts(Panel panel, DeathBlast before, DeathBlast after)
+    {
+        panel.Hint("Взрыв · доля здоровья павшего до защиты от хаоса");
+        panel.Add($"Без ран: {before.Base} → {after.Base}%", Tone.Violet);
+        if (after.Wounded > 0)
+            panel.Add($"С раной: {before.Percent(poison: true)} → {after.Percent(poison: true)}%", Tone.Violet);
+        if (after.Burning > 0)
+            panel.Add($"Поджог: {before.Percent(burn: true)} → {after.Percent(burn: true)}%", Tone.Violet);
+        if (after.Pyre > 0)
+            panel.Add($"Поджог Шара: {before.Percent(marked: true)} → {after.Percent(marked: true)}%", Tone.Violet);
+        if (after.Bleeding > 0)
+            panel.Add($"Кровотечение: {before.Percent(bleed: true)} → {after.Percent(bleed: true)}%", Tone.Violet);
     }
 
     private static void CompareSkills(Panel panel, Character hero, HeroStats before, HeroStats after, Item[] gear)
@@ -157,10 +177,13 @@ internal static class GearInfo
             var old = SkillPlan.Build(hero, before, id);
             var plan = SkillPlan.Build(hero, after, id);
             var changes = new List<string>();
+            if (old.Type != plan.Type) changes.Add($"{Labels.Damage(old.Type)} → {Labels.Damage(plan.Type)}");
             if (old.Hit != plan.Hit) changes.Add($"{old.Hit} → {plan.Hit}");
             var prior = old.Inflicts(hero).ToArray();
             var next = plan.Inflicts(hero, equipment: gear).ToArray();
             CompareEffects(prior, next, "");
+            CompareEffects(old.Inflicts(hero, fullHealth: true).Except(prior).ToArray(),
+                plan.Inflicts(hero, fullHealth: true, equipment: gear).Except(next).ToArray(), "по невредимой цели: ");
             if (after.CriticalChance > 0)
                 CompareEffects(old.Inflicts(hero, critical: true).Except(prior).ToArray(),
                     plan.Inflicts(hero, critical: true, equipment: gear).Except(next).ToArray(), "крит: ");

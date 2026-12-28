@@ -6,6 +6,34 @@ namespace BossOfTheDungeons.Tests.Interface;
 public sealed class BuildTests
 {
     [Fact]
+    public void BellPreviewIncludesBothDeathConditionsAndThePriceOfTheRelic()
+    {
+        var hero = TrainingExamples.Veteran(CharacterClassEnum.Mage);
+        Assert.True(hero.Specialize(Ascendancy.Necromancer, 4));
+        Assert.True(hero.Train(Discipline.Infection, 8));
+        Assert.True(hero.Train(Discipline.Detonation, 12));
+        foreach (var id in new[] { Talent.Spark, Talent.HotCore, Talent.FireTrail, Talent.Pyre })
+            Assert.True(hero.Learn(id));
+        var bell = new Item(ItemTypeEnum.Weapon, WeaponItemTypeEnum.TwoHanded, 10, ItemRate.Legendary, [], Relic.Bell);
+        var preview = GearInfo.Compare(hero, bell, hero.Inventory.PreferredSlot(bell));
+        Assert.Contains(preview, l => l.Text.Contains("12 → 32%"));
+        Assert.Contains(preview, l => l.Text.Contains("28 → 48%"));
+        Assert.Contains(preview, l => l.Text.Contains("мана -2"));
+        Assert.Empty(hero.Inventory.Equipped);
+    }
+
+    [Fact]
+    public void SealPreviewShowsBothConversionsAndLeavesTheLiveSetAlone()
+    {
+        var hero = Arena.Hero(CharacterClassEnum.Mage);
+        var preview = GearInfo.Compare(hero, Uniques.Get(UniqueId.AshSeal), Slot.Amulet);
+        Assert.Contains(preview, l => l.Text.Contains("Огненный шар:") && l.Text.Contains("→ хаос"));
+        Assert.Contains(preview, l => l.Text.Contains("Поджог") && l.Text.Contains("→ хаос"));
+        Assert.DoesNotContain(preview, l => l.Text.Contains("Грозовая сеть:") && l.Text.Contains("→ хаос"));
+        Assert.Empty(hero.Inventory.Equipped);
+    }
+
+    [Fact]
     public void DescriptionAndStrikeIncludeTheSameSpecializationAndRelicChain()
     {
         var hero = Arena.Hero(CharacterClassEnum.Mage);

@@ -32,7 +32,7 @@ internal static class HitRules
         if (skill.Id == SkillId.Crucible && enemy.Effects.Has(Status.Burn)) damage *= 2.1;
         if (skill.Id == SkillId.Nightfall && enemy.Effects.Active.Any(e => e.Damaging)) damage *= 1.55;
         if (skill.Id == SkillId.Sweep && enemy.Effects.Has(Status.Fracture)) damage *= 1.5;
-        if (skill.Id == SkillId.SteelStrike && bleeding && hero.Has(Talent.GreatCut)) damage *= 1.45;
+        if (skill.Id == SkillId.SteelStrike && bleeding) damage *= 1 + stats.GreatCutBonus / 100.0;
         if (skill.Id == SkillId.Storm && shock && hero.Has(Talent.ChainBolt)) damage *= 1.6;
         if (skill.Id == SkillId.Nightfall && enemy.Effects.HasDifferentKinds && hero.Has(Talent.Solstice)) damage *= 1.5;
         if (skill.Type == DamageType.ChaosDamage && enemy.Effects.Has(Status.Poison) && hero.Has(Talent.HollowMoon))

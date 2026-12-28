@@ -52,7 +52,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         GainMana(hero.GuardManaGain);
         foreach (var enemy in state.Enemies) enemy.Resonance = null;
         _events.Add(new(EventKind.Guard));
-        if (hero.Has(Talent.ShieldLine)) GrantBarrier(stats.Life * 9 / 100);
+        if (stats.ShieldLineBarrier > 0) GrantBarrier(stats.ShieldLineBarrier);
         if (hero.ActiveSet.Aura == Aura.Ward) GrantBarrier(stats.Life * 8 / 100);
         if (hero.School == Discipline.Shelter) GrantBarrier(stats.Life / 10);
         if (hero.Path == Ascendancy.Templar) GrantBarrier(stats.Life * 16 / 100);
@@ -310,11 +310,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         // Effects can expire before the queue is drained. Evaluate death conditions now.
         if (!target.Alive)
         {
-            int blast = (hero.Wears(Relic.Bell) ? 20 : 0) + (hero.Mastery == Discipline.Detonation ? 12 : 0);
-            if (hero.Mastery == Discipline.GraveTide && target.Effects.Active.Any(e => e.Damaging)) blast += 16;
-            if (hero.School == Discipline.SmokeBlast && target.Effects.Has(Status.Burn)) blast += 18;
-            if (hero.Has(Talent.Pyre) && target.Effects.Active.Any(e => e.Explosive)) blast += 16;
-            if (hero.Has(Talent.PowderKeg) && target.Effects.Has(Status.Bleed)) blast += 16;
+            int blast = stats.Blast.AtDeath(target.Effects);
             _deaths.Enqueue((i, blast, stats.Has(UniqueId.WindAsh) && target.Effects.Has(Status.Shock)));
         }
         return dealt;

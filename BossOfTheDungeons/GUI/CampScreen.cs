@@ -348,5 +348,23 @@ internal sealed class CampScreen(Session session)
             panel.Title("Награда охоты · сверх обычной добычи");
             panel.AddRange(GearInfo.Describe(prize));
         }
+        foreach (var enemy in room.Enemies)
+        {
+            if (MonsterLoot.For(room, enemy) is not { } pool) continue;
+            panel.Space();
+            panel.Title($"Добыча · {enemy.Name}");
+            panel.Add($"Одна вещь: по {Chance(pool.PerThousand)}, всего {Chance(pool.PerThousand * pool.Paths.Length)}.", Tone.Gold);
+            panel.Hint(room.Visit == null ? "Только за победу над всем отрядом."
+                : "Бросок уже учтён в ставке. Вывезите поклажу.");
+            foreach (var path in pool.Paths.OrderByDescending(p => p == hero.Path))
+            {
+                var item = Uniques.For(path);
+                panel.Add(item.Name, path == hero.Path ? Tone.Green : GearInfo.Color(item));
+                panel.Add(item.Effect);
+            }
+        }
+
+        static string Chance(int perThousand) => perThousand % 10 == 0
+            ? $"{perThousand / 10}%" : $"{perThousand / 10},{perThousand % 10}%";
     }
 }

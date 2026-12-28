@@ -5,6 +5,41 @@ namespace BossOfTheDungeons.Tests.Interface;
 public sealed class HuntScreenTests
 {
     [Theory]
+    [InlineData(5, EnemyKind.Oracle, Trait.None, "0,6%", "1,8%")]
+    [InlineData(9, EnemyKind.Oracle, Trait.Plated, "1,2%", "3,6%")]
+    [InlineData(4, EnemyKind.Keeper, Trait.None, "4%", "24%")]
+    [InlineData(24, EnemyKind.Ringer, Trait.None, "6%", "36%")]
+    public void ScoutListsOnlyPossibleDropsAndTheirConditions(int depth, EnemyKind kind, Trait trait,
+        string each, string total)
+    {
+        var run = Campaign.Start("Иней", CharacterClassEnum.Ranger, 37);
+        var enemy = Battles.Arena.Foe(kind, trait: trait);
+        var room = new Dungeon(depth, enemy.Boss ? Route.Boss : Route.Treasury, [], [enemy])
+        { Encounters = run.Encounters };
+        string Report(Dungeon current)
+        {
+            var panel = new Panel();
+            CampScreen.AppendThreats(panel, run.Hero, current);
+            return string.Join('\n', panel.Select(line => line.Text));
+        }
+        var scout = Report(room);
+        Assert.Contains($"по {each}", scout);
+        Assert.Contains($"всего {total}", scout);
+        Assert.Contains($"Добыча · {enemy.Name}", scout);
+        var paths = MonsterLoot.For(room, enemy)!.Value.Paths;
+        foreach (var path in Enum.GetValues<Ascendancy>().Where(p => p != Ascendancy.None))
+        {
+            var item = Uniques.For(path);
+            Assert.Equal(paths.Contains(path), scout.Contains(item.Name));
+            if (paths.Contains(path)) Assert.Contains(item.Effect, scout);
+        }
+        Assert.DoesNotContain("Добыча ·", Report(room with { Encounters = EncounterRules.Classic }));
+        Assert.DoesNotContain("Добыча ·", Report(room with { Depth = 3 }));
+        Assert.Equal(scout, Report(room));
+        Assert.Empty(run.History);
+    }
+
+    [Theory]
     [InlineData(42, 16)]
     [InlineData(75, 24)]
     [InlineData(76, 16)]

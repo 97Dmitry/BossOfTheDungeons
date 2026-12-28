@@ -19,8 +19,14 @@
 
 ## Команде
 
-- **Игровой дизайн:** [действующий цикл и экономика](design/game-loop.md) ·
-  [план развития и спецификации по системам](design/README.md).
+- **План развития:** [v10–v16 и спецификации по системам](design/README.md) ·
+  [первая задача: две сборки для каждого подкласса](design/specs/release/build-diversity.md).
+- **Тактика v12:** [инициатива](design/specs/combat/initiative.md) ·
+  [как противник принимает решение](design/specs/combat/enemy-ai.md).
+- **Кооператив в проекте:** [бой отряда](design/specs/coop/party-combat.md) ·
+  [молитвы](design/specs/progression/prayers.md) · [Listen Server](design/specs/network/listen-server.md).
+- **Архитектура C4:** [устройство v9 и проект сетевого режима](development/architecture.md).
+- **Игровой дизайн v9:** [действующий цикл и экономика](design/game-loop.md).
 - **Баланс:** [испытания 24 подклассов и архив замеров](balance/README.md).
 - **Разработка:** [устройство решения и команды](development/README.md) ·
   [работа по спецификации и обновление документации](development/workflow.md).

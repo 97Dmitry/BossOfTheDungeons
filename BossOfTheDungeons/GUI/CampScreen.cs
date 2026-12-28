@@ -253,6 +253,8 @@ internal sealed class CampScreen(Session session)
         panel.Add(AfterVictory(room), Tone.Teal);
         ContractScreen.RouteHint(panel, Run, room.Route);
         panel.Add("Враги: " + string.Join(" · ", room.Enemies.Select(e => e.Name)));
+        if (room.Enemies.FirstOrDefault(e => e.Catalyst != Catalyst.None) is { } host)
+            panel.Add($"◆ {host.Name} · {Bestiary.Aura(host.Catalyst).Name}. Enter — разведка.", Tone.Gold);
         if (room.Hazards.Count > 0)
             panel.Add("Угрозы: " + string.Join(" · ", room.Hazards.Select(h => Dungeon.Describe(h).Name)), Tone.Red);
         else panel.Add("Нет дополнительных угроз", Tone.Green);
@@ -282,7 +284,7 @@ internal sealed class CampScreen(Session session)
     private void Scout()
     {
         var rooms = Dungeon.Routes(Run.Depth).Select(Run.Scout).ToArray();
-        var options = rooms.Select(r => new Option(Labels.Hall(r), $"Угроз: {r.Hazards.Count}", r.Route switch
+        var options = rooms.Select(r => new Option(Labels.Hall(r), r.Hunt != null ? "Охота" : $"Угроз: {r.Hazards.Count}", r.Route switch
         {
             Route.Shelter => Tone.Green,
             Route.Treasury => Tone.Gold,
@@ -325,6 +327,8 @@ internal sealed class CampScreen(Session session)
 
     internal static void AppendThreats(Panel panel, Character hero, Dungeon room)
     {
+        if (room.Hunt is { } hunt)
+            panel.Add($"Охота · {Bestiary.Get(hunt.Kind).Name}. За победу над отрядом: {hunt.Prize.Name}.", Tone.Gold);
         if (room.Hazards.Count == 0) panel.Add("Без дополнительных угроз", Tone.Green);
         foreach (var hazard in room.Hazards)
         {
@@ -337,6 +341,12 @@ internal sealed class CampScreen(Session session)
         {
             panel.Space();
             BattleLog.EnemyDetails(panel, enemy, battle, defense);
+        }
+        if (room.Hunt is { Prize: var prize })
+        {
+            panel.Space();
+            panel.Title("Награда охоты · сверх обычной добычи");
+            panel.AddRange(GearInfo.Describe(prize));
         }
     }
 }

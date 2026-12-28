@@ -136,6 +136,8 @@ internal static class Labels
             return new Panel { items, { income + shards, Tone.Gold } };
 
         string healing = $"Лечение {reward.HealPercent}%";
+        if (room.Hunt is { Prize: var prize })
+            return new Panel { { $"+ {prize.Name}", GearInfo.Color(prize) }, { income, Tone.Gold }, { healing + shards, Tone.Green } };
         if (column || room.Route == Route.Altar)
             return new Panel { items, { income, Tone.Gold }, { healing + shards, Tone.Green } };
         return new Panel { $"{items} · {healing}", { income, Tone.Gold } };

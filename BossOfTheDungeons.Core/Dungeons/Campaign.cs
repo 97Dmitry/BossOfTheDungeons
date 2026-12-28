@@ -109,10 +109,10 @@ public sealed class Campaign
         _ => false
     };
 
-    public Dungeon Scout(Route route) => Dungeon.Generate(Random, Depth, route);
+    public Dungeon Scout(Route route) => Dungeon.Generate(Random, Depth, route, Encounters);
 
     public Dungeon? Scout(Decision.Venture order) => State is CampaignState.Camp or CampaignState.Crossroads
-        ? Atlas?.Scout(Random, order, Hero.Trophies) : null;
+        ? Atlas?.Scout(Random, order, Hero.Trophies, Encounters) : null;
 
     private bool OpenAtlas()
     {

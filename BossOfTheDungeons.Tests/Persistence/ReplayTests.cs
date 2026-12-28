@@ -69,6 +69,37 @@ public sealed class ReplayTests
         }
     }
 
+    [Fact]
+    public void EnteringAnAltarReplaysTheAnnouncedHunterPrizeAndTurnForecast()
+    {
+        var played = new Expedition(CharacterClassEnum.Warrior, 100, Strategy.Tactical).Play();
+        var run = played.Restart();
+        foreach (var decision in played.History)
+        {
+            if (run.Depth == 5 && decision is Decision.Enter) break;
+            Assert.True(run.Play(decision));
+        }
+        var expected = run.Scout(Route.Altar).Hunt!;
+        Assert.NotNull(expected);
+        Assert.True(run.Play(new Decision.Enter(Route.Altar)));
+        run = Reload(run);
+        Assert.Equal(expected, run.Battle!.Room.Hunt);
+        while (run.Battle is { } battle)
+        {
+            var command = Expedition.Move(run.Hero, battle, run.Seed, Strategy.Tactical, empower: true);
+            var turn = new Combat(run.Hero, battle, run.Seed).Preview(command)!;
+            Assert.True(run.Play(new Decision.Act(command)));
+            Assert.Equal(turn.Events, run.LastTurn!.Events);
+        }
+        Assert.Equal(5, run.Cleared);
+        Assert.Equal(expected.Prize, run.LastRewards!.Drops[1]);
+        var copy = Reload(run);
+        Assert.Contains(expected.Prize, copy.Hero.Inventory.Bag);
+        var review = new BattleReview(copy, 5);
+        Assert.Equal(expected, review.Opening.Room.Hunt);
+        Assert.Equal(run.LastTurn!.Events, review.Turns[^1].Result.Events);
+    }
+
     [Theory]
     [InlineData("talent")]
     [InlineData("skill")]

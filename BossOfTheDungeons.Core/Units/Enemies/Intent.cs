@@ -28,6 +28,9 @@ public readonly record struct Intent(Move Kind, DamageType Type, int Power, Stat
         Move.Bloom => "Цветение",
         Move.Eclipse => "Затмение",
         Move.Oblivion => "Забвение",
+        Move.Sentence => "Приговор",
+        Move.Exile => "Отлучение",
+        Move.GlassHail => "Град стекла",
         _ => throw new ArgumentOutOfRangeException(nameof(move))
     };
 
@@ -56,6 +59,9 @@ public readonly record struct Intent(Move Kind, DamageType Type, int Power, Stat
             Move.Bloom => new(move, ChaosDamage, Scale(1.25 + .7 * wounds.Active.Count(e => e.Kind == Status.Poison))),
             Move.Eclipse => new(move, MagicalDamage, Scale(wounds.Has(Status.Shock) ? 2.5 : 1.25)),
             Move.Oblivion => new(move, ChaosDamage, Scale(1.2 + .6 * wounds.Active.Select(e => e.Kind).Distinct().Count())),
+            Move.Sentence => new(move, PhysicalDamage, Scale(enemy.Effects.Has(Status.Fracture) ? 1.2 : 2.4)),
+            Move.Exile => new(move, ChaosDamage, Scale(enemy.Effects.Has(Status.Shock) ? 1 : 2)),
+            Move.GlassHail => new(move, MagicalDamage, Scale(enemy.Effects.Has(Status.Bleed) ? 1.1 : 2.2)),
             _ => throw new ArgumentOutOfRangeException(nameof(enemy))
         };
     }

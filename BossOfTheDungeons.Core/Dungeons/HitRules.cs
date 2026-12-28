@@ -5,7 +5,7 @@ internal readonly record struct Hit(int Damage, bool Critical, int Leech);
 internal static class HitRules
 {
     public static Hit Calculate(Character hero, HeroStats stats, SkillPlan skill, Enemy enemy, int life,
-        double actionMultiplier, Dice dice, bool forceCritical, bool bypassBlock, bool pierce)
+        double actionMultiplier, Dice dice, bool forceCritical, bool bypassBlock, bool pierce, bool bulwark)
     {
         bool afflicted = enemy.Effects.Active.Count > 0;
         bool shock = enemy.Effects.Has(Status.Shock);
@@ -69,6 +69,7 @@ internal static class HitRules
         pierce |= hero.Path == Ascendancy.Inquisitor && afflicted ||
             hero.Mastery == Discipline.RendVeil && enemy.Effects.HasDifferentKinds ||
             hero.School == Discipline.Chains && shock || skill.Id == SkillId.Ram && shattered;
+        if (bulwark && !shattered && !pierce && skill.Type == DamageType.PhysicalDamage) damage *= .65;
         int dealt = DamageCalculation.Dealt(DamageCalculation.Round(damage), skill.Type,
             enemy.Defense, enemy.Effects, pierce: pierce);
         if (enemy.Intent == Move.Block && !bypassBlock && !skill.Breach && skill.Id is not (SkillId.Ram or SkillId.Hook))

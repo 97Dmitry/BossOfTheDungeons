@@ -409,6 +409,9 @@ internal static class Sprites
         EnemyKind.Gardener => Gardener,
         EnemyKind.Astronomer => Astronomer,
         EnemyKind.Namesake => Namesake,
+        EnemyKind.Bran => Bran,
+        EnemyKind.Iva => Iva,
+        EnemyKind.Roy => Roy,
         _ => Guard
     };
 
@@ -417,11 +420,60 @@ internal static class Sprites
         EnemyKind.Oracle or EnemyKind.Ringer or EnemyKind.Namesake => Tone.Violet,
         EnemyKind.Viper or EnemyKind.Leech or EnemyKind.Briar or EnemyKind.Gardener => Tone.Green,
         EnemyKind.Chimera or EnemyKind.Kiln or EnemyKind.Smelter or EnemyKind.Cinderling => Tone.Ember,
-        EnemyKind.Wisp or EnemyKind.Astronomer => Tone.Blue,
-        EnemyKind.Revenant or EnemyKind.Keeper => Tone.Copper,
+        EnemyKind.Wisp or EnemyKind.Astronomer or EnemyKind.Iva => Tone.Blue,
+        EnemyKind.Revenant or EnemyKind.Keeper or EnemyKind.Bran => Tone.Copper,
+        EnemyKind.Roy => Tone.Teal,
         _ => Tone.Wine
     };
 
+    private static readonly Sprite Bran = new("""
+        .......+.......
+        ..+..:+*+:..+..
+        .#+#.#####.#+#.
+        .###.#x*x#.###.
+        ..#.:#####:.#..
+        ..###++#++###..
+        ..#+#::*::#+#..
+        .##:#+***+#:##.
+        .##:#++*++#:##.
+        ..#:#+++++#:#..
+        ..#.:#+++#:.#..
+        ....###+###....
+        ....##...##....
+        ...###...###...
+        """);
+    private static readonly Sprite Iva = new("""
+        ...o...*...o...
+        ....o.ooo.o....
+        .....o:+:o.....
+        ....o:+*+:o....
+        ..*.o:xxx:o.*..
+        .+*+.o:::o.+*+.
+        ..+.oo+++oo.+..
+        ..oo:++*++:oo..
+        ....oo+++oo....
+        ....:o:+:o:....
+        ...:oo:+:oo:...
+        ...o:o+*+o:o...
+        ..o:oo+++oo:o..
+        .oo:o::.::o:oo.
+        """);
+    private static readonly Sprite Roy = new("""
+        ...+.......o...
+        ..+..+##+...o..
+        .+:.:#++#:..+o.
+        .+..#+xx+#...+o
+        .+...:##:...+.o
+        .*##++++++##++*
+        .+..##**##..+.o
+        .+:..++++....+o
+        ..+.#+##+#..+o.
+        ...+#o#:#o#.o..
+        ..+#:++:++:#...
+        .+..:##.##:....
+        ....##...##....
+        ...:+#...#+:...
+        """);
     private static readonly Sprite Cinderling = new("""
         .......+....
         ....+..*....

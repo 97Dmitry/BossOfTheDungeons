@@ -119,6 +119,7 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
     private static string Condition(Enemy enemy)
     {
         var parts = new List<string>();
+        if (enemy.Catalyst != Catalyst.None) parts.Add($"◆ {Bestiary.Aura(enemy.Catalyst).Name}");
         if (enemy.Inherited is { } inherited) parts.Add($"Наследие: {Labels.StatusName(inherited)}");
         if (enemy.Resonance is { } type) parts.Add($"−50% {Labels.Damage(type)}");
         if (enemy.Stoked) parts.Add("+40% силы");
@@ -273,7 +274,8 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
             string action = Labels.MoveText(battle, slot, stats.Defense, c.Width - 27, after);
             if (e.Boss && Intent.IsHeavy(e.Intent))
                 action = GuardianMoves.Stopped(turn, slot) ? "×" + Intent.NameOf(e.Intent) : "!" + action;
-            string label = Layout.Clip(e.Name, c.Width - action.Length - phase.Length - 12) + phase;
+            string name = e.Catalyst == Catalyst.None ? e.Name : $"◆{e.Name}";
+            string label = Layout.Clip(name, c.Width - action.Length - phase.Length - 12) + phase;
             if (slot == target) c.Fill(0, y, c.Width, 1, Tone.Rust);
             c.Text(1, y++, c.Width - 2, $"{(slot == target ? "▸" : " ")} {label} {e.Health} → {action}",
                 slot == target ? Tone.Gold : Tone.Paper);

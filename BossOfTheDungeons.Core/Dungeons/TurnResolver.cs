@@ -141,6 +141,8 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         if (state.Guarded && skill.Facet == Facet.Reprisal) multiplier *= 1.4;
         if (skill.Id == SkillId.Requiem && state.Enemies.Count(e => e.Alive) == 1) multiplier *= 1.7;
         if (hero.Mastery == Discipline.Clinch && state.Enemies.Count(e => e.Alive) == 1) multiplier *= 1.32;
+        // A kill can remove protection for the next cast, never halfway through this one.
+        var aura = state.AuraBearer?.Catalyst;
         ApplyOnce(skill, command.Target);
         for (int i = 0; i < state.Enemies.Count; i++)
         {
@@ -150,6 +152,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
             if (enemy.Resonance == skill.Type && skill.Id != SkillId.Overtone)
                 _events.Add(new(EventKind.Resonance, i));
             double targetBonus = multiplier;
+            if (aura == Catalyst.Veil && i != command.Target) targetBonus *= .6;
             bool aimed = manual && i == command.Target && i == state.LastTarget;
             if (aimed && hero.School == Discipline.EagleEye) targetBonus *= 1.22;
             if (skill.Area && hero.Path == Ascendancy.Falconer && i == command.Target) targetBonus *= 1.45;
@@ -165,7 +168,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
                 if (i == state.LastTarget && skill.Id == SkillId.Volley) targetBonus *= 1.6;
             }
             for (int n = 0; n < skill.Hits && enemy.Alive; n++)
-                Strike(skill, i, enemy, targetBonus, manual, aimed);
+                Strike(skill, i, enemy, targetBonus, manual, aimed, aura == Catalyst.Bulwark);
             // Resonance is per action. An echoed or double hit always uses the same protection.
             if (enemy.Kind == EnemyKind.Ringer) enemy.Resonance = skill.Type;
             if (enemy.Alive && skill.Id == SkillId.Harvest)
@@ -210,7 +213,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
             GainMana(2, report: true);
     }
 
-    private void Strike(SkillPlan skill, int i, Enemy enemy, double multiplier, bool manual, bool aimed)
+    private void Strike(SkillPlan skill, int i, Enemy enemy, double multiplier, bool manual, bool aimed, bool bulwark)
     {
         _hitShocked |= enemy.Effects.Has(Status.Shock);
         if (state.BuffTurns > 0) multiplier *= Rhythm.HitBonus(hero.Class, skill.Type, enemy);
@@ -224,7 +227,8 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         var hit = HitRules.Calculate(hero, stats, skill, enemy, state.Life, multiplier, dice,
             forceCritical: surprise || manual && state.Guarded && hero.Mastery == Discipline.Tumble,
             bypassBlock: state.BuffTurns > 0 && hero.Class == CharacterClassEnum.Rogue,
-            pierce: aimed && (hero.Path == Ascendancy.Marksman || skill.Id == SkillId.Pin && hero.Has(Talent.Sniper)));
+            pierce: aimed && (hero.Path == Ascendancy.Marksman || skill.Id == SkillId.Pin && hero.Has(Talent.Sniper)),
+            bulwark: bulwark);
         bool firstCritical = hit.Critical && !_events.Any(e => e.Critical);
         bool fullHealth = enemy.Health == enemy.MaxHealth;
         int damage = HurtEnemy(i, hit.Damage, EventKind.Strike, hit.Critical);
@@ -265,14 +269,26 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
 
     private void TickEnemies()
     {
+        int purifier = -1;
         for (int i = 0; i < state.Enemies.Count; i++)
         {
             var enemy = state.Enemies[i];
             if (!enemy.Alive) continue;
+            if (enemy.Catalyst == Catalyst.Purifier && !enemy.Effects.Has(Status.Shock)) purifier = i;
             PeriodicDamage(i, enemy, harvest: false);
             enemy.Effects.Elapse();
         }
         ResolveDeaths();
+        // The last turn of shock still counts. A blast can kill or shock the bearer too.
+        if (purifier < 0 || !state.Enemies[purifier].Alive || state.Enemies[purifier].Effects.Has(Status.Shock)) return;
+        int removed = 0;
+        foreach (var enemy in state.Enemies)
+        {
+            if (!enemy.Alive) continue;
+            removed += enemy.Effects.Active.Count(e => e.Damaging);
+            enemy.Effects.ConsumeDamage();
+        }
+        if (removed > 0) _events.Add(new(EventKind.Purge, purifier, removed));
     }
 
     private void PeriodicDamage(int index, Enemy enemy, bool harvest, Effect? bleed = null)

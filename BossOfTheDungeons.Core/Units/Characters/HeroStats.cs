@@ -26,7 +26,8 @@ public sealed record HeroStats(
         var aura = selected ?? hero.ActiveSet.Aura;
         var items = equipment.ToArray();
         var uniques = UniqueId.None;
-        foreach (var item in items) uniques |= item.Unique;
+        foreach (var item in items)
+            if (item.RequiredPath == Ascendancy.None || item.RequiredPath == hero.Path) uniques |= item.Unique;
         var active = Sigils.Active(items, aura);
         bool Has(Sigil rune) => (active & rune) != 0;
         var modifiers = items.SelectMany(i => i.Affixes.Append(i.Base)).ToLookup(m => m.Stat, m => m.Value);

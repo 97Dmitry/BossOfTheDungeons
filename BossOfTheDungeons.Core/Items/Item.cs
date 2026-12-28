@@ -32,6 +32,7 @@ public sealed record Item(ItemTypeEnum Type, WeaponItemTypeEnum? Weapon, int Lev
     ImmutableArray<Modifier> Affixes, Relic Relic = Relic.None, Sigil Sigil = Sigil.None, UniqueId Unique = UniqueId.None)
 {
     public bool Sealed => Relic != Relic.None || Unique != UniqueId.None;
+    public Ascendancy RequiredPath => Unique == UniqueId.None ? Ascendancy.None : Uniques.RequiredPath(Unique);
     public string Name => Unique != UniqueId.None ? Uniques.Name(Unique) : Relic switch
     {
         Relic.Bell => "Могильный звон",
@@ -64,6 +65,7 @@ public sealed record Item(ItemTypeEnum Type, WeaponItemTypeEnum? Weapon, int Lev
         ItemTypeEnum.Ring => "Кольцо",
         ItemTypeEnum.Amulet => "Амулет",
         ItemTypeEnum.Weapon when Weapon == WeaponItemTypeEnum.Shield => "Щит",
+        ItemTypeEnum.Weapon when Unique == UniqueId.Longbow => "Лук",
         ItemTypeEnum.Weapon when Weapon == WeaponItemTypeEnum.TwoHanded => "Секира",
         ItemTypeEnum.Weapon => "Клинок",
         _ => throw new ArgumentOutOfRangeException()

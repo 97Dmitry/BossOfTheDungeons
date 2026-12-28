@@ -36,13 +36,13 @@ public sealed class EquipmentTests
             Assert.Equal(100, hero.Shards);
             var slot = hero.Inventory.PreferredSlot(item);
             var preview = HeroStats.Calculate(hero, hero.Inventory.Preview(item, slot));
-            Assert.True(preview.Has(id));
+            Assert.Equal(item.RequiredPath == Ascendancy.None, preview.Has(id));
             Assert.False(hero.Stats().Has(id));
             Assert.True(run.Play(new Decision.Equip(1, slot)));
             Assert.Equal(preview, hero.Stats());
             Assert.Equal(item, Uniques.Get(id));
         }
-        Assert.Equal(6, names.Count);
+        Assert.Equal(30, names.Count);
     }
 
     [Fact]

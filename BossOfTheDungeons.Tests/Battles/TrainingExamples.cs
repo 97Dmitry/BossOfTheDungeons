@@ -13,9 +13,11 @@ internal static class TrainingExamples
         return hero;
     }
 
-    public static bool ChangesFight(Character before, Character after)
+    public static bool ChangesFight(Character before, Character after) =>
+        before.Stats() != after.Stats() || ChangesTurn(before, after);
+
+    public static bool ChangesTurn(Character before, Character after)
     {
-        if (before.Stats() != after.Stats()) return true;
         // The last five cases isolate each pre-existing wound. Applying all of them
         // at once would hide effects such as poison -> shock and shock -> burn.
         var statuses = Enum.GetValues<Status>();

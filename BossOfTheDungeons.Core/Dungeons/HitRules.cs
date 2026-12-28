@@ -42,6 +42,12 @@ internal static class HitRules
         if (skill.Id == SkillId.Smoke && enemy.Effects.Has(Status.Poison) && hero.Has(Talent.Suffocate)) damage *= 1.55;
         if (skill.Confluence && enemy.Effects.HasDifferentKinds) damage *= 1.4;
         if (skill.Breach && enemy.Intent == Move.Block) damage *= 1.3;
+        if (stats.Has(UniqueId.Unmask) && enemy.Effects.HasDifferentKinds)
+        {
+            damage *= 1.2;
+            bypassBlock = true;
+        }
+        if (stats.Has(UniqueId.Stormglass) && shock && enemy.Effects.Has(Status.Burn)) damage *= 1.3;
         if (hero.Keepsake == Keepsake.Bellows && enemy.Effects.Has(Status.Burn)) damage *= 1.4;
         if (skill.Id == SkillId.Sparks && enemy.Effects.Has(Status.Bleed)) damage *= 1.7;
         if (hero.School == Discipline.Thunder && shock) damage *= 1.28;
@@ -76,6 +82,9 @@ internal static class HitRules
             dealt = DamageCalculation.Round(dealt * .35);
         if (enemy.Resonance == skill.Type && skill.Id != SkillId.Overtone) dealt = DamageCalculation.Round(dealt * .5);
         int leech = skill.Leech + (rage ? 15 : 0) + (skill.Id == SkillId.Drain && afflicted ? 40 : 0);
+        if (stats.Has(UniqueId.Retort) && enemy.Effects.Has(Status.Poison)) leech += 20;
+        if (stats.Has(UniqueId.BlackSail) && crit && bleeding) leech += 24;
+        if (stats.Has(UniqueId.Censer) && shock && enemy.Effects.Has(Status.Burn)) leech += 25;
         if (skill.Id == SkillId.Bloodletting && enemy.Effects.Has(Status.Poison)) leech += 32;
         if (hero.School == Discipline.Inquest && shock) leech += 12;
         if (shock && hero.Has(Talent.Mercy)) leech += 12;

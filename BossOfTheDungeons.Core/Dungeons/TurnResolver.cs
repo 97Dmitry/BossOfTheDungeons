@@ -4,13 +4,15 @@ namespace BossOfTheDungeons.Dungeons;
 internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state, Dice dice)
 {
     private readonly List<BattleEvent> _events = [];
-    private readonly Queue<(int Index, int Blast, bool SpreadShock)> _deaths = new();
+    private readonly Queue<(int Index, int Blast, bool SpreadShock, bool Lantern)> _deaths = new();
     private int _skillMana;
     private bool _lowMana;
     private bool _hitShocked;
 
     public Forecast Resolve(Command command)
     {
+        if (command.Kind == ActionKind.Guard && state.Barrier > 0 && stats.Has(UniqueId.ShieldBell))
+            Recover(stats.Life * 8 / 100);
         if (hero.Class == CharacterClassEnum.Paladin && (state.BuffTurns > 0 || command.Kind == ActionKind.Empower))
             GrantBarrier(stats.Life * 12 / 100);
         if (hero.Mastery == Discipline.LastWall && command.Skill == SkillId.Basic && state.Life * 2 <= stats.Life)
@@ -78,6 +80,8 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         if (!aimed && state.LastTarget != null && hero.Has(Talent.Camouflage)) GrantBarrier(stats.Life / 10);
         if (changed && hero.School == Discipline.Backstep) GrantBarrier(stats.Life * 9 / 100);
         if (changed && aimed && hero.Path == Ascendancy.Swashbuckler) bonus *= 1.35;
+        if (changed && aimed && stats.Has(UniqueId.TwinStep)) GrantBarrier(stats.Life / 10);
+        if (changed && state.LastAttack == SkillId.Basic && stats.Has(UniqueId.RaidSpurs)) bonus *= 1.45;
         if (command.Kind == ActionKind.Interrupt) state.InterruptSpent = true;
         if (command.Kind == ActionKind.Empower)
         {
@@ -117,12 +121,14 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         // Capture conditions once before spending mana, including for echoes and area hits.
         if (skill.Cost > 0 && state.Mana == stats.Mana && hero.Has(Talent.Overload)) multiplier *= 1.6;
         bool midnight = skill.Cost > 0 && state.Mana == skill.Cost && stats.Has(UniqueId.Midnight);
+        bool redOath = skill.Cost > 0 && state.Life * 2 <= stats.Life && stats.Has(UniqueId.RedOath);
         _skillMana += skill.Cost;
         state.Mana -= command.ManaCost(skill);
         state.Life -= skill.LifeCost;
         bool low = state.Mana * 2 <= stats.Mana;
         if (manual) _lowMana = low;
         if (low && manual && hero.Has(Talent.Bread)) Recover(stats.Life * 6 / 100);
+        if (low && skill.Cost > 0 && stats.Has(UniqueId.Purse)) Recover(stats.Life * 7 / 100);
         if (low && hero.Has(Talent.Smokescreen)) GrantBarrier(stats.Life * 12 / 100);
         if (state.BuffTurns > 0 && hero.Has(Talent.HighTide)) multiplier *= 1.35;
         if (hero.Path == Ascendancy.Pickpocket && low) multiplier *= 1.3;
@@ -168,7 +174,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
                 if (i == state.LastTarget && skill.Id == SkillId.Volley) targetBonus *= 1.6;
             }
             for (int n = 0; n < skill.Hits && enemy.Alive; n++)
-                Strike(skill, i, enemy, targetBonus, manual, aimed, aura == Catalyst.Bulwark);
+                Strike(skill, i, enemy, targetBonus, manual, aimed, aura == Catalyst.Bulwark, i != command.Target);
             // Resonance is per action. An echoed or double hit always uses the same protection.
             if (enemy.Kind == EnemyKind.Ringer) enemy.Resonance = skill.Type;
             if (enemy.Alive && skill.Id == SkillId.Harvest)
@@ -183,6 +189,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         }
         ResolveDeaths();
         if (midnight) GainMana(3, report: true);
+        if (redOath) GainMana(2, report: true);
     }
 
     // Effects of the cast, independent of hit count, living targets and critical rolls.
@@ -194,7 +201,13 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
             + skill.TalentBarrierPercent;
         if (skill.Cost >= 3 && hero.Has(Talent.GlassShell)) percent += 8;
         if (hero.Has(Talent.Grounding) && Affected(e => e.Effects.Has(Status.Shock))) GainMana(2, report: true);
-        if (hero.Path == Ascendancy.VoidCaller && Affected(e => e.Effects.HasDifferentKinds)) percent += 10;
+        if (hero.Path == Ascendancy.VoidCaller && Affected(e => e.Effects.HasDifferentKinds))
+        {
+            percent += 10;
+            if (stats.Has(UniqueId.NullShell)) Recover(stats.Life * 7 / 100);
+        }
+        if (stats.Has(UniqueId.DarkOrbit) && skill.Type == DamageType.ChaosDamage && Affected(e => e.Effects.Has(Status.Shock)))
+            GainMana(2, report: true);
         if (hero.Mastery == Discipline.Gleam && Affected(e => e.Effects.Has(Status.Burn))) GainMana(2, report: true);
         if (hero.School == Discipline.Kite && skill.Area && state.Enemies.Count(e => e.Alive) > 1) GainMana(2, report: true);
         if (skill.Fortify) percent += 10;
@@ -213,7 +226,8 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
             GainMana(2, report: true);
     }
 
-    private void Strike(SkillPlan skill, int i, Enemy enemy, double multiplier, bool manual, bool aimed, bool bulwark)
+    private void Strike(SkillPlan skill, int i, Enemy enemy, double multiplier, bool manual, bool aimed, bool bulwark,
+        bool secondary)
     {
         _hitShocked |= enemy.Effects.Has(Status.Shock);
         if (state.BuffTurns > 0) multiplier *= Rhythm.HitBonus(hero.Class, skill.Type, enemy);
@@ -224,9 +238,11 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         if (hero.School == Discipline.ArmorOfLight && state.Barrier > 0 && skill.Type == DamageType.MagicalDamage)
             multiplier *= 1.32;
         bool surprise = state.BuffTurns > 0 && hero.Class == CharacterClassEnum.Thief && !_events.Any(e => e.Kind == EventKind.Strike);
+        bool longbow = aimed && !skill.Area && stats.Has(UniqueId.Longbow);
+        if (longbow) multiplier *= 1.3;
         var hit = HitRules.Calculate(hero, stats, skill, enemy, state.Life, multiplier, dice,
             forceCritical: surprise || manual && state.Guarded && hero.Mastery == Discipline.Tumble,
-            bypassBlock: state.BuffTurns > 0 && hero.Class == CharacterClassEnum.Rogue,
+            bypassBlock: longbow || state.BuffTurns > 0 && hero.Class == CharacterClassEnum.Rogue,
             pierce: aimed && (hero.Path == Ascendancy.Marksman || skill.Id == SkillId.Pin && hero.Has(Talent.Sniper)),
             bulwark: bulwark);
         bool firstCritical = hit.Critical && !_events.Any(e => e.Critical);
@@ -236,6 +252,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         if (firstCritical && hero.School == Discipline.Clarity) GainMana(1, report: true);
         if (firstCritical && hero.School == Discipline.Scrape) GainMana(2, report: true);
         if (firstCritical && hero.Path == Ascendancy.Acrobat) GrantBarrier(stats.Life * 14 / 100);
+        if (firstCritical && stats.Has(UniqueId.RedSilk)) GainMana(2, report: true);
         int leech = hit.Leech + (state.BuffTurns > 0 && hero.Class == CharacterClassEnum.Warrior ? 10 : 0);
         if (hero.Mastery == Discipline.Providence && state.Guarded) leech += 20;
         if (leech > 0) Recover(DamageCalculation.Round(damage * leech / 100.0));
@@ -243,7 +260,8 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         // A hit cannot trigger itself: Plague checks fracture before Corrosion can add it.
         var triggers = skill.Inflicts(hero, hit.Critical, burning: enemy.Effects.Has(Status.Burn),
             fractured: enemy.Effects.Has(Status.Fracture), bleeding: enemy.Effects.Has(Status.Bleed),
-            poisoned: enemy.Effects.Has(Status.Poison), shocked: enemy.Effects.Has(Status.Shock), fullHealth: fullHealth);
+            poisoned: enemy.Effects.Has(Status.Poison), shocked: enemy.Effects.Has(Status.Shock), fullHealth: fullHealth,
+            secondary: secondary);
         // Pay out the old bleed after the hit but before applying any new wounds.
         if (skill.Id == SkillId.Basic && stats.Has(UniqueId.Reaper) &&
             enemy.Effects.Active.FirstOrDefault(e => e.Kind == Status.Bleed) is { } bleed)
@@ -299,11 +317,14 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         if (harvest && bleed == null && hero.Has(Talent.BlackReap)) power = DamageCalculation.Round(power * 1.4);
         if (hero.School == Discipline.DuskHarvest && enemy.Effects.HasDifferentKinds)
             power = DamageCalculation.Round(power * 1.3);
+        if (stats.Has(UniqueId.Barbs) && enemy.Effects.Has(Status.Bleed) && enemy.Effects.Has(Status.Poison))
+            power = DamageCalculation.Round(power * 1.35);
         int damage = HurtEnemy(index, power, harvest ? EventKind.Harvest : EventKind.Ailment);
         if (hero.Has(Talent.BlackVeil)) GrantBarrier(stats.Life * 5 / 100);
         if (hero.Has(Talent.DarkSustenance)) Recover(DamageCalculation.Round(damage * .18));
         if (hero.Mastery == Discipline.Panacea) Recover(DamageCalculation.Round(damage * .12));
         if (hero.Mastery == Discipline.Distillation && enemy.Effects.Has(Status.Poison)) GainMana(1, report: true);
+        if (stats.Has(UniqueId.ThinIce) && enemy.Effects.Has(Status.Poison)) GainMana(1, report: true);
         if (hero.Mastery == Discipline.Net && enemy.Effects.Has(Status.Bleed)) GrantBarrier(stats.Life * 7 / 100);
         if (hero.Path == Ascendancy.Trickster || state.BuffTurns > 0 && hero.Class == CharacterClassEnum.ShadowMage)
             GrantBarrier(DamageCalculation.Round(damage * .25));
@@ -327,7 +348,8 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         if (!target.Alive)
         {
             int blast = stats.Blast.AtDeath(target.Effects);
-            _deaths.Enqueue((i, blast, stats.Has(UniqueId.WindAsh) && target.Effects.Has(Status.Shock)));
+            _deaths.Enqueue((i, blast, stats.Has(UniqueId.WindAsh) && target.Effects.Has(Status.Shock),
+                stats.Has(UniqueId.BoneLantern) && target.Effects.Active.Any(e => e.Damaging)));
         }
         return dealt;
     }
@@ -337,7 +359,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         // A living -> dead transition enqueues exactly once, including chain explosions.
         while (_deaths.TryDequeue(out var death))
         {
-            var (index, explosion, spreadShock) = death;
+            var (index, explosion, spreadShock, lantern) = death;
             _events.Add(new(EventKind.Death, index));
             if (hero.Keepsake != Keepsake.Lens && state.Flasks < Character.MaxFlasks && --state.KillsToCharge == 0)
             {
@@ -346,6 +368,11 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
                 _events.Add(new(EventKind.Recharge));
             }
             if (hero.Has(Talent.Harvest)) Recover(stats.Life * 6 / 100);
+            if (lantern)
+            {
+                GrantBarrier(stats.Life * 15 / 100);
+                GainMana(2, report: true);
+            }
             if (hero.School == Discipline.Plunder) GainMana(3, report: true);
             if (hero.Mastery == Discipline.SeaWolf) Recover(stats.Life * 15 / 100);
             if (hero.Mastery == Discipline.Hunt) GrantBarrier(stats.Life * 13 / 100);
@@ -424,7 +451,8 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
             if (hero.Has(Talent.Retribution)) ratio += .45;
             if (ratio > 0)
             {
-                int reflected = HurtEnemy(index, DamageCalculation.Round(intent.Power * ratio), EventKind.Reflection);
+                int bonus = stats.Has(UniqueId.IronEcho) ? stats.Defense.Armor * 35 / 100 : 0;
+                int reflected = HurtEnemy(index, DamageCalculation.Round(intent.Power * ratio) + bonus, EventKind.Reflection);
                 if (hero.Mastery == Discipline.Mirror) GrantBarrier(reflected * 30 / 100);
                 ResolveDeaths();
             }

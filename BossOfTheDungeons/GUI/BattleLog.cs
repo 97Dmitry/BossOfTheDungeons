@@ -67,6 +67,7 @@ internal static class BattleLog
                 EventKind.ReactionMissed => ($"Реакция: {Skill.Get(e.Skill).Name} требует {n} м.", Tone.Red),
                 EventKind.Flask => (n > 0 ? $"Фляга: +{n} здоровья" : "Выпит заряд фляги.", Tone.Green),
                 EventKind.Cleanse => ($"Снято состояний: {n}", Tone.Green),
+                EventKind.Purge => ($"{name} · Чистильщик: снято ран с отряда — {n}", Tone.Red),
                 EventKind.Mana => ($"Мана +{n}", Tone.Blue),
                 EventKind.DrainMana => ($"Затмение: мана −{n}", Tone.Red),
                 EventKind.Forget => ($"Забвение: шкала класса −{n}", Tone.Red),
@@ -84,11 +85,22 @@ internal static class BattleLog
     {
         var wounds = battle.Wounds;
         panel.Title(enemy.Name + (enemy.Boss ? enemy.Enraged ? "  ·  Фаза II" : "  ·  Фаза I" : ""));
+        if (enemy.Catalyst != Catalyst.None && enemy.Alive)
+        {
+            var aura = Bestiary.Aura(enemy.Catalyst);
+            panel.Add($"Аура · {aura.Name}. {aura.Effect}", Tone.Gold);
+        }
         var intent = Intent.Read(enemy, wounds);
         string attack = intent.Power == 0 ? "поглотит 65% урона от ударов"
             : $"{intent.Damage(defense, wounds)} урона ({Labels.Damage(intent.Type)})";
         panel.Add($"{intent.Name}: {attack}", Tone.Red);
         if (enemy.Boss) GuardianMoves.Describe(panel, enemy, battle);
+        if (battle.Room.Hunt?.Kind == enemy.Kind)
+        {
+            var moves = Enumerable.Range(0, enemy.Pattern.Length)
+                .Select(i => Intent.NameOf(enemy.Pattern[(enemy.Step + i) % enemy.Pattern.Length]));
+            panel.Add("По кругу: " + string.Join(" → ", moves), Tone.Copper);
+        }
         if (intent.Effect is { } effect) panel.Add($"Наложит: {Labels.StatusName(effect)}", Tone.Red);
         if (enemy.Inherited is { } inherited)
             panel.Add($"Наследие: каждый удар накладывает {Labels.StatusName(inherited)}.", Tone.Red);

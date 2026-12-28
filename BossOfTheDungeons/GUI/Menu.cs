@@ -36,8 +36,8 @@ internal sealed class Menu(ITerminal terminal)
                     break;
                 case Key.First: selected = 0; break;
                 case Key.Last: selected = count - 1; break;
-                case Key.Up: selected = (selected + count - 1) % count; break;
-                case Key.Down: selected = (selected + 1) % count; break;
+                case Key.Up: selected = (selected + count - input.Columns) % count; break;
+                case Key.Down: selected = (selected + input.Columns) % count; break;
                 case Key.Left or Key.Right when adjust != null:
                     adjust(selected, input.Key == Key.Left ? -1 : 1);
                     page = create();

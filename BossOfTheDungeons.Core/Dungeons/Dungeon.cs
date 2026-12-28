@@ -11,6 +11,8 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
     public const int SealPenalty = 7;
     public bool LeavesSeal => Route == Route.Boss && Depth < CampaignDepth;
     public Crossing? Visit { get; init; }
+    public Hunt? Hunt { get; init; }
+    public EncounterRules Encounters { get; init; }
     public bool TwinGate => Route == Route.Boss && Depth > CampaignDepth && Visit == null;
     private static readonly string[] Regions =
         ["Ржавые врата", "Паучьи мосты", "Пепельные шахты", "Немой собор", "Эхо: склеп имён", "Эхо: сердце звона"];
@@ -52,7 +54,7 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
         return depth == FinalDepth ? [order[2], EnemyKind.Ringer] : order[..2];
     }
 
-    internal static Dungeon Generate(RunRandom streams, int depth, Route route)
+    internal static Dungeon Generate(RunRandom streams, int depth, Route route, EncounterRules encounters = EncounterRules.Classic)
     {
         if (depth is < 1 or > FinalDepth) throw new ArgumentOutOfRangeException(nameof(depth));
         if (!Routes(depth).Contains(route)) throw new ArgumentException("Проход закрыт.", nameof(route));
@@ -66,6 +68,7 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
         var guardians = boss ? Guardians(streams, depth) : [];
         int count = boss ? guardians.Length : depth == 1 ? 1 : random.Next(2, depth > 3 ? 4 : 3);
         var enemies = new List<Enemy>(count);
+        var hunt = encounters == EncounterRules.Hunts && route == Route.Altar ? Hunt.At(streams, depth) : null;
         var roster = Enum.GetValues<EnemyKind>().Where(k => !Bestiary.Get(k).Boss)
             .Take(Math.Min(8, 3 + depth)).ToArray();
         random.Shuffle(roster);
@@ -74,6 +77,8 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
             var kind = boss ? guardians[i] : roster[i];
             Trait trait = !boss && (route == Route.Altar && i == 0 || depth > 5 && random.Next(5) == 0)
                 ? (Trait)random.Next(1, Enum.GetValues<Trait>().Length) : Trait.None;
+            // Keep the original roll so all other positions retain their traits.
+            if (i == 0 && hunt != null) (kind, trait) = (hunt.Kind, Trait.None);
             var type = Bestiary.Get(kind);
             double life = (22 + depth * 21 + depth * depth * 1.7) * type.LifePercent / 100;
             double strength = 5 + depth * 4 + depth * depth * .048;
@@ -99,6 +104,7 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
             {
                 Kind = kind,
                 Trait = trait,
+                Catalyst = i == 0 && hunt != null ? hunt.Catalyst : Catalyst.None,
                 Health = hp,
                 MaxHealth = hp,
                 Defense = defense,
@@ -106,6 +112,9 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
                 Step = i % type.Pattern.Length
             });
         }
-        return new Dungeon(depth, route, Array.AsReadOnly(hazards), enemies.AsReadOnly());
+        if (encounters == EncounterRules.Hunts && hunt == null && depth >= 5 && route != Route.Shelter)
+            Hunt.Protect(enemies, streams.For(StreamId.Aura, depth, (int)route));
+        return new Dungeon(depth, route, Array.AsReadOnly(hazards), enemies.AsReadOnly())
+        { Hunt = hunt, Encounters = encounters };
     }
 }

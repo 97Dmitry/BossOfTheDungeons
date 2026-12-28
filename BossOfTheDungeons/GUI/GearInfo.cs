@@ -4,6 +4,7 @@ internal static class GearInfo
 {
     public static Tone Color(Item item) => item.Rarity switch
     {
+        ItemRate.Unique => Tone.Copper,
         ItemRate.Legendary => Tone.Violet,
         ItemRate.Rare => Tone.Gold,
         ItemRate.Magical => Tone.Blue,
@@ -18,6 +19,7 @@ internal static class GearInfo
             ItemRate.Magical => "Магическое",
             ItemRate.Rare => "Редкое",
             ItemRate.Legendary => "Реликвия",
+            ItemRate.Unique => "Уникальное · запечатано",
             _ => throw new ArgumentOutOfRangeException(nameof(item))
         };
         string hands = item.Weapon switch
@@ -36,6 +38,11 @@ internal static class GearInfo
         for (int i = 0; i < item.Affixes.Length; i++)
         {
             var m = item.Affixes[i];
+            if (item.Rarity == ItemRate.Unique)
+            {
+                panel.Add(m.ToString(), m.Value < 0 ? Tone.Red : Tone.Green);
+                continue;
+            }
             string label = m.IsPrefix ? "П" : "С";
             panel.Add($"{label} · T{m.Tier}  {m}{(m.Bound ? " ◆" : "")}",
                 i == highlight ? Tone.Red : m.Bound ? Tone.Teal : Tone.Paper);
@@ -47,7 +54,7 @@ internal static class GearInfo
             panel.Add($"Руна: {rune.Name} · {rune.Condition}", Tone.Violet);
             panel.Hint(rune.Bonus);
         }
-        if (item.Relic != Relic.None) panel.Add(item.Effect, Tone.Violet);
+        if (item.Sealed) panel.Add(item.Effect, Color(item));
         return panel;
     }
 
@@ -114,6 +121,21 @@ internal static class GearInfo
         var gear = equipment.ToArray();
         var after = HeroStats.Calculate(hero, gear);
         RuneChanges(panel, before, after);
+        var worn = hero.Inventory.Equipped.Values;
+        foreach (var item in gear.Concat(worn).Where(i => i.RequiredPath != Ascendancy.None).DistinctBy(i => i.Unique))
+        {
+            int count = gear.Count(i => i.Unique == item.Unique);
+            int current = worn.Count(i => i.Unique == item.Unique);
+            if (count == current) continue;
+            if (after.Has(item.Unique) && !before.Has(item.Unique))
+                panel.Add($"Включится: {item.Name}", Tone.Green);
+            else if (!after.Has(item.Unique) && before.Has(item.Unique))
+                panel.Add($"Погаснет: {item.Name}", Tone.Red);
+            else if (count > current && !after.Has(item.Unique))
+                panel.Hint($"Только характеристики. Для особого свойства нужен путь «{Talents.Describe(item.RequiredPath).Name}».");
+            else if (after.Has(item.Unique))
+                panel.Hint($"{item.Name}: свойство остаётся, эффект двух копий не суммируется.");
+        }
         var gains = new List<string>();
         var losses = new List<string>();
         void Change(string stat, int diff, bool percent = false)
@@ -124,6 +146,9 @@ internal static class GearInfo
         Change("жизнь", after.Life - before.Life);
         Change("барьер", after.Barrier - before.Barrier);
         Change("мана", after.Mana - before.Mana);
+        Change("мана за Удар", hero.ManaGainWith(gear) - hero.ManaGain);
+        Change("Строй: барьер", after.ShieldLineBarrier - before.ShieldLineBarrier);
+        Change("Рассечение по крови", after.GreatCutBonus - before.GreatCutBonus, true);
         Change("экономия маны", before.SkillCostModifier - after.SkillCostModifier);
         Change("броня", after.Defense.Armor - before.Defense.Armor);
         Change("маг. защ.", after.Defense.Magic - before.Defense.Magic, true);
@@ -139,7 +164,24 @@ internal static class GearInfo
         if (gains.Count > 0) panel.Add(string.Join(" · ", gains), Tone.Green);
         if (losses.Count > 0) panel.Add(string.Join(" · ", losses), Tone.Red);
         if (gains.Count + losses.Count == 0) panel.Hint("Характеристики не изменятся.");
+        if (before.Blast != after.Blast) CompareBlasts(panel, before.Blast, after.Blast);
+        if (before.Has(UniqueId.AshSeal) != after.Has(UniqueId.AshSeal))
+            panel.Add(after.Has(UniqueId.AshSeal) ? "Поджог: маг. → хаос" : "Поджог: хаос → маг.", Tone.Violet);
         CompareSkills(panel, hero, before, after, gear);
+    }
+
+    private static void CompareBlasts(Panel panel, DeathBlast before, DeathBlast after)
+    {
+        panel.Hint("Взрыв · доля здоровья павшего до защиты от хаоса");
+        panel.Add($"Без ран: {before.Base} → {after.Base}%", Tone.Violet);
+        if (after.Wounded > 0)
+            panel.Add($"С раной: {before.Percent(poison: true)} → {after.Percent(poison: true)}%", Tone.Violet);
+        if (after.Burning > 0)
+            panel.Add($"Поджог: {before.Percent(burn: true)} → {after.Percent(burn: true)}%", Tone.Violet);
+        if (after.Pyre > 0)
+            panel.Add($"Поджог Шара: {before.Percent(marked: true)} → {after.Percent(marked: true)}%", Tone.Violet);
+        if (after.Bleeding > 0)
+            panel.Add($"Кровотечение: {before.Percent(bleed: true)} → {after.Percent(bleed: true)}%", Tone.Violet);
     }
 
     private static void CompareSkills(Panel panel, Character hero, HeroStats before, HeroStats after, Item[] gear)
@@ -150,10 +192,13 @@ internal static class GearInfo
             var old = SkillPlan.Build(hero, before, id);
             var plan = SkillPlan.Build(hero, after, id);
             var changes = new List<string>();
+            if (old.Type != plan.Type) changes.Add($"{Labels.Damage(old.Type)} → {Labels.Damage(plan.Type)}");
             if (old.Hit != plan.Hit) changes.Add($"{old.Hit} → {plan.Hit}");
             var prior = old.Inflicts(hero).ToArray();
             var next = plan.Inflicts(hero, equipment: gear).ToArray();
             CompareEffects(prior, next, "");
+            CompareEffects(old.Inflicts(hero, fullHealth: true).Except(prior).ToArray(),
+                plan.Inflicts(hero, fullHealth: true, equipment: gear).Except(next).ToArray(), "по невредимой цели: ");
             if (after.CriticalChance > 0)
                 CompareEffects(old.Inflicts(hero, critical: true).Except(prior).ToArray(),
                     plan.Inflicts(hero, critical: true, equipment: gear).Except(next).ToArray(), "крит: ");

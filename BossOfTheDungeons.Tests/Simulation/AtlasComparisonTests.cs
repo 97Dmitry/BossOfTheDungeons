@@ -38,7 +38,7 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
         int entrants = 0;
         foreach (int seed in Enumerable.Range(900, 16))
         {
-            var game = new Expedition(heroClass, seed, Strategy.Tactical, Build.For(path));
+            var game = Expedition.Classic(heroClass, seed, Strategy.Tactical, Build.For(path));
             var run = game.Play(new EchoPlan(links, Interrupt: true));
             if (run.State != CampaignState.Completed) continue;
             entrants++;
@@ -72,7 +72,7 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
         int entrants = 0;
         foreach (int seed in Enumerable.Range(900, 16))
         {
-            var game = new Expedition(CharacterClassEnum.Shadow, seed, Strategy.Tactical, Build.For(Ascendancy.Trickster));
+            var game = Expedition.Classic(CharacterClassEnum.Shadow, seed, Strategy.Tactical, Build.For(Ascendancy.Trickster));
             var run = game.Play(new EchoPlan(EchoPlan.For(Ascendancy.Trickster).Links, Interrupt: true));
             if (run.State != CampaignState.Completed) continue;
             entrants++;
@@ -94,7 +94,7 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
 
     private static Campaign Copy(Campaign source)
     {
-        var copy = Campaign.Start(source.Hero.Name, source.Hero.Class, source.Seed);
+        var copy = source.Restart();
         foreach (var decision in source.History) Assert.True(copy.Play(decision));
         return copy;
     }

@@ -27,6 +27,152 @@ public sealed class ReplayTests
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
+    [Theory]
+    [InlineData(CharacterClassEnum.Warrior)]
+    [InlineData(CharacterClassEnum.Shadow)]
+    [InlineData(CharacterClassEnum.Mage)]
+    [InlineData(CharacterClassEnum.ShadowMage)]
+    [InlineData(CharacterClassEnum.Rogue)]
+    [InlineData(CharacterClassEnum.Thief)]
+    [InlineData(CharacterClassEnum.Paladin)]
+    [InlineData(CharacterClassEnum.Ranger)]
+    public void NewRunsRequireEightEvenBeforeTheFirstDecision(CharacterClassEnum kind)
+    {
+        var run = Campaign.Start("Сова", kind, 37);
+        var initial = Save(run);
+        Assert.Contains("\"Version\":8", initial);
+        Assert.Contains("\"Encounters\":\"Hunts\"", initial);
+        Assert.Throws<InvalidDataException>(() => Load(initial.Replace(",\"Encounters\":\"Hunts\"", "")));
+        Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Hunts\"", "null")));
+        Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Hunts\"", "\"Unknown\"")));
+        if (kind >= CharacterClassEnum.ShadowMage)
+            Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Hunts\"", "\"Classic\"")));
+        Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Version\":8", "\"Version\":7")));
+        Assert.Equal(kind, Load(initial).Hero.Class);
+        Assert.True(run.Play(new Decision.Learn(Talents.Personal(kind)[0].Root)));
+        Assert.True(run.Play(new Decision.Enter(Route.Altar)));
+        Assert.True(run.Play(new Decision.Act(Command.Attack(run.Hero.Profile.First))));
+        var copy = Reload(run);
+        Assert.Equal(run.State, copy.State);
+        Assert.Equal(run.Hero.Stats(), copy.Hero.Stats());
+        Assert.Equal(run.Hero.Skills, copy.Hero.Skills);
+        Assert.Equal(run.LastTurn!.Events, copy.LastTurn!.Events);
+        Assert.Equal(run.LastTurn.Next.LastTarget, copy.LastTurn.Next.LastTarget);
+        Assert.Equal(run.LastTurn.Next.Charge, copy.LastTurn.Next.Charge);
+        if (copy.Battle != null)
+        {
+            var next = Command.Attack(run.Hero.Profile.Second);
+            var forecast = new Combat(run.Hero, run.Battle!, run.Seed).Preview(next);
+            Assert.NotNull(forecast);
+            Assert.True(copy.Play(new Decision.Act(next)));
+            Assert.Equal(forecast.Events, copy.LastTurn!.Events);
+        }
+    }
+
+    [Fact]
+    public void FirstGuardianDropSurvivesScoutingPreviewsAFlaskAndReload()
+    {
+        var source = new Expedition(CharacterClassEnum.Warrior, 11, Strategy.Tactical).Play();
+        var baseline = source.Restart();
+        foreach (var decision in source.History)
+        {
+            if (baseline.Depth == 4 && decision is Decision.Enter) break;
+            Assert.True(baseline.Play(decision));
+        }
+        var run = Reload(baseline);
+        for (int i = 0; i < 3; i++)
+        {
+            var room = run.Scout(Route.Boss);
+            var keeper = Assert.Single(room.Enemies);
+            Assert.Equal(EnemyKind.Keeper, keeper.Kind);
+            Assert.Contains(Ascendancy.Inquisitor, MonsterLoot.For(room, keeper)!.Value.Paths);
+        }
+        Assert.Equal(baseline.History, run.History);
+        foreach (var copy in new[] { baseline, run })
+        {
+            Assert.True(copy.Play(new Decision.Enter(Route.Boss)));
+            Assert.True(copy.Play(new Decision.Act(Command.Attack(SkillId.Basic))));
+        }
+        Assert.True(run.Play(new Decision.Act(Command.Flask)));
+        run = Reload(run);
+        var combat = new Combat(run.Hero, run.Battle!, run.Seed);
+        foreach (var skill in run.Hero.Skills) Assert.NotNull(combat.Preview(Command.Attack(skill)));
+        Assert.Null(run.LastRewards);
+        AtlasCheckpoint.Finish(baseline);
+        AtlasCheckpoint.Finish(run);
+        var expected = Uniques.For(Ascendancy.Inquisitor);
+        Assert.Same(expected, Assert.Single(baseline.LastRewards!.Drops.Skip(2)));
+        foreach (var copy in new[] { run, Reload(run) })
+        {
+            Assert.Equal(4, copy.Cleared);
+            Assert.Same(expected, Assert.Single(copy.LastRewards!.Drops.Skip(2)));
+            Assert.Same(expected, copy.Hero.Inventory.Bag[^1]);
+            Assert.Equal(baseline.LastRewards.Trophies.ToArray(), copy.LastRewards.Trophies.ToArray());
+            Assert.Equal(baseline.LastRewards.Drops.SelectMany(i => i.Affixes),
+                copy.LastRewards.Drops.SelectMany(i => i.Affixes));
+        }
+    }
+
+    [Fact]
+    public void EnteringAnAltarReplaysTheAnnouncedHunterPrizeAndTurnForecast()
+    {
+        var played = new Expedition(CharacterClassEnum.Warrior, 100, Strategy.Tactical).Play();
+        var run = played.Restart();
+        foreach (var decision in played.History)
+        {
+            if (run.Depth == 5 && decision is Decision.Enter) break;
+            Assert.True(run.Play(decision));
+        }
+        var expected = run.Scout(Route.Altar).Hunt!;
+        Assert.NotNull(expected);
+        Assert.True(run.Play(new Decision.Enter(Route.Altar)));
+        run = Reload(run);
+        Assert.Equal(expected, run.Battle!.Room.Hunt);
+        while (run.Battle is { } battle)
+        {
+            var command = Expedition.Move(run.Hero, battle, run.Seed, Strategy.Tactical, empower: true);
+            var turn = new Combat(run.Hero, battle, run.Seed).Preview(command)!;
+            Assert.True(run.Play(new Decision.Act(command)));
+            Assert.Equal(turn.Events, run.LastTurn!.Events);
+        }
+        Assert.Equal(5, run.Cleared);
+        Assert.Equal(expected.Prize, run.LastRewards!.Drops[1]);
+        var copy = Reload(run);
+        Assert.Contains(expected.Prize, copy.Hero.Inventory.Bag);
+        var review = new BattleReview(copy, 5);
+        Assert.Equal(expected, review.Opening.Room.Hunt);
+        Assert.Equal(run.LastTurn!.Events, review.Turns[^1].Result.Events);
+    }
+
+    [Theory]
+    [InlineData("talent")]
+    [InlineData("skill")]
+    [InlineData("support")]
+    public void OldRunsKeepClassicEncountersWhenUsingNewContent(string feature)
+    {
+        var run = EchoCheckpoint.Before(9);
+        Assert.Equal(Save(run), Save(Reload(run)));
+        Assert.Contains("\"Version\":1", Save(run));
+        Assert.DoesNotContain("Encounters", Save(run));
+        if (feature == "talent") Assert.True(run.Play(new Decision.Refund()));
+        if (feature == "support")
+            foreach (var link in run.Hero.Supports(SkillId.SteelStrike))
+                Assert.True(run.Play(new Decision.Unlink(link)));
+        Decision change = feature switch
+        {
+            "talent" => new Decision.Learn(Talent.Temper),
+            "skill" => new Decision.SetSkill(0, SkillId.Hex),
+            _ => new Decision.Link(Support.Confluence, SkillId.SteelStrike)
+        };
+        Assert.True(run.Play(change));
+        Assert.True(run.Play(new Decision.SwitchSkills()));
+        var saved = Save(run);
+        Assert.Contains("\"Version\":8", saved);
+        Assert.Contains("\"Encounters\":\"Classic\"", saved);
+        Assert.Throws<InvalidDataException>(() => Load(saved.Replace("\"Version\":8", "\"Version\":7")));
+        Assert.Equal(saved, Save(Load(saved)));
+    }
+
     [Fact]
     public void AtlasCheckpointsPreserveTheStakeAndNeverDepositItTwice()
     {

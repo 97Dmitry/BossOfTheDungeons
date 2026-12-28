@@ -5,5 +5,6 @@ public enum ItemRate
     Common,
     Magical,
     Rare,
-    Legendary
+    Legendary,
+    Unique
 }

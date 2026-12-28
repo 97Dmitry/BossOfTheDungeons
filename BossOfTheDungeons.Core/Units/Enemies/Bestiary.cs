@@ -44,10 +44,24 @@ public static class Bestiary
             "Затмение при шоке вдвое сильнее и сжигает до 3 маны. Защита предотвращает потерю маны."),
         [EnemyKind.Namesake] = new("Именник", 100, new(28, 20, 20),
             [Burn, Poison, Oblivion, Block, Siphon], [Oblivion, Fracture, Shock, Oblivion, Bleed],
-            "Забвение усиливается за каждый вид состояния на вас. Без защиты или срыва оно сбрасывает накопленную шкалу класса.")
+            "Забвение усиливается за каждый вид состояния на вас. Без защиты или срыва оно сбрасывает накопленную шкалу класса."),
+        [EnemyKind.Bran] = new("Бран, литой судья", 142, new(28, 0, 6),
+            [Fracture, Sentence, Block, Strike], Warning: "Приговор вдвое слабее, если при ответе на Бране есть излом."),
+        [EnemyKind.Iva] = new("Ива, белая жрица", 110, new(6, 12, 20),
+            [Poison, Exile, Siphon, Strike], Warning: "Отлучение вдвое слабее, если при ответе Ива под шоком."),
+        [EnemyKind.Roy] = new("Рой, стеклянный ловчий", 117, new(8, 20, 0),
+            [Bleed, GlassHail, Strike, Block], Warning: "Град стекла вдвое слабее, если при ответе Рой истекает кровью.")
     };
 
     public static EnemyType Get(EnemyKind kind) => Types[kind];
+
+    public static Node Aura(Catalyst catalyst) => catalyst switch
+    {
+        Catalyst.Bulwark => new("Оплот", "Физические удары по отряду −35%. Излом или пробитие защиты обходят ауру."),
+        Catalyst.Purifier => new("Чистильщик", "После тика снимает раны отряда. Наложите шок на носителя или убейте его."),
+        Catalyst.Veil => new("Завеса", "Удары по площади по остальным врагам −40%. Выберите носителя основной целью."),
+        _ => throw new ArgumentOutOfRangeException(nameof(catalyst))
+    };
 
     public static Node TraitInfo(Trait trait) => trait switch
     {

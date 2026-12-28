@@ -3,13 +3,14 @@ namespace BossOfTheDungeons.Units;
 public enum EnemyKind
 {
     Guard, Hound, Viper, Chimera, Revenant, Oracle, Leech, Bear, Keeper, Widow, Kiln, Ringer,
-    Cinderling, Briar, Wisp, Smelter, Gardener, Astronomer, Namesake
+    Cinderling, Briar, Wisp, Smelter, Gardener, Astronomer, Namesake, Bran, Iva, Roy
 }
 public enum Trait { None, Plated, Vampiric, Insulated, Savage }
+public enum Catalyst { None, Bulwark, Purifier, Veil }
 public enum Move
 {
     Strike, Slam, Bleed, Fracture, Burn, Shock, Poison, Siphon, Block, Crush, Feed, Flare, Toll,
-    Cast, Bloom, Eclipse, Oblivion
+    Cast, Bloom, Eclipse, Oblivion, Sentence, Exile, GlassHail
 }
 
 public sealed record EnemyType(string Name, int LifePercent, Defense Defense, ImmutableArray<Move> Pattern,
@@ -25,6 +26,7 @@ public sealed record Enemy
     public required int Strength { get; init; }
     public required Defense Defense { get; init; }
     public Trait Trait { get; init; }
+    public Catalyst Catalyst { get; init; }
     public Effects Effects { get; init; } = new();
     public int Health { get; internal set; }
     public int Step { get; internal set; }

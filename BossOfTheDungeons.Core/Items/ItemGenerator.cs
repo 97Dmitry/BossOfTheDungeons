@@ -7,6 +7,7 @@ public static class ItemGenerator
 
     internal static Item Generate(Dice random, int level, ItemRate? rarity = null, ItemTypeEnum? type = null)
     {
+        if (rarity == ItemRate.Unique) throw new ArgumentOutOfRangeException(nameof(rarity));
         level = Math.Clamp(level, 1, LevelCap);
         var rate = rarity ?? random.Next(100) switch
         {
@@ -52,7 +53,7 @@ public static class ItemGenerator
 
     internal static Item Reforge(Dice random, Item item, int index)
     {
-        if (item.Relic != Relic.None) throw new InvalidOperationException("Реликвия запечатана.");
+        if (item.Sealed) throw new InvalidOperationException("Предмет запечатан.");
         if (item.Affixes[index].Bound) throw new InvalidOperationException("Свойство закреплено.");
         var replacement = Roll(random, item, item.Affixes[index].IsPrefix);
         return item with { Affixes = item.Affixes.SetItem(index, replacement) };

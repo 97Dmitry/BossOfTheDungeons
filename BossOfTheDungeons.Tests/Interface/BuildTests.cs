@@ -6,6 +6,70 @@ namespace BossOfTheDungeons.Tests.Interface;
 public sealed class BuildTests
 {
     [Fact]
+    public void FittingShowsTheRequiredPathAndDoesNotPromiseTwoRingPowers()
+    {
+        var hero = TrainingExamples.Veteran(CharacterClassEnum.Paladin);
+        var ring = Uniques.For(Ascendancy.Cantor);
+        var inactive = GearInfo.Compare(hero, ring, Slot.Ring1);
+        Assert.Contains(inactive, l => l.Text.Contains("Только характеристики") &&
+            l.Text.Contains(Talents.Describe(Ascendancy.Cantor).Name));
+        Assert.True(hero.Specialize(Ascendancy.Cantor, 4));
+        Assert.Contains(GearInfo.Compare(hero, ring, Slot.Ring1), l => l.Text.Contains($"Включится: {ring.Name}"));
+        Arena.Wear(hero, ring);
+        var copy = GearInfo.Compare(hero, ring, Slot.Ring2);
+        Assert.Contains(copy, l => l.Text.Contains("не суммируется"));
+        Assert.DoesNotContain(copy, l => l.Text.Contains("Включится"));
+        var remove = new Panel();
+        GearInfo.Changes(remove, hero, []);
+        Assert.Contains(remove, l => l.Text.Contains($"Погаснет: {ring.Name}"));
+        Assert.Single(hero.Inventory.Equipped);
+    }
+
+    [Theory]
+    [InlineData(CharacterClassEnum.Mage, Ascendancy.Occultist, SkillId.Plague, "По горящей цели дополнительно: яд")]
+    [InlineData(CharacterClassEnum.Mage, Ascendancy.Occultist, SkillId.Plague, "По цели с изломом дополнительно: яд")]
+    [InlineData(CharacterClassEnum.Rogue, Ascendancy.Breaker, SkillId.Hook, "По цели с изломом дополнительно: кровь")]
+    [InlineData(CharacterClassEnum.Ranger, Ascendancy.Falconer, SkillId.Volley, "По остальным целям: кровь")]
+    [InlineData(CharacterClassEnum.Shadow, Ascendancy.Assassin, SkillId.DoubleStrike, "Крит по невредимой цели: шок")]
+    public void SkillDetailsShowConditionalDosesAndHits(CharacterClassEnum kind, Ascendancy path, SkillId id, string effect)
+    {
+        var hero = TrainingExamples.Veteran(kind);
+        Assert.True(hero.Specialize(path, 4));
+        Arena.Wear(hero, Uniques.For(path));
+        var panel = new Panel();
+        SkillInfo.Append(panel, hero, SkillPlan.Build(hero, hero.Stats(), id));
+        Assert.Contains(panel, l => l.Text.Contains(effect));
+    }
+
+    [Fact]
+    public void BellPreviewIncludesBothDeathConditionsAndThePriceOfTheRelic()
+    {
+        var hero = TrainingExamples.Veteran(CharacterClassEnum.Mage);
+        Assert.True(hero.Specialize(Ascendancy.Necromancer, 4));
+        Assert.True(hero.Train(Discipline.Infection, 8));
+        Assert.True(hero.Train(Discipline.Detonation, 12));
+        foreach (var id in new[] { Talent.Spark, Talent.HotCore, Talent.FireTrail, Talent.Pyre })
+            Assert.True(hero.Learn(id));
+        var bell = new Item(ItemTypeEnum.Weapon, WeaponItemTypeEnum.TwoHanded, 10, ItemRate.Legendary, [], Relic.Bell);
+        var preview = GearInfo.Compare(hero, bell, hero.Inventory.PreferredSlot(bell));
+        Assert.Contains(preview, l => l.Text.Contains("12 → 32%"));
+        Assert.Contains(preview, l => l.Text.Contains("28 → 48%"));
+        Assert.Contains(preview, l => l.Text.Contains("мана -2"));
+        Assert.Empty(hero.Inventory.Equipped);
+    }
+
+    [Fact]
+    public void SealPreviewShowsBothConversionsAndLeavesTheLiveSetAlone()
+    {
+        var hero = Arena.Hero(CharacterClassEnum.Mage);
+        var preview = GearInfo.Compare(hero, Uniques.Get(UniqueId.AshSeal), Slot.Amulet);
+        Assert.Contains(preview, l => l.Text.Contains("Огненный шар:") && l.Text.Contains("→ хаос"));
+        Assert.Contains(preview, l => l.Text.Contains("Поджог") && l.Text.Contains("→ хаос"));
+        Assert.DoesNotContain(preview, l => l.Text.Contains("Грозовая сеть:") && l.Text.Contains("→ хаос"));
+        Assert.Empty(hero.Inventory.Equipped);
+    }
+
+    [Fact]
     public void DescriptionAndStrikeIncludeTheSameSpecializationAndRelicChain()
     {
         var hero = Arena.Hero(CharacterClassEnum.Mage);

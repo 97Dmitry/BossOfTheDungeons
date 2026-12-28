@@ -46,6 +46,7 @@ public sealed record Rewards(int Gold, int Experience, int Shards, int HealPerce
             Route.Boss => [Drop(ItemRate.Legendary), Drop(ItemRate.Rare)],
             _ => throw new ArgumentOutOfRangeException(nameof(room))
         };
+        if (room.Hunt != null) drops = drops.Add(room.Hunt.Prize);
         return new Rewards(gold, xp, shards, heal, drops);
     }
 

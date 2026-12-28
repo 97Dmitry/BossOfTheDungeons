@@ -40,7 +40,11 @@ internal static class Arena
         };
         WeaponItemTypeEnum? weapon = type != ItemTypeEnum.Weapon ? null :
             relic == Relic.Bell ? WeaponItemTypeEnum.TwoHanded : WeaponItemTypeEnum.OneHanded;
-        var item = new Item(type, weapon, 1, ItemRate.Legendary, [], relic);
+        Wear(hero, new Item(type, weapon, 1, ItemRate.Legendary, [], relic));
+    }
+
+    public static void Wear(Character hero, Item item)
+    {
         hero.Inventory.Backpack.Add(item);
         Assert.True(hero.Inventory.Equip(hero.Inventory.Bag.Count - 1, hero.Inventory.PreferredSlot(item)));
     }

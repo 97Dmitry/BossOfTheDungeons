@@ -17,6 +17,6 @@ internal sealed class ScriptedTerminal(params string[] inputs) : ITerminal
         Frames.Add(frame.Text);
         if (!_lines.TryDequeue(out var line))
             throw new InvalidOperationException($"Неожиданный экран:\n{frame.Text}");
-        return editing ? new Input(Key.Pick, Text: line) : Input.Parse(line) with { MaxScroll = frame.MaxScroll };
+        return editing ? new Input(Key.Pick, Text: line) : Input.Parse(line).On(frame);
     }
 }

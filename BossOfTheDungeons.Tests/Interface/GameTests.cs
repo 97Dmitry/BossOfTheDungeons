@@ -253,7 +253,7 @@ public sealed class GameTests : IDisposable
     [InlineData(100, 25)]
     public void ComparingASecondStepShowsWhyTheSameSpellHasADifferentOutcome(int width, int height)
     {
-        var run = new Expedition(CharacterClassEnum.Mage, 200, Strategy.Tactical,
+        var run = Expedition.Classic(CharacterClassEnum.Mage, 200, Strategy.Tactical,
             Build.For(Ascendancy.Elementalist)).Play();
         var history = run.History.ToArray();
         var terminal = new ScriptedTerminal("2", "", "w", "", "5", "2", "", "q") { Width = width, Height = height };
@@ -277,7 +277,7 @@ public sealed class GameTests : IDisposable
     [InlineData(100, 25)]
     public void GuidedReviewTargetsTheHeavyMoveAndCarriesInterruptsAcrossTwoRounds(int width, int height)
     {
-        var run = new Expedition(CharacterClassEnum.Mage, 200, Strategy.Tactical,
+        var run = Expedition.Classic(CharacterClassEnum.Mage, 200, Strategy.Tactical,
             Build.For(Ascendancy.Elementalist)).Play();
         var terminal = new ScriptedTerminal("1", "", "", "q") { Width = width, Height = height };
         Chronicle.ReadOnly(run, new Menu(terminal));
@@ -288,7 +288,7 @@ public sealed class GameTests : IDisposable
         Assert.DoesNotContain("Проверить ход", terminal.Frames[^1]);
         Assert.Equal(CampaignState.Fallen, run.State);
 
-        var forced = new Expedition(CharacterClassEnum.Mage, 203, Strategy.Tactical,
+        var forced = Expedition.Classic(CharacterClassEnum.Mage, 203, Strategy.Tactical,
             Build.For(Ascendancy.Elementalist)).Play();
         var second = new ScriptedTerminal("1", "d", "", "", "q") { Width = width, Height = height };
         Chronicle.ReadOnly(forced, new Menu(second));
@@ -336,7 +336,7 @@ public sealed class GameTests : IDisposable
     public void ComparingDepthsShowsTheLoadoutBeforeEachFightAndPreservesTheSave()
     {
         var played = new Expedition(CharacterClassEnum.Warrior, 0, Strategy.Tactical).Play();
-        var run = Campaign.Start(played.Hero.Name, played.Hero.Class, played.Seed);
+        var run = played.Restart();
         foreach (var action in played.History)
         {
             Assert.True(run.Play(action));
@@ -396,7 +396,7 @@ public sealed class GameTests : IDisposable
         var expedition = new Expedition(CharacterClassEnum.Warrior, 100, Strategy.Tactical, Build.For(Ascendancy.Berserker));
         var completed = expedition.Play();
         Assert.Equal(CampaignState.Completed, completed.State);
-        var run = Campaign.Start(completed.Hero.Name, completed.Hero.Class, completed.Seed);
+        var run = completed.Restart();
         foreach (var action in completed.History)
         {
             Assert.True(run.Play(action));
@@ -630,7 +630,7 @@ public sealed class GameTests : IDisposable
     public void KeeperGiftsUnlockInOrderAndReplayBeforeTheNextFight()
     {
         var played = new Expedition(CharacterClassEnum.Warrior, 0, Strategy.Tactical).Play();
-        var run = Campaign.Start(played.Hero.Name, played.Hero.Class, played.Seed);
+        var run = played.Restart();
         foreach (var decision in played.History)
         {
             Assert.True(run.Play(decision));

@@ -11,7 +11,22 @@ public enum Discipline
     Lingering, Erosion, VenomBlade, Shroud,
     Kindle, Thunder, Prism, Wildfire,
     Infection, Tithe, SoulDrain, Detonation,
-    Blight, BlackFlame, Torment, Void
+    Blight, BlackFlame, Torment, Void,
+    Solvent, Concentrate, Distillation, Panacea,
+    Starlight, AstralBody, Absence, NightSun,
+    DuskHarvest, NullBlade, RendVeil, GraveTide,
+    Battering, IronTeeth, Pulse, Ruins,
+    Plunder, Bloodguard, Broadside, SeaWolf,
+    Razor, Backstep, Clinch, Feint,
+    Scrape, Reserve, Escape, Fingers,
+    SmokeBlast, Torch, Oil, Gleam,
+    FanKnives, Balance, Tumble, Dance,
+    ShieldVow, ArmorOfLight, Providence, Reprisal,
+    Chains, Inquest, Exalt, Sentence,
+    Choir, Refrain, Liturgy, Harmonize,
+    EagleEye, FirstBlood, Heartshot, Bolt,
+    Crosswind, Kite, Swift, Hunt,
+    Serration, Snare, Toxic, Net
 }
 
 public static class Schools
@@ -32,6 +47,21 @@ public static class Schools
         Ascendancy.Elementalist => [Discipline.Kindle, Discipline.Thunder, Discipline.Prism, Discipline.Wildfire],
         Ascendancy.Necromancer => [Discipline.Infection, Discipline.Tithe, Discipline.SoulDrain, Discipline.Detonation],
         Ascendancy.Occultist => [Discipline.Blight, Discipline.BlackFlame, Discipline.Torment, Discipline.Void],
+        Ascendancy.Alchemist => [Discipline.Solvent, Discipline.Concentrate, Discipline.Distillation, Discipline.Panacea],
+        Ascendancy.EclipseWeaver => [Discipline.Starlight, Discipline.AstralBody, Discipline.Absence, Discipline.NightSun],
+        Ascendancy.VoidCaller => [Discipline.DuskHarvest, Discipline.NullBlade, Discipline.RendVeil, Discipline.GraveTide],
+        Ascendancy.Breaker => [Discipline.Battering, Discipline.IronTeeth, Discipline.Pulse, Discipline.Ruins],
+        Ascendancy.Corsair => [Discipline.Plunder, Discipline.Bloodguard, Discipline.Broadside, Discipline.SeaWolf],
+        Ascendancy.Swashbuckler => [Discipline.Razor, Discipline.Backstep, Discipline.Clinch, Discipline.Feint],
+        Ascendancy.Pickpocket => [Discipline.Scrape, Discipline.Reserve, Discipline.Escape, Discipline.Fingers],
+        Ascendancy.Arsonist => [Discipline.SmokeBlast, Discipline.Torch, Discipline.Oil, Discipline.Gleam],
+        Ascendancy.Acrobat => [Discipline.FanKnives, Discipline.Balance, Discipline.Tumble, Discipline.Dance],
+        Ascendancy.Templar => [Discipline.ShieldVow, Discipline.ArmorOfLight, Discipline.Providence, Discipline.Reprisal],
+        Ascendancy.Justicar => [Discipline.Chains, Discipline.Inquest, Discipline.Exalt, Discipline.Sentence],
+        Ascendancy.Cantor => [Discipline.Choir, Discipline.Refrain, Discipline.Liturgy, Discipline.Harmonize],
+        Ascendancy.Marksman => [Discipline.EagleEye, Discipline.FirstBlood, Discipline.Heartshot, Discipline.Bolt],
+        Ascendancy.Falconer => [Discipline.Crosswind, Discipline.Kite, Discipline.Swift, Discipline.Hunt],
+        Ascendancy.Trapper => [Discipline.Serration, Discipline.Snare, Discipline.Toxic, Discipline.Net],
         _ => []
     };
 
@@ -81,6 +111,85 @@ public static class Schools
         Discipline.BlackFlame => new("Чёрное пламя", "Удары хаосом поджигают."),
         Discipline.Torment => new("Долгая мука", "Состояния от ударов длятся на 2 хода дольше. Удары ×0,9."),
         Discipline.Void => new("Пустота", "Если после оплаты атаки осталось 0 маны, её удары ×1,3."),
+        _ => Advanced(choice)
+    };
+
+    private static Node Advanced(Discipline choice) => choice switch
+    {
+        Discipline.Solvent => new("Растворитель", "Удар, наложивший яд, также ломает броню."),
+        Discipline.Concentrate => new("Концентрат", "Сила ран от ударов хаосом ×1,35."),
+        Discipline.Distillation => new("Перегонка", "Урон от ран по отравленному врагу возвращает 1 ману за цель."),
+        Discipline.Panacea => new("Панацея", "Раны на врагах лечат на 12% нанесённого ими урона."),
+
+        Discipline.Starlight => new("Звёздный след", "Во время Затмения все удары ×1,35."),
+        Discipline.AstralBody => new("Астральное тело", "В начале боя +22% здоровья в виде барьера."),
+        Discipline.Absence => new("Исчезновение", "Атаки по площади стоят на 1 ману меньше."),
+        Discipline.NightSun => new("Ночное солнце", "Удар, наложивший шок, поджигает цель."),
+
+        Discipline.DuskHarvest => new("Жатва сумерек", "Урон от ран по цели с двумя разными состояниями ×1,3."),
+        Discipline.NullBlade => new("Клинок бездны", "Атака сразу после защиты: удары ×1,42."),
+        Discipline.RendVeil => new("Разрыв завесы", "Два разных состояния на цели позволяют обойти её броню и сопротивления."),
+        Discipline.GraveTide => new("Отлив", "Враг с раной при смерти взрывается хаосом на 16% своего здоровья."),
+
+        Discipline.Battering => new("Стенобой", "Удары по блокирующим целям ×1,6."),
+        Discipline.IronTeeth => new("Зубцы", "Удар по кровоточащей цели накладывает излом."),
+        Discipline.Pulse => new("Сотрясение", "При защите все враги получают излом на 3 хода до реакции."),
+        Discipline.Ruins => new("Руины", "Удары по цели с изломом и кровотечением ×1,35."),
+
+        Discipline.Plunder => new("Добыча", "Каждая смерть врага возвращает 3 маны."),
+        Discipline.Bloodguard => new("Кровавый выкуп", "Удары по кровоточащей цели похищают ещё 12% урона."),
+        Discipline.Broadside => new("Бортовой залп", "Удары по площади ×1,22."),
+        Discipline.SeaWolf => new("Морской волк", "Гибель врага восстанавливает 15% вашего здоровья."),
+
+        Discipline.Razor => new("Бритва", "Критические физические удары ×1,4."),
+        Discipline.Backstep => new("Шаг назад", "Смена ручной атаки после первой даёт барьер в 9% здоровья."),
+        Discipline.Clinch => new("Клинч", "Если перед атакой жив только один враг, удары ×1,32."),
+        Discipline.Feint => new("Финт", "Базовая атака возвращает ещё 2 маны до реакции."),
+
+        Discipline.Scrape => new("Срез кошеля", "Первый крит за ход возвращает 2 маны."),
+        Discipline.Reserve => new("Тайник", "Максимум маны +3."),
+        Discipline.Escape => new("Побег", "Если после оплаты не осталось маны, получить барьер в 15% здоровья."),
+        Discipline.Fingers => new("Ловкость рук", "Приём ценой от 4 маны получает ещё один удар. Сила каждого удара и раны ×0,7."),
+
+        Discipline.SmokeBlast => new("Пороховой дым", "Горящий враг при смерти взрывается хаосом на 18% своего здоровья."),
+        Discipline.Torch => new("Факел", "Удары по горящей цели ×1,25."),
+        Discipline.Oil => new("Горючее масло", "Сила поджога ×1,5."),
+        Discipline.Gleam => new("Отблеск", "Если хотя бы одна цель горит до атаки, вернуть 2 маны за приём."),
+
+        Discipline.FanKnives => new("Веер ножей", "В атаках по площади +20 п. п. к шансу крита, если крит возможен."),
+        Discipline.Balance => new("Равновесие", "Защита возвращает ещё 2 маны."),
+        Discipline.Tumble => new("Кувырок", "Сразу после защиты ручная атака наносит критические удары, если крит возможен."),
+        Discipline.Dance => new("Танец лезвий", "Удары реакций ×1,5."),
+
+        Discipline.ShieldVow => new("Железный обет", "+55 брони."),
+        Discipline.ArmorOfLight => new("Доспех света", "Пока есть барьер, магические удары ×1,32."),
+        Discipline.Providence => new("Провидение", "Удары сразу после защиты похищают ещё 20% урона, включая реакцию на защиту."),
+        Discipline.Reprisal => new("Воздаяние", "При защите отражать 55% исходной силы атак чистым уроном."),
+
+        Discipline.Chains => new("Цепи", "Удары по цели под шоком обходят её броню и сопротивления."),
+        Discipline.Inquest => new("Дознание", "Удары по цели под шоком похищают ещё 12% урона."),
+        Discipline.Exalt => new("Вознесение", "Если враг горит и под шоком, удары ×1,4."),
+        Discipline.Sentence => new("Приговор света", "Магические удары добивают врагов при 18% здоровья, боссов при 8%."),
+
+        Discipline.Choir => new("Хор", "С активной аурой в начале боя +18% здоровья в виде барьера."),
+        Discipline.Refrain => new("Припев", "С активной аурой состояния от ударов длятся ещё 2 хода."),
+        Discipline.Liturgy => new("Литургия", "С активной аурой приём с реакцией стоит на 2 маны меньше."),
+        Discipline.Harmonize => new("Созвучие", "С активной аурой защита приносит ещё 1 веру вне Обета."),
+
+        Discipline.EagleEye => new("Орлиный глаз", "При повторном выборе цели ручные удары по ней ×1,22."),
+        Discipline.FirstBlood => new("Первая кровь", "Удар по невредимой цели ×1,5."),
+        Discipline.Heartshot => new("В сердце", "Критические удары в атаках по одной цели ×1,5."),
+        Discipline.Bolt => new("Возврат стрелы", "При повторном выборе цели ручная атака возвращает 1 ману до реакции."),
+
+        Discipline.Crosswind => new("Боковой ветер", "В атаках по площади удары по второстепенным целям ×1,4."),
+        Discipline.Kite => new("Коршун", "Атака по площади против группы возвращает 2 маны за приём."),
+        Discipline.Swift => new("Пикирование", "Выбор новой цели, включая первую, даёт ещё 1 прицел вне Засады."),
+        Discipline.Hunt => new("Соколиная охота", "Гибель врага даёт барьер в 13% здоровья."),
+
+        Discipline.Serration => new("Зазубрины", "Сила кровотечения ×1,45."),
+        Discipline.Snare => new("Силки", "Удар по отравленной цели накладывает шок."),
+        Discipline.Toxic => new("Жёлчь", "Сила яда ×1,45."),
+        Discipline.Net => new("Тенёта", "Урон от ран по кровоточащим целям даёт барьер в 7% здоровья за цель."),
         _ => throw new ArgumentOutOfRangeException(nameof(choice))
     };
 

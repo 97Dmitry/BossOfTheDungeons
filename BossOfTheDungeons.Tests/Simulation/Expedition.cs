@@ -5,21 +5,31 @@ internal enum Training { Standard, Schools, Trophies }
 
 // A reproducible playtest using only player-visible information and legal decisions.
 // Basic: no camp decisions. Equipped: same build as Tactical, but just swings the weapon.
-internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strategy strategy, Build? build = null)
+internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strategy strategy, Build? build = null,
+    EncounterRules encounters = EncounterRules.Hunts)
 {
-    private readonly Campaign _run = Campaign.Start("Дозор", heroClass, seed);
+    // Preserve the measurements published for pre-hunt versions of the game.
+    public static Expedition Classic(CharacterClassEnum heroClass, int seed, Strategy strategy, Build? build = null) =>
+        new(heroClass, seed, strategy, build, EncounterRules.Classic);
+
+    private readonly Campaign _run = Campaign.Start("Дозор", heroClass, seed, encounters);
     private Character Hero => _run.Hero;
     private Inventory Inventory => Hero.Inventory;
     private readonly List<int> _rounds = [];
     public IReadOnlyList<int> Rounds => _rounds;
-    public int Reactions { get; private set; }
+    private readonly List<SkillId> _triggered = [];
+    public IReadOnlyList<SkillId> Triggered => _triggered;
+    public int Reactions => _triggered.Count;
     public int RewardsEarned { get; private set; }
     public int RewardsEquipped { get; private set; }
     public int RewardsForged { get; private set; }
+    public int LastGearFloor { get; init; } = Dungeon.FinalDepth;
+    public bool IgnoreUniques { get; init; }
 
     public Campaign Play(EchoPlan? echo = null, Training training = Training.Standard)
     {
-        var target = build;
+        var target = build ?? (heroClass >= CharacterClassEnum.ShadowMage
+            ? ClassBuilds.For(heroClass, Talents.Paths(heroClass)[0]) : null);
         while (_run.State is CampaignState.Camp or CampaignState.Crowned)
         {
             if (_run.State == CampaignState.Crowned)
@@ -52,27 +62,28 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
                 if (!guardian) current = target with { Links = halls };
             }
             if (strategy != Strategy.Basic) Prepare(current, _run.EnteredEcho && echo is { Craft: true });
-            if (training != Training.Standard) Train(training);
+            if (training != Training.Standard) Train(training, target);
             Choose(new Decision.Enter(Passage(_run.EnteredEcho && echo is { Scout: true })));
             while (_run.Battle is { } battle)
             {
                 Choose(new Decision.Act(Move(Hero, battle, _run.Seed, strategy,
                     interrupt: training != Training.Standard || _run.EnteredEcho && echo is { Interrupt: true },
                     empower: training != Training.Standard)));
-                if (_run.LastTurn!.Events.Any(e => e.Kind == EventKind.Reaction)) Reactions++;
+                foreach (var effect in _run.LastTurn!.Events)
+                    if (effect.Kind == EventKind.Reaction) _triggered.Add(effect.Skill);
                 if (_run.Battle == null) _rounds.Add(battle.Round);
             }
         }
         return _run;
     }
 
-    private void Train(Training training)
+    private void Train(Training training, Build? plan)
     {
-        if (_run.Cleared < Schools.SchoolFloor) return;
+        if (_run.Cleared < Schools.SchoolFloor || Hero.Path == Ascendancy.None) return;
         var choices = Schools.For(Hero.Path);
-        if (Hero.School == Discipline.None) Choose(new Decision.Train(choices[0]));
+        if (Hero.School == Discipline.None) Choose(new Decision.Train(plan?.School ?? choices[0]));
         if (_run.Cleared >= Schools.MasteryFloor && Hero.Mastery == Discipline.None)
-            Choose(new Decision.Train(choices[2]));
+            Choose(new Decision.Train(plan?.Mastery ?? choices[2]));
         if (training == Training.Trophies && _run.LastRewards is { Trophies.Length: > 0 } reward)
             Choose(new Decision.SetSkill(3, reward.Trophies[0]));
     }
@@ -116,13 +127,15 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             reward = fitted.Forged;
             RewardsForged++;
         }
-        while (Upgrade()) { }
+        if (_run.Depth <= LastGearFloor)
+            while (Upgrade()) { }
         if (reward != null)
         {
             RewardsEarned++;
             if (Inventory.Equipped.Values.Any(item => ReferenceEquals(item, reward))) RewardsEquipped++;
         }
-        for (int i = Inventory.Bag.Count - 1; i >= 0; i--) Choose(new Decision.Trade(i, false));
+        for (int i = Inventory.Bag.Count - 1; i >= 0; i--)
+            if (!IgnoreUniques || Inventory.Bag[i].Unique == UniqueId.None) Choose(new Decision.Trade(i, false));
     }
 
     // Invest at most once per camp, in the best new drop within reach of the current gear.
@@ -151,9 +164,10 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
         foreach (var id in target.Priorities)
             if (Hero.Points > 0 && Talents.CanReach(id, Hero.Learned)) Choose(new Decision.Learn(id));
         if (_run.Cleared < Dungeon.BossInterval) return;
-        if (Hero.Path == Ascendancy.None)
+        if (_run.Cleared == Dungeon.BossInterval)
         {
-            Choose(new Decision.Specialize(target.Path));
+            if (target.Path != Ascendancy.None) Choose(new Decision.Specialize(target.Path));
+            if (target.Aura != Aura.None) Choose(new Decision.Attune(target.Aura));
             Choose(new Decision.Unlink(Support.Thrift));
             for (int i = 0; i < target.Skills.Length; i++)
                 if (i >= Hero.Skills.Count || Hero.Skills[i] != target.Skills[i])
@@ -203,6 +217,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             for (int i = 0; i < items.Count; i++)
             {
                 var item = items[i];
+                if (IgnoreUniques && item.Unique != UniqueId.None) continue;
                 if (buy && item.Price > Hero.Gold) continue;
                 foreach (var slot in Inventory.Slots(item))
                 {
@@ -224,11 +239,12 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
         stats.Power * 6 + stats.HitBonus * 1.3 + stats.DotBonus * .45 + stats.CriticalChance * 1.5 + stats.Mana * 2;
 
     internal static Command Move(Character hero, Battle battle, int seed, Strategy strategy, int? priority = null,
-        bool interrupt = false, bool empower = false)
+        bool interrupt = false, bool empower = false, int flaskPercent = 50)
     {
         var combat = new Combat(hero, battle, seed);
         bool abstaining = battle.Contract is { Active: true, Kind: ContractKind.Abstinence };
-        if (!abstaining && strategy != Strategy.Basic && battle.Life * 2 <= combat.Stats.Life && combat.Blocked(Command.Flask) == null)
+        if (!abstaining && strategy != Strategy.Basic && battle.Life * 100 <= combat.Stats.Life * flaskPercent &&
+            combat.Blocked(Command.Flask) == null)
             return Command.Flask;
         if (strategy != Strategy.Tactical)
             return Command.Attack(SkillId.Basic, Enumerable.Range(0, battle.Enemies.Count).First(i => battle.Enemies[i].Alive));

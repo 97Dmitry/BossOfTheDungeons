@@ -77,12 +77,13 @@ public sealed class Atlas
         _ => throw new ArgumentOutOfRangeException(nameof(district))
     };
 
-    internal Dungeon? Scout(RunRandom random, Decision.Venture venture, IReadOnlySet<SkillId> known)
+    internal Dungeon? Scout(RunRandom random, Decision.Venture venture, IReadOnlySet<SkillId> known,
+        EncounterRules encounters)
     {
         if (!Enum.IsDefined(venture.District) || venture.District == District.Heart && !HeartOpen ||
             Active != null && Active != venture.District) return null;
         int stage = Active == null ? 1 : _visits[^1].Stage + 1;
-        return AtlasRooms.Generate(random, Encounters + 1, venture, Rank, stage, Alarm, known);
+        return AtlasRooms.Generate(random, Encounters + 1, venture, Rank, stage, Alarm, known, encounters);
     }
 
     internal void Depart(Crossing visit)

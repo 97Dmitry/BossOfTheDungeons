@@ -96,9 +96,12 @@ internal sealed class CampScreen(Session session)
                     panel.Hint("Enter — сменить умение или поддержку.");
                     break;
                 case 2:
-                    panel.Title($"Свободных очков: {Hero.Points}");
-                    panel.Add($"Изучено талантов: {Hero.Learned.Count}");
+                    panel.Title($"Свободно: {Hero.Points} · Изучено: {Hero.Learned.Count}");
+                    int number = Talents.Branches.Length;
+                    foreach (var branch in Talents.Personal(Hero.Class))
+                        panel.Add($"[{++number}] {branch.Name} · {branch.Nodes.Count(Hero.Has)}/{Talents.PointsPerBranch}", Tone.Teal);
                     panel.Space();
+                    panel.Title("1–6 · Общее кольцо");
                     TalentScreen.Map(panel, Hero);
                     panel.Space();
                     panel.Hint("Каждый уровень даёт очко. Крайние узлы меняют правила боя.");
@@ -178,6 +181,7 @@ internal sealed class CampScreen(Session session)
             SchoolScreen.Append(panel, Hero, false);
             panel.Hint("Enter — обучение или смена ступени.");
             panel.Add($"{path.Name} · {path.Effect}", Tone.Violet);
+            TalentScreen.AppendPathItem(panel, Run.Encounters, Hero.Path);
             return panel;
         }
         foreach (var id in Talents.Paths(Hero.Class))
@@ -250,6 +254,8 @@ internal sealed class CampScreen(Session session)
         panel.Add(AfterVictory(room), Tone.Teal);
         ContractScreen.RouteHint(panel, Run, room.Route);
         panel.Add("Враги: " + string.Join(" · ", room.Enemies.Select(e => e.Name)));
+        if (room.Enemies.FirstOrDefault(e => e.Catalyst != Catalyst.None) is { } host)
+            panel.Add($"◆ {host.Name} · {Bestiary.Aura(host.Catalyst).Name}. Enter — разведка.", Tone.Gold);
         if (room.Hazards.Count > 0)
             panel.Add("Угрозы: " + string.Join(" · ", room.Hazards.Select(h => Dungeon.Describe(h).Name)), Tone.Red);
         else panel.Add("Нет дополнительных угроз", Tone.Green);
@@ -279,7 +285,7 @@ internal sealed class CampScreen(Session session)
     private void Scout()
     {
         var rooms = Dungeon.Routes(Run.Depth).Select(Run.Scout).ToArray();
-        var options = rooms.Select(r => new Option(Labels.Hall(r), $"Угроз: {r.Hazards.Count}", r.Route switch
+        var options = rooms.Select(r => new Option(Labels.Hall(r), r.Hunt != null ? "Охота" : $"Угроз: {r.Hazards.Count}", r.Route switch
         {
             Route.Shelter => Tone.Green,
             Route.Treasury => Tone.Gold,
@@ -322,6 +328,8 @@ internal sealed class CampScreen(Session session)
 
     internal static void AppendThreats(Panel panel, Character hero, Dungeon room)
     {
+        if (room.Hunt is { } hunt)
+            panel.Add($"Охота · {Bestiary.Get(hunt.Kind).Name}. За победу над отрядом: {hunt.Prize.Name}.", Tone.Gold);
         if (room.Hazards.Count == 0) panel.Add("Без дополнительных угроз", Tone.Green);
         foreach (var hazard in room.Hazards)
         {
@@ -335,5 +343,29 @@ internal sealed class CampScreen(Session session)
             panel.Space();
             BattleLog.EnemyDetails(panel, enemy, battle, defense);
         }
+        if (room.Hunt is { Prize: var prize })
+        {
+            panel.Space();
+            panel.Title("Награда охоты · сверх обычной добычи");
+            panel.AddRange(GearInfo.Describe(prize));
+        }
+        foreach (var enemy in room.Enemies)
+        {
+            if (MonsterLoot.For(room, enemy) is not { } pool) continue;
+            panel.Space();
+            panel.Title($"Добыча · {enemy.Name}");
+            panel.Add($"Одна вещь: по {Chance(pool.PerThousand)}, всего {Chance(pool.PerThousand * pool.Paths.Length)}.", Tone.Gold);
+            panel.Hint(room.Visit == null ? "Только за победу над всем отрядом."
+                : "Бросок уже учтён в ставке. Вывезите поклажу.");
+            foreach (var path in pool.Paths.OrderByDescending(p => p == hero.Path))
+            {
+                var item = Uniques.For(path);
+                panel.Add(item.Name, path == hero.Path ? Tone.Green : GearInfo.Color(item));
+                panel.Add(item.Effect);
+            }
+        }
+
+        static string Chance(int perThousand) => perThousand % 10 == 0
+            ? $"{perThousand / 10}%" : $"{perThousand / 10},{perThousand % 10}%";
     }
 }

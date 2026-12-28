@@ -138,13 +138,14 @@ internal sealed class AtlasScreen(Session session)
     {
         var visit = room.Visit!;
         var prize = visit.Prize;
-        var item = prize.Drops.Single();
+        var main = prize.Drops[0];
         var panel = new Panel
         {
             { $"За бой: {Amounts(prize)}", Tone.Gold },
-            { item.Name, GearInfo.Color(item) },
+            { main.Name, GearInfo.Color(main) },
             { visit.Peril ? $"Волна −{Crossing.WaveDamage(session.Hero.Stats().Life)} каждый {Crossing.WaveInterval}-й ход" : "Обычный риск · 3 свойства", visit.Peril ? Tone.Ember : Tone.Dim }
         };
+        foreach (var extra in prize.Drops.Skip(1)) panel.Add($"+ {extra.Name}", GearInfo.Color(extra));
         if (visit.Peril)
         {
             panel.Add("Защита или срыв гасят волну.", Tone.Teal);
@@ -156,8 +157,11 @@ internal sealed class AtlasScreen(Session session)
         panel.Add("Поражение: потеря всей поклажи.", Tone.Red);
         panel.Space();
         CampScreen.AppendThreats(panel, session.Hero, room);
-        panel.Space();
-        panel.AddRange(GearInfo.Describe(item));
+        foreach (var item in prize.Drops)
+        {
+            panel.Space();
+            panel.AddRange(GearInfo.Describe(item));
+        }
         return panel;
     }
 

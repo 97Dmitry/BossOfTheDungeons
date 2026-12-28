@@ -154,6 +154,7 @@ internal sealed class BattleView
             {
                 if (e.Kind == EventKind.Wave) panel.Add($"Волна Пролома: −{e.Amount} после ответа врагов", Tone.Red);
                 if (e.Kind == EventKind.WaveStopped) panel.Add("Волна погашена.", Tone.Teal);
+                if (e.Kind == EventKind.Purge) panel.Add($"Чистильщик снимет ран с отряда: {e.Amount}.", Tone.Red);
                 if (e.Kind == EventKind.Reaction) panel.Add($"↳ {Skill.Get(e.Skill).Name} · −{e.Amount} м.", Tone.Teal);
                 if (e.Kind == EventKind.ReactionMissed)
                     panel.Add($"× Нет реакции: {Skill.Get(e.Skill).Name} · нужно {e.Amount} м.", Tone.Red,
@@ -186,6 +187,8 @@ internal sealed class BattleView
                 panel.Add($"{enemy.Name}: {delta}", next.Alive ? Tone.Paper : Tone.Green);
                 if (next.Alive && next.Effects.Active.Count > 0)
                     panel.Add($"  {Labels.Effects(next.Effects)}", Tone.Violet);
+                if (!next.Alive && enemy.Catalyst != Catalyst.None)
+                    panel.Add($"  Аура «{Bestiary.Aura(enemy.Catalyst).Name}» спадёт.", Tone.Teal);
             }
             if (after.Wounds.Active.Count > 0 && !after.Over) panel.Add($"На вас: {Labels.Effects(after.Wounds)}", Tone.Red);
             if (turn.Events.Any(e => e.Kind == EventKind.Enrage))
@@ -199,6 +202,11 @@ internal sealed class BattleView
             if (after.Contract is { Active: true, Kind: ContractKind.Abstinence })
                 panel.Add($"Без фляги · минимум {EchoContract.MinimumLife(combat.Stats.Life)} жизни в конце хода", Tone.Violet);
             panel.Space();
+        }
+        if (battle.Enemies.FirstOrDefault(e => e.Alive && e.Catalyst != Catalyst.None) is { } host)
+        {
+            var aura = Bestiary.Aura(host.Catalyst);
+            panel.Add($"◆ {host.Name} · {aura.Name}. {aura.Effect}", Tone.Gold);
         }
         switch (action.Kind)
         {

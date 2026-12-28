@@ -4,5 +4,10 @@ public enum CharacterClassEnum
 {
     Warrior,
     Shadow,
-    Mage
+    Mage,
+    ShadowMage,
+    Rogue,
+    Thief,
+    Paladin,
+    Ranger
 }

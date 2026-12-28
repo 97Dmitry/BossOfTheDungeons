@@ -6,11 +6,12 @@ public sealed class Character
     public const int MaxFlasks = 3;
     public string Name { get; }
     public CharacterClassEnum Class { get; }
+    public Archetype Profile { get; }
     private readonly HashSet<Talent> _learned = [];
     private readonly HashSet<SkillId> _trophies = [];
     public IReadOnlySet<SkillId> Trophies { get; }
     public bool Knows(SkillId skill) => skill != SkillId.Basic && Enum.IsDefined(skill) &&
-        (Skill.Get(skill) is { Source: null } natural ? natural.Level <= Level : Trophies.Contains(skill));
+        (Skill.Get(skill) is { Source: null } natural ? Profile.StartsWith(skill) || natural.Level <= Level : Trophies.Contains(skill));
     internal void Study(SkillId skill) => _trophies.Add(skill);
     public Inventory Inventory { get; } = new();
     public IReadOnlySet<Talent> Learned { get; }
@@ -41,8 +42,10 @@ public sealed class Character
     public int RefundCost => Level * 3 + 5;
     public int SkillSlots => Trophies.Count >= 2 ? 4 : Level >= 5 ? 3 : 2;
     public int LinkSlots => Level >= 4 ? 2 : 1;
-    public int ManaGain => Path == Ascendancy.Raider ? 5 : 3;
-    public int GuardManaGain => Has(Talent.Riposte) ? 0 : ManaGain;
+    public int ManaGain => ManaGainWith(Inventory.Equipped.Values);
+    public int ManaGainWith(IEnumerable<Item> gear) =>
+        (Path == Ascendancy.Raider || Mastery == Discipline.Feint ? 5 : 3) - (gear.Any(i => i.Unique == UniqueId.Reaper) ? 1 : 0);
+    public int GuardManaGain => Has(Talent.Riposte) ? 0 : Path == Ascendancy.Raider || School == Discipline.Balance ? 5 : 3;
     public int FlaskPercent => HealingWith(Infusion);
 
     public int HealingWith(Infusion infusion) => Has(Talent.Pact) ? 0 :
@@ -61,13 +64,8 @@ public sealed class Character
         Class = heroClass;
         Learned = new ReadOnlySet<Talent>(_learned);
         Trophies = new ReadOnlySet<SkillId>(_trophies);
-        ActiveSet = new SkillSet(1, heroClass switch
-        {
-            CharacterClassEnum.Warrior => [SkillId.SteelStrike, SkillId.Sunder],
-            CharacterClassEnum.Shadow => [SkillId.DoubleStrike, SkillId.Harvest],
-            CharacterClassEnum.Mage => [SkillId.FireBall, SkillId.Storm],
-            _ => throw new ArgumentOutOfRangeException(nameof(heroClass))
-        });
+        Profile = Archetypes.For(heroClass);
+        ActiveSet = new SkillSet(1, [Profile.First, Profile.Second]);
     }
 
     public static Character Create(string name, CharacterClassEnum heroClass)
@@ -110,7 +108,8 @@ public sealed class Character
     }
 
     internal bool Learn(Talent talent) =>
-        Points > 0 && Talents.CanReach(talent, Learned) && _learned.Add(talent);
+        Points > 0 && Talents.CanReach(talent, Learned) &&
+        (Talents.Rule(talent).Owner is not { } owner || owner == Class) && _learned.Add(talent);
 
     internal bool Refund()
     {

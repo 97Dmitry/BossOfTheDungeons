@@ -50,7 +50,7 @@ public sealed class ReleaseVerificationTests(ITestOutputHelper output)
             foreach (int seed in Enumerable.Range(1200, 24))
             {
                 Campaign Play(Training policy) =>
-                    new Expedition(heroClass, seed, Strategy.Tactical, Build.For(path)).Play(training: policy);
+                    Expedition.Classic(heroClass, seed, Strategy.Tactical, Build.For(path)).Play(training: policy);
                 var control = Play(Training.Schools);
                 var variant = Play(Training.Trophies);
                 var prefix = variant.History.TakeWhile(d => d is not Decision.SetSkill { Index: 3 }).ToArray();
@@ -77,8 +77,8 @@ public sealed class ReleaseVerificationTests(ITestOutputHelper output)
                 wins++;
                 if (!controlWon) gained++;
                 Assert.Equal(8, variant.Hero.Trophies.Count);
-                if (FirstCrown(variant, peril: false)) patrol++;
-                if (FirstCrown(variant, peril: true)) breach++;
+                if (AtlasCheckpoint.FirstCrown(variant, peril: false)) patrol++;
+                if (AtlasCheckpoint.FirstCrown(variant, peril: true)) breach++;
             }
             output.WriteLine($"{path}: eligible {eligible}, users {users}, casts {uses}, " +
                 $"campaign {campaign}→{withPage}, Echo {controlWins}→{wins} (+{gained} -{lost}), " +
@@ -88,29 +88,5 @@ public sealed class ReleaseVerificationTests(ITestOutputHelper output)
             Assert.True(patrol > 0, $"The {path} build never earned a crown on patrol.");
             Assert.True(breach > 0, $"The {path} build never earned a crown in the breach.");
         }
-    }
-
-    // Each stake gets the same hero at the same instant. Do not spend earnings between attempts.
-    private static bool FirstCrown(Campaign source, bool peril)
-    {
-        var run = Campaign.Start(source.Hero.Name, source.Hero.Class, source.Seed);
-        foreach (var decision in source.History) Assert.True(run.Play(decision));
-        Assert.True(run.Play(new Decision.OpenAtlas()));
-        foreach (var district in Enum.GetValues<District>())
-        {
-            for (int attempt = 1; attempt <= 4; attempt++)
-            {
-                do
-                {
-                    Assert.True(run.Play(new Decision.Venture(district, peril)));
-                    AtlasCheckpoint.Finish(run);
-                } while (run.State == CampaignState.Crossroads);
-                if (run.Atlas!.LastReturn!.Kind != ReturnKind.Lost) break;
-                if (attempt == 4) return false;
-            }
-        }
-        Assert.Equal(1, run.Atlas!.Crowns);
-        Assert.True(run.Hero.Trophies.SetEquals(Grimoire.All));
-        return true;
     }
 }

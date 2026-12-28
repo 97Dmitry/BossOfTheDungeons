@@ -19,7 +19,7 @@ public enum EventKind
     Strike, Ailment, Afflicted, Death, Explosion, Execution, Harvest, Leech, Reflection,
     EnemyStrike, EnemyBlocked, EnemyHeal, Enrage, Resonance, Barrier, Wound, WoundDamage, Recharge, Guard, Flask, Collapse,
     Reaction, ReactionMissed, Inherit, Cleanse, Mana, Extinguish, Extend, Interrupted, Empowered, Forget, DrainMana,
-    Wave, WaveStopped
+    Wave, WaveStopped, Purge
 }
 
 // The subject is the index in the encounter roster. Defeated enemies keep their indices.
@@ -45,6 +45,7 @@ public sealed record Battle
     public int Charge { get; internal set; }
     public int BuffTurns { get; internal set; }
     public SkillId? LastAttack { get; internal set; }
+    public int? LastTarget { get; internal set; }
     public int Flasks { get; internal set; }
     public int KillsToCharge { get; internal set; }
     public int Round { get; internal set; } = 1;
@@ -54,6 +55,7 @@ public sealed record Battle
     public bool InterruptSpent { get; internal set; }
     public Effects Wounds { get; init; } = new();
     public IReadOnlyList<Enemy> Enemies => Room.Enemies;
+    public Enemy? AuraBearer => Enemies.FirstOrDefault(e => e.Alive && e.Catalyst != Catalyst.None);
     public bool Won => Life > 0 && Enemies.All(e => !e.Alive);
     public bool Over => Life == 0 || Won;
 

@@ -75,25 +75,18 @@ internal static class TitleScreen
             var kind = classes[index];
             var stats = profiles[index];
             var panel = new Panel();
-            panel.Title(Labels.Class(kind) + "   ·   " + (kind switch
-            {
-                CharacterClassEnum.Warrior => "Сталь и раны",
-                CharacterClassEnum.Shadow => "Яды и добивание",
-                _ => "Пламя и гроза"
-            }));
-            panel.Add(kind switch
-            {
-                CharacterClassEnum.Warrior => "Больше всего здоровья. Сломайте броню группы Разломом, затем бейте Стальным ударом.",
-                CharacterClassEnum.Shadow => "Наложите несколько доз яда Двойным ударом и соберите оставшийся урон Отсечением.",
-                _ => "Начинает бой с барьером. Грозовая сеть усиливает урон Огненного шара по всей группе."
-            });
-            panel.Add($"Жизнь {stats.Life}   Барьер {stats.Barrier}   Мана {stats.Mana}", Tone.Teal);
+            var profile = Archetypes.For(kind);
             var rhythm = Rhythm.For(kind);
-            panel.Add($"{rhythm.Resource} → {rhythm.Name}. {rhythm.Builds}", Tone.Gold);
+            panel.Title($"{profile.Name}  ·  {profile.Style}");
+            panel.Add($"{Skill.Get(profile.First).Name}  +  {Skill.Get(profile.Second).Name}", Tone.Teal);
+            panel.Add($"Жизнь {stats.Life}   Барьер {stats.Barrier}   Мана {stats.Mana}");
+            panel.Add($"{rhythm.Resource} {rhythm.Limit} → {rhythm.Name} на 2 хода", Tone.Gold);
+            panel.Add(profile.Opening);
+            panel.Add("После этажа 4: " + string.Join(" · ", Talents.Paths(kind).Select(p => Talents.Describe(p).Name)), Tone.Violet);
+            panel.Add(rhythm.Builds, Tone.Copper);
             panel.Add(rhythm.Effect);
             panel.Add($"Сила {stats.Strength}   Ловкость {stats.Dexterity}   Интеллект {stats.Intelligence}");
-            panel.Add("Специализации: " + string.Join(" · ", Talents.Paths(kind).Select(p => Talents.Describe(p).Name)), Tone.Violet);
-            panel.Hint("Все умения доступны каждому классу. Можно менять их между боями.");
+            panel.Hint("В лагере можно сменить приёмы. Личные таланты и усиление определяет класс.");
             return panel;
         }
 

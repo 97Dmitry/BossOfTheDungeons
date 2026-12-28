@@ -71,7 +71,7 @@ public sealed class CampaignTests
     public void BossesAwardRelicsAndCampaignCrownRequiresExplicitOptInToEcho()
     {
         var played = new Expedition(CharacterClassEnum.Warrior, 0, Strategy.Tactical).Play();
-        var run = Campaign.Start(played.Hero.Name, played.Hero.Class, played.Seed);
+        var run = played.Restart();
         foreach (var decision in played.History)
         {
             Assert.True(run.Play(decision));

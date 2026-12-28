@@ -2,13 +2,7 @@ namespace BossOfTheDungeons.GUI;
 
 internal static class Labels
 {
-    public static string Class(CharacterClassEnum heroClass) => heroClass switch
-    {
-        CharacterClassEnum.Warrior => "Воин",
-        CharacterClassEnum.Shadow => "Тень",
-        CharacterClassEnum.Mage => "Маг",
-        _ => throw new ArgumentOutOfRangeException(nameof(heroClass))
-    };
+    public static string Class(CharacterClassEnum heroClass) => Archetypes.For(heroClass).Name;
 
     public static string SlotName(Slot slot) => slot switch
     {
@@ -142,6 +136,8 @@ internal static class Labels
             return new Panel { items, { income + shards, Tone.Gold } };
 
         string healing = $"Лечение {reward.HealPercent}%";
+        if (room.Hunt is { Prize: var prize })
+            return new Panel { { $"+ {prize.Name}", GearInfo.Color(prize) }, { income, Tone.Gold }, { healing + shards, Tone.Green } };
         if (column || room.Route == Route.Altar)
             return new Panel { items, { income, Tone.Gold }, { healing + shards, Tone.Green } };
         return new Panel { $"{items} · {healing}", { income, Tone.Gold } };

@@ -1,6 +1,6 @@
 namespace BossOfTheDungeons.GUI;
 
-internal readonly record struct Frame(string Text, int MaxScroll, int Left = 0, int Top = 0);
+internal readonly record struct Frame(string Text, int MaxScroll, int Left = 0, int Top = 0, int Columns = 1);
 
 internal sealed class Layout
 {
@@ -16,6 +16,7 @@ internal sealed class Layout
     public bool Wide => Width >= 75;
     public int ResultWidth => Width - HeadingMargins - (Page.CompactTitle ?? Page.Title).Length;
     public int Choice { get; }
+    public int Columns { get; set; } = 1;
     public int Bottom => Screen.Height - (Page.Notice == null ? 1 : 2);
     public int Phase { get; }
     public string? Controls { get; set; }
@@ -45,7 +46,7 @@ internal sealed class Layout
         else page.Draw(layout);
         layout.Footer();
         return new Frame(canvas.Encode(color, trueColor, ascii), layout._maxScroll,
-            (width - canvas.Width) / 2, (height - canvas.Height) / 2);
+            (width - canvas.Width) / 2, (height - canvas.Height) / 2, layout.Columns);
     }
 
     public void Heading(string? result = null)

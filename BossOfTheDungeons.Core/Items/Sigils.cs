@@ -15,13 +15,13 @@ public static class Sigils
     public static ImmutableArray<Sigil> All { get; } =
         [Sigil.Unarmed, Sigil.Anvil, Sigil.Twins, Sigil.Bastion, Sigil.Flame, Sigil.Cistern, Sigil.Marrow, Sigil.Chorus];
 
-    public static bool Accepts(Item item) => item.Relic == Relic.None &&
+    public static bool Accepts(Item item) => !item.Sealed &&
         item.Type is ItemTypeEnum.Ring or ItemTypeEnum.Amulet or ItemTypeEnum.Belt;
 
     public static (string Name, string Condition, string Bonus) Describe(Sigil rune) => rune switch
     {
         Sigil.Unarmed => ("Пустые руки", "Обе руки свободны", "Сила умений +10 и +1 за уровень. Начальный барьер: 18% здоровья."),
-        Sigil.Anvil => ("Наковальня", "В руках секира", "+18% урона ударами. Физические удары накладывают излом."),
+        Sigil.Anvil => ("Наковальня", "В руках двуручное оружие", "+18% урона ударами. Физические удары накладывают излом."),
         Sigil.Twins => ("Близнецы", "Два клинка", "+15% шанса критического удара."),
         Sigil.Bastion => ("Крепость", "Надет щит", "+12% защиты от магии. Начальный барьер: 50% брони."),
         Sigil.Flame => ("Фитиль", "В наборе есть аура", "Критические удары поджигают."),

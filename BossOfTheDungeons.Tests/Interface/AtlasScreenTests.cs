@@ -24,6 +24,38 @@ public sealed class AtlasScreenTests : IDisposable
     [InlineData(75, 20)]
     [InlineData(76, 16)]
     [InlineData(120, 36)]
+    public void ExtraItemAppearsOnBothStakesWithoutChangingTheOffer(int width, int height)
+    {
+        var build = ClassBuilds.For(CharacterClassEnum.Warrior, Ascendancy.Berserker);
+        var run = new Expedition(CharacterClassEnum.Warrior, 4, Strategy.Tactical, build).Play(training: Training.Schools);
+        Assert.True(run.Play(new Decision.OpenAtlas()));
+        var order = new Decision.Venture(District.Foundry, false);
+        var drops = run.Scout(order)!.Visit!.Prize.Drops;
+        var extra = Assert.Single(drops.Skip(1));
+        Store.Write(run);
+        var frames = Play(width, height, "1", "1", "1", "s", "q");
+        Assert.Contains("Волна −", frames[^1]);
+        Assert.Contains(drops[0].Name, frames[^1]);
+        Assert.Contains(drops[0].Name, frames[^2]);
+        foreach (bool peril in new[] { false, true })
+        {
+            string[] keys = ["1", "1", "1", .. peril ? new[] { "s" } : Array.Empty<string>(),
+                .. Enumerable.Repeat("]", 55), "q"];
+            var report = Play(width, height, keys);
+            Assert.Contains(report, f => f.Contains(extra.Name));
+            Assert.Contains(report, f => f.Contains("уже учтён"));
+            Assert.All(report, f => Assert.All(f.Split('\n'), line => Assert.True(line.Length < width)));
+        }
+        var saved = Store.Read()!;
+        Assert.Equal(run.History.Count, saved.History.Count);
+        Assert.Same(extra, saved.Scout(order)!.Visit!.Prize.Drops[1]);
+    }
+
+    [Theory]
+    [InlineData(42, 16)]
+    [InlineData(75, 20)]
+    [InlineData(76, 16)]
+    [InlineData(120, 36)]
     public void AtlasOnlyStartsAtThePlayersRequestAndBothStakesHaveExactScouting(int width, int height)
     {
         var run = AtlasCheckpoint.Completed();

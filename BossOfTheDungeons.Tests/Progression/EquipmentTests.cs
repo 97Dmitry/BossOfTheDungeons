@@ -6,6 +6,46 @@ public sealed class EquipmentTests
         new(ItemTypeEnum.Weapon, hands, 1, ItemRate.Common, []);
 
     [Fact]
+    public void UniqueRewardsAreFixedAndCannotEnterTheRandomPoolOrForge()
+    {
+        var dice = new Dice(722);
+        Assert.Throws<ArgumentOutOfRangeException>(() => ItemGenerator.Generate(dice, 12, ItemRate.Unique));
+        var donor = ItemGenerator.Generate(dice, 24, ItemRate.Rare);
+        var names = new HashSet<string>();
+        foreach (var id in Enum.GetValues<UniqueId>().Where(id => id != UniqueId.None))
+        {
+            var item = Uniques.Get(id);
+            Assert.Equal(id, item.Unique);
+            Assert.Equal(ItemRate.Unique, item.Rarity);
+            Assert.Equal(Relic.None, item.Relic);
+            Assert.True(names.Add(item.Name));
+            Assert.NotEmpty(item.Effect);
+            Assert.False(item.CanUpgrade);
+            Assert.False(Sigils.Accepts(item));
+            Assert.Empty(TransferPlan.Options(item, donor));
+            Assert.Empty(TransferPlan.Options(donor, item));
+            Assert.Throws<InvalidOperationException>(() => ItemGenerator.Reforge(dice, item, 0));
+            Assert.Throws<InvalidOperationException>(() => ItemGenerator.Upgrade(dice, item));
+            var run = Campaign.Start("Шрам", CharacterClassEnum.Warrior, (int)id);
+            var hero = run.Hero;
+            hero.Shards = 100;
+            hero.Inventory.Backpack.Add(item);
+            Assert.False(run.Play(new Decision.Forge(1, 0)));
+            Assert.False(run.Play(new Decision.Forge(1)));
+            Assert.Empty(run.History);
+            Assert.Equal(100, hero.Shards);
+            var slot = hero.Inventory.PreferredSlot(item);
+            var preview = HeroStats.Calculate(hero, hero.Inventory.Preview(item, slot));
+            Assert.Equal(item.RequiredPath == Ascendancy.None, preview.Has(id));
+            Assert.False(hero.Stats().Has(id));
+            Assert.True(run.Play(new Decision.Equip(1, slot)));
+            Assert.Equal(preview, hero.Stats());
+            Assert.Equal(item, Uniques.Get(id));
+        }
+        Assert.Equal(30, names.Count);
+    }
+
+    [Fact]
     public void TwoHandedSwapDisplacesBothHandsAndPreviewAgreesWithEquip()
     {
         var hero = Character.Create("Молот", CharacterClassEnum.Warrior);

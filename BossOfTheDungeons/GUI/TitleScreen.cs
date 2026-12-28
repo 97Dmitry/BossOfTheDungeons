@@ -34,7 +34,7 @@ internal static class TitleScreen
                 panel.Add($"{region} · {state}");
                 panel.Add(Labels.Progress(run), Tone.Teal);
                 if (run.Atlas is { Active: not null } trip) panel.Title(AtlasScreen.AtRisk(trip));
-                panel.Hint($"Зерно {run.Seed} · Убито {run.Kills} · Ходов {run.Turns}");
+                panel.Hint($"{Labels.Seed(run.Seed)} · Убито {run.Kills} · Ходов {run.Turns}");
             }
             else
             {
@@ -43,7 +43,8 @@ internal static class TitleScreen
                     case 0:
                         panel.Add("С каждым ударом колокола с городских ворот исчезает одно имя.");
                         panel.Add("Спуститесь в собор и отнимите корону у Звонаря.");
-                        panel.Hint($"Четыре хранителя · {Dungeon.CampaignDepth} этажей · Одна жизнь{(seed == null ? "" : $" · Зерно {seed}")}");
+                        panel.Hint($"Четыре хранителя · {Dungeon.CampaignDepth} этажей · Одна жизнь");
+                        if (seed is { } number) panel.Hint(Labels.Seed(number));
                         break;
                     case 1:
                         panel.Add("Как пережить удар, связать умения, собрать доспех и не погибнуть у врат.");
@@ -93,7 +94,8 @@ internal static class TitleScreen
         return new Page("Кто спустится к собору?", classes.Select(c => new Option(Labels.Class(c))).ToArray(),
             Describe)
         {
-            Tag = $"ЗЕРНО  {seed}",
+            CompactTitle = "Выбор класса",
+            Tag = Labels.Seed(seed, compact: true),
             Draw = layout => Sanctuary.Classes(layout, profiles),
             Horizontal = true
         };
@@ -114,7 +116,8 @@ internal static class TitleScreen
                 : "Отзвук угас. Впервые за сотню лет горожане открывают ворота и читают все имена.");
         panel.Space();
         panel.Add($"{Labels.Progress(run)} · Убито: {run.Kills}");
-        panel.Add($"Ходов: {run.Turns} · Ковок: {run.Crafts} · Зерно {run.Seed}", Tone.Teal);
+        panel.Add($"Ходов: {run.Turns} · Ковок: {run.Crafts}", Tone.Teal);
+        panel.Hint(Labels.Seed(run.Seed));
         panel.Space();
         if (fallen && run.LastTurn != null)
         {
@@ -136,7 +139,7 @@ internal static class TitleScreen
             panel.Insert(0, new Line("Изнанка · Три района и Сердце города. При поражении вы вернётесь в убежище без поклажи. Герой и победа в Эхе сохранятся.", Tone.Teal));
         }
         actions.Add((EndAction.Review, new("Разбор боёв", Color: Tone.Teal)));
-        if (fallen && !readOnly) actions.Add((EndAction.Retry, new("То же зерно заново")));
+        if (fallen && !readOnly) actions.Add((EndAction.Retry, new("Повторить поход")));
         actions.Add((EndAction.Close, new(readOnly ? "Закрыть журнал" : "Главное меню")));
         int selected = menu.Choose(new Page(fallen ? "Герой пал" : crowned ? "Корона собора" : "Тишина под городом",
             actions.Select(a => a.Option).ToArray(), _ => panel)

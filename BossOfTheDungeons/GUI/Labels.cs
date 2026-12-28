@@ -4,6 +4,9 @@ internal static class Labels
 {
     public static string Class(CharacterClassEnum heroClass) => Archetypes.For(heroClass).Name;
 
+    public static string Seed(int seed, bool compact = false) =>
+        compact ? $"Сид: {seed}" : $"Сид подземелья: {seed}";
+
     public static string SlotName(Slot slot) => slot switch
     {
         Slot.Helmet => "Голова",

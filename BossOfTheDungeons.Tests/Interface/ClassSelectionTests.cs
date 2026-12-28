@@ -5,6 +5,17 @@ namespace BossOfTheDungeons.Tests.Interface;
 public sealed class ClassSelectionTests
 {
     [Theory]
+    [InlineData(42, 16)]
+    [InlineData(75, 24)]
+    [InlineData(76, 16)]
+    [InlineData(120, 36)]
+    public void ClassChoiceShowsTheWholeSeedEvenForTheLongestValue(int width, int height)
+    {
+        var frame = Layout.Render(TitleScreen.Classes(int.MinValue), 0, 0, width, height, false);
+        Assert.Contains("Сид: -2147483648", frame.Text.Split('\n')[0]);
+    }
+
+    [Theory]
     [InlineData(42, 16, 2)]
     [InlineData(75, 18, 2)]
     [InlineData(76, 16, 4)]

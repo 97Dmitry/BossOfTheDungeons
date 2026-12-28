@@ -217,6 +217,22 @@ public sealed class GameTests : IDisposable
     }
 
     [Fact]
+    public void RetryStartsWithTheFallenHerosSeedAndAllowsChoosingAnotherClass()
+    {
+        var dead = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic).Play();
+        Store.Write(dead);
+        var frames = Play("1", "3", "2", "3", "Тарра", "q");
+        Assert.Contains("Сид подземелья: 7", frames[0]);
+        Assert.Contains("Повторить поход", frames[1]);
+        Assert.Contains("Заменить поход", frames[2]);
+        Assert.Contains("Сид: 7", frames[3]);
+        var fresh = Store.Read()!;
+        Assert.Equal(dead.Seed, fresh.Seed);
+        Assert.Equal(CharacterClassEnum.Mage, fresh.Hero.Class);
+        Assert.Empty(fresh.History);
+    }
+
+    [Fact]
     public void PostmortemReviewCannotChangeTheSavedOutcome()
     {
         var dead = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic).Play();
@@ -225,6 +241,7 @@ public sealed class GameTests : IDisposable
         var original = File.ReadAllText(Store.FilePath);
         var frames = Play("1", "2", "", "", "1", "0", "0", "0", "0", "q");
         Assert.Contains("Разбор боёв", frames[2]);
+        Assert.Contains("Сид: 7", frames[2]);
         Assert.Contains("Сравнение", frames[5]);
         Assert.Contains("Герой пал", frames[^1]);
         Assert.Equal(original, File.ReadAllText(Store.FilePath));
@@ -310,7 +327,7 @@ public sealed class GameTests : IDisposable
         Chronicle.ReadOnly(run, new Menu(terminal));
         Assert.Equal(0, terminal.Remaining);
         Assert.Contains("ТОЛЬКО ЧТЕНИЕ", terminal.Frames[0]);
-        Assert.DoesNotContain("заново", terminal.Frames[0]);
+        Assert.DoesNotContain("Повторить поход", terminal.Frames[0]);
         Assert.Contains("После фляги", terminal.Frames[^2]);
         Assert.Contains("Вариант: Фляга → Защита", terminal.Frames[^1]);
         Assert.Equal(history, run.History);

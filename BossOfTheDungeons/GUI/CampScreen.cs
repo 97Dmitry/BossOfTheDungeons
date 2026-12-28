@@ -276,7 +276,7 @@ internal sealed class CampScreen(Session session)
     {
         var panel = CharacterSheet.Profile(Hero);
         panel.Space();
-        panel.Hint($"Зерно {Run.Seed} · Ходов {Run.Turns} · Убито {Run.Kills}");
+        panel.Hint($"{Labels.Seed(Run.Seed)} · Ходов {Run.Turns} · Убито {Run.Kills}");
         panel.Space();
         panel.AddRange(CharacterSheet.Learned(Hero));
         return panel;

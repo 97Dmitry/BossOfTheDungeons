@@ -9,7 +9,7 @@ internal static class Program
     private const string Usage = """
         Boss of the Dungeons · тактическое подземелье
         dotnet run --project BossOfTheDungeons -- [параметры]
-          --seed N       зерно новых походов (целое 32-битное число)
+          --seed N       сид подземелья для новых походов (целое 32-битное число)
           --save ПУТЬ    другой файл для автосохранения
           --review ПУТЬ  разобрать журнал без игры и записи
           --no-save      играть без чтения и записи журнала

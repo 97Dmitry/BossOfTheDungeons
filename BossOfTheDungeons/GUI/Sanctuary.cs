@@ -92,7 +92,7 @@ internal static class Sanctuary
 
     public static void Classes(Layout view, HeroStats[] profiles)
     {
-        view.Heading();
+        view.Heading(view.Page.Tag);
         view.Controls = view.Wide ? "↑↓ ←→ герой    1–8 / Enter выбрать    [ ] описание    Esc назад"
             : "↑↓ ←→ герой  1–8 / Enter  [ ]  Esc";
         view.Columns = view.Wide ? 4 : 2;

@@ -111,7 +111,7 @@ internal static class Chronicle
         }
         var page = new Page("Разбор боёв", options, Details)
         {
-            Tag = $"ЗЕРНО  {run.Seed}",
+            Tag = Labels.Seed(run.Seed, compact: true),
             Aside = i => Illustrations.Target(Review(i).Opening.Enemies[0])
         };
         while (!menu.Exiting)

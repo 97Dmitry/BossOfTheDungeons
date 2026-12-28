@@ -130,8 +130,8 @@ public sealed class AtlasTests
         var random = new RunRandom(run.Seed);
         var ordinary = AtlasRooms.Generate(random, 256, order, 1, 1, 0, run.Hero.Trophies);
         var danger = AtlasRooms.Generate(random, 256, order, 1, 1, 4, run.Hero.Trophies);
-        Assert.Equal(121, danger.Enemies[0].Strength);
-        Assert.Equal(101, ordinary.Enemies[0].Strength);
+        Assert.Equal(167, danger.Enemies[0].Strength);
+        Assert.Equal(139, ordinary.Enemies[0].Strength);
         Assert.Equal(ordinary.Visit!.Prize.Drops[0].Affixes.ToArray(),
             danger.Visit!.Prize.Drops[0].Affixes.ToArray());
         var battle = Battle.Begin(run.Hero, danger with { Hazards = [Hazard.Miasma] });

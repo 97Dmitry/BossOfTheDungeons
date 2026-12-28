@@ -120,11 +120,13 @@ public sealed class Character
 
     // A read-only view for stat and skill calculations. Only the talent set differs;
     // the current loadout (including the active set's links and aura) stays in place.
-    public Character? PreviewLearning(Talent talent)
+    public Character? PreviewLearning(Talent talent) =>
+        Talents.CanReach(talent, Learned) ? PreviewTalents(Learned.Append(talent)) : null;
+
+    internal Character PreviewTalents(IEnumerable<Talent> talents)
     {
-        if (!Talents.CanReach(talent, Learned)) return null;
         var preview = (Character)MemberwiseClone();
-        preview._learned = [.. Learned, talent];
+        preview._learned = [.. talents];
         preview.Learned = new ReadOnlySet<Talent>(preview._learned);
         return preview;
     }

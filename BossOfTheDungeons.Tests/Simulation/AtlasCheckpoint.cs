@@ -3,7 +3,8 @@ namespace BossOfTheDungeons.Tests.Simulation;
 internal static class AtlasCheckpoint
 {
     private static readonly Decision[] Decisions = new Expedition(CharacterClassEnum.Warrior, 100,
-        Strategy.Tactical, Build.For(Ascendancy.Berserker)).Play().History.ToArray();
+        Strategy.Tactical, ClassBuilds.For(CharacterClassEnum.Warrior, Ascendancy.Berserker))
+        .Play(training: Training.Path).History.ToArray();
 
     public static Campaign Completed()
     {

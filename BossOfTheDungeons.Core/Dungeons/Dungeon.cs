@@ -81,15 +81,15 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
             var type = Bestiary.Get(kind);
             double life = (22 + depth * 21 + depth * depth * 1.7) * type.LifePercent / 100;
             double strength = 5 + depth * 4 + depth * depth * .048;
-            // Bosses outpace ordinary monsters as the build comes together. Echo
-            // already has extra hazards and the hero's level eventually stops rising.
+            // The campaign curve ends at the coronation. Twin guardians each
+            // take a share of the solo boss budget, in addition to the extra seal.
             int act = Math.Min(depth, CampaignDepth) / BossInterval;
             life *= boss ? 2.8 + .25 * act : count switch { 1 => 1.3, 2 => .88, _ => .67 };
             strength *= boss ? 1.15 + .15 * act : count switch { 1 => 1, 2 => .8, _ => .67 };
-            if (boss && count == 2)
+            if (depth > CampaignDepth)
             {
-                life *= .6;
-                strength *= .6;
+                life *= boss ? .75 : 1.16;
+                strength *= boss ? .69 : 1.12;
             }
             if (hazards.Contains(Hazard.Fury)) strength *= 1.25;
             if (hazards.Contains(Hazard.Vitality)) life *= 1.3;

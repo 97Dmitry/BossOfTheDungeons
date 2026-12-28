@@ -14,7 +14,7 @@ public sealed class BalanceTests(ITestOutputHelper output)
             var build = Build.For(path);
             var expeditions = Enumerable.Range(100, count)
                 .Select(seed => new Expedition(heroClass, seed, Strategy.Tactical, build)).ToArray();
-            var runs = expeditions.Select(p => p.Play()).ToArray();
+            var runs = expeditions.Select(p => p.Play(training: Training.Path)).ToArray();
             int victories = runs.Count(r => r.Cleared >= Dungeon.CampaignDepth);
             int echo = runs.Count(r => r.Cleared == Dungeon.FinalDepth);
             int reactions = expeditions.Sum(e => e.Reactions);
@@ -55,7 +55,10 @@ public sealed class BalanceTests(ITestOutputHelper output)
                     break;
                 case Strategy.Tactical:
                     Assert.InRange(campaign, count / 2, count - 1);
-                    Assert.InRange(clears[^1], 1, campaign / 2);
+                    // This control skips the entire subclass tree, interrupts and empowerment.
+                    // It can reach the first pair but should rarely beat both.
+                    Assert.InRange(clears[^2], 1, campaign / 2);
+                    Assert.InRange(clears[^1], 0, campaign / 4);
                     break;
             }
         }

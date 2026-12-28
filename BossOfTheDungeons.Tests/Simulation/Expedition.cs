@@ -217,6 +217,9 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
     {
         double best = Value(Inventory.Equipped.Values);
         (int Index, Slot Slot, bool Buy)? candidate = null;
+        (int Index, bool Buy)? offHand = null;
+        // Neither blade alone may beat a two-handed weapon. Price the pair together.
+        List<(int Index, bool Buy, Item Item)>? blades = Hero.Has(Talent.PairedFangs) ? [] : null;
         foreach (bool buy in new[] { false, true })
         {
             var items = buy ? _run.Shop.Products : Inventory.Bag;
@@ -230,14 +233,35 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
                     double score = Value(Inventory.Preview(item, slot));
                     if (score <= best + .01) continue;
                     candidate = (i, slot, buy);
+                    offHand = null;
                     best = score;
                 }
+                if (blades == null || item.Weapon != WeaponItemTypeEnum.OneHanded) continue;
+                foreach (var blade in blades)
+                {
+                    int price = (buy ? item.Price : 0) + (blade.Buy ? blade.Item.Price : 0);
+                    if (price > Hero.Gold - reserve) continue;
+                    var armor = Inventory.Equipped.Values.Where(it => it.Weapon == null);
+                    double score = Value(armor.Append(item).Append(blade.Item));
+                    if (score <= best + .01) continue;
+                    // The later index goes first so the other index stays valid in either list.
+                    candidate = (i, Slot.Weapon1, buy);
+                    offHand = (blade.Index, blade.Buy);
+                    best = score;
+                }
+                blades.Add((i, buy, item));
             }
         }
         if (candidate is not { } pick) return false;
-        if (pick.Buy) Choose(new Decision.Buy(pick.Index));
-        Choose(new Decision.Equip(pick.Buy ? Inventory.Bag.Count - 1 : pick.Index, pick.Slot));
+        Equip(pick.Index, pick.Buy, pick.Slot);
+        if (offHand is { } second) Equip(second.Index, second.Buy, Slot.Weapon2);
         return true;
+
+        void Equip(int index, bool buy, Slot slot)
+        {
+            if (buy) Choose(new Decision.Buy(index));
+            Choose(new Decision.Equip(buy ? Inventory.Bag.Count - 1 : index, slot));
+        }
     }
 
     // Compare the active bar on one unarmored target. Count one tick of guaranteed

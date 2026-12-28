@@ -46,11 +46,11 @@ internal static class AtlasRooms
     private static Enemy Spawn(EnemyKind kind, Trait trait, int position, Crossing visit, Hazard[] hazards)
     {
         var type = Bestiary.Get(kind);
-        var (life, power) = visit.District == District.Heart ? (7200.0, 189.0) : visit.Stage switch
+        var (life, power) = visit.District == District.Heart ? (11500.0, 256.0) : visit.Stage switch
         {
-            1 => (1420.0, 101.0),
-            2 => (1160.0, 85.0),
-            _ => (5100.0, 164.0)
+            1 => (2100.0, 139.0),
+            2 => (1700.0, 112.0),
+            _ => (8200.0, 232.0)
         };
         life *= type.LifePercent / 100.0 * (1 + .16 * (visit.Rank - 1));
         power *= (1 + .10 * (visit.Rank - 1)) * (1 + .01 * Atlas.AlarmPower * visit.Alarm);

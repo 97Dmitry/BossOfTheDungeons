@@ -276,7 +276,7 @@ public sealed class GameTests : IDisposable
     [InlineData(100, 25)]
     public void ComparingASecondStepShowsWhyTheSameSpellHasADifferentOutcome(int width, int height)
     {
-        var run = new Expedition(CharacterClassEnum.Mage, 227, Strategy.Tactical,
+        var run = new Expedition(CharacterClassEnum.Mage, 195, Strategy.Tactical,
             Build.For(Ascendancy.Elementalist)).Play();
         var history = run.History.ToArray();
         var terminal = new ScriptedTerminal("2", "", "w", "", "5", "2", "", "q") { Width = width, Height = height };
@@ -284,11 +284,11 @@ public sealed class GameTests : IDisposable
         Assert.Contains("Проверить ход 3", terminal.Frames[^3]);
         var frame = terminal.Frames[^1];
         Assert.Contains("ходы 2–3", frame);
-        Assert.Contains("2: Грозовая пика → Звонарь пустоты", frame);
+        Assert.Contains("2: Грозовая пика → Ключник в цепях", frame);
         Assert.Contains("2: Защита", frame);
-        Assert.Equal(2, frame.Split("3: Огненный шар → Горн без сна").Length - 1);
+        Assert.Equal(2, frame.Split("3: Огненный шар → Ключник в цепях").Length - 1);
         Assert.Contains("Жизнь 0 ", frame);
-        Assert.Contains("Жизнь 177 ", frame);
+        Assert.Contains("Жизнь 106 ", frame);
         Assert.Equal(CampaignState.Fallen, run.State);
         Assert.Equal(history, run.History);
     }
@@ -300,15 +300,15 @@ public sealed class GameTests : IDisposable
     [InlineData(100, 25)]
     public void GuidedReviewTargetsTheHeavyMoveAndCarriesInterruptsAcrossTwoRounds(int width, int height)
     {
-        var run = new Expedition(CharacterClassEnum.Mage, 180, Strategy.Tactical,
+        var run = new Expedition(CharacterClassEnum.Mage, 185, Strategy.Tactical,
             Build.For(Ascendancy.Elementalist)).Play();
         var terminal = new ScriptedTerminal("1", "", "", "q") { Width = width, Height = height };
         Chronicle.ReadOnly(run, new Menu(terminal));
         Assert.Contains("Срыв ВКЛ", terminal.Frames[^2]);
         Assert.Contains("×Молот", terminal.Frames[^2]);
-        Assert.Contains("Срыв + Грозовая сеть", terminal.Frames[^1]);
+        Assert.Contains("Срыв + Огненный шар", terminal.Frames[^1]);
         Assert.Contains("Ключник в цепях", terminal.Frames[^1]);
-        Assert.Contains("Жизнь 279 ", terminal.Frames[^1]);
+        Assert.Contains("Жизнь 188 ", terminal.Frames[^1]);
         Assert.DoesNotContain("Проверить ход", terminal.Frames[^1]);
         Assert.Equal(CampaignState.Fallen, run.State);
 
@@ -317,10 +317,10 @@ public sealed class GameTests : IDisposable
         var second = new ScriptedTerminal("1", "d", "", "", "q") { Width = width, Height = height };
         Chronicle.ReadOnly(forced, new Menu(second));
         Assert.Contains("Срыв 0/1", second.Frames[^2]);
-        Assert.Contains("ходы 4–5", second.Frames[^1]);
-        Assert.Contains("4: Срыв + Грозовая сеть", second.Frames[^1]);
-        Assert.Contains("5: Защита", second.Frames[^1]);
-        Assert.Contains("Жизнь 10 ", second.Frames[^1]);
+        Assert.Contains("ходы 2–3", second.Frames[^1]);
+        Assert.Contains("2: Срыв + Огненный шар", second.Frames[^1]);
+        Assert.Contains("3: Защита", second.Frames[^1]);
+        Assert.Contains("Жизнь 292 ", second.Frames[^1]);
         Assert.DoesNotContain("Проверить ход", second.Frames[^1]);
         Assert.Equal(CampaignState.Fallen, forced.State);
     }

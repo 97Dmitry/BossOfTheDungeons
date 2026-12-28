@@ -26,20 +26,29 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
     }
 
     [Theory]
-    [InlineData(CharacterClassEnum.Warrior, Ascendancy.Berserker)]
-    [InlineData(CharacterClassEnum.Shadow, Ascendancy.Trickster)]
-    [InlineData(CharacterClassEnum.Mage, Ascendancy.Elementalist)]
-    public void CompareStakesAndThreeCirclesFromIdenticalEchoVictories(CharacterClassEnum heroClass, Ascendancy path)
+    [InlineData(CharacterClassEnum.Warrior)]
+    [InlineData(CharacterClassEnum.Shadow)]
+    [InlineData(CharacterClassEnum.Mage)]
+    [InlineData(CharacterClassEnum.ShadowMage)]
+    [InlineData(CharacterClassEnum.Rogue)]
+    [InlineData(CharacterClassEnum.Thief)]
+    [InlineData(CharacterClassEnum.Paladin)]
+    [InlineData(CharacterClassEnum.Ranger)]
+    public void CompareStakesAndThreeCirclesFromIdenticalEchoVictories(CharacterClassEnum heroClass)
+    {
+        foreach (var path in Talents.Paths(heroClass)) CompareCircles(heroClass, path);
+    }
+
+    private void CompareCircles(CharacterClassEnum heroClass, Ascendancy path)
     {
         var patrol = new Voyage();
         var breach = new Voyage();
         var pairs = Enumerable.Range(0, Atlas.LastRank).Select(_ => new Pair()).ToArray();
-        var links = path == Ascendancy.Berserker ? null : EchoPlan.For(path).Links;
         int entrants = 0;
         foreach (int seed in Enumerable.Range(900, 16))
         {
-            var game = new Expedition(heroClass, seed, Strategy.Tactical, Build.For(path));
-            var run = game.Play(new EchoPlan(links, Interrupt: true));
+            var game = new Expedition(heroClass, seed, Strategy.Tactical, ClassBuilds.For(heroClass, path));
+            var run = game.Play(training: Training.Path);
             if (run.State != CampaignState.Completed) continue;
             entrants++;
             var other = Copy(run);
@@ -56,8 +65,8 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
             output.WriteLine($"Rank {i + 1}: {pair.SafeWins} → {pair.RiskWins} / {pair.Fights} paired battles" +
                 $" (+{pair.Saved} -{pair.Lost}), extra losses put {pair.LostCargo} of {pair.AtRisk} items at risk");
         }
-        Assert.True(patrol.Finished[0] > 0);
-        Assert.True(pairs.Sum(p => p.Lost) > 0);
+        Assert.True(patrol.Finished[0] > 0, $"{path}: no patrol crown");
+        Assert.True(pairs.Sum(p => p.Lost) > 0, $"{path}: the stake never cost a fight");
     }
 
     [Fact]
@@ -72,8 +81,9 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
         int entrants = 0;
         foreach (int seed in Enumerable.Range(900, 16))
         {
-            var game = new Expedition(CharacterClassEnum.Shadow, seed, Strategy.Tactical, Build.For(Ascendancy.Trickster));
-            var run = game.Play(new EchoPlan(EchoPlan.For(Ascendancy.Trickster).Links, Interrupt: true));
+            var plan = ClassBuilds.For(CharacterClassEnum.Shadow, Ascendancy.Trickster);
+            var game = new Expedition(CharacterClassEnum.Shadow, seed, Strategy.Tactical, plan);
+            var run = game.Play(training: Training.Path);
             if (run.State != CampaignState.Completed) continue;
             entrants++;
             for (int i = 0; i < options.Length; i++)
@@ -106,13 +116,19 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
 
     // Freeze gear and skills for all three circles. Optional paired fights follow the patrol branch.
     private static void Sail(Campaign run, Voyage totals, bool peril, Aura aura = Aura.None,
-        bool shroud = false, Pair[]? pairs = null)
+        bool? shroud = null, Pair[]? pairs = null)
     {
         Assert.True(run.Play(new Decision.OpenAtlas()));
         var city = run.Atlas!;
-        var choices = PathTalents.For(run.Hero.Path);
-        foreach (int index in new[] { 0, 2, 4, shroud ? 3 : 1 })
-            Assert.True(run.Play(new Decision.Train(choices[index])));
+        if (shroud.HasValue)
+        {
+            // Pay the same retraining fee in both arms; only the fourth point changes.
+            Assert.Equal(Ascendancy.Trickster, run.Hero.Path);
+            Assert.True(run.Play(new Decision.RefundPath()));
+            foreach (var id in new[] { Discipline.Lingering, Discipline.Erosion, Discipline.FalseTrail,
+                         shroud.Value ? Discipline.Shroud : Discipline.VenomBlade })
+                Assert.True(run.Play(new Decision.Train(id)));
+        }
         if (aura != Aura.None) Assert.True(run.Play(new Decision.Attune(aura)));
         foreach (var skill in run.Hero.Skills)
             Assert.True(run.Play(new Decision.Shape(skill, Facets.For(skill).First)));

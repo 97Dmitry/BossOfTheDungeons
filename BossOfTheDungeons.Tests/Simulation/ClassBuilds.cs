@@ -50,14 +50,14 @@ internal static class ClassBuilds
             Ascendancy.Assassin => Plan((QuickCut, ThirdFang), (SilentCut, BlackReap), (CatStep, BlackSap),
                 (Fan, Leech), (OnCritical, Thrift), SkillId.Plague, Rot, Discipline.Clarity, Discipline.Execute),
             Ascendancy.Raider => Plan((Silk, RedFangs), (LastCut, Aftertaste), (Counterbeat, Syncopation),
-                (Rot, Leech), (Cull, Confluence), SkillId.Plague, OnGuard, Discipline.Weave, Discipline.Slipstream),
+                (BloodPrice, Leech), (Cull, Confluence), SkillId.Plague, OnGuard, Discipline.Weave, Discipline.Slipstream),
             Ascendancy.Trickster => Plan((Silk, ThirdFang), (SilentCut, Aftertaste), (CatStep, BlackSap),
                 (Rot, Thrift), (OnGuard, Cull), SkillId.Plague, Echo, Discipline.Lingering, Discipline.VenomBlade),
 
             Ascendancy.Elementalist => Plan((FireWick, FireLance), (StormShield, ChainBolt), (GlassShell, HighTide),
                 (Echo, Thrift), (OnGuard, Confluence), SkillId.Lance, Cull, Discipline.Thunder, Discipline.Prism),
             Ascendancy.Necromancer => Plan((FireTrail, Pyre), (Capacitor, Cloudburst), (Ionize, Grounding),
-                (Contagion, Echo), (Thrift, OnGuard), SkillId.Plague, Rot, Discipline.Infection, Discipline.Detonation),
+                (Contagion, Echo), (Thrift, OnCritical), SkillId.Plague, Rot, Discipline.Infection, Discipline.Detonation),
             Ascendancy.Occultist => Plan((FireTrail, Pyre), (StormShield, Cloudburst), (GlassShell, Grounding),
                 (Rot, Thrift), (OnGuard, Confluence), SkillId.Plague, Echo, Discipline.BlackFlame, Discipline.Torment),
 
@@ -73,7 +73,7 @@ internal static class ClassBuilds
             Ascendancy.Corsair => Plan((Harpoon, Tow), (BroadGuard, BoardingAxe), (Taunt, PowderKeg),
                 (OnCritical, Fortify), (Thrift, Echo), SkillId.Drain, Cull, Discipline.Bloodguard, Discipline.Broadside),
             Ascendancy.Swashbuckler => Plan((Harpoon, Board), (CheapSweep, BoardingAxe), (Scavenger, PowderKeg),
-                (Leech, Echo), (Thrift, OnCritical), SkillId.Drain, OnGuard, Discipline.Backstep, Discipline.Clinch),
+                (Leech, BloodPrice), (Thrift, OnCritical), SkillId.Drain, OnGuard, Discipline.Backstep, Discipline.Clinch),
 
             Ascendancy.Pickpocket => Plan((Swipe, QuickHands), (CheapSmoke, Suffocate), (Bread, Smokescreen),
                 (Leech, Breach), (Echo, Thrift), SkillId.Drain, OnGuard, Discipline.Scrape, Discipline.Fingers),
@@ -94,7 +94,7 @@ internal static class ClassBuilds
             Ascendancy.Falconer => Plan((Economy, Sniper), (Hail, WindTunnel), (Camouflage, FirstArrow),
                 (Fan, Thrift), (BloodPrice, Leech), SkillId.Drain, OnGuard, Discipline.Kite, Discipline.Hunt),
             Ascendancy.Trapper => Plan((Economy, TwinShot), (LightQuiver, RazorRain), (SteadyAim, FirstArrow),
-                (Rot, Echo), (OnGuard, Thrift), SkillId.Harvest, Cull, Discipline.Snare, Discipline.Toxic),
+                (Rot, Fortify), (OnGuard, Thrift), SkillId.Harvest, Cull, Discipline.Snare, Discipline.Toxic),
             _ => throw new ArgumentOutOfRangeException(nameof(path))
         };
     }

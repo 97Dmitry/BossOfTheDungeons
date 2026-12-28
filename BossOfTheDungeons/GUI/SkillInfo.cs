@@ -50,13 +50,29 @@ internal static class SkillInfo
     {
         var normal = plan.Inflicts(hero).ToArray();
         Show("При попадании", normal);
+        var opening = plan.Inflicts(hero, fullHealth: true).ToArray();
         if (criticalChance > 0)
-            Show("При крите дополнительно", plan.Inflicts(hero, critical: true).Except(normal));
-        Show("По горящей цели дополнительно", plan.Inflicts(hero, burning: true).Except(normal));
-        Show("По кровоточащей цели дополнительно", plan.Inflicts(hero, bleeding: true).Except(normal));
-        Show("По отравленной цели дополнительно", plan.Inflicts(hero, poisoned: true).Except(normal));
-        Show("По цели под шоком дополнительно", plan.Inflicts(hero, shocked: true).Except(normal));
-        Show("По цели с полным здоровьем", plan.Inflicts(hero, fullHealth: true).Except(normal));
+        {
+            var critical = plan.Inflicts(hero, critical: true).ToArray();
+            Show("При крите дополнительно", Added(critical));
+            Show("Крит по невредимой цели", plan.Inflicts(hero, critical: true, fullHealth: true)
+                .Except(critical).Except(opening));
+        }
+        Show("По горящей цели дополнительно", Added(plan.Inflicts(hero, burning: true)));
+        Show("По кровоточащей цели дополнительно", Added(plan.Inflicts(hero, bleeding: true)));
+        Show("По отравленной цели дополнительно", Added(plan.Inflicts(hero, poisoned: true)));
+        Show("По цели под шоком дополнительно", Added(plan.Inflicts(hero, shocked: true)));
+        Show("По цели с изломом дополнительно", Added(plan.Inflicts(hero, fractured: true)));
+        Show("По цели с полным здоровьем", Added(opening));
+        if (plan.Area) Show("По остальным целям", Added(plan.Inflicts(hero, secondary: true)));
+
+        // Poison stacks. Subtract only the doses already shown for an unconditional hit.
+        IEnumerable<Status> Added(IEnumerable<Status> effects)
+        {
+            var extra = effects.ToList();
+            foreach (var existing in normal) extra.Remove(existing);
+            return extra;
+        }
 
         void Show(string condition, IEnumerable<Status> statuses)
         {

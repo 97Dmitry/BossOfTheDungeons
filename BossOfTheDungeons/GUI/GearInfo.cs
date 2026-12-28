@@ -121,6 +121,21 @@ internal static class GearInfo
         var gear = equipment.ToArray();
         var after = HeroStats.Calculate(hero, gear);
         RuneChanges(panel, before, after);
+        var worn = hero.Inventory.Equipped.Values;
+        foreach (var item in gear.Concat(worn).Where(i => i.RequiredPath != Ascendancy.None).DistinctBy(i => i.Unique))
+        {
+            int count = gear.Count(i => i.Unique == item.Unique);
+            int current = worn.Count(i => i.Unique == item.Unique);
+            if (count == current) continue;
+            if (after.Has(item.Unique) && !before.Has(item.Unique))
+                panel.Add($"Включится: {item.Name}", Tone.Green);
+            else if (!after.Has(item.Unique) && before.Has(item.Unique))
+                panel.Add($"Погаснет: {item.Name}", Tone.Red);
+            else if (count > current && !after.Has(item.Unique))
+                panel.Hint($"Только характеристики. Для особого свойства нужен путь «{Talents.Describe(item.RequiredPath).Name}».");
+            else if (after.Has(item.Unique))
+                panel.Hint($"{item.Name}: свойство остаётся, эффект двух копий не суммируется.");
+        }
         var gains = new List<string>();
         var losses = new List<string>();
         void Change(string stat, int diff, bool percent = false)

@@ -6,6 +6,42 @@ namespace BossOfTheDungeons.Tests.Interface;
 public sealed class BuildTests
 {
     [Fact]
+    public void FittingShowsTheRequiredPathAndDoesNotPromiseTwoRingPowers()
+    {
+        var hero = TrainingExamples.Veteran(CharacterClassEnum.Paladin);
+        var ring = Uniques.For(Ascendancy.Cantor);
+        var inactive = GearInfo.Compare(hero, ring, Slot.Ring1);
+        Assert.Contains(inactive, l => l.Text.Contains("Только характеристики") &&
+            l.Text.Contains(Talents.Describe(Ascendancy.Cantor).Name));
+        Assert.True(hero.Specialize(Ascendancy.Cantor, 4));
+        Assert.Contains(GearInfo.Compare(hero, ring, Slot.Ring1), l => l.Text.Contains($"Включится: {ring.Name}"));
+        Arena.Wear(hero, ring);
+        var copy = GearInfo.Compare(hero, ring, Slot.Ring2);
+        Assert.Contains(copy, l => l.Text.Contains("не суммируется"));
+        Assert.DoesNotContain(copy, l => l.Text.Contains("Включится"));
+        var remove = new Panel();
+        GearInfo.Changes(remove, hero, []);
+        Assert.Contains(remove, l => l.Text.Contains($"Погаснет: {ring.Name}"));
+        Assert.Single(hero.Inventory.Equipped);
+    }
+
+    [Theory]
+    [InlineData(CharacterClassEnum.Mage, Ascendancy.Occultist, SkillId.Plague, "По горящей цели дополнительно: яд")]
+    [InlineData(CharacterClassEnum.Mage, Ascendancy.Occultist, SkillId.Plague, "По цели с изломом дополнительно: яд")]
+    [InlineData(CharacterClassEnum.Rogue, Ascendancy.Breaker, SkillId.Hook, "По цели с изломом дополнительно: кровь")]
+    [InlineData(CharacterClassEnum.Ranger, Ascendancy.Falconer, SkillId.Volley, "По остальным целям: кровь")]
+    [InlineData(CharacterClassEnum.Shadow, Ascendancy.Assassin, SkillId.DoubleStrike, "Крит по невредимой цели: шок")]
+    public void SkillDetailsShowConditionalDosesAndHits(CharacterClassEnum kind, Ascendancy path, SkillId id, string effect)
+    {
+        var hero = TrainingExamples.Veteran(kind);
+        Assert.True(hero.Specialize(path, 4));
+        Arena.Wear(hero, Uniques.For(path));
+        var panel = new Panel();
+        SkillInfo.Append(panel, hero, SkillPlan.Build(hero, hero.Stats(), id));
+        Assert.Contains(panel, l => l.Text.Contains(effect));
+    }
+
+    [Fact]
     public void BellPreviewIncludesBothDeathConditionsAndThePriceOfTheRelic()
     {
         var hero = TrainingExamples.Veteran(CharacterClassEnum.Mage);

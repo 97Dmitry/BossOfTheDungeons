@@ -123,18 +123,13 @@ public sealed class ClassBalanceTests(ITestOutputHelper output)
             Assert.True(hero.Refund());
             foreach (var id in shared.Priorities.Take(hero.Level)) Assert.True(hero.Learn(id), $"{hero.Class}: {id}");
             Assert.Equal(fraction, hero.LifeFraction);
-            var current = Battle.Begin(hero, fight.Opening.Room);
-            while (!current.Over)
-            {
-                var action = Expedition.Move(hero, current, fight.Seed, Strategy.Tactical, interrupt: true, empower: true);
-                current = new Combat(hero, current, fight.Seed).Preview(action)!.Next;
-            }
+            var current = EncounterTrial.Play(hero, fight.Opening.Room, fight.Seed);
             _count++;
             if (current.Won) _before++;
             if (result.Won) _after++;
             if (!current.Won || !result.Won) return;
             _commonWins++;
-            _beforeRounds += current.Round;
+            _beforeRounds += current.Rounds;
             _afterRounds += result.Round;
         }
 

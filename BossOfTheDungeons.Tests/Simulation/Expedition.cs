@@ -23,6 +23,8 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
     public int RewardsEarned { get; private set; }
     public int RewardsEquipped { get; private set; }
     public int RewardsForged { get; private set; }
+    public int LastGearFloor { get; init; } = Dungeon.FinalDepth;
+    public bool IgnoreUniques { get; init; }
 
     public Campaign Play(EchoPlan? echo = null, Training training = Training.Standard)
     {
@@ -77,7 +79,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
 
     private void Train(Training training, Build? plan)
     {
-        if (_run.Cleared < Schools.SchoolFloor) return;
+        if (_run.Cleared < Schools.SchoolFloor || Hero.Path == Ascendancy.None) return;
         var choices = Schools.For(Hero.Path);
         if (Hero.School == Discipline.None) Choose(new Decision.Train(plan?.School ?? choices[0]));
         if (_run.Cleared >= Schools.MasteryFloor && Hero.Mastery == Discipline.None)
@@ -125,13 +127,15 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             reward = fitted.Forged;
             RewardsForged++;
         }
-        while (Upgrade()) { }
+        if (_run.Depth <= LastGearFloor)
+            while (Upgrade()) { }
         if (reward != null)
         {
             RewardsEarned++;
             if (Inventory.Equipped.Values.Any(item => ReferenceEquals(item, reward))) RewardsEquipped++;
         }
-        for (int i = Inventory.Bag.Count - 1; i >= 0; i--) Choose(new Decision.Trade(i, false));
+        for (int i = Inventory.Bag.Count - 1; i >= 0; i--)
+            if (!IgnoreUniques || Inventory.Bag[i].Unique == UniqueId.None) Choose(new Decision.Trade(i, false));
     }
 
     // Invest at most once per camp, in the best new drop within reach of the current gear.
@@ -160,9 +164,9 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
         foreach (var id in target.Priorities)
             if (Hero.Points > 0 && Talents.CanReach(id, Hero.Learned)) Choose(new Decision.Learn(id));
         if (_run.Cleared < Dungeon.BossInterval) return;
-        if (Hero.Path == Ascendancy.None)
+        if (_run.Cleared == Dungeon.BossInterval)
         {
-            Choose(new Decision.Specialize(target.Path));
+            if (target.Path != Ascendancy.None) Choose(new Decision.Specialize(target.Path));
             if (target.Aura != Aura.None) Choose(new Decision.Attune(target.Aura));
             Choose(new Decision.Unlink(Support.Thrift));
             for (int i = 0; i < target.Skills.Length; i++)
@@ -213,6 +217,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             for (int i = 0; i < items.Count; i++)
             {
                 var item = items[i];
+                if (IgnoreUniques && item.Unique != UniqueId.None) continue;
                 if (buy && item.Price > Hero.Gold) continue;
                 foreach (var slot in Inventory.Slots(item))
                 {

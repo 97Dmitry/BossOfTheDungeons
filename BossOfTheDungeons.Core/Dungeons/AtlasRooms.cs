@@ -52,8 +52,8 @@ internal static class AtlasRooms
             2 => (1700.0, 112.0),
             _ => (8200.0, 232.0)
         };
-        life *= type.LifePercent / 100.0 * (1 + .16 * (visit.Rank - 1));
-        power *= (1 + .10 * (visit.Rank - 1)) * (1 + .01 * Atlas.AlarmPower * visit.Alarm);
+        life *= type.LifePercent / 100.0 * (1 + Atlas.EnemyLifeBonus(visit.Rank) / 100.0);
+        power *= (1 + Atlas.EnemyPowerBonus(visit.Rank) / 100.0) * (1 + .01 * Atlas.AlarmPower * visit.Alarm);
         if (hazards.Contains(Hazard.Fury)) power *= 1.25;
         if (hazards.Contains(Hazard.Vitality)) life *= 1.3;
         if (trait != Trait.None) life *= 1.25;

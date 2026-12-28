@@ -115,6 +115,41 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             throw new InvalidOperationException($"{heroClass} / {seed} / {_run.Depth}: {decision}");
     }
 
+    public Campaign Replay(IReadOnlyList<Decision> history)
+    {
+        Assert.Empty(_run.History);
+        foreach (var decision in history) Choose(decision);
+        return _run;
+    }
+
+    public void Refit()
+    {
+        Assert.Equal(CampaignState.Camp, _run.State);
+        if (_run.Atlas!.Unlocked.Contains(Keepsake.Lens) && Hero.Keepsake != Keepsake.Lens)
+            Choose(new Decision.Carry(Keepsake.Lens));
+        while (Upgrade(0)) { }
+        var stats = Hero.Stats();
+        Sigil[] runes =
+        [
+            stats.Aura == Aura.None ? Sigil.Cistern : Sigil.Flame,
+            stats.TwoHanded ? Sigil.Anvil : stats.DualWield ? Sigil.Twins : stats.HasShield ? Sigil.Bastion : Sigil.None,
+            Inventory.Equipped.Values.Count(i => i.Type == ItemTypeEnum.Ring) == 2 ? Sigil.Chorus : Sigil.None
+        ];
+        var slots = Inventory.Equipped.Where(p => Sigils.Accepts(p.Value) && p.Value.Sigil == Sigil.None)
+            .Select(p => p.Key).ToArray();
+        foreach (var (rune, slot) in runes.Where(r => r != Sigil.None && !stats.Has(r)).Zip(slots))
+        {
+            if (Hero.Shards < Sigils.Cost) break;
+            Choose(new Decision.Unequip(slot));
+            int index = Inventory.Bag.Count - 1;
+            Choose(new Decision.Inscribe(index, rune));
+            Choose(new Decision.Equip(index, slot));
+            Assert.True(Hero.Stats().Has(rune));
+        }
+        for (int i = Inventory.Bag.Count - 1; i >= 0; i--)
+            Choose(new Decision.Trade(i, Hero.Shards < Sigils.Cost));
+    }
+
     private void Prepare(Build? target, bool craft)
     {
         if (target == null) DefaultBuild();

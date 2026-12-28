@@ -25,24 +25,28 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
         public int LostCargo;
     }
 
-    [Theory]
-    [InlineData(CharacterClassEnum.Warrior)]
-    [InlineData(CharacterClassEnum.Shadow)]
-    [InlineData(CharacterClassEnum.Mage)]
-    [InlineData(CharacterClassEnum.ShadowMage)]
-    [InlineData(CharacterClassEnum.Rogue)]
-    [InlineData(CharacterClassEnum.Thief)]
-    [InlineData(CharacterClassEnum.Paladin)]
-    [InlineData(CharacterClassEnum.Ranger)]
-    public void CompareStakesAndThreeCirclesFromIdenticalEchoVictories(CharacterClassEnum heroClass)
+    [Fact]
+    public void CompareStakesAndThreeCirclesFromIdenticalEchoVictories()
     {
-        foreach (var path in Talents.Paths(heroClass)) CompareCircles(heroClass, path);
+        int first = 0, third = 0, frozen = 0;
+        foreach (var kind in Enum.GetValues<CharacterClassEnum>())
+            foreach (var path in Talents.Paths(kind))
+            {
+                var (breach, refitted) = CompareCircles(kind, path);
+                first += refitted.Finished[0];
+                third += refitted.Finished[^1];
+                frozen += breach.Finished[^1];
+            }
+        output.WriteLine($"Breach crowns: frozen third {frozen}, refitted first {first}, third {third}");
+        Assert.True(third > frozen);
+        Assert.True(5 * third < 4 * first);
     }
 
-    private void CompareCircles(CharacterClassEnum heroClass, Ascendancy path)
+    private (Voyage Breach, Voyage Refitted) CompareCircles(CharacterClassEnum heroClass, Ascendancy path)
     {
         var patrol = new Voyage();
         var breach = new Voyage();
+        var refitted = new Voyage();
         var pairs = Enumerable.Range(0, Atlas.LastRank).Select(_ => new Pair()).ToArray();
         int entrants = 0;
         foreach (int seed in Enumerable.Range(900, 16))
@@ -51,14 +55,15 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
             var run = game.Play(training: Training.Path);
             if (run.State != CampaignState.Completed) continue;
             entrants++;
-            var other = Copy(run);
-            Sail(run, patrol, peril: false, pairs: pairs);
-            Sail(other, breach, peril: true);
+            Sail(Copy(run), patrol, peril: false, pairs: pairs);
+            Sail(Copy(run), breach, peril: true);
+            Sail(run, refitted, peril: true, refit: game.Refit);
         }
         Assert.True(entrants > 0);
         output.WriteLine($"{path}: {entrants}/16 entered the Atlas");
         Report("Patrol", patrol);
         Report("Breach", breach);
+        Report("Refitted", refitted);
         for (int i = 0; i < pairs.Length; i++)
         {
             var pair = pairs[i];
@@ -67,6 +72,8 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
         }
         Assert.True(patrol.Finished[0] > 0, $"{path}: no patrol crown");
         Assert.True(pairs.Sum(p => p.Lost) > 0, $"{path}: the stake never cost a fight");
+        Assert.True(refitted.Finished[^1] > 0, $"{path}: no third breach crown after refitting");
+        return (breach, refitted);
     }
 
     [Fact]
@@ -89,7 +96,8 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
             for (int i = 0; i < options.Length; i++)
             {
                 var (aura, shroud) = options[i];
-                Sail(Copy(run), voyages[i], peril: true, aura, shroud);
+                var variant = new Expedition(run.Hero.Class, run.Seed, Strategy.Tactical, plan);
+                Sail(variant.Replay(run.History), voyages[i], peril: true, aura, shroud, refit: variant.Refit);
             }
         }
         Assert.True(entrants > 0);
@@ -100,6 +108,7 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
             Report($"{aura} + {(shroud ? "Shroud" : "VenomBlade")}", voyages[i]);
         }
         Assert.Contains(voyages, v => v.Finished[^1] > 0);
+        Assert.True(voyages.Select(v => v.Finished[^1]).Distinct().Count() > 1);
     }
 
     private static Campaign Copy(Campaign source)
@@ -114,9 +123,9 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
             $" lost {voyage.Lost}, battles {voyage.Fights}, rounds {voyage.Rounds}," +
             $" gold {voyage.Gold}, shards {voyage.Shards}, items lost {voyage.LostGear}");
 
-    // Freeze gear and skills for all three circles. Optional paired fights follow the patrol branch.
+    // Only refit at the refuge. Optional paired fights follow the frozen patrol branch.
     private static void Sail(Campaign run, Voyage totals, bool peril, Aura aura = Aura.None,
-        bool? shroud = null, Pair[]? pairs = null)
+        bool? shroud = null, Pair[]? pairs = null, Action? refit = null)
     {
         Assert.True(run.Play(new Decision.OpenAtlas()));
         var city = run.Atlas!;
@@ -139,6 +148,7 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
             {
                 for (int attempt = 1; ; attempt++)
                 {
+                    refit?.Invoke();
                     totals.Attempts++;
                     do
                     {

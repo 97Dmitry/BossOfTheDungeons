@@ -119,6 +119,31 @@ public sealed class AtlasTests
     }
 
     [Fact]
+    public void LaterCirclesScaleBothStakesWithoutRerollingEnemiesOrGear()
+    {
+        var random = new RunRandom(37);
+        foreach (bool peril in new[] { false, true })
+        {
+            var order = new Decision.Venture(District.Foundry, peril);
+            Dungeon Scout(int rank) => AtlasRooms.Generate(random, 1, order, rank, 1, 0, new HashSet<SkillId>());
+            var first = Scout(1);
+            foreach (int rank in new[] { 2, 3 })
+            {
+                var later = Scout(rank);
+                Assert.Equal(first.Hazards, later.Hazards);
+                Assert.Equal(first.Visit!.Prize.Drops[0].Affixes.ToArray(), later.Visit!.Prize.Drops[0].Affixes.ToArray());
+                Assert.Equal(first.Enemies.Select(e => e.Kind), later.Enemies.Select(e => e.Kind));
+                foreach (var (before, after) in first.Enemies.Zip(later.Enemies))
+                {
+                    // First-circle stats have already been rounded after hazard modifiers.
+                    Assert.InRange(Math.Abs(after.Strength - before.Strength * (1 + .22 * (rank - 1))), 0, 1.25);
+                    Assert.InRange(Math.Abs(after.MaxHealth - before.MaxHealth * (1 + .32 * (rank - 1))), 0, 1.5);
+                }
+            }
+        }
+    }
+
+    [Fact]
     public void AlarmScalesTheNextEncounterNotThePrizeAndCountersContinuePastAByte()
     {
         var run = AtlasCheckpoint.Open();

@@ -25,6 +25,8 @@ internal sealed class AtlasScreen(Session session)
     {
         var panel = new Panel();
         panel.Title(city.Complete ? "Изнанка покорена" : city.HeartOpen ? "Сердце города открыто" : "Соберите три разные печати");
+        if (city.Rank > 1)
+            panel.Add($"Враги: жизнь +{Atlas.EnemyLifeBonus(city.Rank)}% · сила +{Atlas.EnemyPowerBonus(city.Rank)}%", Tone.Ember);
         foreach (var district in Districts)
         {
             bool lit = district == District.Heart ? city.HeartOpen : city.Seals.Contains(district);

@@ -27,13 +27,9 @@ public sealed record HeroStats(
         int Sum(ItemPropertyType stat) => modifiers[stat].Sum();
         int Bonus(Talent talent, int value) => hero.Has(talent) ? value : 0;
         bool Wears(Relic relic) => items.Any(i => i.Relic == relic);
-        var (hp, armor, str, dex, intelligence) = hero.Class switch
-        {
-            CharacterClassEnum.Warrior => (100, 10, 10, 4, 1),
-            CharacterClassEnum.Shadow => (75, 4, 4, 10, 2),
-            CharacterClassEnum.Mage => (50, 2, 2, 2, 12),
-            _ => throw new ArgumentOutOfRangeException(nameof(hero.Class))
-        };
+        var profile = hero.Profile;
+        int hp = profile.Life, armor = profile.Armor;
+        int str = profile.Strength, dex = profile.Dexterity, intelligence = profile.Intelligence;
         int addedStrength = Sum(ItemPropertyType.Strength) + Bonus(Talent.Might, 6);
         str += addedStrength;
         dex += Sum(ItemPropertyType.Dexterity) + Bonus(Talent.Agility, 6);
@@ -50,7 +46,12 @@ public sealed record HeroStats(
             + Bonus(Talent.Venom, 22) - (Wears(Relic.Cinder) ? 15 : 0) - hero.ResistancePenalty;
         if (Has(Sigil.Bastion)) magic += 12;
         var defense = new Defense(hero.Has(Talent.Conduit) ? 0 : armor, Math.Min(75, magic), Math.Min(75, chaos));
-        int barrier = hero.Class == CharacterClassEnum.Mage ? 12 + hero.Level * 2 : 0;
+        int barrier = hero.Class switch
+        {
+            CharacterClassEnum.Mage => 12 + hero.Level * 2,
+            CharacterClassEnum.ShadowMage => 7 + hero.Level,
+            _ => 0
+        };
         barrier += hp * (Bonus(Talent.Conduit, 40) + (Wears(Relic.Furnace) ? 30 : 0)) / 100;
         if (hero.Has(Talent.Shieldcraft) && items.Any(i => i.Weapon == WeaponItemTypeEnum.Shield))
             barrier += defense.Armor * 60 / 100;

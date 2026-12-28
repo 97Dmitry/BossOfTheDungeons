@@ -6,11 +6,12 @@ public sealed class Character
     public const int MaxFlasks = 3;
     public string Name { get; }
     public CharacterClassEnum Class { get; }
+    public Archetype Profile { get; }
     private readonly HashSet<Talent> _learned = [];
     private readonly HashSet<SkillId> _trophies = [];
     public IReadOnlySet<SkillId> Trophies { get; }
     public bool Knows(SkillId skill) => skill != SkillId.Basic && Enum.IsDefined(skill) &&
-        (Skill.Get(skill) is { Source: null } natural ? natural.Level <= Level : Trophies.Contains(skill));
+        (Skill.Get(skill) is { Source: null } natural ? Profile.StartsWith(skill) || natural.Level <= Level : Trophies.Contains(skill));
     internal void Study(SkillId skill) => _trophies.Add(skill);
     public Inventory Inventory { get; } = new();
     public IReadOnlySet<Talent> Learned { get; }
@@ -61,13 +62,8 @@ public sealed class Character
         Class = heroClass;
         Learned = new ReadOnlySet<Talent>(_learned);
         Trophies = new ReadOnlySet<SkillId>(_trophies);
-        ActiveSet = new SkillSet(1, heroClass switch
-        {
-            CharacterClassEnum.Warrior => [SkillId.SteelStrike, SkillId.Sunder],
-            CharacterClassEnum.Shadow => [SkillId.DoubleStrike, SkillId.Harvest],
-            CharacterClassEnum.Mage => [SkillId.FireBall, SkillId.Storm],
-            _ => throw new ArgumentOutOfRangeException(nameof(heroClass))
-        });
+        Profile = Archetypes.For(heroClass);
+        ActiveSet = new SkillSet(1, [Profile.First, Profile.Second]);
     }
 
     public static Character Create(string name, CharacterClassEnum heroClass)

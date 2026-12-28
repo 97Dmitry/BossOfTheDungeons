@@ -32,7 +32,7 @@ public class GrimoireTests
         Assert.Equal(8, run.Hero.Trophies.Count);
         Assert.Equal(2, run.LastRewards!.Trophies.Length);
         Assert.All(run.Hero.Trophies.GroupBy(id => Skill.Get(id).Source), group => Assert.Equal(2, group.Count()));
-        Assert.Equal(9, Skill.Available(20).Count());
+        Assert.Equal(19, Skill.Available(20).Count());
     }
 
     [Fact]

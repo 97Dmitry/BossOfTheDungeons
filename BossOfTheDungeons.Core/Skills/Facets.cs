@@ -29,6 +29,16 @@ public static class Facets
         SkillId.Overtone => (Facet.Reprisal, Facet.Grace),
         SkillId.Vespers => (Facet.Resonator, Facet.Shelter),
         SkillId.Requiem => (Facet.LastStand, Facet.Ambush),
+        SkillId.Hex => (Facet.Tenacity, Facet.Pursuit),
+        SkillId.Nightfall => (Facet.Siphon, Facet.Grace),
+        SkillId.Hook => (Facet.Ambush, Facet.Reprisal),
+        SkillId.Sweep => (Facet.Tenacity, Facet.Ferocity),
+        SkillId.Filch => (Facet.Pursuit, Facet.Siphon),
+        SkillId.Smoke => (Facet.Grace, Facet.Tenacity),
+        SkillId.Smite => (Facet.Resonator, Facet.Reprisal),
+        SkillId.Sanctuary => (Facet.Resonator, Facet.LastStand),
+        SkillId.Pin => (Facet.Ambush, Facet.Tenacity),
+        SkillId.Volley => (Facet.Ferocity, Facet.Grace),
         _ => (Facet.None, Facet.None)
     };
 

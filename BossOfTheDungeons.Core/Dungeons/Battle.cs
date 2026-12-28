@@ -45,6 +45,7 @@ public sealed record Battle
     public int Charge { get; internal set; }
     public int BuffTurns { get; internal set; }
     public SkillId? LastAttack { get; internal set; }
+    public int? LastTarget { get; internal set; }
     public int Flasks { get; internal set; }
     public int KillsToCharge { get; internal set; }
     public int Round { get; internal set; } = 1;

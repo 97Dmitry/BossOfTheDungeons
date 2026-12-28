@@ -3,7 +3,7 @@ namespace BossOfTheDungeons.Skills;
 // Costs and scaling are shared by the action menu, preview and combat resolution.
 public sealed record SkillPlan(SkillId Id, DamageType Type, int Hit, int AilmentBase, int Duration,
     Status? Effect, int Hits, bool Area, int Cost, int LifeCost, int Leech, bool Cull, bool NoEffects, Facet Facet,
-    Sigil ActiveSigils, Aura Aura)
+    Sigil ActiveSigils, Aura Aura, bool Confluence, bool Fortify, bool Breach, bool Contagion)
 {
     public static SkillPlan Build(Character hero, HeroStats stats, SkillId id) =>
         Preview(hero, stats, id, hero.Supports(id));
@@ -14,14 +14,14 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, int Hit, int Ailment
         var skill = Skill.Get(id);
         var facet = selected ?? hero.ActiveSet.FacetOf(id);
         bool Has(Support support) => links.Contains(support);
-        var type = skill.Type;
-        if (id == SkillId.Basic && hero.Class == CharacterClassEnum.Mage || Has(Support.Kindling))
-            type = DamageType.MagicalDamage;
+        var type = id == SkillId.Basic ? hero.Profile.BasicType : skill.Type;
+        if (Has(Support.Kindling)) type = DamageType.MagicalDamage;
         var effect = Has(Support.Kindling) ? Status.Burn : skill.Effect;
         int cost = skill.Cost + links.Sum(link => link switch
         {
             Support.Fan or Support.Echo or Support.Leech => 2,
-            Support.Rot or Support.Cull or Support.Kindling => 1,
+            Support.Rot or Support.Cull or Support.Kindling or Support.Confluence or
+                Support.Fortify or Support.Breach or Support.Contagion => 1,
             Support.Thrift => -2,
             _ => 0
         });
@@ -49,6 +49,7 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, int Hit, int Ailment
             dot *= 1.8;
         }
         if (Has(Support.Brutality)) hit *= 1.45;
+        if (Has(Support.Fortify)) hit *= .9;
         if (facet == Facet.Shelter) hit *= .9;
         if (facet == Facet.Grace) hit *= .88;
         if (hero.School == Discipline.BloodOath && lifeCost > 0) hit *= 1.35;
@@ -62,7 +63,8 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, int Hit, int Ailment
         return new SkillPlan(id, type, DamageCalculation.Round(hit), DamageCalculation.Round(dot),
             duration, effect, Has(Support.Echo) ? 2 : skill.Hits,
             area, lifeCost > 0 ? 0 : cost, lifeCost, leech,
-            cull, Has(Support.Brutality), facet, stats.ActiveSigils, stats.Aura);
+            cull, Has(Support.Brutality), facet, stats.ActiveSigils, stats.Aura,
+            Has(Support.Confluence), Has(Support.Fortify), Has(Support.Breach), Has(Support.Contagion));
     }
 
     public int Power(Status status) => status switch
@@ -90,7 +92,8 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, int Hit, int Ailment
             magic && hero.School == Discipline.Kindle || chaos && hero.School == Discipline.BlackFlame;
         bool shock = Effect == Status.Shock || critical && Wears(Relic.Rod) ||
             burning && hero.Has(Talent.Conductivity) && magic || physical && hero.School == Discipline.Judgment;
-        bool poison = Effect == Status.Poison || bleed && (Wears(Relic.Salt) || hero.School == Discipline.Blight) ||
+        bool poison = Effect == Status.Poison || Contagion && (bleeding || burning) ||
+            bleed && (Wears(Relic.Salt) || hero.School == Discipline.Blight) ||
             critical && (hero.Has(Talent.Needle) || hero.School == Discipline.Infection) ||
             chaos && hero.Path == Ascendancy.Occultist || physical && hero.Mastery == Discipline.VenomBlade;
         if (hero.Path == Ascendancy.Elementalist && (burn || shock)) burn = shock = true;

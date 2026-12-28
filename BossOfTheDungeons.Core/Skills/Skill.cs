@@ -5,12 +5,13 @@ namespace BossOfTheDungeons.Skills;
 public enum SkillId
 {
     Basic, SteelStrike, DoubleStrike, FireBall, Sunder, Storm, Harvest, Drain, Lance, Plague,
-    Bulwark, Ram, Fetters, Needles, Bloodletting, Web, Crucible, Sparks, Cauterize, Overtone, Vespers, Requiem
+    Bulwark, Ram, Fetters, Needles, Bloodletting, Web, Crucible, Sparks, Cauterize, Overtone, Vespers, Requiem,
+    Hex, Nightfall, Hook, Sweep, Filch, Smoke, Smite, Sanctuary, Pin, Volley
 }
 public enum Support
 {
     Fan, Echo, Rot, Thrift, Brutality, BloodPrice, Leech, Cull, Kindling,
-    OnGuard, OnCritical, OnKill
+    OnGuard, OnCritical, OnKill, Confluence, Fortify, Breach, Contagion
 }
 
 public sealed record Skill(string Name, string Description, DamageType Type, int Percent, int Cost,
@@ -61,6 +62,26 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
             MagicalDamage, 120, 4, Area: true, Source: EnemyKind.Ringer),
         SkillId.Requiem => new("Реквием", "Удары ×1,7, если в начале применения остался один враг.",
             ChaosDamage, 135, 5, Source: EnemyKind.Ringer),
+        SkillId.Hex => new("Метка тлена", "Отравляет. Если цель уже отравлена, даёт барьер в 7% здоровья.",
+            ChaosDamage, 145, 4, Status.Poison, Level: 4),
+        SkillId.Nightfall => new("Сумерки", "По всем. Удары ×1,55 по целям с кровью, поджогом или ядом.",
+            ChaosDamage, 103, 4, Area: true, Level: 7),
+        SkillId.Hook => new("Крюк", "Пробивает блок и накладывает излом.",
+            PhysicalDamage, 155, 3, Status.Fracture, Level: 3),
+        SkillId.Sweep => new("Рубка", "Кровь по всем. Удары ×1,5 по целям с изломом.",
+            PhysicalDamage, 105, 4, Status.Bleed, Area: true, Level: 6),
+        SkillId.Filch => new("Кража", "Возвращает 2 маны, если хотя бы на одной цели есть состояние.",
+            PhysicalDamage, 128, 3, Level: 4),
+        SkillId.Smoke => new("Ядовитый дым", "Отравляет всех. Даёт барьер в 6% здоровья.",
+            ChaosDamage, 93, 4, Status.Poison, Area: true, Level: 7),
+        SkillId.Smite => new("Кара", "Накладывает шок. После защиты удары ×1,4.",
+            MagicalDamage, 135, 4, Status.Shock, Level: 5),
+        SkillId.Sanctuary => new("Освящение", "По всем. Если хотя бы одна цель под шоком, даёт барьер в 12% здоровья.",
+            MagicalDamage, 112, 4, Area: true, Level: 8),
+        SkillId.Pin => new("Пригвоздить", "Открывает кровотечение. Удары по предыдущей цели ×1,2.",
+            PhysicalDamage, 145, 4, Status.Bleed, Level: 5),
+        SkillId.Volley => new("Залп", "По всем. Удары по предыдущей цели ×1,6, если выбрали её снова.",
+            PhysicalDamage, 101, 4, Area: true, Level: 8),
         _ => throw new ArgumentOutOfRangeException(nameof(id))
     };
 
@@ -81,6 +102,10 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
         Support.OnGuard => new("Дозор", "При защите применяет умение к первому живому врагу после восстановления маны."),
         Support.OnCritical => new("Искра", "Крит другим умением или обычным ударом запускает умение по выбранной цели. Если она пала, цель — первый живой враг."),
         Support.OnKill => new("Погоня", "Если другая атака убила врага до срабатывания состояний, применяет умение к первому выжившему. Имеет приоритет перед Искрой."),
+        Support.Confluence => new("Сплетение", "Удары ×1,4 по целям с двумя разными состояниями. Цена +1."),
+        Support.Fortify => new("Редут", "Барьер в 10% здоровья за применение. Удары ×0,9. Цена +1."),
+        Support.Breach => new("Брешь", "Пробивает блок. По цели, которая блокирует, удары ×1,3. Цена +1."),
+        Support.Contagion => new("Заражение", "Удары по кровоточащей или горящей цели отравляют её. Цена +1."),
         _ => throw new ArgumentOutOfRangeException(nameof(support))
     };
 
@@ -91,6 +116,10 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
         Support.OnGuard => 6,
         Support.OnCritical => 9,
         Support.OnKill => 12,
+        Support.Breach => 3,
+        Support.Fortify => 5,
+        Support.Contagion => 7,
+        Support.Confluence => 8,
         _ => 1
     };
 
@@ -114,12 +143,12 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
         {
             Support.Fan when skill.Area => "Умение уже действует по площади.",
             Support.Echo when skill.Hits > 1 => "Умение уже бьёт несколько раз.",
-            Support.Rot or Support.Kindling when current.Contains(Support.Brutality) =>
+            Support.Rot or Support.Kindling or Support.Contagion when current.Contains(Support.Brutality) =>
                 "Жестокость отключает состояния.",
             Support.Rot when skill.Effect is not (Status.Poison or Status.Burn or Status.Bleed) &&
                 !current.Contains(Support.Kindling) => "Умение должно накладывать яд, кровь или поджог.",
-            Support.Brutality when current.Contains(Support.Rot) || current.Contains(Support.Kindling) =>
-                "Сначала снимите Гниение или Огниво.",
+            Support.Brutality when current.Contains(Support.Rot) || current.Contains(Support.Kindling) ||
+                current.Contains(Support.Contagion) => "Сначала снимите Гниение, Огниво или Заражение.",
             Support.Kindling when skill.Type != PhysicalDamage => "Огниво требует физического урона.",
             Support.BloodPrice when current.Contains(Support.Thrift) => "Сначала снимите Бережливость.",
             Support.Thrift when current.Contains(Support.BloodPrice) => "Умение оплачивается здоровьем.",

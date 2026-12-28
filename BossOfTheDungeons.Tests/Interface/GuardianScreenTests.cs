@@ -6,6 +6,35 @@ namespace BossOfTheDungeons.Tests.Interface;
 
 public sealed class GuardianScreenTests
 {
+    [Fact]
+    public void HandbookAssassinNeedsTheFlaskBeforeInterruptingTheKiln()
+    {
+        const CharacterClassEnum kind = CharacterClassEnum.Shadow;
+        var run = new Expedition(kind, 100, Strategy.Tactical, ClassBuilds.For(kind, Ascendancy.Assassin))
+            .Play(training: Training.Path);
+        var book = new BattleReview(run, 24);
+        var before = book.Turns[1].Before;
+        var attack = Command.Interrupt(SkillId.DoubleStrike);
+        var view = new BattleView(book.Hero, before, book.Seed, attack.Target, book.Turns[0], interrupt: true);
+        var frame = Layout.Render(view.Build(), view.IndexOfAction(attack), 0, 120, 36, false).Text;
+        Assert.Contains("×Вспышка", frame);
+        Assert.Contains("!Набат", frame);
+        Assert.Contains("Жизнь 74 → 0", frame);
+        Assert.Contains("Мана 9 → 3", frame);
+        var fatal = view.Combat.Preview(attack)!;
+        Assert.Contains(fatal.Events, e => e.Kind == EventKind.EnemyStrike && e.Subject == 1 && e.Amount == 125);
+        Assert.Equal(EventKind.WoundDamage, fatal.Events[^1].Kind);
+        Assert.Equal(0, fatal.Next.Life);
+
+        var cleansed = view.Combat.Preview(Command.Flask)!.Next;
+        Assert.Equal((2, 208), (cleansed.Round, cleansed.Life));
+        Assert.Empty(cleansed.Wounds.Active);
+        var saved = new Combat(book.Hero, cleansed, book.Seed).Preview(attack)!.Next;
+        Assert.Equal((239, 3), (saved.Life, saved.Mana));
+        Assert.Equal(74, before.Life);
+        Assert.False(before.InterruptSpent);
+    }
+
     [Theory]
     [InlineData(42, 16)]
     [InlineData(75, 16)]

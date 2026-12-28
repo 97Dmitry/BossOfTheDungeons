@@ -21,6 +21,7 @@ public sealed class BuildTests
         var panel = new Panel();
         SkillInfo.Append(panel, hero, plan);
         Assert.Contains(panel, l => l.Text.Contains($"{plan.Parts.Physical} физ. + {plan.Parts.Fire} огонь"));
+        Assert.Contains(panel, l => l.Text == "Основной тип: физ.");
     }
 
     [Fact]

@@ -15,7 +15,7 @@ internal static class SkillInfo
             : string.Join(" + ", DamageParts.Types.Where(t => plan.Parts[t] > 0)
                 .Select(t => $"{plan.Parts[t]} {Labels.Damage(t)}"));
         panel.Add($"Сила удара: {damage} ({composition})");
-        if (plan.Parts[plan.Type] != plan.Hit) panel.Hint($"Основной тип: {Labels.Damage(plan.Type)}.");
+        if (plan.Parts[plan.Type] != plan.Hit) panel.Hint($"Основной тип: {Labels.Damage(plan.Type)}");
         if (plan.Facet != Facet.None)
         {
             var node = Facets.Describe(plan.Facet);

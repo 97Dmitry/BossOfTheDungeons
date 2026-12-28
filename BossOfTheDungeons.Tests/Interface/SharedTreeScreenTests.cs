@@ -93,6 +93,17 @@ public sealed class SharedTreeScreenTests
     }
 
     [Fact]
+    public void HandbookPyromancerPreviewShowsBothTheHitAndTheBurnBeforeSpending()
+    {
+        var run = Campaign.Start("Искра", CharacterClassEnum.Mage, 37);
+        var terminal = Open(run, 120, 36, "d", "2", "q");
+        Assert.Contains("Пиромант", terminal.Frames[^1]);
+        Assert.Contains("Огненный шар: 18 → 22 · поджог 5 → 6/ход", terminal.Frames[^1]);
+        Assert.Equal(1, run.Hero.Points);
+        Assert.Empty(run.History);
+    }
+
+    [Fact]
     public void WarningsFollowTheActiveLoadoutAndDoNotPreventInvesting()
     {
         var run = Campaign.Start("Тарра", CharacterClassEnum.Mage, 37);

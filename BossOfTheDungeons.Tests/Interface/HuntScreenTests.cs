@@ -5,6 +5,29 @@ namespace BossOfTheDungeons.Tests.Interface;
 public sealed class HuntScreenTests
 {
     [Fact]
+    public void HandbookWarriorCanScoutAndWinTheFirstHuntWithThePublishedKeys()
+    {
+        const string start = "1 1 Борис 3 1 1 0 4 e 1 1 3 2 1";
+        const string second = "3 d 1 1 0 1 1 3 2 2 1";
+        const string third = "3 d 1 2 0 4 w e 0 1 1 3 2 2 1";
+        const string keeper = "1 1 2 x 2 2 1 4 f 2 5 2 2 1";
+        const string hunt = "1 d d ] ] ] ] ] ] ] ] ] ] ] ] enter 4 2 d f 3 5 a 3 4 2 q";
+        var keys = $"{start} {second} {third} {keeper} {hunt}".Split(' ');
+        var terminal = new ScriptedTerminal(keys) { Width = 120, Height = 36 };
+        Assert.Equal(0, new Game(new Menu(terminal), null, 37).Run());
+        Assert.Equal(0, terminal.Remaining);
+        var frames = terminal.Frames;
+        Assert.Contains(frames, f => f.Contains("Итог: Срыв + Стальной удар"));
+        Assert.Contains(frames, f => f.Contains("Веретено охоты") && f.Contains("152/152")
+            && f.Contains("Шанс на страницу 12%") && f.Contains("Ловчая сеть / Три иглы"));
+        Assert.Contains("Добыча · Кровяная гадюка", frames[^12]);
+        Assert.Contains("по 0,6%, всего 1,8%", frames[^12]);
+        Assert.Contains("Открыт этаж 6", frames[^1]);
+        Assert.Contains("Веретено охоты", frames[^1]);
+        Assert.Contains("139/168", frames[^1]);
+    }
+
+    [Fact]
     public void EachPathShowsItsThreeSources()
     {
         foreach (var path in Enum.GetValues<Ascendancy>().Where(p => p != Ascendancy.None))

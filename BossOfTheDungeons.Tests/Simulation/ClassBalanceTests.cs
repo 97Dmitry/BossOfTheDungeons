@@ -7,7 +7,7 @@ public sealed class ClassBalanceTests(ITestOutputHelper output)
     private const int Count = 32;
 
     [Fact]
-    public void TheBuildsExerciseEveryNewBranchAndPairOfForks()
+    public void TheBuildsExerciseAllThirtyGroupsAndSpendTwentyPointsLegally()
     {
         var learned = new HashSet<Talent>();
         var paths = new HashSet<Ascendancy>();
@@ -23,7 +23,7 @@ public sealed class ClassBalanceTests(ITestOutputHelper output)
                 foreach (var talent in shared) Assert.True(control.Learn(talent), $"{path}: {talent}");
                 Assert.Equal(0, control.Points);
                 Assert.Equal(Character.LevelCap, build.Priorities.Length);
-                Assert.Equal(12, build.Priorities.Count(t => Talents.Rule(t).Owner == kind));
+                Assert.Equal(12, build.Priorities.Except(shared).Count());
                 learned.UnionWith(build.Priorities);
                 var hero = Campaign.Start("Сокол", kind, Start).Hero;
                 hero.GainExperience(10000);
@@ -33,7 +33,7 @@ public sealed class ClassBalanceTests(ITestOutputHelper output)
                 Assert.Contains(build.Mastery!.Value, Schools.For(path).Skip(2));
             }
         Assert.Equal(24, paths.Count);
-        Assert.Equal(144, learned.Count(t => Talents.Rule(t).Owner != null));
+        Assert.All(Talents.Branches, group => Assert.Contains(group.Root, learned.Union(ClassBuilds.Shared(CharacterClassEnum.Warrior))));
     }
 
     [Theory]
@@ -45,7 +45,7 @@ public sealed class ClassBalanceTests(ITestOutputHelper output)
     [InlineData(CharacterClassEnum.Thief)]
     [InlineData(CharacterClassEnum.Paladin)]
     [InlineData(CharacterClassEnum.Ranger)]
-    public void ComparePersonalAndSharedInvestments(CharacterClassEnum kind)
+    public void CompareFocusedAndGeneralInvestments(CharacterClassEnum kind)
     {
         var failures = new List<string>();
         foreach (var path in Talents.Paths(kind))

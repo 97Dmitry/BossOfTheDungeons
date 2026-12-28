@@ -4,28 +4,57 @@ internal sealed class TalentScreen(Session session)
 {
     private Character Hero => session.Hero;
     private Menu Menu => session.Menu;
-    private readonly TalentBranch[] _branches = [.. Talents.Branches, .. Talents.Personal(session.Hero.Class)];
+    private const int GroupCount = 6;
+    private static readonly string[] Sections = ["Основы", "Типы урона", "Состояния", "Способы атаки", "Снаряжение и ресурсы"];
 
     public void Open()
     {
-        int selected = 0;
+        int section = 0, selected = 0;
         while (!Menu.Exiting)
         {
-            var choices = _branches.Select((b, i) =>
-                new Option(b.Name, $"{b.Nodes.Count(Hero.Has)}/{Talents.PointsPerBranch}",
-                    i < Talents.Branches.Length ? Tone.Paper : Tone.Teal)).ToArray();
-            var page = new Page($"Таланты · {Hero.Profile.Name}", choices, Description)
-            {
-                Tag = $"Очки: {Hero.Points}",
-                Aside = i => Portrait(_branches[i]),
-                Shortcuts = [Key.R],
-                Draw = DrawOverview
-            };
-            var (index, key) = Menu.Select(() => page, selected);
+            var (index, key) = Menu.Select(() => Overview(section), selected,
+                (_, delta) => section = (section + delta + Sections.Length) % Sections.Length);
             if (index < 0) return;
+            selected = index;
             if (key == Key.R) Refund();
-            else selected = Learn(index);
+            else
+            {
+                int group = Learn(section * GroupCount + index);
+                selected = group % GroupCount;
+                section = group / GroupCount;
+            }
         }
+    }
+
+    private Page Overview(int section)
+    {
+        int start = section * GroupCount;
+        var choices = Talents.Branches.Skip(start).Take(GroupCount).Select(branch =>
+        {
+            int spent = branch.Nodes.Count(Hero.Has);
+            return new Option(branch.Name, $"{spent}/{Talents.PointsPerBranch}", spent > 0 ? Tone.Teal : Tone.Paper);
+        }).ToArray();
+        return new Page($"Общие таланты · {section + 1}/{Sections.Length}", choices, i => Description(start + i))
+        {
+            Tag = $"Очки: {Hero.Points}",
+            Aside = _ => Illustrations.Hero(Hero.Class),
+            Adjust = "раздел",
+            Shortcuts = [Key.R],
+            Draw = view => DrawOverview(view, section)
+        };
+    }
+
+    internal static void Summary(Panel panel, Character hero)
+    {
+        panel.Title($"Свободно: {hero.Points} · Изучено: {hero.Learned.Count}");
+        foreach (var group in Talents.Branches)
+        {
+            int spent = group.Nodes.Count(hero.Has);
+            if (spent > 0) panel.Add($"{group.Name} · {spent}/{Talents.PointsPerBranch}", Tone.Teal);
+        }
+        panel.Add("30 групп для всех классов. Начните с любой.");
+        panel.Hint("←→ разделы: " + string.Join(", ", Sections) + ".");
+        panel.Hint("Каждый уровень даёт одно очко. R — сброс общих талантов.");
     }
 
     private void Refund()
@@ -40,22 +69,19 @@ internal sealed class TalentScreen(Session session)
         if (Menu.Confirm("Сброс талантов", new Panel
             {
                 $"Вернуть {Hero.Learned.Count} очк. за {Hero.RefundCost} золота?",
-                "Сбросятся общие и личные таланты. Специализация сохранится."
+                "Сбросятся все общие таланты. Развитие подкласса сохранится."
             }, "Сбросить"))
             session.Play(new Decision.Refund());
     }
 
-    private Portrait Portrait(TalentBranch branch) =>
-        branch.Skill is { } skill ? SkillScene.Portrait(skill) : Illustrations.Hero(Hero.Class);
-
-    private static void DrawOverview(Layout view)
+    private static void DrawOverview(Layout view, int section)
     {
         view.Heading();
-        const string groups = "1–6 кольцо  ·  7–9 класс";
+        string groups = $"← {Sections[section]} →";
         view.Controls = view.Width >= 68
-            ? "↑↓ выбор   Enter / 1–9 открыть   R сброс   [ ] текст   Esc назад"
-            : "↑↓ Enter / 1–9  R сброс  [ ] Esc ?";
-        if (view.Wide) view.ListAndDetails(view.Bottom >= 22 ? 2 : 1, groups, "РАЗВИЛКИ");
+            ? "←→ раздел   ↑↓ выбор   Enter / 1–6   R сброс   [ ] текст   Esc назад"
+            : "←→ раздел  1–6  R сброс  [ ] Esc ?";
+        if (view.Wide) view.ListAndDetails(view.Bottom >= 22 ? 2 : 1, groups, "ТАЛАНТЫ ГРУППЫ");
         else
         {
             view.Caption(2, 1, view.Width - 4, groups);
@@ -75,10 +101,9 @@ internal sealed class TalentScreen(Session session)
     // Keep conditional talents available: the player can change skills and equipment in camp.
     internal static string? Caution(Character hero, Talent id)
     {
-        var gear = hero.Inventory.Equipped.Values;
+        var stats = hero.Stats();
         bool CanApply(Status effect)
         {
-            var stats = hero.Stats();
             return hero.Skills.Prepend(SkillId.Basic).Any(skill =>
                 SkillPlan.Build(hero, stats, skill).Inflicts(hero, critical: stats.CriticalChance > 0).Contains(effect));
         }
@@ -86,15 +111,19 @@ internal sealed class TalentScreen(Session session)
         return id switch
         {
             Talent.Shieldcraft when hero.Has(Talent.Conduit) => "Проводник обнуляет броню. Щит не даст барьер.",
-            Talent.Shieldcraft when !gear.Any(i => i.Weapon == WeaponItemTypeEnum.Shield) => "Сейчас щит не надет.",
-            Talent.Heavy when !gear.Any(i => i.Weapon == WeaponItemTypeEnum.TwoHanded) => "Сейчас нет двуручного оружия.",
-            Talent.TwinBlades when gear.Count(i => i.Weapon == WeaponItemTypeEnum.OneHanded) != 2 =>
+            Talent.Shieldcraft or Talent.ShieldLine or Talent.Buckler or Talent.IronWall when !stats.HasShield =>
+                "Сейчас щит не надет.",
+            Talent.Heavy or Talent.Haft or Talent.Counterweight or Talent.HeavyGuard or Talent.CrushArmor or
+                Talent.Cleave or Talent.GiantSlayer when !stats.TwoHanded => "Сейчас нет двуручного оружия.",
+            Talent.TwinBlades or Talent.Balance or Talent.PairedFangs or Talent.Parry or Talent.OpenVeins or
+                Talent.TwinFocus or Talent.TwinDrain when !stats.DualWield =>
                 "Сейчас не хватает второго клинка.",
             Talent.Conduit when hero.Has(Talent.Shieldcraft) => "Щитовик перестанет давать барьер.",
             Talent.Meteor when hero.Path == Ascendancy.Assassin => "Метеор полностью отключает способность Ассасина.",
             Talent.Meteor when hero.Has(Talent.Needle) || hero.Links.ContainsKey(Support.OnCritical) || hero.Wears(Relic.Rod) =>
                 "Эффекты, зависящие от крита, перестанут срабатывать.",
-            Talent.Needle or Talent.Precision or Talent.Ambush when hero.Has(Talent.Meteor) =>
+            Talent.Needle or Talent.Precision or Talent.Ambush or Talent.ChargedEdge or Talent.Stiletto or
+                Talent.QuickHands or Talent.CrushArmor when hero.Has(Talent.Meteor) =>
                 "Метеор отключает критические удары.",
             Talent.Riposte when hero.Links.ContainsKey(Support.OnGuard) =>
                 "Дозору понадобится мана, оставшаяся с прошлого хода.",
@@ -103,30 +132,28 @@ internal sealed class TalentScreen(Session session)
             Talent.Corrosion or Talent.Outbreak when !CanApply(Status.Poison) =>
                 "Для отравления подойдут Двойной удар и Споровый дождь.",
             Talent.Storm when !CanApply(Status.Shock) => "Для шока подойдёт Грозовая сеть.",
+            Talent.Pyre or Talent.Tinder when !CanApply(Status.Burn) =>
+                "Добавьте поджог, например «Огнивом» или «Ожогом».",
+            Talent.Rejoinder or Talent.ReflexFocus or Talent.ReflexDrain or Talent.ReflexWard or Talent.Preparation
+                when !hero.Links.Keys.Any(Skill.IsReaction) => "В активном наборе нет реакций.",
             _ => null
         };
     }
 
-    public static void Map(Panel panel, Character hero, Talent? goal = null)
+    internal static void Map(Panel panel, Character hero, Talent goal)
     {
-        var path = goal is { } target ? Talents.ShortestPath(target, hero.Learned) : [];
+        var path = Talents.ShortestPath(goal, hero.Learned);
         string Symbol(Talent id)
         {
             int step = path.Length > 1 ? path.IndexOf(id) : -1;
             return step < 0 ? Mark(hero, id) : (step + 1).ToString();
         }
 
-        panel.Hint("           ╭────╮" + (path.Length > 1 ? $"  1–{path.Length}: путь" : ""));
-        for (int i = 0; i < Talents.Branches.Length; i++)
-        {
-            var b = Talents.Branches[i];
-            bool selected = goal.HasValue && b.Nodes.Contains(goal.Value);
-            string nodes = $"{Symbol(b.Root)}──{Symbol(b.Junction)}──[{Symbol(b.Focus)}│{Symbol(b.OtherFocus)}]" +
-                $"──[{Symbol(b.Keystone)}│{Symbol(b.OtherKeystone)}]";
-            panel.Add($"{(selected ? '▸' : ' ')} {b.Name,-9}│ {nodes}", selected ? Tone.Gold : Tone.Paper);
-            if (i + 1 < Talents.Branches.Length) panel.Hint("           │    │");
-        }
-        panel.Hint("           ╰────╯");
+        var b = Talents.Branches.First(g => g.Nodes.Contains(goal));
+        panel.Title(b.Name);
+        panel.Add($"{Symbol(b.Root)}──{Symbol(b.Junction)}──[{Symbol(b.Focus)}│{Symbol(b.OtherFocus)}]" +
+            $"──[{Symbol(b.Keystone)}│{Symbol(b.OtherKeystone)}]", Tone.Gold);
+        if (path.Length > 1) panel.Hint($"1–{path.Length}: путь до таланта");
         panel.Hint("● взят ◇ открыт · закрыт × исключён");
         panel.Hint("В паре [·│·] выберите один талант.");
     }
@@ -134,14 +161,9 @@ internal sealed class TalentScreen(Session session)
     private Panel Description(int index)
     {
         var panel = new Panel();
-        var branch = _branches[index];
-        panel.Title("Две развилки · по одному из пары");
-        panel.Add($"{Talents.Describe(branch.Focus).Name} или {Talents.Describe(branch.OtherFocus).Name}", Tone.Blue);
-        panel.Add($"{Talents.Describe(branch.Keystone).Name} или {Talents.Describe(branch.OtherKeystone).Name}", Tone.Violet);
-        panel.Hint(index < Talents.Branches.Length
-            ? "Вторые узлы соединены кольцом. Enter — осмотр."
-            : branch.Skill == null ? "Личная ветвь стиля боя. Начните с первого узла."
-            : "Развивает приём в обоих наборах, в том числе при срабатывании реакции.");
+        var branch = Talents.Branches[index];
+        panel.Title("1 → 2 → 3 или 4 → 5 или 6");
+        panel.Hint("Enter — открыть группу. По 1 очку за талант.");
         panel.Space();
         foreach (var id in branch.Nodes)
         {
@@ -170,7 +192,7 @@ internal sealed class TalentScreen(Session session)
 
     private Page Branch(int branch)
     {
-        var tree = _branches[branch];
+        var tree = Talents.Branches[branch];
         var nodes = tree.Nodes;
         var choices = nodes.Select(t => new Option(Talents.Describe(t).Name,
             Talents.Rule(t).Excludes is { } other ? $"или {nodes.IndexOf(other) + 1}" : "", Hero.Has(t) ? Tone.Teal : Tone.Blue,
@@ -180,58 +202,35 @@ internal sealed class TalentScreen(Session session)
             var id = nodes[index];
             var node = Talents.Describe(id);
             var panel = new Panel { { node.Name, Tone.Gold } };
-            if (tree.Skill is { } skill) TalentProjection.Append(panel, Hero, skill, id);
             panel.Add(node.Effect);
             if (Caution(Hero, id) is { } caution) panel.Add(caution, Tone.Red);
+            Preview(panel, id);
             if (choices[index].Blocked == null) panel.Add("Enter — потратить 1 очко.", Tone.Teal);
             panel.Space();
-            if (branch < Talents.Branches.Length) Map(panel, Hero, id);
-            else
-            {
-                panel.Title(tree.Name + " · личная ветвь");
-                string Node(Talent t) => $"{Mark(Hero, t)} {Talents.Describe(t).Name}";
-                panel.Add($"{Node(tree.Root)} → {Node(tree.Junction)}");
-                panel.Add($"{Node(tree.Focus)} или {Node(tree.OtherFocus)}", Tone.Blue);
-                panel.Add($"{Node(tree.Keystone)} или {Node(tree.OtherKeystone)}", Tone.Violet);
-                if (tree.Skill is { } ability)
-                {
-                    panel.Space();
-                    panel.Title("Сейчас · активный набор");
-                    SkillInfo.Append(panel, Hero, SkillPlan.Build(Hero, Hero.Stats(), ability));
-                }
-            }
+            Map(panel, Hero, id);
             return panel;
         }
-        return new Page($"{branch + 1} · {tree.Name}", choices, Details)
+        return new Page(tree.Name, choices, Details)
         {
-            Adjust = "ветвь",
+            Adjust = "группа",
             Tag = $"Очки: {Hero.Points}",
-            Aside = _ => Portrait(tree),
+            Aside = _ => Illustrations.Hero(Hero.Class),
             Draw = view => DrawBranch(view, branch)
         };
+    }
+
+    private void Preview(Panel panel, Talent id)
+    {
+        if (Hero.PreviewLearning(id) is not { } candidate) return;
+        GearInfo.CompareBuild(panel, Hero, candidate, Hero.Stats(), candidate.Stats(), [.. Hero.Inventory.Equipped.Values]);
     }
 
     private void DrawBranch(Layout view, int branch)
     {
         view.Heading();
-        int first = branch < Talents.Branches.Length ? 0 : Talents.Branches.Length;
-        int count = view.Wide && first == 0 ? Talents.Branches.Length : 3;
-        int width = (view.Width - 4) / count;
-        int x = (view.Width - width * count) / 2;
-        view.Screen.Put(x - 2, 1, '←', Tone.Copper);
-        for (int i = 0; i < count; i++, x += width)
-        {
-            int current = view.Wide ? first + i : (branch - 1 + i + _branches.Length) % _branches.Length;
-            string name = _branches[current].Name;
-            if (current == branch)
-            {
-                name = $"‹{name}›";
-                view.Screen.Fill(x, 1, width, 1, Tone.Rust);
-            }
-            view.Screen.Text(x, 1, width, name, current == branch ? Tone.Gold : Tone.Dim, true);
-        }
-        view.Screen.Put(x + 1, 1, '→', Tone.Copper);
-        var id = _branches[branch].Nodes[view.Choice];
+        string section = Sections[branch / GroupCount];
+        view.Screen.Text(1, 1, view.Width - 2, $"← {section} · {branch % GroupCount + 1}/{GroupCount} →", Tone.Copper, true);
+        var id = Talents.Branches[branch].Nodes[view.Choice];
         var other = Talents.Rule(id).Excludes;
         string impact = other is { } pair
             ? $"{(Hero.Has(pair) ? "Уже выбран" : Hero.Has(id) ? "Исключён" : "Исключит")}: {Talents.Describe(pair).Name}"
@@ -248,19 +247,19 @@ internal sealed class TalentScreen(Session session)
             while (start < page.Options.Count && page.Options[start].Blocked != null) start++;
             int selected = Menu.Choose(() => page, start < page.Options.Count ? start : 0, (_, delta) =>
             {
-                branch = (branch + delta + _branches.Length) % _branches.Length;
+                branch = (branch + delta + Talents.Branches.Length) % Talents.Branches.Length;
                 page = Branch(branch);
             });
             if (selected < 0) break;
-            var nodes = _branches[branch].Nodes;
+            var nodes = Talents.Branches[branch].Nodes;
             var id = nodes[selected];
             if (Talents.Rule(id).Excludes is { } excluded)
             {
                 var node = Talents.Describe(id);
                 var summary = new Panel { { $"Исключит: {Talents.Describe(excluded).Name}", Tone.Red } };
-                if (_branches[branch].Skill is { } skill) TalentProjection.Append(summary, Hero, skill, id);
                 summary.Add(node.Effect);
                 if (Caution(Hero, id) is { } caution) summary.Add(caution, Tone.Red);
+                Preview(summary, id);
                 if (!Menu.Confirm(node.Name, summary, "Изучить за 1 очко")) continue;
             }
             session.Play(new Decision.Learn(id));

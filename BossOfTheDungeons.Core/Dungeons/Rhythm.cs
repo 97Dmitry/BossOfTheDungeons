@@ -104,16 +104,11 @@ public sealed record Rhythm(string Resource, int Limit, string Name, string Buil
         };
         if (hero.Mastery == Discipline.Harmonize && hero.ActiveSet.Aura != Aura.None && state.Guarded) gain++;
         if (hero.Mastery == Discipline.Swift && action.TargetsEnemy() && !repeat) gain++;
-        if (action.Skill != SkillId.Basic && hero.Has(Talent.WarDrum)) gain++;
         if (alternated && hero.Has(Talent.Counterbeat)) gain++;
         if (spent > 0 && hero.Has(Talent.Ionize)) gain++;
         if (hero.Has(Talent.Scoundrel) && events.Any(e => e.Critical)) gain++;
         if (repeat && hero.Has(Talent.SteadyAim)) gain++;
-        if (state.Guarded)
-        {
-            if (hero.Has(Talent.Meditation) || hero.Has(Talent.Pilgrim)) gain++;
-            if (hero.Has(Talent.Taunt)) gain += 2;
-        }
+        if (state.Guarded && hero.Has(Talent.Meditation)) gain++;
         state.Charge = Math.Min(For(heroClass).Limit, state.Charge + gain);
         return 0;
     }

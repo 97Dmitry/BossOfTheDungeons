@@ -7,7 +7,7 @@ public sealed class Character
     public string Name { get; }
     public CharacterClassEnum Class { get; }
     public Archetype Profile { get; }
-    private readonly HashSet<Talent> _learned = [];
+    private HashSet<Talent> _learned = [];
     private readonly HashSet<SkillId> _trophies = [];
     private readonly HashSet<SkillId> _purchased = [];
     public IReadOnlySet<SkillId> Trophies { get; }
@@ -19,7 +19,7 @@ public sealed class Character
         else throw new ArgumentOutOfRangeException(nameof(skill));
     }
     public Inventory Inventory { get; } = new();
-    public IReadOnlySet<Talent> Learned { get; }
+    public IReadOnlySet<Talent> Learned { get; private set; }
     public SkillSet ActiveSet { get; private set; }
     public SkillSet? ReserveSet { get; private set; }
     public bool CanSwitchSkills => Level >= SkillSet.UnlockLevel;
@@ -113,9 +113,18 @@ public sealed class Character
         if (Level == LevelCap) Experience = 0;
     }
 
-    internal bool Learn(Talent talent) =>
-        Points > 0 && Talents.CanReach(talent, Learned) &&
-        (Talents.Rule(talent).Owner is not { } owner || owner == Class) && _learned.Add(talent);
+    internal bool Learn(Talent talent) => Points > 0 && Talents.CanReach(talent, Learned) && _learned.Add(talent);
+
+    // A read-only view for stat and skill calculations. Only the talent set differs;
+    // the current loadout (including the active set's links and aura) stays in place.
+    public Character? PreviewLearning(Talent talent)
+    {
+        if (!Talents.CanReach(talent, Learned)) return null;
+        var preview = (Character)MemberwiseClone();
+        preview._learned = [.. Learned, talent];
+        preview.Learned = new ReadOnlySet<Talent>(preview._learned);
+        return preview;
+    }
 
     internal bool Refund()
     {

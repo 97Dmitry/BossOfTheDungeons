@@ -30,16 +30,7 @@ public sealed class Effects
     }
     internal Effects Copy() => new([.. _active]);
     internal void Cleanse() => _active.Clear();
-    internal void ConsumeDamage(bool retainTick = false)
-    {
-        if (!retainTick)
-        {
-            _active.RemoveAll(e => e.Damaging);
-            return;
-        }
-        for (int i = 0; i < _active.Count; i++)
-            if (_active[i].Damaging) _active[i] = _active[i] with { Turns = 1 };
-    }
+    internal void ConsumeDamage() => _active.RemoveAll(e => e.Damaging);
     internal void Remove(Status kind) => _active.RemoveAll(e => e.Kind == kind);
 
     internal bool Apply(Status kind, int power, int turns, bool explosive = false, bool chaosBurn = false)

@@ -18,8 +18,8 @@ public sealed class TalentTests
     public void EveryBranchHasFourDistinctPathsWithSymmetricExclusions()
     {
         var nodes = Talents.Branches.SelectMany(b => b.Nodes).Order().ToArray();
-        Assert.Equal(36, nodes.Length);
-        Assert.Equal(Enum.GetValues<Talent>().Where(id => Talents.Rule(id).Owner is null), nodes);
+        Assert.Equal(180, nodes.Length);
+        Assert.Equal(Enum.GetValues<Talent>(), nodes);
         foreach (var branch in Talents.Branches)
             foreach (var focus in new[] { branch.Focus, branch.OtherFocus })
                 foreach (var keystone in new[] { branch.Keystone, branch.OtherKeystone })
@@ -43,7 +43,7 @@ public sealed class TalentTests
     [Fact]
     public void WeaponTalentsUseThePreviewedLoadoutAndTheCostCannotFallToZero()
     {
-        var hero = Build(Vigor, Plates, Shieldcraft, Edge, Heavy, Precision, TwinBlades);
+        var hero = Build(Vigor, Plates, Shieldcraft, Might, Edge, Heavy, Agility, Precision, TwinBlades);
         var blade = new Item(ItemTypeEnum.Weapon, WeaponItemTypeEnum.OneHanded, 1, ItemRate.Common, []);
         var axe = blade with { Weapon = WeaponItemTypeEnum.TwoHanded };
         var shield = blade with { Weapon = WeaponItemTypeEnum.Shield };
@@ -63,7 +63,7 @@ public sealed class TalentTests
     [Fact]
     public void RiposteGivesUpManaForOneEmpoweredActionEvenAfterDrinking()
     {
-        var hero = Build(Vigor, Plates, Shelter, Riposte, Edge, Heavy, Meteor);
+        var hero = Build(Vigor, Plates, Shelter, Riposte, Might, Edge, Heavy, Meteor);
         var start = Fight(hero, Foe(life: 2000, step: 2));
         start.Mana = 0;
         var guarded = Play(hero, start, Guard).Next;

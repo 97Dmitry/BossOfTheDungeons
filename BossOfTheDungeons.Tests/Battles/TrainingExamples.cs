@@ -18,20 +18,22 @@ internal static class TrainingExamples
 
     public static bool ChangesTurn(Character before, Character after)
     {
-        // The last five cases isolate each pre-existing wound. Applying all of them
+        // Five cases isolate each pre-existing wound. Applying all of them
         // at once would hide effects such as poison -> shock and shock -> burn.
         var statuses = Enum.GetValues<Status>();
-        for (int mode = 0; mode < 6 + statuses.Length; mode++)
+        int extra = 6 + statuses.Length;
+        for (int mode = 0; mode < extra + 3; mode++)
         {
-            var first = Foe(life: 3000, step: mode == 2 ? 1 : 0) with { Defense = new(85, 32, 28) };
+            var first = Foe(mode == extra ? EnemyKind.Keeper : EnemyKind.Guard,
+                life: 3000, step: mode == 2 || mode == extra + 1 ? 1 : 0) with { Defense = new(85, 32, 28) };
             if (mode == 1) first.Health = 290;
             if (mode == 3) first.Health = 1;
-            if (mode >= 6)
+            if (mode >= 6 && mode < extra)
             {
                 var status = statuses[mode - 6];
                 first.Effects.Apply(status, status is Status.Shock or Status.Fracture ? 0 : 8, 3);
             }
-            else if (mode != 0)
+            else if (mode > 0 && mode < 6)
             {
                 first.Effects.Apply(Status.Poison, 8, 3);
                 first.Effects.Apply(Status.Bleed, 6, 3);
@@ -48,7 +50,11 @@ internal static class TrainingExamples
             state.LastAttack = mode == 1 ? SkillId.Basic : before.Profile.Second;
             state.LastTarget = mode switch { 0 => null, 4 => 1, _ => 0 };
             state.BuffTurns = mode == 5 ? 1 : 0;
-            foreach (var cmd in before.Skills.Append(SkillId.Basic).Select(id => Command.Attack(id)).Append(Command.Guard))
+            if (mode == extra + 2) state.Charge = Rhythm.For(before.Class).Limit;
+            var commands = before.Skills.Append(SkillId.Basic).Select(id => Command.Attack(id))
+                .Append(Command.Guard).Append(Command.Flask);
+            if (state.CanEmpower(before)) commands = commands.Append(Command.Empower(SkillId.Basic));
+            foreach (var cmd in commands)
                 for (int seed = 0; seed < 24; seed++)
                 {
                     var oldTurn = new Combat(before, state, seed).Preview(cmd);

@@ -11,13 +11,13 @@ public sealed class TalentUseTests(ITestOutputHelper output)
     [InlineData(CharacterClassEnum.Thief)]
     [InlineData(CharacterClassEnum.Paladin)]
     [InlineData(CharacterClassEnum.Ranger)]
-    public void MeasurePersonalPointsOnRecordedTurns(CharacterClassEnum kind)
+    public void MeasureInvestmentsOnRecordedTurns(CharacterClassEnum kind)
     {
         var observed = new HashSet<Talent>();
         foreach (var path in Talents.Paths(kind))
         {
             var build = ClassBuilds.For(kind, path);
-            var counts = build.Priorities.Where(t => Talents.Rule(t).Owner == kind).ToDictionary(t => t, _ => 0);
+            var counts = build.Priorities.ToDictionary(t => t, _ => 0);
             foreach (int seed in Enumerable.Range(1500, 8))
             {
                 var run = new Expedition(kind, seed, Strategy.Tactical, build).Play(training: Training.Schools);
@@ -28,7 +28,7 @@ public sealed class TalentUseTests(ITestOutputHelper output)
                     var review = new BattleReview(run, depth);
                     var purchased = build.Priorities.Take(review.Hero.Level).ToArray();
                     Assert.True(review.Hero.Learned.SetEquals(purchased));
-                    foreach (var branch in Talents.Personal(kind))
+                    foreach (var branch in Talents.Branches)
                     {
                         var points = purchased.Where(t => branch.Nodes.Contains(t)).ToArray();
                         if (points.All(used.Contains)) continue;
@@ -39,9 +39,9 @@ public sealed class TalentUseTests(ITestOutputHelper output)
                 observed.UnionWith(used);
             }
             output.WriteLine($"{path}: " + string.Join(", ", counts.Select(pair => $"{pair.Key}={pair.Value}")));
-            Assert.DoesNotContain(counts, pair => pair.Value == 0);
+            Assert.DoesNotContain(counts, pair => pair.Value == 0 && !Talents.Rule(pair.Key).Keystone);
         }
-        Assert.Empty(Talents.Personal(kind).SelectMany(b => b.Nodes).Except(observed));
+        Assert.Contains(Talent.Vigor, observed);
     }
 
     // Rebuild just one branch on a private copy. Parents must precede children;

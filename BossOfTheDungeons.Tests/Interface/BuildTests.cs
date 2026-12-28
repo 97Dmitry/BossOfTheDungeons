@@ -164,17 +164,17 @@ public sealed class BuildTests
         var hero = Arena.Hero();
         var panel = new Panel();
         TalentScreen.Map(panel, hero, Talent.Outbreak);
-        Assert.Contains(panel, l => l.Text.StartsWith("▸ Мор", StringComparison.Ordinal) &&
-            l.Text.EndsWith("1──2──[3│·]──[·│4]", StringComparison.Ordinal));
+        Assert.Contains(panel, l => l.Text.Contains("Урон состояниями"));
+        Assert.Contains(panel, l => l.Text == "1──2──[3│·]──[·│4]");
         Assert.All(panel, l => Assert.InRange(l.Text.Length, 1, Layout.MinimumWidth - 7));
 
         hero.GainExperience(500);
-        foreach (var id in new[] { Talent.Blood, Talent.Alchemy, Talent.Plates, Talent.Shieldcraft })
+        foreach (var id in new[] { Talent.Blood, Talent.Alchemy, Talent.Vigor, Talent.Plates, Talent.Shieldcraft })
             Assert.True(hero.Learn(id));
         panel.Clear();
         TalentScreen.Map(panel, hero, Talent.Shelter);
-        Assert.Contains(panel, l => l.Text.StartsWith("▸ Крепость", StringComparison.Ordinal) &&
-            l.Text.EndsWith("◇──●──[×│●]──[◇│◇]", StringComparison.Ordinal));
+        Assert.Contains(panel, l => l.Text.Contains("Здоровье и броня"));
+        Assert.Contains(panel, l => l.Text == "●──●──[×│●]──[◇│◇]");
         Assert.DoesNotContain(panel, l => l.Text.Contains("путь"));
     }
 

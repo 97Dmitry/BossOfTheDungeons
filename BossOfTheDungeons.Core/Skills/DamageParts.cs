@@ -20,13 +20,14 @@ public readonly record struct DamageParts(int Physical, int Magic, int Chaos, in
 
     // Keep the original attribute scaling. Each source receives the sum of bonuses
     // along its conversion path; group by final type before rounding or mitigation.
-    internal static DamageParts Build(HeroStats stats, DamageType source, double scale, bool ignite, bool convertFire)
+    internal static DamageParts Build(HeroStats stats, DamageType source, double scale, bool ignite, bool convertFire,
+        double fireMultiplier)
     {
         int Raw(DamageType type) => stats.Added[type] + (source == type ? stats.BaseDamage(type) : 0);
         var bonus = stats.Increased;
         int chaos = convertFire ? bonus.Chaos : 0;
         double physical = Raw(PhysicalDamage) * (100 + bonus.Physical + (ignite ? bonus.Fire + chaos : 0));
-        double fire = Raw(FireDamage) * (100 + bonus.Fire + chaos) + (ignite ? physical : 0);
+        double fire = (Raw(FireDamage) * (100 + bonus.Fire + chaos) + (ignite ? physical : 0)) * fireMultiplier;
         int Part(double amount) => amount > 0 ? DamageCalculation.Round(amount * scale / 100) : 0;
         return new(
             ignite ? 0 : Part(physical),

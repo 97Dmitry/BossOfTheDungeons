@@ -591,7 +591,8 @@ public sealed class GameTests : IDisposable
     {
         var branch = Talents.Branches[1];
         var frames = Play("1", "1", "Грач", "3", "1", "s", "d", "1", "q");
-        Assert.Contains($"‹{branch.Name}›", frames[7]);
+        Assert.Contains($"◆ {branch.Name}", frames[7]);
+        Assert.Contains("← Основы · 2/6 →", frames[7]);
         Assert.Contains($"→ {Talents.Describe(branch.Junction).Name}", frames[7]);
         Assert.Contains($"▸ 2 {branch.Name}", frames[^1]);
         Assert.Equal(new Decision.Learn(branch.Root), Assert.Single(Store.Read()!.History));

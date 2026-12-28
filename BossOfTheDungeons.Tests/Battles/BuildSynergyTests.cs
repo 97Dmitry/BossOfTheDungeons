@@ -53,7 +53,9 @@ public sealed class BuildSynergyTests
         Assert.True(hero.Specialize(Ascendancy.Occultist, 4));
         Assert.Equal(seal, Plan().Inflicts(hero).Contains(Status.Poison));
         var before = Plan();
-        var preview = SkillPlan.PreviewLearning(hero, FireTrail);
+        var candidate = hero.PreviewLearning(FireTrail)!;
+        var preview = SkillPlan.Build(candidate, candidate.Stats(), SkillId.FireBall);
+        Assert.False(hero.Has(FireTrail));
         Assert.True(hero.Learn(FireTrail));
         Assert.Equal(preview, Plan());
         Assert.Equal(DamageType.ChaosDamage, Plan().Type);

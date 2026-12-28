@@ -9,7 +9,7 @@ public sealed class SupportComparisonTests(ITestOutputHelper output)
     [InlineData(CharacterClassEnum.Mage, Ascendancy.Necromancer, OnGuard, OnCritical)]
     [InlineData(CharacterClassEnum.Shadow, Ascendancy.Raider, Rot, BloodPrice)]
     [InlineData(CharacterClassEnum.Rogue, Ascendancy.Swashbuckler, Echo, BloodPrice)]
-    [InlineData(CharacterClassEnum.Ranger, Ascendancy.Trapper, Echo, Fortify)]
+    [InlineData(CharacterClassEnum.Ranger, Ascendancy.Trapper, Fortify, Echo)]
     public void AChangeOfOneSupportImprovesEchoCompletion(CharacterClassEnum kind, Ascendancy path,
         Support previous, Support selected)
     {

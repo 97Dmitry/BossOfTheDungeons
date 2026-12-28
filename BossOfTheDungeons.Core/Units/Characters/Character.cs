@@ -9,10 +9,15 @@ public sealed class Character
     public Archetype Profile { get; }
     private readonly HashSet<Talent> _learned = [];
     private readonly HashSet<SkillId> _trophies = [];
+    private readonly HashSet<SkillId> _purchased = [];
     public IReadOnlySet<SkillId> Trophies { get; }
-    public bool Knows(SkillId skill) => skill != SkillId.Basic && Enum.IsDefined(skill) &&
-        (Skill.Get(skill) is { Source: null } natural ? Profile.StartsWith(skill) || natural.Level <= Level : Trophies.Contains(skill));
-    internal void Study(SkillId skill) => _trophies.Add(skill);
+    public bool Knows(SkillId skill) => Profile.StartsWith(skill) || _purchased.Contains(skill) || _trophies.Contains(skill);
+    internal void Study(SkillId skill)
+    {
+        if (Skill.Ordinary.Contains(skill)) _purchased.Add(skill);
+        else if (Grimoire.All.Contains(skill)) _trophies.Add(skill);
+        else throw new ArgumentOutOfRangeException(nameof(skill));
+    }
     public Inventory Inventory { get; } = new();
     public IReadOnlySet<Talent> Learned { get; }
     public SkillSet ActiveSet { get; private set; }
@@ -40,7 +45,8 @@ public sealed class Character
     public int NextLevel => 40 + 8 * Level;
     public int Points => Level - Learned.Count;
     public int RefundCost => Level * 3 + 5;
-    public int SkillSlots => Trophies.Count >= 2 ? 4 : Level >= 5 ? 3 : 2;
+    public int GuardiansDefeated { get; internal set; }
+    public int SkillSlots => GuardiansDefeated >= 2 ? 4 : Level >= 5 ? 3 : 2;
     public int LinkSlots => Level >= 4 ? 2 : 1;
     public int ManaGain => ManaGainWith(Inventory.Equipped.Values);
     public int ManaGainWith(IEnumerable<Item> gear) =>

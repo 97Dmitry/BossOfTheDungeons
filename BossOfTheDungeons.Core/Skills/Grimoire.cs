@@ -1,3 +1,6 @@
+using BossOfTheDungeons.Dungeons;
+using static BossOfTheDungeons.Skills.SkillId;
+
 namespace BossOfTheDungeons.Skills;
 
 public static class Grimoire
@@ -6,9 +9,50 @@ public static class Grimoire
     public static readonly ImmutableArray<SkillId> All =
         [.. Enum.GetValues<SkillId>().Where(id => Skill.Get(id).Source != null)];
 
-    internal static SkillId? Roll(EnemyKind guardian, IReadOnlySet<SkillId> known, Dice dice)
+    public static ImmutableArray<SkillId> Pages(EnemyKind kind) => kind switch
     {
-        var choices = All.Where(id => Skill.Get(id).Source == guardian && !known.Contains(id)).ToArray();
-        return choices.Length == 0 ? null : choices[dice.Next(choices.Length)];
+        EnemyKind.Guard => [Bulwark, Fetters],
+        EnemyKind.Hound => [Bloodletting, Ram],
+        EnemyKind.Viper => [Needles, Web],
+        EnemyKind.Chimera => [Crucible, Cauterize],
+        EnemyKind.Revenant => [Fetters, Ram],
+        EnemyKind.Oracle => [Sparks, Vespers],
+        EnemyKind.Leech => [Overtone, Requiem],
+        EnemyKind.Bear => [Bloodletting, Bulwark],
+        EnemyKind.Bran => [Ram, Bulwark],
+        EnemyKind.Iva => [Cauterize, Vespers],
+        EnemyKind.Roy => [Web, Needles],
+        EnemyKind.Cinderling => [Sparks, Crucible],
+        EnemyKind.Briar => [Web, Bloodletting],
+        EnemyKind.Wisp => [Overtone, Vespers],
+        EnemyKind.Smelter => [Ram, Crucible, Cauterize],
+        EnemyKind.Gardener => [Needles, Web, Bloodletting],
+        EnemyKind.Astronomer => [Sparks, Overtone, Vespers],
+        EnemyKind.Namesake => [Requiem, Bulwark, Fetters],
+        _ => [.. All.Where(id => Skill.Get(id).Source == kind)]
+    };
+
+    public static IEnumerable<EnemyKind> Sources(SkillId id) =>
+        Enum.GetValues<EnemyKind>().Where(kind => Pages(kind).Contains(id));
+
+    public static int Chance(Dungeon room, Enemy foe) => foe.Boss
+        ? room.Visit != null ? 35 : room.TwinGate ? 30 : 25
+        : foe.Kind is EnemyKind.Bran or EnemyKind.Iva or EnemyKind.Roy ? 12 : foe.Trait == Trait.None ? 4 : 8;
+
+    internal static ImmutableArray<SkillId> Roll(RunRandom random, Dungeon room, IReadOnlySet<SkillId> known)
+    {
+        var pages = new List<SkillId>();
+        for (int index = 0; index < room.Enemies.Count; index++)
+        {
+            var foe = room.Enemies[index];
+            // Reserve a separate stream per position. Changing the pool cannot move later rolls.
+            var dice = room.Visit is { } visit
+                ? random.For(StreamId.AtlasPage, (int)visit.District * 8 + index, room.Depth - Dungeon.FinalDepth)
+                : random.For(StreamId.Grimoire, room.Depth, (int)room.Route * 8 + index);
+            if (dice.Next(100) >= Chance(room, foe)) continue;
+            var choices = Pages(foe.Kind).Where(id => !known.Contains(id) && !pages.Contains(id)).ToArray();
+            if (choices.Length > 0) pages.Add(choices[dice.Next(choices.Length)]);
+        }
+        return [.. pages];
     }
 }

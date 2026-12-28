@@ -134,13 +134,19 @@ public sealed class GameTests : IDisposable
     public void ForecastWarnsBeforeFallingBelowTheLifeThresholdAndDecliningDoesNotSpendATurn()
     {
         var run = EchoCheckpoint.Before();
+        foreach (var slot in run.Hero.Inventory.Equipped.Keys.ToArray())
+            Assert.True(run.Play(new Decision.Unequip(slot)));
         Assert.True(run.Play(new Decision.Sign(ContractKind.Abstinence, Slot.Boots)));
-        Assert.True(run.Play(new Decision.Enter(Route.Altar)));
+        Assert.True(run.Play(new Decision.Enter(Route.Shelter)));
         var attack = Command.Attack(SkillId.Basic);
         while (run.Battle is { } state)
         {
             var next = new Combat(run.Hero, state, run.Seed).Preview(attack)!.Next;
-            if (next.Contract!.Broken) break;
+            if (next.Contract!.Broken)
+            {
+                Assert.True(next.Life > 0);
+                break;
+            }
             Assert.True(run.Play(new Decision.Act(attack)));
             if (run.Battle != null)
                 attack = Command.Attack(SkillId.Basic, Enumerable.Range(0, state.Enemies.Count).First(i => next.Enemies[i].Alive));
@@ -610,13 +616,14 @@ public sealed class GameTests : IDisposable
     [Fact]
     public void SupportsToggleInPlaceAndReplaceWorksEvenWhileHoveringABlockedSupport()
     {
-        var frames = Play("1", "1", "Грач", "2", "1", "", "1", "s", "к", "2", "q");
-        Assert.Contains("После снятия", frames[5]);
-        Assert.Contains("Нет поддержек", frames[6]);
-        Assert.Contains("Сначала снимите поддержку", frames[8]);
-        Assert.Contains("Выберите умение", frames[9]);
+        var frames = Play("1", "1", "Грач", "6", "7", "2", "2", "0", "0", "2", "1", "", "1", "s", "к", "2", "q");
+        Assert.Contains("После снятия", frames[11]);
+        Assert.Contains("Нет поддержек", frames[12]);
+        Assert.Contains("Сначала снимите поддержку", frames[14]);
+        Assert.Contains("Выберите умение", frames[15]);
         var run = Store.Read()!;
         Assert.Collection(run.History,
+            d => Assert.Equal(new Decision.BuySkill(SkillId.DoubleStrike), d),
             d => Assert.Equal(new Decision.Unlink(Support.Thrift), d),
             d => Assert.Equal(new Decision.Link(Support.Fan, SkillId.SteelStrike), d),
             d => Assert.Equal(new Decision.SetSkill(0, SkillId.DoubleStrike), d));

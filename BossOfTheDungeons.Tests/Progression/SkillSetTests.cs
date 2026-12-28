@@ -44,6 +44,7 @@ public sealed class SkillSetTests
         var second = hero.ActiveSet;
         Assert.True(run.Play(new Decision.Link(Support.Kindling, SkillId.SteelStrike)));
         Assert.Empty(second.Supports(SkillId.Sunder));
+        Assert.True(run.Play(new Decision.BuySkill(SkillId.FireBall)));
         Assert.True(run.Play(new Decision.SetSkill(0, SkillId.FireBall)));
         Assert.Empty(second.Links);
         Assert.True(run.Play(new Decision.Link(Support.Thrift, SkillId.FireBall)));
@@ -61,6 +62,7 @@ public sealed class SkillSetTests
     public void OnlyTheActiveSetCanTriggerReactionsOrProvideAttacks()
     {
         var run = EchoCheckpoint.Before();
+        Assert.True(run.Play(new Decision.BuySkill(SkillId.FireBall)));
         var hero = run.Hero;
         var before = (hero.Stats(), hero.Health, hero.Shards, hero.Gold);
         Assert.True(run.Play(new Decision.SwitchSkills()));

@@ -102,6 +102,7 @@ public sealed class PersonalTreeScreenTests
         Assert.True(run.Play(new Decision.Link(Support.Brutality, SkillId.FireBall)));
         var blocked = Open(run, 42, 16, "7", "q");
         Assert.Contains("Подавлены состояния", blocked.Frames[1]);
+        Assert.True(run.Play(new Decision.BuySkill(SkillId.Sunder)));
         Assert.True(run.Play(new Decision.SetSkill(0, SkillId.Sunder)));
         var inactive = Open(run, 42, 16, "7", "q");
         Assert.Contains("Нет в активном наборе", inactive.Frames[1]);

@@ -72,7 +72,7 @@ internal sealed class BattleScreen(Session session)
             { $"Лечение {reward.HealPercent}% · Жизнь {Hero.Health}/{Hero.Stats().Life}", Tone.Green }
         };
         foreach (var id in reward.Trophies) summary.Add($"Новый приём: {Skill.Get(id).Name}", Tone.Gold);
-        if (Hero.Trophies.Count == 2 && reward.Trophies.Length != 0)
+        if (Run.Cleared == 8)
             summary.Add("Открыта четвёртая ячейка умений.", Tone.Teal);
         if (previousLevel < Facets.UnlockLevel && Hero.Level >= Facets.UnlockLevel)
             summary.Add("Открыты грани: E в меню умений.", Tone.Violet);

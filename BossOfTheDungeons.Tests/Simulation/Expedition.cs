@@ -79,8 +79,11 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
         if (Hero.School == Discipline.None) Choose(new Decision.Train(plan?.School ?? choices[0]));
         if (_run.Cleared >= Schools.MasteryFloor && Hero.Mastery == Discipline.None)
             Choose(new Decision.Train(plan?.Mastery ?? choices[2]));
-        if (training == Training.Trophies && _run.LastRewards is { Trophies.Length: > 0 } reward)
-            Choose(new Decision.SetSkill(3, reward.Trophies[0]));
+        if (training == Training.Trophies && Hero.SkillSlots == 4 && Hero.Trophies.Count > 0)
+        {
+            if (_run.LastRewards is { Trophies.Length: > 0 } reward) Choose(new Decision.SetSkill(3, reward.Trophies[0]));
+            else if (Hero.Skills.Count == 3) Choose(new Decision.SetSkill(3, Hero.Trophies.Min()));
+        }
     }
 
     private Route Passage(bool scout)
@@ -115,7 +118,9 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
     {
         if (target == null) DefaultBuild();
         else Apply(target);
-        if (Hero.Health * 4 < Hero.Stats().Life * 3 && Hero.Gold >= _run.RestPrice) Choose(new Decision.Rest());
+        int reserve = Shopping.Shop.SkillPrice * (target?.Skills.Count(id => !Hero.Knows(id))
+            ?? (Hero.Skills.Count == 2 ? 1 : 0));
+        if (Hero.Health * 4 < Hero.Stats().Life * 3 && Hero.Gold >= _run.RestPrice + reserve) Choose(new Decision.Rest());
         var reward = _run.LastTurn?.Next.Contract is { Fulfilled: true } contract ? contract.Reward : null;
         if (craft && Craft() is { } fitted && ReferenceEquals(fitted.Original, reward))
         {
@@ -123,7 +128,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             RewardsForged++;
         }
         if (_run.Depth <= LastGearFloor)
-            while (Upgrade()) { }
+            while (Upgrade(reserve)) { }
         if (reward != null)
         {
             RewardsEarned++;
@@ -164,6 +169,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             if (target.Path != Ascendancy.None) Choose(new Decision.Specialize(target.Path));
             if (target.Aura != Aura.None) Choose(new Decision.Attune(target.Aura));
             Choose(new Decision.Unlink(Support.Thrift));
+            foreach (var id in target.Skills.Where(id => !Hero.Knows(id))) Choose(new Decision.BuySkill(id));
             for (int i = 0; i < target.Skills.Length; i++)
                 if (i >= Hero.Skills.Count || Hero.Skills[i] != target.Skills[i])
                     Choose(new Decision.SetSkill(i, target.Skills[i]));
@@ -192,7 +198,11 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             if (Hero.Points > 0 && Talents.CanReach(id, Hero.Learned)) Choose(new Decision.Learn(id));
         if (_run.Cleared >= Dungeon.BossInterval && Hero.Path == Ascendancy.None)
             Choose(new Decision.Specialize(path));
-        if (Hero.Skills.Count == 2 && Hero.SkillSlots >= 3) Choose(new Decision.SetSkill(2, third));
+        if (Hero.Skills.Count == 2 && Hero.SkillSlots >= 3)
+        {
+            Choose(new Decision.BuySkill(third));
+            Choose(new Decision.SetSkill(2, third));
+        }
         if (Hero.LinkSlots > 1 && Hero.Links.Count == 1)
         {
             Choose(new Decision.Link(heroClass == CharacterClassEnum.Mage ? Support.Echo : Support.Fan, Hero.Skills[0]));
@@ -202,7 +212,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             Choose(new Decision.Link(Support.Cull, third));
     }
 
-    private bool Upgrade()
+    private bool Upgrade(int reserve)
     {
         double best = Value(Hero.Stats());
         (int Index, Slot Slot, bool Buy)? candidate = null;
@@ -213,7 +223,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             {
                 var item = items[i];
                 if (IgnoreUniques && item.Unique != UniqueId.None) continue;
-                if (buy && item.Price > Hero.Gold) continue;
+                if (buy && item.Price > Hero.Gold - reserve) continue;
                 foreach (var slot in Inventory.Slots(item))
                 {
                     double score = Value(HeroStats.Calculate(Hero, Inventory.Preview(item, slot)));

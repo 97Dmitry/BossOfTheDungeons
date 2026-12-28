@@ -81,7 +81,8 @@ internal sealed class AtlasScreen(Session session)
 
     private static string Amounts(Rewards prize) => $"{prize.Gold} з. · {prize.Shards} оск.";
     public static string AtRisk(Atlas city) =>
-        $"Поклажа {Amounts(city.Cargo)} · вещи: {city.Cargo.Drops.Length}";
+        $"Поклажа {Amounts(city.Cargo)} · вещи: {city.Cargo.Drops.Length}" +
+        (city.Cargo.Trophies.IsEmpty ? "" : $" · страницы: {city.Cargo.Trophies.Length}");
 
     private bool Stakes(District district)
     {
@@ -96,7 +97,7 @@ internal sealed class AtlasScreen(Session session)
             if (away)
             {
                 options.Add(new("Забрать поклажу", Color: Tone.Gold));
-                options.Add(new("Осмотреть поклажу", $"{City.Cargo.Drops.Length}"));
+                options.Add(new("Осмотреть поклажу", $"{City.Cargo.Drops.Length + City.Cargo.Trophies.Length}"));
                 options.Add(new("Разобрать бой"));
                 if (session.Hero.CanSwitchSkills) options.Add(new("Сменить набор", SkillSets.Name(session.Hero.ActiveSet)));
             }
@@ -151,7 +152,7 @@ internal sealed class AtlasScreen(Session session)
             panel.Add("Защита или срыв гасят волну.", Tone.Teal);
             panel.Hint("Лишняя угроза · 4 свойства");
         }
-        if (!prize.Trophies.IsEmpty) panel.Add($"Приём: {Skill.Get(prize.Trophies[0]).Name}", Tone.Violet);
+        foreach (var page in prize.Trophies) panel.Add($"Приём: {Skill.Get(page).Name}", Tone.Violet);
         panel.Add(visit.Final ? "Победа вернёт вас с поклажей."
             : $"После победы +{Atlas.Recovery}% жизни. Каждый ход сверх {Atlas.Pace} даст +{Atlas.AlarmPower}% к силе следующих врагов.", Tone.Teal);
         panel.Add("Поражение: потеря всей поклажи.", Tone.Red);
@@ -178,16 +179,29 @@ internal sealed class AtlasScreen(Session session)
         }
         panel.Title(index == 2 ? "Возвращение без новой печати" : "Добыча пока под риском");
         foreach (var item in City.Cargo.Drops) panel.Add(item.Name, GearInfo.Color(item));
+        foreach (var id in City.Cargo.Trophies) panel.Add($"Страница: {Skill.Get(id).Name}", Tone.Violet);
         panel.Hint("При возвращении вещи попадут в сумку, жизнь и фляга восстановятся полностью.");
         return panel;
     }
 
     private void Cargo(Rewards cargo)
     {
-        var options = cargo.Drops.Select(item => new Option(item.Name, Color: GearInfo.Color(item))).ToArray();
-        Menu.Choose(new Page($"Поклажа · {Amounts(cargo)}", options, i => GearInfo.Describe(cargo.Drops[i]))
+        int items = cargo.Drops.Length;
+        var options = cargo.Drops.Select(item => new Option(item.Name, Color: GearInfo.Color(item))).ToList();
+        options.AddRange(cargo.Trophies.Select(id => new Option(Skill.Get(id).Name, "страница", Tone.Violet)));
+        Panel Details(int i)
         {
-            Aside = i => Illustrations.Gear(cargo.Drops[i])
+            if (i < items) return GearInfo.Describe(cargo.Drops[i]);
+            var id = cargo.Trophies[i - items];
+            var panel = new Panel();
+            var hero = session.Hero;
+            SkillInfo.Append(panel, hero, SkillPlan.Preview(hero, hero.Stats(), id, [], Facet.None), []);
+            if (!hero.Knows(id)) panel.Hint("Умение откроется при возвращении с поклажей.");
+            return panel;
+        }
+        Menu.Choose(new Page($"Поклажа · {Amounts(cargo)}", options, Details)
+        {
+            Aside = i => i < items ? Illustrations.Gear(cargo.Drops[i]) : SkillScene.Portrait(cargo.Trophies[i - items])
         });
     }
 
@@ -232,7 +246,8 @@ internal sealed class AtlasScreen(Session session)
             { $"{(lost ? "Потеряно" : "Получено")}: {Amounts(trip.Cargo)}", lost ? Tone.Red : Tone.Gold }
         };
         foreach (var item in trip.Cargo.Drops) panel.Add(item.Name, lost ? Tone.Dim : GearInfo.Color(item));
-        foreach (var skill in trip.Cargo.Trophies) panel.Add($"Новый приём: {Skill.Get(skill).Name}", Tone.Violet);
+        foreach (var skill in trip.Cargo.Trophies)
+            panel.Add($"{(lost ? "Утрачена страница" : "Новый приём")}: {Skill.Get(skill).Name}", lost ? Tone.Dim : Tone.Violet);
         if (trip.Unlocked != Keepsake.None) panel.Add($"Оберег: {Keepsakes.Describe(trip.Unlocked).Name}", Tone.Violet);
         if (trip.Kind == ReturnKind.Conquered)
             panel.Add(City.HeartOpen ? "Сердце города открыто." : $"Печати районов: {City.Seals.Count}/3", Tone.Teal);

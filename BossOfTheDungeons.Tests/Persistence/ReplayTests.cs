@@ -280,7 +280,7 @@ public sealed class ReplayTests
     [Fact]
     public void TrophySlotAndFacetSurviveCombatReplay()
     {
-        var run = EchoCheckpoint.Before(9);
+        var run = EchoCheckpoint.Before(17);
         var older = Save(run);
         Assert.True(run.Hero.Trophies.SetEquals(Load(older).Hero.Trophies));
         var id = run.Hero.Trophies.First();
@@ -295,7 +295,7 @@ public sealed class ReplayTests
         var restored = Load(json);
         Assert.Equal(second, restored.Hero.ActiveSet.FacetOf(id));
         Assert.Equal(first, restored.Hero.ReserveSet!.FacetOf(id));
-        Assert.Equal(run.LastTurn!.Events, new BattleReview(restored, 9).Turns[^1].Result.Events);
+        Assert.Equal(run.LastTurn!.Events, new BattleReview(restored, 17).Turns[^1].Result.Events);
     }
 
     [Fact]
@@ -331,6 +331,7 @@ public sealed class ReplayTests
         var order = new Decision.Sign(ContractKind.Haste, Slot.Belt);
         if (signFirst) Assert.True(run.Play(order));
         Assert.True(run.Play(new Decision.SwitchSkills()));
+        Assert.True(run.Play(new Decision.BuySkill(SkillId.FireBall)));
         Assert.True(run.Play(new Decision.SetSkill(1, SkillId.FireBall)));
         if (!signFirst) Assert.True(run.Play(order));
         var json = Save(run);
@@ -459,8 +460,8 @@ public sealed class ReplayTests
             new Decision.Learn(Talent.Might), new Decision.Refund(), new Decision.Learn(Talent.Vigor),
             new Decision.Forge(0, 0), new Decision.Trade(0, true), new Decision.Buy(0),
             new Decision.Unequip(Slot.Weapon1), new Decision.Forge(1), new Decision.Equip(1, Slot.Weapon1),
-            new Decision.Unlink(Support.Thrift), new Decision.SetSkill(1, SkillId.DoubleStrike),
-            new Decision.Link(Support.Rot, SkillId.DoubleStrike), new Decision.Enter(Route.Altar),
+            new Decision.Unlink(Support.Thrift), new Decision.Link(Support.Rot, SkillId.SteelStrike),
+            new Decision.Enter(Route.Altar),
             new Decision.Act(Command.Guard)
         ];
         foreach (var decision in preparation) Assert.True(run.Play(decision), decision.ToString());

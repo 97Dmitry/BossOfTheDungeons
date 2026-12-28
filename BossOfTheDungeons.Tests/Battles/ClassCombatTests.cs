@@ -5,7 +5,7 @@ namespace BossOfTheDungeons.Tests.Battles;
 public sealed class ClassCombatTests
 {
     [Fact]
-    public void EightKitsHaveIndependentStartsAndCanShareAllNaturalSkillsLater()
+    public void EightKitsHaveIndependentStartsAndLevelingDoesNotTeachSkills()
     {
         var starts = new HashSet<SkillId>();
         var resources = new HashSet<string>();
@@ -24,7 +24,7 @@ public sealed class ClassCombatTests
             }
             var veteran = Hero(kind);
             veteran.GainExperience(10000);
-            Assert.All(Skill.Available(20), id => Assert.True(veteran.Knows(id)));
+            Assert.All(Skill.Ordinary, id => Assert.Equal(hero.Profile.StartsWith(id), veteran.Knows(id)));
         }
         Assert.Equal(16, starts.Count);
         Assert.Equal(8, resources.Count);
@@ -120,6 +120,7 @@ public sealed class ClassCombatTests
         {
             var hero = Hero(kind);
             hero.GainExperience(1000);
+            hero.Study(SkillId.Drain);
             Assert.True(hero.SetSkill(0, SkillId.Drain));
             var fight = Fight(hero, Foe());
             fight.Charge = Rhythm.For(kind).Limit;

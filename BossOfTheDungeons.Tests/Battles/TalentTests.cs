@@ -107,6 +107,7 @@ public sealed class TalentTests
     public void CorrosionPreparesTheNextHitWithoutDoublingItsOwnPoison()
     {
         var hero = Build(Blight, Venom, Corrosion);
+        hero.Study(SkillId.Plague);
         Assert.True(hero.SetSkill(2, SkillId.Plague));
         Assert.True(hero.Link(Support.Echo, SkillId.Plague));
         var enemy = Play(hero, Fight(hero, Foe()), Attack(SkillId.Plague)).Next.Enemies[0];
@@ -134,6 +135,7 @@ public sealed class TalentTests
     public void OverloadChecksManaOnceAndConductivityNeedsAnExistingBurn()
     {
         var hero = Build(Insight, Reservoir, Conductivity, Overload, Might, Edge, Heavy, Meteor);
+        hero.Study(SkillId.FireBall);
         Assert.True(hero.SetSkill(2, SkillId.FireBall));
         Assert.True(hero.Link(Support.Echo, SkillId.FireBall));
         var skill = SkillPlan.Build(hero, hero.Stats(), SkillId.FireBall);

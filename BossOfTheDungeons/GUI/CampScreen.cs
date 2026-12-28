@@ -76,7 +76,7 @@ internal sealed class CampScreen(Session session)
             new("Таланты", Hero.Points > 0 ? $"+{Hero.Points}" : "", Hero.Points > 0 ? Tone.Teal : Tone.Paper),
             new("Сумка и кузня", $"{bag.Count}"),
             new("Снаряжение", $"{equipped.Count}/10"),
-            new("Лавка", $"{Run.Shop.Products.Count}"),
+            new("Лавка", "вещи и умения"),
             Run.Atlas == null ? new("Отдых", $"{Run.RestPrice} з.", Tone.Green, rest)
                 : new("Оберег", Hero.Keepsake == Keepsake.None ? "—" : Keepsakes.Describe(Hero.Keepsake).Name, Tone.Violet),
             new("Персонаж"),
@@ -126,6 +126,7 @@ internal sealed class CampScreen(Session session)
                     break;
                 case 5:
                     panel.Title("Лавка у спуска");
+                    panel.Add($"Все обычные умения · по {Shopping.Shop.SkillPrice} з.", Tone.Teal);
                     foreach (var item in Run.Shop.Products)
                         panel.Add($"{item.Name}  ·  {item.Price} з.", GearInfo.Color(item));
                     panel.Space();
@@ -342,6 +343,13 @@ internal sealed class CampScreen(Session session)
         {
             panel.Space();
             BattleLog.EnemyDetails(panel, enemy, battle, defense);
+            if (room.Visit == null)
+            {
+                var pages = Grimoire.Pages(enemy.Kind).Where(id => !hero.Knows(id)).Select(id => Skill.Get(id).Name).ToArray();
+                if (pages.Length > 0)
+                    panel.Add($"Шанс на страницу {Grimoire.Chance(room, enemy)}% · {string.Join(" / ", pages)}", Tone.Violet);
+                else panel.Hint("Все страницы этого врага изучены.");
+            }
         }
         if (room.Hunt is { Prize: var prize })
         {

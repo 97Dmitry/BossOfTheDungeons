@@ -8,7 +8,7 @@ internal static class AtlasRooms
         var district = order.District;
         var dice = random.For(StreamId.AtlasRoom, (int)district, encounter);
         bool final = district == District.Heart || stage == Atlas.Stages;
-        var prize = Loot(random, encounter, order, final, rank, known);
+        var prize = Loot(random, encounter, order, final, rank);
         var visit = new Crossing(district, rank, stage, order.Peril, alarm, prize);
         var kinds = Residents(district, stage, dice);
         Hazard[] hazards = Enum.GetValues<Hazard>();
@@ -25,7 +25,8 @@ internal static class AtlasRooms
         var room = new Dungeon(Dungeon.FinalDepth + encounter, final ? Route.Boss : Route.Treasury,
             Array.AsReadOnly(hazards), enemies.AsReadOnly())
         { Visit = visit };
-        return room with { Visit = visit with { Prize = MonsterLoot.Include(random, room, prize) } };
+        prize = MonsterLoot.Include(random, room, prize) with { Trophies = Grimoire.Roll(random, room, known) };
+        return room with { Visit = visit with { Prize = prize } };
     }
 
     private static EnemyKind[] Residents(District district, int stage, Dice dice)
@@ -72,8 +73,7 @@ internal static class AtlasRooms
         };
     }
 
-    private static Rewards Loot(RunRandom random, int encounter, Decision.Venture order, bool final, int rank,
-        IReadOnlySet<SkillId> known)
+    private static Rewards Loot(RunRandom random, int encounter, Decision.Venture order, bool final, int rank)
     {
         var district = order.District;
         // Changing the stake only appends a modifier. Never roll a different base or book page.
@@ -91,12 +91,7 @@ internal static class AtlasRooms
             new(ItemPropertyType.Affliction, 36, 1), new(ItemPropertyType.Power, 5, 1)];
         var item = new Item(type, weapon, ItemGenerator.LevelCap, ItemRate.Rare, [premium[dice.Next(premium.Length)]]);
         for (int i = 0; i < (order.Peril ? 3 : 2); i++) item = ItemGenerator.Upgrade(dice, item);
-        var prize = new Rewards((final ? 100 : 50) + rank * 10 + (order.Peril ? 60 : 0), 0,
+        return new Rewards((final ? 100 : 50) + rank * 10 + (order.Peril ? 60 : 0), 0,
             (final ? 5 : 2) + (order.Peril ? 4 : 0), final ? 100 : Atlas.Recovery, [item]);
-        if (!final) return prize;
-        var pages = Grimoire.All.Where(s => !known.Contains(s)).ToArray();
-        if (pages.Length == 0) return prize;
-        var page = random.For(StreamId.AtlasPage, (int)district, encounter);
-        return prize with { Trophies = [pages[page.Next(pages.Length)]] };
     }
 }

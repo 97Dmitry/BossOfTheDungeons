@@ -95,6 +95,7 @@ public sealed class Campaign
         Decision.Link d => Hero.Link(d.Support, d.Skill),
         Decision.Unlink d => Hero.Unlink(d.Support),
         Decision.Buy d => Shop.Buy(Hero, d.Index),
+        Decision.BuySkill d => Shop.BuySkill(Hero, d.Skill),
         Decision.Trade d => Shop.Trade(Hero, d.Index, d.Salvage),
         Decision.Equip d => Hero.Inventory.Equip(d.Index, d.Slot),
         Decision.Unequip d => Hero.Inventory.Unequip(d.Slot),
@@ -189,12 +190,12 @@ public sealed class Campaign
         {
             LastRewards = Rewards.Roll(Random.For(StreamId.Loot, Depth, (int)Battle.Room.Route), Battle.Room);
             LastRewards = MonsterLoot.Include(Random, Battle.Room, LastRewards);
-            if (Battle.Room.Route == Route.Boss)
-                LastRewards = LastRewards with { Trophies = Rewards.GuardianPages(Random, Battle.Room, Hero.Trophies) };
+            LastRewards = LastRewards with { Trophies = Grimoire.Roll(Random, Battle.Room, Hero.Trophies) };
             if (Contract is { Fulfilled: true })
                 LastRewards = LastRewards with { Drops = [.. LastRewards.Drops, Contract.Reward] };
             LastRewards.Grant(Hero);
             if (Battle.Room.LeavesSeal) Hero.ResistancePenalty += Dungeon.SealPenalty;
+            if (Battle.Room.Route == Route.Boss && !EnteredEcho) Hero.GuardiansDefeated++;
             Cleared++;
             Shop.Refresh(Random.For(StreamId.Shop, Cleared), Depth);
         }

@@ -131,7 +131,13 @@ public sealed class CampaignTests
                 Assert.InRange(room.Enemies.Count, 1, 3);
                 Assert.All(room.Enemies, enemy => Assert.Equal(boss, enemy.Boss));
                 if (boss) Assert.Equal(1 + extra, room.Enemies.Count);
-                if (route == Route.Altar) Assert.NotEqual(Trait.None, room.Enemies[0].Trait);
+                if (room.Hunt is { } hunt)
+                {
+                    Assert.Equal(Route.Altar, route);
+                    Assert.Equal((hunt.Kind, hunt.Catalyst, Trait.None),
+                        (room.Enemies[0].Kind, room.Enemies[0].Catalyst, room.Enemies[0].Trait));
+                }
+                else if (route == Route.Altar) Assert.NotEqual(Trait.None, room.Enemies[0].Trait);
             }
         }
     }

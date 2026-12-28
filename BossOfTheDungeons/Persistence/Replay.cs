@@ -52,6 +52,7 @@ internal sealed record Replay(int Version, string Name, CharacterClassEnum Class
                 new(typeof(Decision.Link), "link"),
                 new(typeof(Decision.Unlink), "unlink"),
                 new(typeof(Decision.Buy), "buy"),
+                new(typeof(Decision.BuySkill), "buySkill"),
                 new(typeof(Decision.Trade), "trade"),
                 new(typeof(Decision.Equip), "equip"),
                 new(typeof(Decision.Unequip), "unequip"),

@@ -15,7 +15,7 @@ public enum Support
 }
 
 public sealed record Skill(string Name, string Description, DamageType Type, int Percent, int Cost,
-    Status? Effect = null, int Hits = 1, bool Area = false, int Level = 1, EnemyKind? Source = null)
+    Status? Effect = null, int Hits = 1, bool Area = false, EnemyKind? Source = null)
 {
     public static Skill Get(SkillId id) => id switch
     {
@@ -33,11 +33,11 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
         SkillId.Harvest => new("Отсечение", "После удара сразу наносит весь остаток урона состояний и снимает их.",
             ChaosDamage, 130, 3),
         SkillId.Drain => new("Сбор дани", "По цели с состоянием похищает 40% урона ударов.", ChaosDamage,
-            140, 4, Level: 2),
+            140, 4),
         SkillId.Lance => new("Грозовая пика", "Расходует шок цели: урон этого удара ×1,8.", MagicalDamage,
-            155, 4, Level: 3),
+            155, 4),
         SkillId.Plague => new("Споровый дождь", "Яд по всем. Цели с изломом получают две дозы.", ChaosDamage,
-            90, 4, Status.Poison, Area: true, Level: 5),
+            90, 4, Status.Poison, Area: true),
         SkillId.Bulwark => new("Заслон", "Даёт барьер на 12% здоровья перед ответом врагов.",
             PhysicalDamage, 125, 4, Source: EnemyKind.Keeper),
         SkillId.Ram => new("Таран", "Пробивает блок. По цели с изломом игнорирует защиту.",
@@ -63,30 +63,30 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
         SkillId.Requiem => new("Реквием", "Удары ×1,7, если в начале применения остался один враг.",
             ChaosDamage, 135, 5, Source: EnemyKind.Ringer),
         SkillId.Hex => new("Метка тлена", "Если цель уже отравлена, даёт барьер в 7% здоровья.",
-            ChaosDamage, 145, 4, Status.Poison, Level: 4),
+            ChaosDamage, 145, 4, Status.Poison),
         SkillId.Nightfall => new("Сумерки", "По всем. Удары ×1,55 по целям с кровью, поджогом или ядом.",
-            ChaosDamage, 103, 4, Area: true, Level: 7),
+            ChaosDamage, 103, 4, Area: true),
         SkillId.Hook => new("Крюк", "Пробивает блок.",
-            PhysicalDamage, 155, 3, Status.Fracture, Level: 3),
+            PhysicalDamage, 155, 3, Status.Fracture),
         SkillId.Sweep => new("Рубка", "Удары ×1,5 по целям с изломом.",
-            PhysicalDamage, 105, 4, Status.Bleed, Area: true, Level: 6),
+            PhysicalDamage, 105, 4, Status.Bleed, Area: true),
         SkillId.Filch => new("Кража", "Возвращает 2 маны, если хотя бы на одной цели есть состояние.",
-            PhysicalDamage, 128, 3, Level: 4),
+            PhysicalDamage, 128, 3),
         SkillId.Smoke => new("Ядовитый дым", "Даёт барьер в 6% здоровья.",
-            ChaosDamage, 93, 4, Status.Poison, Area: true, Level: 7),
+            ChaosDamage, 93, 4, Status.Poison, Area: true),
         SkillId.Smite => new("Кара", "После защиты удары ×1,4.",
-            MagicalDamage, 135, 4, Status.Shock, Level: 5),
+            MagicalDamage, 135, 4, Status.Shock),
         SkillId.Sanctuary => new("Освящение", "По всем. Если хотя бы одна цель под шоком, даёт барьер в 12% здоровья.",
-            MagicalDamage, 112, 4, Area: true, Level: 8),
+            MagicalDamage, 112, 4, Area: true),
         SkillId.Pin => new("Пригвоздить", "Удары по предыдущей цели ×1,2.",
-            PhysicalDamage, 145, 4, Status.Bleed, Level: 5),
+            PhysicalDamage, 145, 4, Status.Bleed),
         SkillId.Volley => new("Залп", "По всем. Удары по предыдущей цели ×1,6, если выбрали её снова.",
-            PhysicalDamage, 101, 4, Area: true, Level: 8),
+            PhysicalDamage, 101, 4, Area: true),
         _ => throw new ArgumentOutOfRangeException(nameof(id))
     };
 
-    public static IEnumerable<SkillId> Available(int level) =>
-        Enum.GetValues<SkillId>().Where(id => id != SkillId.Basic && Get(id) is { Source: null } skill && skill.Level <= level);
+    public static readonly ImmutableArray<SkillId> Ordinary =
+        [.. Enum.GetValues<SkillId>().Where(id => id != SkillId.Basic && Get(id).Source == null)];
 
     public static Node Describe(Support support) => support switch
     {

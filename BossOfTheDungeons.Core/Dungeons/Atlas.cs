@@ -82,7 +82,8 @@ public sealed class Atlas
         if (!Enum.IsDefined(venture.District) || venture.District == District.Heart && !HeartOpen ||
             Active != null && Active != venture.District) return null;
         int stage = Active == null ? 1 : _visits[^1].Stage + 1;
-        return AtlasRooms.Generate(random, Encounters + 1, venture, Rank, stage, Alarm, known);
+        var reserved = Cargo.Trophies.IsEmpty ? known : known.Concat(Cargo.Trophies).ToHashSet();
+        return AtlasRooms.Generate(random, Encounters + 1, venture, Rank, stage, Alarm, reserved);
     }
 
     internal void Depart(Crossing visit)
@@ -109,7 +110,7 @@ public sealed class Atlas
         var prize = visit.Prize;
         Cargo = new Rewards(Cargo.Gold + prize.Gold, 0, Cargo.Shards + prize.Shards, 100,
             [.. Cargo.Drops, .. prize.Drops])
-        { Trophies = prize.Trophies };
+        { Trophies = [.. Cargo.Trophies, .. prize.Trophies] };
         if (!visit.Final)
         {
             Alarm = AlarmAfter(battle.Round);

@@ -118,6 +118,7 @@ public sealed class CharacterTests
         Assert.True(hero.Link(Support.Kindling, SkillId.SteelStrike));
         Assert.Empty(hero.Supports(SkillId.Sunder));
         Assert.False(hero.SetSkill(0, SkillId.Sunder));
+        hero.Study(SkillId.Lance);
         Assert.True(hero.SetSkill(0, SkillId.Lance));
         Assert.Empty(hero.Links);
     }

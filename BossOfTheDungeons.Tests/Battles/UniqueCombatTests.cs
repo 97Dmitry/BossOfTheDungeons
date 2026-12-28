@@ -42,6 +42,7 @@ public sealed class UniqueCombatTests
     {
         var mage = Veteran(CharacterClassEnum.Mage);
         Equip(mage, UniqueId.AshSeal, enabled);
+        mage.Study(SkillId.Harvest);
         Assert.True(mage.SetSkill(2, SkillId.Harvest));
         Assert.True(mage.Link(Support.OnGuard, SkillId.FireBall));
         var plan = SkillPlan.Build(mage, mage.Stats(), SkillId.FireBall);

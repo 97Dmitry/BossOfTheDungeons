@@ -121,6 +121,7 @@ public sealed class PersonalTalentTests
         var hero = Mage(FireLance);
         SkillPlan Fireball() => SkillPlan.Build(hero, hero.Stats(), SkillId.FireBall);
         Assert.True(hero.SwitchSkills());
+        hero.Study(SkillId.Hook);
         Assert.True(hero.SetSkill(0, SkillId.Hook));
         Assert.True(hero.SwitchSkills());
         Assert.False(Fireball().Area);

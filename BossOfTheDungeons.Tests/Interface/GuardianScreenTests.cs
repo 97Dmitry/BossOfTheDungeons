@@ -72,6 +72,7 @@ public sealed class GuardianScreenTests
         Assert.True(run.Play(new Decision.Unlink(Support.Thrift)));
         Assert.True(run.Play(new Decision.Link(Support.Echo, SkillId.SteelStrike)));
         Assert.True(run.Play(new Decision.Link(Support.Leech, SkillId.SteelStrike)));
+        Assert.True(run.Play(new Decision.BuySkill(SkillId.Plague)));
         Assert.True(run.Play(new Decision.SetSkill(2, SkillId.Plague)));
         Assert.True(run.Play(new Decision.SwitchSkills()));
 

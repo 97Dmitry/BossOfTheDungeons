@@ -4,17 +4,6 @@ public sealed record Rewards(int Gold, int Experience, int Shards, int HealPerce
 {
     public ImmutableArray<SkillId> Trophies { get; init; } = [];
 
-    internal static ImmutableArray<SkillId> GuardianPages(RunRandom random, Dungeon room, IReadOnlySet<SkillId> known)
-    {
-        var drops = new List<SkillId>();
-        foreach (var guardian in room.Enemies.Where(enemy => enemy.Boss))
-        {
-            var dice = random.For(StreamId.Grimoire, room.Depth, (int)guardian.Kind);
-            if (Grimoire.Roll(guardian.Kind, known, dice) is { } skill) drops.Add(skill);
-        }
-        return [.. drops];
-    }
-
     // In the Atlas the entire stake is known before entry, including the exact item.
     public static (int Gold, int Experience, int Shards, int HealPercent) Guaranteed(Dungeon room)
     {

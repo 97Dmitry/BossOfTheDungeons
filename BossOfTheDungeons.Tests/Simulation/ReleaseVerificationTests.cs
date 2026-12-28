@@ -3,7 +3,7 @@ namespace BossOfTheDungeons.Tests.Simulation;
 public sealed class ReleaseVerificationTests(ITestOutputHelper output)
 {
     [Fact]
-    public void EveryGuardianGivesTwoDifferentPagesAcrossCampaignAndEcho()
+    public void EachGuardianCanDropOneUnknownPageInCampaignAndEcho()
     {
         const int samples = 4096;
         var first = Grimoire.All.ToDictionary(id => id, _ => 0);
@@ -15,25 +15,24 @@ public sealed class ReleaseVerificationTests(ITestOutputHelper output)
             for (int depth = Dungeon.BossInterval; depth <= Dungeon.FinalDepth; depth += Dungeon.BossInterval)
             {
                 var room = Dungeon.Generate(random, depth, Route.Boss);
-                var pages = Rewards.GuardianPages(random, room, known);
-                Assert.Equal(room.Enemies.Count, pages.Length);
-                for (int i = 0; i < pages.Length; i++)
+                var pages = Grimoire.Roll(random, room, known);
+                Assert.InRange(pages.Length, 0, room.Enemies.Count);
+                foreach (var id in pages)
                 {
-                    var id = pages[i];
-                    Assert.Equal(room.Enemies[i].Kind, Skill.Get(id).Source);
+                    Assert.Contains(room.Enemies, foe => Skill.Get(id).Source == foe.Kind);
                     Assert.True(known.Add(id));
                     if (depth <= Dungeon.CampaignDepth) first[id]++;
                     both[id]++;
                 }
             }
-            Assert.Equal(8, known.Count);
+            Assert.InRange(known.Count, 0, 8);
         }
         foreach (var id in Grimoire.All)
         {
             output.WriteLine($"{id}: first {first[id]}, through Echo {both[id]} / {samples}");
-            // Broad regression bands around 1/3 and 2/3, conditional on both victories.
-            Assert.InRange(first[id], samples * 28 / 100, samples * 39 / 100);
-            Assert.InRange(both[id], samples * 61 / 100, samples * 72 / 100);
+            // 25% and 30% for one of three pages, without replacement.
+            Assert.InRange(first[id], samples * 6 / 100, samples * 11 / 100);
+            Assert.InRange(both[id], samples * 15 / 100, samples * 22 / 100);
         }
     }
 
@@ -58,7 +57,8 @@ public sealed class ReleaseVerificationTests(ITestOutputHelper output)
                 Assert.DoesNotContain(control.History, d => d is Decision.SetSkill { Index: 3 });
                 if (prefix.Length == variant.History.Count)
                 {
-                    Assert.True(variant.Cleared < Schools.SchoolFloor);
+                    Assert.True(variant.Cleared < Schools.SchoolFloor || variant.Hero.Trophies.Count == 0 ||
+                        variant.LastRewards is { Trophies.Length: > 0 } && variant.Cleared == Dungeon.FinalDepth);
                     Assert.Equal(control.History.Count, prefix.Length);
                     continue;
                 }
@@ -76,7 +76,7 @@ public sealed class ReleaseVerificationTests(ITestOutputHelper output)
                 if (!variantWon) continue;
                 wins++;
                 if (!controlWon) gained++;
-                Assert.Equal(8, variant.Hero.Trophies.Count);
+                Assert.NotEmpty(variant.Hero.Trophies);
                 if (AtlasCheckpoint.FirstCrown(variant, peril: false)) patrol++;
                 if (AtlasCheckpoint.FirstCrown(variant, peril: true)) breach++;
             }

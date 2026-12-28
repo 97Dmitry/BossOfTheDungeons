@@ -40,7 +40,7 @@ internal static class AtlasCheckpoint
             }
         }
         Assert.Equal(1, run.Atlas!.Crowns);
-        Assert.True(run.Hero.Trophies.SetEquals(Grimoire.All));
+        Assert.True(source.Hero.Trophies.IsSubsetOf(run.Hero.Trophies));
         return true;
     }
 

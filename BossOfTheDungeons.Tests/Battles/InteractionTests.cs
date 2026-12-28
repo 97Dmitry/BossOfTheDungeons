@@ -41,6 +41,7 @@ public sealed class InteractionTests
     {
         var hero = Hero();
         hero.GainExperience(300);
+        hero.Study(SkillId.Plague);
         Assert.True(hero.SetSkill(2, SkillId.Plague));
         Assert.True(hero.Link(Support.Echo, SkillId.Plague));
         var fractured = Foe();
@@ -86,6 +87,7 @@ public sealed class InteractionTests
     {
         var mage = Hero(CharacterClassEnum.Mage);
         mage.GainExperience(120);
+        mage.Study(SkillId.Lance);
         Assert.True(mage.SetSkill(0, SkillId.Lance));
         Assert.True(mage.Link(Support.Echo, SkillId.Lance));
         var enemy = Foe();

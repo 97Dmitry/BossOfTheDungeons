@@ -8,6 +8,9 @@ namespace BossOfTheDungeons.Persistence;
 internal sealed record Replay(int Version, string Name, CharacterClassEnum Class, int Seed, Decision[] Actions)
 {
     internal const int CurrentVersion = 8;
+    // A classic hero may learn a v8 talent. Its earlier rooms must still replay unchanged.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public EncounterRules? Encounters { get; init; }
     private static readonly JsonSerializerOptions Options = new()
     {
         MaxDepth = 8,
@@ -61,8 +64,6 @@ internal sealed record Replay(int Version, string Name, CharacterClassEnum Class
         };
     }
 
-    private static int ClassVersion(CharacterClassEnum kind) => kind >= CharacterClassEnum.ShadowMage ? 8 : 1;
-
     private static int RequiredVersion(Decision decision) => decision switch
     {
         // Every subsequent use requires one of these choices or a v8 starting class.
@@ -81,9 +82,12 @@ internal sealed record Replay(int Version, string Name, CharacterClassEnum Class
     public static void Write(Stream output, Campaign run)
     {
         // Peeking at a feature never changes the format of an older recording.
-        int version = ClassVersion(run.Hero.Class);
+        int version = run.Encounters == EncounterRules.Hunts ? 8 : 1;
         foreach (var decision in run.History) version = Math.Max(version, RequiredVersion(decision));
-        var replay = new Replay(version, run.Hero.Name, run.Hero.Class, run.Seed, [.. run.History]);
+        var replay = new Replay(version, run.Hero.Name, run.Hero.Class, run.Seed, [.. run.History])
+        {
+            Encounters = version >= 8 ? run.Encounters : null
+        };
         JsonSerializer.Serialize(output, replay, Options);
     }
 
@@ -99,12 +103,15 @@ internal sealed record Replay(int Version, string Name, CharacterClassEnum Class
             throw new InvalidDataException("Неверный формат журнала.", error);
         }
         if (replay == null) throw new InvalidDataException("Пустой журнал.");
-        if (replay.Version < ClassVersion(replay.Class) || replay.Version > CurrentVersion)
+        if (replay.Version is < 1 or > CurrentVersion || (replay.Version >= 8) != replay.Encounters.HasValue)
             throw new InvalidDataException($"Версия журнала {replay.Version} несовместима с игрой.");
+        var encounters = replay.Encounters ?? EncounterRules.Classic;
+        if (!Enum.IsDefined(encounters) || encounters == EncounterRules.Classic && replay.Class >= CharacterClassEnum.ShadowMage)
+            throw new InvalidDataException("Некорректные правила встреч.");
         if (!Character.ValidName(replay.Name) || !Enum.IsDefined(replay.Class) || replay.Actions.Length > Campaign.DecisionLimit)
             throw new InvalidDataException("Некорректные параметры похода.");
 
-        var run = Campaign.Start(replay.Name, replay.Class, replay.Seed);
+        var run = Campaign.Start(replay.Name, replay.Class, replay.Seed, encounters);
         foreach (var decision in replay.Actions)
             if (decision is null || replay.Version < RequiredVersion(decision) || !run.Play(decision))
                 throw new InvalidDataException($"Недопустимое действие №{run.History.Count + 1}.");

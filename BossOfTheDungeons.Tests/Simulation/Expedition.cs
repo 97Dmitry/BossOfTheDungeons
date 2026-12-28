@@ -5,9 +5,14 @@ internal enum Training { Standard, Schools, Trophies }
 
 // A reproducible playtest using only player-visible information and legal decisions.
 // Basic: no camp decisions. Equipped: same build as Tactical, but just swings the weapon.
-internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strategy strategy, Build? build = null)
+internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strategy strategy, Build? build = null,
+    EncounterRules encounters = EncounterRules.Hunts)
 {
-    private readonly Campaign _run = Campaign.Start("Дозор", heroClass, seed);
+    // Preserve the measurements published for pre-hunt versions of the game.
+    public static Expedition Classic(CharacterClassEnum heroClass, int seed, Strategy strategy, Build? build = null) =>
+        new(heroClass, seed, strategy, build, EncounterRules.Classic);
+
+    private readonly Campaign _run = Campaign.Start("Дозор", heroClass, seed, encounters);
     private Character Hero => _run.Hero;
     private Inventory Inventory => Hero.Inventory;
     private readonly List<int> _rounds = [];

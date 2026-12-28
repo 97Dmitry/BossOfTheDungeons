@@ -336,7 +336,7 @@ public sealed class GameTests : IDisposable
     public void ComparingDepthsShowsTheLoadoutBeforeEachFightAndPreservesTheSave()
     {
         var played = new Expedition(CharacterClassEnum.Warrior, 0, Strategy.Tactical).Play();
-        var run = Campaign.Start(played.Hero.Name, played.Hero.Class, played.Seed);
+        var run = played.Restart();
         foreach (var action in played.History)
         {
             Assert.True(run.Play(action));
@@ -396,7 +396,7 @@ public sealed class GameTests : IDisposable
         var expedition = new Expedition(CharacterClassEnum.Warrior, 100, Strategy.Tactical, Build.For(Ascendancy.Berserker));
         var completed = expedition.Play();
         Assert.Equal(CampaignState.Completed, completed.State);
-        var run = Campaign.Start(completed.Hero.Name, completed.Hero.Class, completed.Seed);
+        var run = completed.Restart();
         foreach (var action in completed.History)
         {
             Assert.True(run.Play(action));
@@ -630,7 +630,7 @@ public sealed class GameTests : IDisposable
     public void KeeperGiftsUnlockInOrderAndReplayBeforeTheNextFight()
     {
         var played = new Expedition(CharacterClassEnum.Warrior, 0, Strategy.Tactical).Play();
-        var run = Campaign.Start(played.Hero.Name, played.Hero.Class, played.Seed);
+        var run = played.Restart();
         foreach (var decision in played.History)
         {
             Assert.True(run.Play(decision));

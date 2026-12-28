@@ -15,7 +15,7 @@ public sealed class BattleReview
     public BattleReview(Campaign source, int depth)
     {
         if (depth <= 0 || depth > source.Depth) throw new ArgumentOutOfRangeException(nameof(depth));
-        var copy = Campaign.Start(source.Hero.Name, source.Hero.Class, source.Seed);
+        var copy = source.Restart();
         int next = 0;
         while (copy.Depth != depth || copy.Battle == null)
         {

@@ -10,7 +10,7 @@ public sealed class RhythmComparisonTests(ITestOutputHelper output)
     {
         var build = Build.For(path);
         var openings = Enumerable.Range(700, 16).Select(seed =>
-            new Expedition(heroClass, seed, Strategy.Tactical, build).Play())
+            Expedition.Classic(heroClass, seed, Strategy.Tactical, build).Play())
             .SelectMany(run => Enumerable.Range(1, run.Depth / Dungeon.BossInterval)
                 .Select(n => new BattleReview(run, n * Dungeon.BossInterval))).ToArray();
         Assert.NotEmpty(openings);

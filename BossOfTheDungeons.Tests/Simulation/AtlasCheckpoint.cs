@@ -2,12 +2,12 @@ namespace BossOfTheDungeons.Tests.Simulation;
 
 internal static class AtlasCheckpoint
 {
-    private static readonly Decision[] Decisions = new Expedition(CharacterClassEnum.Warrior, 100,
+    private static readonly Decision[] Decisions = Expedition.Classic(CharacterClassEnum.Warrior, 100,
         Strategy.Tactical, Build.For(Ascendancy.Berserker)).Play().History.ToArray();
 
     public static Campaign Completed()
     {
-        var run = Campaign.Start("Дозор", CharacterClassEnum.Warrior, 100);
+        var run = Campaign.Start("Дозор", CharacterClassEnum.Warrior, 100, EncounterRules.Classic);
         foreach (var action in Decisions) Assert.True(run.Play(action));
         Assert.Equal(CampaignState.Completed, run.State);
         return run;
@@ -23,7 +23,7 @@ internal static class AtlasCheckpoint
     // Each stake gets the same hero at the same instant. Do not spend earnings between attempts.
     public static bool FirstCrown(Campaign source, bool peril)
     {
-        var run = Campaign.Start(source.Hero.Name, source.Hero.Class, source.Seed);
+        var run = source.Restart();
         foreach (var decision in source.History) Assert.True(run.Play(decision));
         Assert.True(run.Play(new Decision.OpenAtlas()));
         foreach (var district in Enum.GetValues<District>())

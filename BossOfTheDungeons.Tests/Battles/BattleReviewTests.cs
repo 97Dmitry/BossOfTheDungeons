@@ -8,7 +8,7 @@ public sealed class BattleReviewTests
     public void PastTurnsUseTheEquipmentAndCharacterFromBeforeTheRewards()
     {
         var source = new Expedition(CharacterClassEnum.Warrior, 0, Strategy.Tactical).Play();
-        var copy = Campaign.Start(source.Hero.Name, source.Hero.Class, source.Seed);
+        var copy = source.Restart();
         BattleReview? review = null;
         int index = 0;
         bool sawFlask = false;

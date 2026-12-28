@@ -28,16 +28,25 @@ public sealed class ReplayTests
     }
 
     [Theory]
+    [InlineData(CharacterClassEnum.Warrior)]
+    [InlineData(CharacterClassEnum.Shadow)]
+    [InlineData(CharacterClassEnum.Mage)]
     [InlineData(CharacterClassEnum.ShadowMage)]
     [InlineData(CharacterClassEnum.Rogue)]
     [InlineData(CharacterClassEnum.Thief)]
     [InlineData(CharacterClassEnum.Paladin)]
     [InlineData(CharacterClassEnum.Ranger)]
-    public void NewClassesRequireEightEvenBeforeTheFirstDecision(CharacterClassEnum kind)
+    public void NewRunsRequireEightEvenBeforeTheFirstDecision(CharacterClassEnum kind)
     {
         var run = Campaign.Start("Сова", kind, 37);
         var initial = Save(run);
         Assert.Contains("\"Version\":8", initial);
+        Assert.Contains("\"Encounters\":\"Hunts\"", initial);
+        Assert.Throws<InvalidDataException>(() => Load(initial.Replace(",\"Encounters\":\"Hunts\"", "")));
+        Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Hunts\"", "null")));
+        Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Hunts\"", "\"Unknown\"")));
+        if (kind >= CharacterClassEnum.ShadowMage)
+            Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Hunts\"", "\"Classic\"")));
         Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Version\":8", "\"Version\":7")));
         Assert.Equal(kind, Load(initial).Hero.Class);
         Assert.True(run.Play(new Decision.Learn(Talents.Personal(kind)[0].Root)));
@@ -64,11 +73,12 @@ public sealed class ReplayTests
     [InlineData("talent")]
     [InlineData("skill")]
     [InlineData("support")]
-    public void OriginalClassesUpgradeOnlyWhenUsingNewContent(string feature)
+    public void OldRunsKeepClassicEncountersWhenUsingNewContent(string feature)
     {
         var run = EchoCheckpoint.Before(9);
         Assert.Equal(Save(run), Save(Reload(run)));
         Assert.Contains("\"Version\":1", Save(run));
+        Assert.DoesNotContain("Encounters", Save(run));
         if (feature == "talent") Assert.True(run.Play(new Decision.Refund()));
         if (feature == "support")
             foreach (var link in run.Hero.Supports(SkillId.SteelStrike))
@@ -83,6 +93,7 @@ public sealed class ReplayTests
         Assert.True(run.Play(new Decision.SwitchSkills()));
         var saved = Save(run);
         Assert.Contains("\"Version\":8", saved);
+        Assert.Contains("\"Encounters\":\"Classic\"", saved);
         Assert.Throws<InvalidDataException>(() => Load(saved.Replace("\"Version\":8", "\"Version\":7")));
         Assert.Equal(saved, Save(Load(saved)));
     }

@@ -11,7 +11,7 @@ public sealed class SchoolComparisonTests(ITestOutputHelper output)
         foreach (var path in Talents.Paths(heroClass))
         {
             var openings = Enumerable.Range(800, 12)
-                .Select(seed => new Expedition(heroClass, seed, Strategy.Tactical, Build.For(path)).Play())
+                .Select(seed => Expedition.Classic(heroClass, seed, Strategy.Tactical, Build.For(path)).Play())
                 .SelectMany(run => new[] { 16, 20, 24 }.Where(depth => run.Depth >= depth)
                     .Select(depth => new BattleReview(run, depth))).ToArray();
             Assert.NotEmpty(openings);

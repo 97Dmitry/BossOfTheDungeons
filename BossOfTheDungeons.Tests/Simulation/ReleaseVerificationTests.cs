@@ -70,6 +70,45 @@ public sealed class ReleaseVerificationTests(ITestOutputHelper output)
         }
     }
 
+    [Fact]
+    public void CompareAnActualNeedlesDropWithAndWithoutFanAgainstTheSameTwins()
+    {
+        const CharacterClassEnum kind = CharacterClassEnum.Shadow;
+        var build = ClassBuilds.For(kind, Ascendancy.Trickster);
+        var fights = new List<(EncounterTrial Empty, EncounterTrial Needles, EncounterTrial Fan)>();
+        int reached = 0;
+        foreach (int seed in Enumerable.Range(7300, 128))
+        {
+            var run = new Expedition(kind, seed, Strategy.Tactical, build).Play(training: Training.Path);
+            for (int depth = Dungeon.CampaignDepth + Dungeon.BossInterval; depth <= run.Depth; depth += Dungeon.BossInterval)
+            {
+                reached++;
+                var fight = new BattleReview(run, depth);
+                var hero = fight.Hero;
+                if (!hero.Trophies.Contains(SkillId.Needles)) continue;
+                Assert.Equal(3, hero.Skills.Count);
+                Assert.False(hero.Links.ContainsKey(Support.Fan));
+                EncounterTrial Play() => EncounterTrial.Play(hero, fight.Opening.Room, seed);
+                var empty = Play();
+                Assert.True(hero.SetSkill(3, SkillId.Needles));
+                var needles = Play();
+                Assert.True(hero.Link(Support.Fan, SkillId.Needles));
+                fights.Add((empty, needles, Play()));
+            }
+        }
+        int pageChanges = fights.Count(f => f.Empty != f.Needles);
+        int fanChanges = fights.Count(f => f.Needles != f.Fan);
+        var wins = fights.Where(f => f.Empty.Won && f.Needles.Won && f.Fan.Won).ToArray();
+        output.WriteLine($"Needles known at {fights.Count}/{reached} gates, changes {pageChanges}/{fanChanges}, " +
+            $"wins {fights.Count(f => f.Empty.Won)}→{fights.Count(f => f.Needles.Won)}→{fights.Count(f => f.Fan.Won)}, " +
+            $"page +{fights.Count(f => !f.Empty.Won && f.Needles.Won)} -{fights.Count(f => f.Empty.Won && !f.Needles.Won)}, " +
+            $"fan +{fights.Count(f => !f.Needles.Won && f.Fan.Won)} -{fights.Count(f => f.Needles.Won && !f.Fan.Won)}");
+        output.WriteLine($"Fan differs from empty at {fights.Count(f => f.Empty != f.Fan)} gates. " +
+            $"Rounds in {wins.Length} common wins: {wins.Sum(f => f.Empty.Rounds)}→{wins.Sum(f => f.Needles.Rounds)}" +
+            $"→{wins.Sum(f => f.Fan.Rounds)}");
+        Assert.True(pageChanges > 0 && fanChanges > 0);
+    }
+
     [Theory]
     [InlineData(CharacterClassEnum.Warrior)]
     [InlineData(CharacterClassEnum.Shadow)]

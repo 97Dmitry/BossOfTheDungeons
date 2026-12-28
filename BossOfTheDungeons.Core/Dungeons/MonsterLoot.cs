@@ -38,6 +38,9 @@ public static class MonsterLoot
         [EnemyKind.Namesake] = [Swashbuckler, Inquisitor, Acrobat, Pickpocket, VoidCaller, Cantor]
     };
 
+    public static IEnumerable<EnemyKind> SourcesFor(Ascendancy path) =>
+        Sources.Where(pair => pair.Value.Contains(path)).Select(pair => pair.Key);
+
     public static LootPool? For(Dungeon room, Enemy enemy)
     {
         if (room.Encounters != EncounterRules.Hunts || room.Depth < (enemy.Boss ? 4 : 5) ||

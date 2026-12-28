@@ -4,6 +4,35 @@ namespace BossOfTheDungeons.Tests.Interface;
 
 public sealed class HuntScreenTests
 {
+    [Fact]
+    public void EachPathShowsItsThreeSourcesOnlyInNewCampaigns()
+    {
+        foreach (var path in Enum.GetValues<Ascendancy>().Where(p => p != Ascendancy.None))
+        {
+            string Report(EncounterRules rules)
+            {
+                var panel = new Panel();
+                TalentScreen.AppendPathItem(panel, rules, path);
+                return string.Join('\n', panel.Select(line => line.Text));
+            }
+            var item = Uniques.For(path);
+            var report = Report(EncounterRules.Hunts);
+            Assert.Contains(item.Name, report);
+            Assert.Contains(item.Effect, report);
+            var sources = MonsterLoot.SourcesFor(path).ToArray();
+            Assert.Equal(3, sources.Distinct().Count());
+            foreach (var kind in sources)
+            {
+                var room = new Dungeon(12, Route.Treasury, [], []) { Encounters = EncounterRules.Hunts };
+                Assert.Contains(path, MonsterLoot.For(room, Battles.Arena.Foe(kind))!.Value.Paths);
+                Assert.Contains(Bestiary.Get(kind).Name, report);
+            }
+            var classic = Report(EncounterRules.Classic);
+            Assert.DoesNotContain(item.Name, classic);
+            Assert.Contains("только в новых походах", classic);
+        }
+    }
+
     [Theory]
     [InlineData(5, EnemyKind.Oracle, Trait.None, "0,6%", "1,8%")]
     [InlineData(9, EnemyKind.Oracle, Trait.Plated, "1,2%", "3,6%")]

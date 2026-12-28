@@ -1,7 +1,8 @@
 namespace BossOfTheDungeons.Tests.Simulation;
 
 // One encounter from a camp snapshot. No changes to the hero, room, drops or future decisions.
-internal readonly record struct EncounterTrial(bool Won, int Rounds, int Flasks, double Life, int Wounds, int Damage)
+internal readonly record struct EncounterTrial(bool Won, int Rounds, int Flasks, double Life, int Wounds, int Damage,
+    int Mana, int Barrier)
 {
     public static EncounterTrial Play(Character hero, Dungeon room, int seed)
     {
@@ -17,6 +18,7 @@ internal readonly record struct EncounterTrial(bool Won, int Rounds, int Flasks,
             for (int i = 0; i < battle.Enemies.Count; i++) damage += turn.DamageTo(i);
             battle = turn.Next;
         }
-        return new(battle.Won, battle.Round, flasks, 100.0 * battle.Life / hero.Stats().Life, wounds, damage);
+        return new(battle.Won, battle.Round, flasks, 100.0 * battle.Life / hero.Stats().Life, wounds, damage,
+            battle.Mana, battle.Barrier);
     }
 }

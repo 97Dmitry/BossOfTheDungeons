@@ -10,7 +10,7 @@ public sealed record Modifier(ItemPropertyType Stat, int Value, int Tier = 0, bo
         or ItemPropertyType.Armor or ItemPropertyType.Power or ItemPropertyType.HitDamage
         or ItemPropertyType.Affliction;
 
-    public override string ToString() => $"+{Value}" + (Stat switch
+    public override string ToString() => $"{Value:+0;−0;0}" + (Stat switch
     {
         ItemPropertyType.Strength => " к силе",
         ItemPropertyType.Dexterity => " к ловкости",
@@ -29,9 +29,10 @@ public sealed record Modifier(ItemPropertyType Stat, int Value, int Tier = 0, bo
 }
 
 public sealed record Item(ItemTypeEnum Type, WeaponItemTypeEnum? Weapon, int Level, ItemRate Rarity,
-    ImmutableArray<Modifier> Affixes, Relic Relic = Relic.None, Sigil Sigil = Sigil.None)
+    ImmutableArray<Modifier> Affixes, Relic Relic = Relic.None, Sigil Sigil = Sigil.None, UniqueId Unique = UniqueId.None)
 {
-    public string Name => Relic switch
+    public bool Sealed => Relic != Relic.None || Unique != UniqueId.None;
+    public string Name => Unique != UniqueId.None ? Uniques.Name(Unique) : Relic switch
     {
         Relic.Bell => "Могильный звон",
         Relic.Salt => "Соль на ране",
@@ -42,7 +43,7 @@ public sealed record Item(ItemTypeEnum Type, WeaponItemTypeEnum? Weapon, int Lev
         _ => $"{BaseName} {Suffix()}"
     };
 
-    public string Effect => Relic switch
+    public string Effect => Unique != UniqueId.None ? Uniques.Effect(Unique) : Relic switch
     {
         Relic.Bell => "Смерть врага: взрыв на 20% его здоровья по остальным (хаос). −2 маны.",
         Relic.Salt => "Кровотечение также отравляет. −20% урона ударами.",
@@ -110,7 +111,7 @@ public sealed record Item(ItemTypeEnum Type, WeaponItemTypeEnum? Weapon, int Lev
     public int SellPrice => Price / 3;
     public int Salvage => (int)Rarity + 1;
     public int UpgradeCost => Affixes.Length + 1;
-    public bool CanUpgrade => Relic == Relic.None && Affixes.Length < 4;
+    public bool CanUpgrade => !Sealed && Affixes.Length < 4;
     public int BestTier => Math.Max(1, 4 - Level / 5);
     public bool HasImprint => Affixes.Any(m => m.Bound);
 

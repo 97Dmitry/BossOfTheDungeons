@@ -15,7 +15,7 @@ public static class Sigils
     public static ImmutableArray<Sigil> All { get; } =
         [Sigil.Unarmed, Sigil.Anvil, Sigil.Twins, Sigil.Bastion, Sigil.Flame, Sigil.Cistern, Sigil.Marrow, Sigil.Chorus];
 
-    public static bool Accepts(Item item) => item.Relic == Relic.None &&
+    public static bool Accepts(Item item) => !item.Sealed &&
         item.Type is ItemTypeEnum.Ring or ItemTypeEnum.Amulet or ItemTypeEnum.Belt;
 
     public static (string Name, string Condition, string Bonus) Describe(Sigil rune) => rune switch

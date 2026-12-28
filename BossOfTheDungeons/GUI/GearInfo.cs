@@ -4,6 +4,7 @@ internal static class GearInfo
 {
     public static Tone Color(Item item) => item.Rarity switch
     {
+        ItemRate.Unique => Tone.Copper,
         ItemRate.Legendary => Tone.Violet,
         ItemRate.Rare => Tone.Gold,
         ItemRate.Magical => Tone.Blue,
@@ -18,6 +19,7 @@ internal static class GearInfo
             ItemRate.Magical => "Магическое",
             ItemRate.Rare => "Редкое",
             ItemRate.Legendary => "Реликвия",
+            ItemRate.Unique => "Уникальное · запечатано",
             _ => throw new ArgumentOutOfRangeException(nameof(item))
         };
         string hands = item.Weapon switch
@@ -36,6 +38,11 @@ internal static class GearInfo
         for (int i = 0; i < item.Affixes.Length; i++)
         {
             var m = item.Affixes[i];
+            if (item.Rarity == ItemRate.Unique)
+            {
+                panel.Add(m.ToString(), m.Value < 0 ? Tone.Red : Tone.Green);
+                continue;
+            }
             string label = m.IsPrefix ? "П" : "С";
             panel.Add($"{label} · T{m.Tier}  {m}{(m.Bound ? " ◆" : "")}",
                 i == highlight ? Tone.Red : m.Bound ? Tone.Teal : Tone.Paper);
@@ -47,7 +54,7 @@ internal static class GearInfo
             panel.Add($"Руна: {rune.Name} · {rune.Condition}", Tone.Violet);
             panel.Hint(rune.Bonus);
         }
-        if (item.Relic != Relic.None) panel.Add(item.Effect, Tone.Violet);
+        if (item.Sealed) panel.Add(item.Effect, Color(item));
         return panel;
     }
 

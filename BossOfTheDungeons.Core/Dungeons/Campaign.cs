@@ -233,7 +233,7 @@ public sealed class Campaign
         if (index < 0 || index >= bag.Count) return false;
         var item = bag[index];
         int cost = replace == null ? item.UpgradeCost : ItemGenerator.ReforgeCost;
-        if (item.Relic != Relic.None || Hero.Shards < cost) return false;
+        if (item.Sealed || Hero.Shards < cost) return false;
         var dice = Random.For(StreamId.Forge, Math.Min(Depth, Dungeon.FinalDepth), Crafts);
         if (replace is int affix)
         {

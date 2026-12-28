@@ -7,7 +7,7 @@ public sealed record TransferPlan(int Source, int? Replace, Item Result)
 
     public static IEnumerable<TransferPlan> Options(Item target, Item donor)
     {
-        if (target.Relic != Relic.None || donor.Relic != Relic.None || target.HasImprint) yield break;
+        if (target.Sealed || donor.Sealed || target.HasImprint) yield break;
         for (int i = 0; i < donor.Affixes.Length; i++)
         {
             var source = donor.Affixes[i];

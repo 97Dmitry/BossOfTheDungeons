@@ -121,7 +121,7 @@ internal sealed class ForgeScreen(Session session)
         var donors = Enumerable.Range(0, Bag.Count).Where(i => i != index).ToArray();
         var plans = donors.Select(i => TransferPlan.Options(target, Bag[i]).ToArray()).ToArray();
         var options = donors.Select((d, i) => new Option(Bag[d].Name, $"ур. {Bag[d].Level}", GearInfo.Color(Bag[d]),
-            plans[i].Length > 0 ? null : Bag[d].Relic != Relic.None ? "Реликвия запечатана."
+            plans[i].Length > 0 ? null : Bag[d].Sealed ? "Предмет запечатан."
             : $"Нет подходящего свойства. Нужен совместимый префикс или суффикс, не сильнее T{target.BestTier}.")).ToArray();
         var page = new Page("Перенос · какую вещь разобрать?", options, i =>
         {

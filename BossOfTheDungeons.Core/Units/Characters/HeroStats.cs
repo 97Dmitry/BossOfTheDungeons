@@ -5,9 +5,10 @@ public readonly record struct Defense(int Armor, int Magic, int Chaos);
 public sealed record HeroStats(
     int Life, int Mana, int Barrier, Defense Defense, int Strength, int Dexterity, int Intelligence,
     int Power, int HitBonus, int DotBonus, int CriticalChance, int CriticalMultiplier, int SkillCostModifier,
-    int ReservedMana = 0, Sigil ActiveSigils = Sigil.None, Aura Aura = Aura.None)
+    int ReservedMana = 0, Sigil ActiveSigils = Sigil.None, Aura Aura = Aura.None, UniqueId Uniques = UniqueId.None)
 {
     public bool Has(Sigil sigil) => (ActiveSigils & sigil) != 0;
+    public bool Has(UniqueId id) => (Uniques & id) != 0;
 
     public int BaseDamage(DamageType type) => Power + type switch
     {
@@ -21,6 +22,8 @@ public sealed record HeroStats(
     {
         var aura = selected ?? hero.ActiveSet.Aura;
         var items = equipment.ToArray();
+        var uniques = UniqueId.None;
+        foreach (var item in items) uniques |= item.Unique;
         var active = Sigils.Active(items, aura);
         bool Has(Sigil rune) => (active & rune) != 0;
         var modifiers = items.SelectMany(i => i.Affixes.Append(i.Base)).ToLookup(m => m.Stat, m => m.Value);
@@ -71,6 +74,7 @@ public sealed record HeroStats(
         if (Has(Sigil.Cistern)) mana += 3;
         if (hero.School == Discipline.Reserve) mana += 3;
         if (hero.Keepsake == Keepsake.Bellows) mana -= 2;
+        mana = Math.Max(1, mana);
         bool cantor = hero.Path == Ascendancy.Cantor && aura != Aura.None;
         int reserved = Math.Min(mana - 1, Auras.Describe(aura).Reserve - (cantor ? 1 : 0));
         int power = 5 + hero.Level + Math.Max(str, Math.Max(dex, intelligence)) / 2 + Sum(ItemPropertyType.Power);
@@ -100,6 +104,6 @@ public sealed record HeroStats(
         int multiplier = 160 + Bonus(Talent.Ambush, 60) + Bonus(Talent.Hawkeye, 35)
             + (dual && hero.Mastery == Discipline.Paired ? 45 : 0);
         return new HeroStats(hp, mana - reserved, barrier, defense, str, dex, intelligence, power, hit, dot,
-            hero.Has(Talent.Meteor) ? 0 : Math.Min(85, crit), multiplier, cost, reserved, active, aura);
+            hero.Has(Talent.Meteor) ? 0 : Math.Min(85, crit), multiplier, cost, reserved, active, aura, uniques);
     }
 }

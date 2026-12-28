@@ -73,9 +73,9 @@ internal sealed class GearScreen(Session session)
                         session.Play(new Decision.Equip(index, slot));
                         break;
                     case Key.F:
-                        if (item.Relic != Relic.None)
+                        if (item.Sealed)
                         {
-                            Menu.Show("Кузня", new Panel { "Реликвии нельзя перековать." });
+                            Menu.Show("Кузня", new Panel { "Запечатанный предмет нельзя перековать." });
                             continue;
                         }
                         index = new ForgeScreen(session).Open(index, slot);
@@ -114,7 +114,7 @@ internal sealed class GearScreen(Session session)
                 Option[] choices =
                 [
                     new($"Надеть: {Labels.SlotName(slot)}", Color: Tone.Teal),
-                    new("Кузня", Blocked: item.Relic == Relic.None ? null : "Реликвии нельзя перековать."),
+                    new("Кузня", Blocked: item.Sealed ? "Запечатанный предмет нельзя перековать." : null),
                     new("Продать", $"+{item.SellPrice} з.", Tone.Gold),
                     new("Разобрать", $"+{item.Salvage} оск.", Tone.Red)
                 ];

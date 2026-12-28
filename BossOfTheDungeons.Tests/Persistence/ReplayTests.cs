@@ -27,6 +27,66 @@ public sealed class ReplayTests
         return Encoding.UTF8.GetString(stream.ToArray());
     }
 
+    [Theory]
+    [InlineData(CharacterClassEnum.ShadowMage)]
+    [InlineData(CharacterClassEnum.Rogue)]
+    [InlineData(CharacterClassEnum.Thief)]
+    [InlineData(CharacterClassEnum.Paladin)]
+    [InlineData(CharacterClassEnum.Ranger)]
+    public void NewClassesRequireEightEvenBeforeTheFirstDecision(CharacterClassEnum kind)
+    {
+        var run = Campaign.Start("Сова", kind, 37);
+        var initial = Save(run);
+        Assert.Contains("\"Version\":8", initial);
+        Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Version\":8", "\"Version\":7")));
+        Assert.Equal(kind, Load(initial).Hero.Class);
+        Assert.True(run.Play(new Decision.Learn(Talents.Personal(kind)[0].Root)));
+        Assert.True(run.Play(new Decision.Enter(Route.Altar)));
+        Assert.True(run.Play(new Decision.Act(Command.Attack(run.Hero.Profile.First))));
+        var copy = Reload(run);
+        Assert.Equal(run.State, copy.State);
+        Assert.Equal(run.Hero.Stats(), copy.Hero.Stats());
+        Assert.Equal(run.Hero.Skills, copy.Hero.Skills);
+        Assert.Equal(run.LastTurn!.Events, copy.LastTurn!.Events);
+        Assert.Equal(run.LastTurn.Next.LastTarget, copy.LastTurn.Next.LastTarget);
+        Assert.Equal(run.LastTurn.Next.Charge, copy.LastTurn.Next.Charge);
+        if (copy.Battle != null)
+        {
+            var next = Command.Attack(run.Hero.Profile.Second);
+            var forecast = new Combat(run.Hero, run.Battle!, run.Seed).Preview(next);
+            Assert.NotNull(forecast);
+            Assert.True(copy.Play(new Decision.Act(next)));
+            Assert.Equal(forecast.Events, copy.LastTurn!.Events);
+        }
+    }
+
+    [Theory]
+    [InlineData("talent")]
+    [InlineData("skill")]
+    [InlineData("support")]
+    public void OriginalClassesUpgradeOnlyWhenUsingNewContent(string feature)
+    {
+        var run = EchoCheckpoint.Before(9);
+        Assert.Equal(Save(run), Save(Reload(run)));
+        Assert.Contains("\"Version\":1", Save(run));
+        if (feature == "talent") Assert.True(run.Play(new Decision.Refund()));
+        if (feature == "support")
+            foreach (var link in run.Hero.Supports(SkillId.SteelStrike))
+                Assert.True(run.Play(new Decision.Unlink(link)));
+        Decision change = feature switch
+        {
+            "talent" => new Decision.Learn(Talent.Temper),
+            "skill" => new Decision.SetSkill(0, SkillId.Hex),
+            _ => new Decision.Link(Support.Confluence, SkillId.SteelStrike)
+        };
+        Assert.True(run.Play(change));
+        Assert.True(run.Play(new Decision.SwitchSkills()));
+        var saved = Save(run);
+        Assert.Contains("\"Version\":8", saved);
+        Assert.Throws<InvalidDataException>(() => Load(saved.Replace("\"Version\":8", "\"Version\":7")));
+        Assert.Equal(saved, Save(Load(saved)));
+    }
+
     [Fact]
     public void AtlasCheckpointsPreserveTheStakeAndNeverDepositItTwice()
     {

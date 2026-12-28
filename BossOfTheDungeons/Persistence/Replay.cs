@@ -7,7 +7,7 @@ namespace BossOfTheDungeons.Persistence;
 // Changing the rules, the random sequence or the contract requires a version bump.
 internal sealed record Replay(int Version, string Name, CharacterClassEnum Class, int Seed, Decision[] Actions)
 {
-    internal const int CurrentVersion = 7;
+    internal const int CurrentVersion = 8;
     private static readonly JsonSerializerOptions Options = new()
     {
         MaxDepth = 8,
@@ -61,8 +61,13 @@ internal sealed record Replay(int Version, string Name, CharacterClassEnum Class
         };
     }
 
+    private static int ClassVersion(CharacterClassEnum kind) => kind >= CharacterClassEnum.ShadowMage ? 8 : 1;
+
     private static int RequiredVersion(Decision decision) => decision switch
     {
+        // Every subsequent use requires one of these choices or a v8 starting class.
+        Decision.Learn { Talent: >= Talent.Temper } or Decision.SetSkill { Skill: >= SkillId.Hex } or
+            Decision.Link { Support: >= Support.Confluence } => 8,
         Decision.OpenAtlas or Decision.Venture or Decision.Extract or Decision.Carry => 7,
         Decision.Train or Decision.Inscribe => 6,
         Decision.Attune or Decision.Act { Command.Kind: ActionKind.Empower } => 5,
@@ -76,7 +81,8 @@ internal sealed record Replay(int Version, string Name, CharacterClassEnum Class
     public static void Write(Stream output, Campaign run)
     {
         // Peeking at a feature never changes the format of an older recording.
-        int version = run.History.Count == 0 ? 1 : run.History.Max(RequiredVersion);
+        int version = ClassVersion(run.Hero.Class);
+        foreach (var decision in run.History) version = Math.Max(version, RequiredVersion(decision));
         var replay = new Replay(version, run.Hero.Name, run.Hero.Class, run.Seed, [.. run.History]);
         JsonSerializer.Serialize(output, replay, Options);
     }
@@ -93,7 +99,7 @@ internal sealed record Replay(int Version, string Name, CharacterClassEnum Class
             throw new InvalidDataException("Неверный формат журнала.", error);
         }
         if (replay == null) throw new InvalidDataException("Пустой журнал.");
-        if (replay.Version is < 1 or > CurrentVersion)
+        if (replay.Version < ClassVersion(replay.Class) || replay.Version > CurrentVersion)
             throw new InvalidDataException($"Версия журнала {replay.Version} несовместима с игрой.");
         if (!Character.ValidName(replay.Name) || !Enum.IsDefined(replay.Class) || replay.Actions.Length > Campaign.DecisionLimit)
             throw new InvalidDataException("Некорректные параметры похода.");

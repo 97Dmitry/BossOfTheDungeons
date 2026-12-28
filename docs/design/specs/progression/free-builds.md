@@ -1,6 +1,6 @@
 # Общее дерево талантов и развитие подкласса
 
-[План развития](../../README.md) → Прогрессия · **Проект**
+[План развития](../../README.md) → Прогрессия · **В игре** · Версия 9
 
 ## Задача игрока
 
@@ -56,3 +56,18 @@
 3. Пройти меню при 42×16, 75/76 столбцах и в широком окне. Проверить все
    пути в кампании, Эхе и Атласе на одних сидах, опубликовать условия и
    ограничения проверки, обновить руководство.
+
+## Как проверено
+
+- [Доступ к группам и развилкам](../../../../BossOfTheDungeons.Tests/Progression/ClassTreeTests.cs)
+  и [влияние всех 180 талантов](../../../../BossOfTheDungeons.Tests/Battles/SharedTalentTests.cs).
+  В частности, вложения в огонь продолжают работать при замене заклинания
+  на физический приём с превращением урона в запасном наборе.
+- [Очки, зависимости и независимый сброс](../../../../BossOfTheDungeons.Tests/Progression/PathTalentTests.cs):
+  шесть допустимых распределений четырёх очков на каждом из 24 путей.
+  [Боевые эффекты](../../../../BossOfTheDungeons.Tests/Battles/AdvancedPathTests.cs),
+  [перенос и расход доз Зверолова](../../../../BossOfTheDungeons.Tests/Battles/TrapperTests.cs)
+  и [восстановление выбора](../../../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs).
+- Экраны [общего дерева](../../../../BossOfTheDungeons.Tests/Interface/SharedTreeScreenTests.cs)
+  и [подкласса](../../../../BossOfTheDungeons.Tests/Interface/PathScreenTests.cs).
+  [Разбор сборки](../../../player/builds/README.md) и [испытания всех путей](../../../balance/README.md).

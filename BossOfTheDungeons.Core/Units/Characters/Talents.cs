@@ -16,7 +16,12 @@ public enum Ascendancy
 {
     None, Berserker, Guardian, Inquisitor,
     Assassin, Raider, Trickster,
-    Elementalist, Necromancer, Occultist
+    Elementalist, Necromancer, Occultist,
+    Alchemist, EclipseWeaver, VoidCaller,
+    Breaker, Corsair, Swashbuckler,
+    Pickpocket, Arsonist, Acrobat,
+    Templar, Justicar, Cantor,
+    Marksman, Falconer, Trapper
 }
 
 public sealed record Node(string Name, string Effect);
@@ -138,6 +143,11 @@ public static class Talents
         CharacterClassEnum.Warrior => [Ascendancy.Berserker, Ascendancy.Guardian, Ascendancy.Inquisitor],
         CharacterClassEnum.Shadow => [Ascendancy.Assassin, Ascendancy.Raider, Ascendancy.Trickster],
         CharacterClassEnum.Mage => [Ascendancy.Elementalist, Ascendancy.Necromancer, Ascendancy.Occultist],
+        CharacterClassEnum.ShadowMage => [Ascendancy.Alchemist, Ascendancy.EclipseWeaver, Ascendancy.VoidCaller],
+        CharacterClassEnum.Rogue => [Ascendancy.Breaker, Ascendancy.Corsair, Ascendancy.Swashbuckler],
+        CharacterClassEnum.Thief => [Ascendancy.Pickpocket, Ascendancy.Arsonist, Ascendancy.Acrobat],
+        CharacterClassEnum.Paladin => [Ascendancy.Templar, Ascendancy.Justicar, Ascendancy.Cantor],
+        CharacterClassEnum.Ranger => [Ascendancy.Marksman, Ascendancy.Falconer, Ascendancy.Trapper],
         _ => throw new ArgumentOutOfRangeException(nameof(heroClass))
     };
 
@@ -152,6 +162,21 @@ public static class Talents
         Ascendancy.Elementalist => new("Стихийник", "Поджог накладывает шок, шок вызывает поджог."),
         Ascendancy.Necromancer => new("Некромант", "За каждый эффект урона на враге, включая каждый яд, +16% урона ударами."),
         Ascendancy.Occultist => new("Оккультист", "Урон состояниями ×1,45. Каждый удар хаосом отравляет."),
+        Ascendancy.Alchemist => new("Алхимик", "Удары по отравленной цели ×1,3."),
+        Ascendancy.EclipseWeaver => new("Ткач затмений", "Удар хаосом по кровоточащей, горящей или отравленной цели накладывает шок."),
+        Ascendancy.VoidCaller => new("Зовущий пустоту", "Если на одной из целей уже есть два разных состояния, приём даёт 10% здоровья в виде барьера."),
+        Ascendancy.Breaker => new("Взломщик", "Удары по цели с изломом игнорируют защиту и блок."),
+        Ascendancy.Corsair => new("Корсар", "Против кровоточащей цели +25 п. п. к шансу крита, если крит возможен."),
+        Ascendancy.Swashbuckler => new("Дуэлянт", "Чередуйте ручные атаки по одной цели. При смене приёма удары ×1,35."),
+        Ascendancy.Pickpocket => new("Карманник", "Если после оплаты осталось не больше половины маны, удары ×1,3."),
+        Ascendancy.Arsonist => new("Поджигатель", "Удар по отравленной цели также поджигает её."),
+        Ascendancy.Acrobat => new("Акробат", "Первый крит за ход даёт барьер в 14% здоровья."),
+        Ascendancy.Templar => new("Храмовник", "Защита даёт барьер в 16% здоровья до реакции и ответов врагов."),
+        Ascendancy.Justicar => new("Вершитель", "Удары по целям под шоком поджигают их."),
+        Ascendancy.Cantor => new("Кантор", "Аура занимает на 1 ману меньше и даёт +20% урона ударами."),
+        Ascendancy.Marksman => new("Снайпер", "Повторный выбор цели ручной атакой пробивает её броню и сопротивления."),
+        Ascendancy.Falconer => new("Сокольник", "В атаках по площади удары по выбранной цели ×1,45."),
+        Ascendancy.Trapper => new("Зверолов", "Удары по кровоточащим целям отравляют их."),
         _ => new("Без специализации", "Победите первого хранителя на этаже 4.")
     };
 }

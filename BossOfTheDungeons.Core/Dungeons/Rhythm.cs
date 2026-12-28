@@ -61,9 +61,10 @@ public sealed record Rhythm(string Resource, int Limit, string Name, string Buil
     };
 
     // Called once per paid turn. Reactions spend mana but do not replace the last manual attack.
-    internal static int Finish(CharacterClassEnum heroClass, Battle state, Command action,
+    internal static int Finish(Character hero, Battle state, Command action,
         IReadOnlyList<BattleEvent> events, int spent, bool lowMana, bool hitShocked)
     {
+        var heroClass = hero.Class;
         bool changed = action.TargetsEnemy() && action.Skill != state.LastAttack;
         bool repeat = action.TargetsEnemy() && action.Target == state.LastTarget;
         if (action.TargetsEnemy())
@@ -100,6 +101,8 @@ public sealed record Rhythm(string Resource, int Limit, string Name, string Buil
             CharacterClassEnum.Ranger when action.TargetsEnemy() => 1,
             _ => 0
         };
+        if (hero.Mastery == Discipline.Harmonize && hero.ActiveSet.Aura != Aura.None && state.Guarded) gain++;
+        if (hero.Mastery == Discipline.Swift && action.TargetsEnemy() && !repeat) gain++;
         state.Charge = Math.Min(For(heroClass).Limit, state.Charge + gain);
         return 0;
     }

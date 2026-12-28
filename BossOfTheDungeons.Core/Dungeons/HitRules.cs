@@ -5,13 +5,18 @@ internal readonly record struct Hit(int Damage, bool Critical, int Leech);
 internal static class HitRules
 {
     public static Hit Calculate(Character hero, HeroStats stats, SkillPlan skill, Enemy enemy, int life,
-        double actionMultiplier, Dice dice, bool forceCritical = false, bool bypassBlock = false)
+        double actionMultiplier, Dice dice, bool forceCritical, bool bypassBlock, bool pierce)
     {
         bool afflicted = enemy.Effects.Active.Count > 0;
         bool shock = enemy.Effects.Has(Status.Shock);
         bool rage = hero.Path == Ascendancy.Berserker && life * 2 <= stats.Life;
         bool ambush = hero.Path == Ascendancy.Assassin && enemy.Health == enemy.MaxHealth;
-        bool crit = stats.CriticalChance > 0 && (forceCritical || ambush || dice.Next(100) < stats.CriticalChance);
+        bool bleeding = enemy.Effects.Has(Status.Bleed);
+        bool shattered = enemy.Effects.Has(Status.Fracture);
+        int critChance = stats.CriticalChance;
+        if (hero.Path == Ascendancy.Corsair && bleeding) critChance += 25;
+        if (hero.School == Discipline.FanKnives && skill.Area) critChance += 20;
+        bool crit = stats.CriticalChance > 0 && (forceCritical || ambush || dice.Next(100) < critChance);
 
         double damage = skill.Hit * actionMultiplier;
         damage *= skill.Facet switch
@@ -33,6 +38,14 @@ internal static class HitRules
         if (hero.School == Discipline.Thunder && shock) damage *= 1.28;
         if (hero.Mastery == Discipline.Verdict && enemy.Effects.HasDifferentKinds) damage *= 1.25;
         if (hero.Mastery == Discipline.Bounty && crit && enemy.Effects.Has(Status.Poison)) damage *= 1.3;
+        if (hero.Path == Ascendancy.Alchemist && enemy.Effects.Has(Status.Poison)) damage *= 1.3;
+        if (hero.School == Discipline.Battering && enemy.Intent == Move.Block) damage *= 1.6;
+        if (hero.Mastery == Discipline.Ruins && bleeding && shattered) damage *= 1.35;
+        if (hero.School == Discipline.Razor && crit && skill.Type == DamageType.PhysicalDamage) damage *= 1.4;
+        if (hero.School == Discipline.Torch && enemy.Effects.Has(Status.Burn)) damage *= 1.25;
+        if (hero.Mastery == Discipline.Exalt && shock && enemy.Effects.Has(Status.Burn)) damage *= 1.4;
+        if (hero.School == Discipline.FirstBlood && enemy.Health == enemy.MaxHealth) damage *= 1.5;
+        if (hero.Mastery == Discipline.Heartshot && crit && !skill.Area) damage *= 1.5;
         if (hero.Has(Talent.Shatter)) damage *= enemy.Effects.Has(Status.Fracture) ? 1.65 : .85;
         if (crit) damage *= stats.CriticalMultiplier / 100.0;
         if (rage) damage *= 1.65;
@@ -41,8 +54,10 @@ internal static class HitRules
         if (hero.Path == Ascendancy.Necromancer)
             damage *= 1 + .16 * enemy.Effects.Active.Count(e => e.Damaging);
 
-        bool pierce = hero.Path == Ascendancy.Inquisitor && afflicted ||
-            skill.Id == SkillId.Ram && enemy.Effects.Has(Status.Fracture);
+        if (hero.Path == Ascendancy.Breaker && shattered) pierce = bypassBlock = true;
+        pierce |= hero.Path == Ascendancy.Inquisitor && afflicted ||
+            hero.Mastery == Discipline.RendVeil && enemy.Effects.HasDifferentKinds ||
+            hero.School == Discipline.Chains && shock || skill.Id == SkillId.Ram && shattered;
         int dealt = DamageCalculation.Dealt(DamageCalculation.Round(damage), skill.Type,
             enemy.Defense, enemy.Effects, pierce: pierce);
         if (enemy.Intent == Move.Block && !bypassBlock && !skill.Breach && skill.Id is not (SkillId.Ram or SkillId.Hook))
@@ -50,10 +65,11 @@ internal static class HitRules
         if (enemy.Resonance == skill.Type && skill.Id != SkillId.Overtone) dealt = DamageCalculation.Round(dealt * .5);
         int leech = skill.Leech + (rage ? 15 : 0) + (skill.Id == SkillId.Drain && afflicted ? 40 : 0);
         if (skill.Id == SkillId.Bloodletting && enemy.Effects.Has(Status.Poison)) leech += 32;
-        if (enemy.Effects.Has(Status.Bleed))
+        if (hero.School == Discipline.Inquest && shock) leech += 12;
+        if (bleeding)
         {
             if (hero.Has(Talent.Thirst)) leech += 16;
-            if (hero.Mastery == Discipline.Feast) leech += 12;
+            if (hero.Mastery == Discipline.Feast || hero.School == Discipline.Bloodguard) leech += 12;
         }
         if (hero.Mastery == Discipline.SoulDrain && enemy.Effects.Active.Count(e => e.Damaging) >= 2)
             leech += 14;

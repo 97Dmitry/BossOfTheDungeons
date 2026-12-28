@@ -5,12 +5,17 @@ namespace BossOfTheDungeons.Tests.Progression;
 public sealed class SchoolTests
 {
     [Fact]
-    public void AllThirtySixRoutesBelongToOnePathAndKeepBothChoicesIndependent()
+    public void AllNinetySixRoutesBelongToOnePathAndKeepBothChoicesIndependent()
     {
         var seen = new HashSet<Discipline>();
+        var paths = new HashSet<Ascendancy>();
         foreach (var kind in Enum.GetValues<CharacterClassEnum>())
+        {
+            Assert.Equal(3, Talents.Paths(kind).Length);
             foreach (var path in Talents.Paths(kind))
             {
+                Assert.True(paths.Add(path));
+                Assert.NotEqual(Talents.Describe(Ascendancy.None), Talents.Describe(path));
                 var choices = Schools.For(path);
                 Assert.Equal(4, choices.Length);
                 Assert.All(choices, d =>
@@ -34,7 +39,11 @@ public sealed class SchoolTests
                         Assert.Equal(32, hero.Gold);
                     }
             }
-        Assert.Equal(36, seen.Count);
+        }
+        Assert.Equal(24, paths.Count);
+        Assert.Equal(96, seen.Count);
+        Assert.Equal(Enum.GetValues<Discipline>().Skip(1), seen.Order());
+        Assert.Equal(Enum.GetValues<Ascendancy>().Skip(1), paths.Order());
     }
 
     [Fact]

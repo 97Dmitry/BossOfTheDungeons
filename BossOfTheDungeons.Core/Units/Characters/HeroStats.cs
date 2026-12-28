@@ -40,6 +40,7 @@ public sealed record HeroStats(
         if (hero.Has(Talent.Needle)) hp = hp * 85 / 100;
         if (Wears(Relic.Furnace)) hp = hp * 85 / 100;
         armor += Sum(ItemPropertyType.Armor) + Bonus(Talent.Plates, 25);
+        if (hero.School == Discipline.ShieldVow) armor += 55;
         var magic = intelligence + Sum(ItemPropertyType.MagicResistance) + Bonus(Talent.Shelter, 18)
             - (Wears(Relic.Rod) ? 20 : 0) - hero.ResistancePenalty;
         var chaos = dex / 2 + Sum(ItemPropertyType.ChaosResistance) + Bonus(Talent.Shelter, 18)
@@ -58,11 +59,15 @@ public sealed record HeroStats(
         if (Has(Sigil.Bastion)) barrier += defense.Armor / 2;
         if (Has(Sigil.Unarmed)) barrier += hp * 18 / 100;
         if (hero.Keepsake == Keepsake.Lens) barrier += hp * 30 / 100;
+        if (hero.School == Discipline.AstralBody) barrier += hp * 22 / 100;
+        if (hero.School == Discipline.Choir && aura != Aura.None) barrier += hp * 18 / 100;
         int mana = 7 + intelligence / 4 + Sum(ItemPropertyType.Mana) + Bonus(Talent.Reservoir, 3)
             - (Wears(Relic.Bell) ? 2 : 0) + Bonus(Talent.Outbreak, -2);
         if (Has(Sigil.Cistern)) mana += 3;
+        if (hero.School == Discipline.Reserve) mana += 3;
         if (hero.Keepsake == Keepsake.Bellows) mana -= 2;
-        int reserved = Math.Min(mana - 1, Auras.Describe(aura).Reserve);
+        bool cantor = hero.Path == Ascendancy.Cantor && aura != Aura.None;
+        int reserved = Math.Min(mana - 1, Auras.Describe(aura).Reserve - (cantor ? 1 : 0));
         int power = 5 + hero.Level + Math.Max(str, Math.Max(dex, intelligence)) / 2 + Sum(ItemPropertyType.Power);
         if (Has(Sigil.Unarmed)) power += 10 + hero.Level;
         int hit = Sum(ItemPropertyType.HitDamage) + Bonus(Talent.Edge, 18) + Bonus(Talent.Blood, 8)
@@ -71,6 +76,7 @@ public sealed record HeroStats(
         if (items.Any(i => i.Weapon == WeaponItemTypeEnum.TwoHanded)) hit += Bonus(Talent.Heavy, 28);
         if (Has(Sigil.Anvil)) hit += 18;
         if (Has(Sigil.Cistern)) hit += 12;
+        if (cantor) hit += 20;
         int cost = Bonus(Talent.Overload, 1);
         bool dual = items.Count(i => i.Weapon == WeaponItemTypeEnum.OneHanded) == 2;
         if (dual) cost += Bonus(Talent.TwinBlades, -1);

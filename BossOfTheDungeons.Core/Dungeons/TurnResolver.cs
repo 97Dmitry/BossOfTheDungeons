@@ -4,7 +4,7 @@ namespace BossOfTheDungeons.Dungeons;
 internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state, Dice dice)
 {
     private readonly List<BattleEvent> _events = [];
-    private readonly Queue<(int Index, int Blast)> _deaths = new();
+    private readonly Queue<(int Index, int Blast, bool SpreadShock)> _deaths = new();
     private int _skillMana;
     private bool _lowMana;
     private bool _hitShocked;
@@ -116,6 +116,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
     {
         // Capture conditions once before spending mana, including for echoes and area hits.
         if (skill.Cost > 0 && state.Mana == stats.Mana && hero.Has(Talent.Overload)) multiplier *= 1.6;
+        bool midnight = skill.Cost > 0 && state.Mana == skill.Cost && stats.Has(UniqueId.Midnight);
         _skillMana += skill.Cost;
         state.Mana -= command.ManaCost(skill);
         state.Life -= skill.LifeCost;
@@ -178,6 +179,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
                 HurtEnemy(i, enemy.Health, EventKind.Execution);
         }
         ResolveDeaths();
+        if (midnight) GainMana(3, report: true);
     }
 
     // Effects of the cast, independent of hit count, living targets and critical rolls.
@@ -238,6 +240,14 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         var triggers = skill.Inflicts(hero, hit.Critical, burning: enemy.Effects.Has(Status.Burn),
             fractured: enemy.Effects.Has(Status.Fracture), bleeding: enemy.Effects.Has(Status.Bleed),
             poisoned: enemy.Effects.Has(Status.Poison), shocked: enemy.Effects.Has(Status.Shock), fullHealth: fullHealth);
+        // Pay out the old bleed after the hit but before applying any new wounds.
+        if (skill.Id == SkillId.Basic && stats.Has(UniqueId.Reaper) &&
+            enemy.Effects.Active.FirstOrDefault(e => e.Kind == Status.Bleed) is { } bleed)
+        {
+            PeriodicDamage(i, enemy, harvest: true, bleed);
+            enemy.Effects.Remove(Status.Bleed);
+            if (!enemy.Alive) return;
+        }
         if (skill.Id == SkillId.Lance) enemy.Effects.Remove(Status.Shock);
         if (skill.Id == SkillId.Crucible && enemy.Effects.Has(Status.Burn))
         {
@@ -248,7 +258,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         foreach (var status in triggers)
         {
             bool explosive = status == Status.Burn && skill.Id == SkillId.FireBall && hero.Has(Talent.Pyre);
-            if (enemy.Effects.Apply(status, skill.Power(status), skill.Duration, explosive))
+            if (enemy.Effects.Apply(status, skill.Power(status), skill.Duration, explosive, skill.ChaosBurn))
                 _events.Add(new(EventKind.Afflicted, i, Status: status));
         }
     }
@@ -265,11 +275,12 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         ResolveDeaths();
     }
 
-    private void PeriodicDamage(int index, Enemy enemy, bool harvest)
+    private void PeriodicDamage(int index, Enemy enemy, bool harvest, Effect? bleed = null)
     {
-        int power = enemy.Effects.Damage(enemy.Defense, remaining: harvest);
+        int power = bleed == null ? enemy.Effects.Damage(enemy.Defense, remaining: harvest)
+            : enemy.Effects.DamagePerTurn(bleed, enemy.Defense) * bleed.Turns;
         if (power == 0) return;
-        if (harvest && hero.Has(Talent.BlackReap)) power = DamageCalculation.Round(power * 1.4);
+        if (harvest && bleed == null && hero.Has(Talent.BlackReap)) power = DamageCalculation.Round(power * 1.4);
         if (hero.School == Discipline.DuskHarvest && enemy.Effects.HasDifferentKinds)
             power = DamageCalculation.Round(power * 1.3);
         int damage = HurtEnemy(index, power, harvest ? EventKind.Harvest : EventKind.Ailment);
@@ -304,7 +315,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
             if (hero.School == Discipline.SmokeBlast && target.Effects.Has(Status.Burn)) blast += 18;
             if (hero.Has(Talent.Pyre) && target.Effects.Active.Any(e => e.Explosive)) blast += 16;
             if (hero.Has(Talent.PowderKeg) && target.Effects.Has(Status.Bleed)) blast += 16;
-            _deaths.Enqueue((i, blast));
+            _deaths.Enqueue((i, blast, stats.Has(UniqueId.WindAsh) && target.Effects.Has(Status.Shock)));
         }
         return dealt;
     }
@@ -314,7 +325,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         // A living -> dead transition enqueues exactly once, including chain explosions.
         while (_deaths.TryDequeue(out var death))
         {
-            var (index, explosion) = death;
+            var (index, explosion, spreadShock) = death;
             _events.Add(new(EventKind.Death, index));
             if (hero.Keepsake != Keepsake.Lens && state.Flasks < Character.MaxFlasks && --state.KillsToCharge == 0)
             {
@@ -335,7 +346,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
             bool wildfire = hero.Mastery == Discipline.Wildfire;
             var source = state.Enemies[index];
             var legacy = state.Room.TwinGate ? source.Type.Legacy : null;
-            if (explosion == 0 && !outbreak && !wildfire && legacy == null) continue;
+            if (explosion == 0 && !outbreak && !wildfire && !spreadShock && legacy == null) continue;
             for (int i = 0; i < state.Enemies.Count; i++)
             {
                 var enemy = state.Enemies[i];
@@ -347,6 +358,8 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
                 }
                 if (outbreak) Spread(source, enemy, i, Status.Poison);
                 if (wildfire) Spread(source, enemy, i, Status.Burn);
+                if (spreadShock && enemy.Effects.Apply(Status.Shock, 0, 2))
+                    _events.Add(new(EventKind.Afflicted, i, Status: Status.Shock));
                 if (explosion == 0) continue;
                 int damage = DamageCalculation.Dealt(source.MaxHealth * explosion / 100,
                     DamageType.ChaosDamage, enemy.Defense, enemy.Effects);
@@ -358,7 +371,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
     private void Spread(Enemy source, Enemy target, int index, Status status)
     {
         foreach (var effect in source.Effects.Active)
-            if (effect.Kind == status && target.Effects.Apply(status, effect.Power, effect.Turns))
+            if (effect.Kind == status && target.Effects.Apply(status, effect.Power, effect.Turns, effect.Explosive, effect.ChaosBurn))
                 _events.Add(new(EventKind.Afflicted, index, Status: status));
     }
 
@@ -389,6 +402,8 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         }
         if (state.Guarded)
         {
+            if (stats.Has(UniqueId.Reprisal) && enemy.Effects.Apply(Status.Shock, 0, 2))
+                _events.Add(new(EventKind.Afflicted, index, Status: Status.Shock));
             if (enemy.BreaksOnGuard && enemy.Effects.Apply(Status.Fracture, 0, 2))
                 _events.Add(new(EventKind.Afflicted, index, Status: Status.Fracture));
             if (enemy.Intent == Move.Cast && enemy.Effects.Apply(Status.Burn, enemy.Strength / 2, 3))

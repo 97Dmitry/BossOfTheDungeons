@@ -5,10 +5,11 @@ public enum Status { Bleed, Burn, Poison, Shock, Fracture }
 public sealed record Effect(Status Kind, int Power, int Turns)
 {
     public bool Explosive { get; init; }
+    public bool ChaosBurn { get; init; }
     public bool Damaging => Kind is Status.Bleed or Status.Burn or Status.Poison;
     public DamageType Type => Kind switch
     {
-        Status.Burn => DamageType.MagicalDamage,
+        Status.Burn => ChaosBurn ? DamageType.ChaosDamage : DamageType.MagicalDamage,
         Status.Poison => DamageType.ChaosDamage,
         _ => DamageType.PhysicalDamage
     };
@@ -41,7 +42,7 @@ public sealed class Effects
     }
     internal void Remove(Status kind) => _active.RemoveAll(e => e.Kind == kind);
 
-    internal bool Apply(Status kind, int power, int turns, bool explosive = false)
+    internal bool Apply(Status kind, int power, int turns, bool explosive = false, bool chaosBurn = false)
     {
         if (turns <= 0) return false;
         var existing = Active.Where(e => e.Kind == kind).ToArray();
@@ -58,7 +59,7 @@ public sealed class Effects
                 old.Turns == turns && (old.Explosive || !explosive))) return false;
             _active.Remove(old);
         }
-        _active.Add(new Effect(kind, power, turns) { Explosive = explosive });
+        _active.Add(new Effect(kind, power, turns) { Explosive = explosive, ChaosBurn = kind == Status.Burn && chaosBurn });
         return true;
     }
 

@@ -9,6 +9,8 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, int Hit, int Ailment
     private double BurnScale { get; init; } = 1;
     private double PoisonScale { get; init; } = 1;
     private bool ExtraPoison { get; init; }
+    public bool ChaosBurn { get; private init; }
+    public bool OpensWounds { get; private init; }
     internal SkillTraining Training { get; init; }
     public int ExtraCriticalChance => Training.Critical;
     public int TalentBarrierPercent => Training.Barrier;
@@ -38,8 +40,11 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, int Hit, int Ailment
         var facet = selected ?? hero.ActiveSet.FacetOf(id);
         bool Has(Support support) => links.Contains(support);
         var type = id == SkillId.Basic ? hero.Profile.BasicType : skill.Type;
-        if (Has(Support.Kindling)) type = DamageType.MagicalDamage;
-        var effect = Has(Support.Kindling) ? Status.Burn : skill.Effect;
+        bool kindling = Has(Support.Kindling);
+        bool fire = kindling || id is SkillId.FireBall or SkillId.Crucible or SkillId.Cauterize;
+        bool seal = stats.Has(UniqueId.AshSeal);
+        if (fire) type = seal ? DamageType.ChaosDamage : DamageType.MagicalDamage;
+        var effect = kindling ? Status.Burn : skill.Effect;
         int cost = skill.Cost - training.Discount + links.Sum(link => link switch
         {
             Support.Fan or Support.Echo or Support.Leech => 2,
@@ -116,6 +121,8 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, int Hit, int Ailment
             Has(Support.Confluence), Has(Support.Fortify), Has(Support.Breach), Has(Support.Contagion))
         {
             Training = training,
+            ChaosBurn = seal,
+            OpensWounds = stats.Has(UniqueId.Spindle) && !Has(Support.Brutality),
             ExtraPoison = id == SkillId.Hex && Trained(Talent.Twinsign),
             BleedScale = hero.School == Discipline.Serration ? 1.45 : 1,
             BurnScale = hero.Mastery == Discipline.Oil ? 1.5 : 1,
@@ -142,7 +149,8 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, int Hit, int Ailment
         bool physical = Type == DamageType.PhysicalDamage;
         bool magic = Type == DamageType.MagicalDamage;
         bool chaos = Type == DamageType.ChaosDamage;
-        bool bleed = Effect == Status.Bleed || Training.Adds(Status.Bleed) || critical && hero.Has(Talent.Stiletto) ||
+        bool opening = fullHealth && OpensWounds;
+        bool bleed = opening || Effect == Status.Bleed || Training.Adds(Status.Bleed) || critical && hero.Has(Talent.Stiletto) ||
             physical && hero.School == Discipline.Rend ||
             magic && hero.School == Discipline.Stigma || critical && hero.School == Discipline.Incision;
         bool burn = Effect == Status.Burn || Training.Adds(Status.Burn) || bleeding && Aura == Aura.Ember ||
@@ -164,7 +172,7 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, int Hit, int Ailment
         if (bleed) yield return Status.Bleed;
         if (burn) yield return Status.Burn;
         if (shock) yield return Status.Shock;
-        if (Effect == Status.Fracture || Training.Adds(Status.Fracture) ||
+        if (opening || Effect == Status.Fracture || Training.Adds(Status.Fracture) ||
             physical && (hero.Has(Talent.Crusher) || (ActiveSigils & Sigil.Anvil) != 0) ||
             chaos && hero.School == Discipline.Erosion || bleeding && hero.School == Discipline.IronTeeth ||
             poison && hero.School == Discipline.Solvent ||

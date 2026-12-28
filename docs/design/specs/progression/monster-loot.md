@@ -1,6 +1,6 @@
 # Редкая добыча с конкретных противников
 
-[План развития](../../README.md) → Прогрессия · **Проект**
+[План развития](../../README.md) → Прогрессия · **В игре**
 
 ## Задача игрока
 
@@ -53,3 +53,16 @@
    проигрыш, выдачу после победы и возврат из Атласа. Показать цену редкости
    и примеры перестройки в руководстве. Оценить для каждого пути шанс за
    маршрут с учётом числа встреч. Пройти игру без обязательных находок.
+
+## Как проверено
+
+- [Все исходы броска, порядок наград и поражение на паре](../../../../BossOfTheDungeons.Tests/Progression/MonsterLootTests.cs),
+  [разведка, фляга и повторная загрузка](../../../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs).
+- [Свойство каждого пути](../../../../BossOfTheDungeons.Tests/Battles/PathItemTests.cs),
+  [примерка и два кольца](../../../../BossOfTheDungeons.Tests/Interface/BuildTests.cs),
+  [источники в разведке](../../../../BossOfTheDungeons.Tests/Interface/HuntScreenTests.cs)
+  и [несколько предметов в ставке Атласа](../../../../BossOfTheDungeons.Tests/Interface/AtlasScreenTests.cs).
+- [Частоты и выбор зала на 10 000 зёрен](../../../../BossOfTheDungeons.Tests/Simulation/LootRouteTests.cs),
+  [прохождение без уникальных вещей и сравнение особых свойств](../../../../BossOfTheDungeons.Tests/Simulation/SignatureBalanceTests.cs).
+  [Результаты и ограничения](../../../balance/loot.md) и
+  [таблицы источников для игрока](../../../player/journey/hunts.md).

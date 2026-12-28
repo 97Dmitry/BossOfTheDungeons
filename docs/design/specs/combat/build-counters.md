@@ -1,6 +1,6 @@
 # Сила сборок по этапам и противники-катализаторы
 
-[План развития](../../README.md) → Бой · **Проект**
+[План развития](../../README.md) → Бой · **В игре**
 
 ## Задача игрока
 
@@ -65,3 +65,19 @@
    Генерация предметов, страницы и порядок прежних бросков сохраняются.
 4. После подбора связей и коэффициентов повторить на независимых зёрнах,
    записать ограничения и показать игроку пример смены тактики.
+
+## Как проверено
+
+- [Эффект замены оружия, щита и таланта](../../../../BossOfTheDungeons.Tests/Battles/BuildSynergyTests.cs)
+  и [прогноз при примерке](../../../../BossOfTheDungeons.Tests/Interface/BuildTests.cs).
+  [Сравнение этапов похода](../../../../BossOfTheDungeons.Tests/Simulation/GrowthTests.cs)
+  показывает, когда Воин начинает зависеть от экипировки и как Оккультист
+  меняет соотношение ударов и ран. [Результаты](../../../balance/growth.md).
+- [Три ауры, выбор цели и момент очистки](../../../../BossOfTheDungeons.Tests/Battles/CatalystTests.cs),
+  [разведка](../../../../BossOfTheDungeons.Tests/Interface/HuntScreenTests.cs)
+  и [повтор боя по журналу](../../../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs).
+  [Как действовать против носителя](../../../player/combat/README.md).
+- [Контрольная серия на новых зёрнах](../../../balance/classes.md)
+  включает пары Эха и обе ставки Атласа.
+  [Пример перестройки Корсара](../../../player/builds/classes.md) можно
+  [повторить на тех же зёрнах](../../../../BossOfTheDungeons.Tests/Simulation/CorsairTests.cs).

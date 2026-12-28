@@ -1,6 +1,6 @@
 # Восемь классов и личные ветви
 
-[План развития](../../README.md) → Прогрессия · **Проект**
+[План развития](../../README.md) → Прогрессия · **В игре**
 
 ## Задача игрока
 
@@ -64,3 +64,20 @@
    время до победы и кто систематически не проходит. Проверить поправки на
    независимых зёрнах. Описать ограничения тактики бота.
 5. Обновить справку, руководство, модель версий и результаты проверок.
+
+## Как проверено
+
+- [Классовые приёмы и шкалы](../../../../BossOfTheDungeons.Tests/Battles/ClassCombatTests.cs),
+  [специализации и обучение](../../../../BossOfTheDungeons.Tests/Battles/AdvancedPathTests.cs),
+  [доступность узлов](../../../../BossOfTheDungeons.Tests/Progression/ClassTreeTests.cs)
+  и [эффекты отдельных очков](../../../../BossOfTheDungeons.Tests/Battles/PersonalTalentTests.cs).
+- [Выбор героя](../../../../BossOfTheDungeons.Tests/Interface/ClassSelectionTests.cs)
+  и [управление ветвями](../../../../BossOfTheDungeons.Tests/Interface/PersonalTreeScreenTests.cs).
+  В терминале проверены выбор, отмена, изучение и повторная загрузка при
+  `42×16`, `75×24`, `76×16` и `120×36`. Пример с «Огненным шаром» есть
+  в [руководстве по классам](../../../player/builds/classes.md).
+- [Проверка каждого личного таланта на записях](../../../../BossOfTheDungeons.Tests/Simulation/TalentUseTests.cs)
+  и [парные походы](../../../../BossOfTheDungeons.Tests/Simulation/ClassBalanceTests.cs):
+  [результаты по 24 специализациям и ограничения](../../../balance/classes.md).
+- [Версии журнала](../../../development/replays.md) и
+  [воспроизведение старых и новых походов](../../../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs).

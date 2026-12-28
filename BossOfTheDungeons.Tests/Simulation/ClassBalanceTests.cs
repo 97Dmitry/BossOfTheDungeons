@@ -2,8 +2,9 @@ namespace BossOfTheDungeons.Tests.Simulation;
 
 public sealed class ClassBalanceTests(ITestOutputHelper output)
 {
-    private const int Start = 1500;
-    private const int Count = 24;
+    // Keep the verification sample disjoint from the support and talent trials.
+    private const int Start = 4100;
+    private const int Count = 32;
 
     [Fact]
     public void TheBuildsExerciseEveryNewBranchAndPairOfForks()

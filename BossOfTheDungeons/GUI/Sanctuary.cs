@@ -93,40 +93,54 @@ internal static class Sanctuary
     public static void Classes(Layout view, HeroStats[] profiles)
     {
         view.Heading();
-        int panel = Math.Min(21, view.Bottom - 10);
-        int size = panel >= 20 && view.Width >= 90 ? 2 : 1;
-        int offset = (view.Bottom - panel - 9) / 2;
+        view.Controls = view.Wide ? "↑↓ ←→ герой    1–8 / Enter выбрать    [ ] описание    Esc назад"
+            : "↑↓ ←→ герой  1–8 / Enter  [ ]  Esc";
+        view.Columns = view.Wide ? 4 : 2;
+        int rows = profiles.Length / view.Columns;
+        int available = (view.Bottom - 7) / rows;
+        int height = available >= 8 ? Math.Min(12, available) : Math.Min(3, available);
+        bool portraits = height >= 8;
+        bool bars = height is 3 or >= 10;
         var c = view.Screen;
-        int floor = offset + panel - 2;
         int maxLife = profiles.Max(hero => hero.Life);
         int maxMana = profiles.Max(hero => hero.Mana);
         for (int i = 0; i < profiles.Length; i++)
         {
             var kind = (CharacterClassEnum)i;
-            int x = i * view.Width / profiles.Length;
-            int w = (i + 1) * view.Width / profiles.Length - x - 1;
+            int col = i % view.Columns;
+            int x = col * view.Width / view.Columns;
+            int w = (col + 1) * view.Width / view.Columns - x - 1;
+            int top = 1 + i / view.Columns * height;
+            int label = top + height - 1;
             bool active = i == view.Choice;
-            if (active) c.Fill(x, offset + 1, w, panel, Tone.Slate);
-            var sprite = Sprites.Hero(kind);
-            if (panel >= 6 + 7 * size && w >= 21)
+            if (active) c.Fill(x, top, w, height, Tone.Slate);
+            if (bars)
             {
                 var stats = profiles[i];
-                int bar = Math.Min(16, w - 15);
+                int bar = Math.Min(16, w - 12);
                 int start = x + (w - bar - 10) / 2;
-                c.Text(start, offset + 2, 9, $"Жизнь {stats.Life,3}", Tone.Teal);
-                c.Text(start, offset + 3, 9, $"Мана {stats.Mana,4}", Tone.Blue);
-                c.Meter(start + 10, offset + 2, bar, stats.Life, maxLife, Tone.Teal);
-                c.Meter(start + 10, offset + 3, bar, stats.Mana, maxMana, Tone.Blue);
+                c.Text(start, top, 9, $"Жизнь {stats.Life,3}", Tone.Teal);
+                c.Text(start, top + 1, 9, $"Мана {stats.Mana,4}", Tone.Blue);
+                c.Meter(start + 10, top, bar, stats.Life, maxLife, Tone.Teal);
+                c.Meter(start + 10, top + 1, bar, stats.Mana, maxMana, Tone.Blue);
             }
-            if (panel >= 9 && w >= sprite.Width)
-                sprite.Paint(c, x + w / 2, floor, Sprites.Accent(kind), Tone.Gold, size);
-            else c.Text(x, floor, w, i switch { 0 => "╱╳╲", 1 => "╲◆╱", _ => "✦" }, Tone.Copper, true);
-            c.Rule(x, floor + 1, w, active ? Tone.Copper : Tone.Edge);
-            view.ChoiceRow(i, x, floor + 2, w, center: true);
+            if (portraits)
+                Sprites.Hero(kind).Paint(c, x + w / 2, label - 1, Sprites.Accent(kind), Tone.Gold);
+            else if (height == 2)
+                c.Rule(x, top, w, active ? Tone.Copper : Tone.Edge);
+            view.ChoiceRow(i, x, label, w, center: true);
         }
-        int y = floor + 4;
-        int width = Math.Min(86, view.Width);
-        view.Details((view.Width - width) / 2, y, width, view.Bottom - y,
+        int y = rows * height + 1;
+        if (view.Bottom - y > 7) c.Rule(1, y++, view.Width - 2, Tone.Edge);
+        int margin = 0;
+        if (!portraits && view.Width >= 64 && view.Bottom - y >= 7)
+        {
+            var kind = (CharacterClassEnum)view.Choice;
+            margin = 17;
+            Sprites.Hero(kind).Paint(c, 9, y + 6, Sprites.Accent(kind), Tone.Gold);
+        }
+        int width = Math.Min(92, view.Width - margin);
+        view.Details((view.Width + margin - width) / 2, y, width, view.Bottom - y,
             view.Description().Select(l => l with { Center = true }));
     }
 

@@ -20,7 +20,9 @@ internal static class SkillInfo
         var stats = hero.Stats();
         if (plan.NoEffects) panel.Add("Наложение состояний отключено.", Tone.Red);
         else Effects(panel, hero, plan, stats.CriticalChance);
-        if (skill.Source != null || plan.Id is SkillId.Lance or SkillId.Harvest or SkillId.Drain ||
+        if (plan.Id == SkillId.Harvest && hero.Has(Talent.Aftertaste))
+            panel.Add("Сразу наносит остаток урона ран и оставляет их ещё на ход.");
+        else if (skill.Source != null || plan.Id >= SkillId.Hex || plan.Id is SkillId.Lance or SkillId.Harvest or SkillId.Drain ||
             !plan.NoEffects && (plan.Id is SkillId.Plague or SkillId.Storm || plan.Effect == Status.Fracture))
             panel.Add(skill.Description);
         if (plan.Leech > 0) panel.Add($"Похищение здоровья {plan.Leech}%", Tone.Green);
@@ -32,6 +34,14 @@ internal static class SkillInfo
         if (links.Contains(Support.OnCritical) && hero.Has(Talent.Meteor))
             panel.Add("Метеор отключает криты. Искра не сработает.", Tone.Red);
         if (plan.Cost > stats.Mana) panel.Add("Цена выше доступного запаса маны!", Tone.Red);
+        var branch = Talents.Personal(hero.Class).FirstOrDefault(b => b.Skill == plan.Id);
+        if (branch != null)
+        {
+            var learned = branch.Nodes.Where(hero.Has).Select(Talents.Describe).ToArray();
+            if (learned.Length == 0) panel.Hint($"Развитие: таланты → {branch.Name}.");
+            foreach (var node in learned)
+                panel.Add($"{node.Name} · {node.Effect}", Tone.Copper);
+        }
     }
 
     private static void Effects(Panel panel, Character hero, SkillPlan plan, int criticalChance)
@@ -40,10 +50,11 @@ internal static class SkillInfo
         Show("При попадании", normal);
         if (criticalChance > 0)
             Show("При крите дополнительно", plan.Inflicts(hero, critical: true).Except(normal));
-        if (hero.Has(Talent.Conductivity))
-            Show("По горящей цели дополнительно", plan.Inflicts(hero, burning: true).Except(normal));
-        if (hero.ActiveSet.Aura == Aura.Ember)
-            Show("По кровоточащей цели дополнительно", plan.Inflicts(hero, bleeding: true).Except(normal));
+        Show("По горящей цели дополнительно", plan.Inflicts(hero, burning: true).Except(normal));
+        Show("По кровоточащей цели дополнительно", plan.Inflicts(hero, bleeding: true).Except(normal));
+        Show("По отравленной цели дополнительно", plan.Inflicts(hero, poisoned: true).Except(normal));
+        Show("По цели под шоком дополнительно", plan.Inflicts(hero, shocked: true).Except(normal));
+        Show("По цели с полным здоровьем", plan.Inflicts(hero, fullHealth: true).Except(normal));
 
         void Show(string condition, IEnumerable<Status> statuses)
         {

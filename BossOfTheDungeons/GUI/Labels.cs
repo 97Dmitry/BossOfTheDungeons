@@ -2,13 +2,7 @@ namespace BossOfTheDungeons.GUI;
 
 internal static class Labels
 {
-    public static string Class(CharacterClassEnum heroClass) => heroClass switch
-    {
-        CharacterClassEnum.Warrior => "Воин",
-        CharacterClassEnum.Shadow => "Тень",
-        CharacterClassEnum.Mage => "Маг",
-        _ => throw new ArgumentOutOfRangeException(nameof(heroClass))
-    };
+    public static string Class(CharacterClassEnum heroClass) => Archetypes.For(heroClass).Name;
 
     public static string SlotName(Slot slot) => slot switch
     {

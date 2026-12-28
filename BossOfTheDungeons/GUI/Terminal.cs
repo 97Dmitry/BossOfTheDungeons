@@ -9,8 +9,10 @@ internal enum Key
     E, F, R, X, C
 }
 
-internal readonly record struct Input(Key Key, int? Index = null, string? Text = null, int MaxScroll = 0)
+internal readonly record struct Input(Key Key, int? Index = null, string? Text = null, int MaxScroll = 0, int Columns = 1)
 {
+    public Input On(Frame frame) => this with { MaxScroll = frame.MaxScroll, Columns = frame.Columns };
+
     public static Input Parse(string value) => value.Trim().ToLowerInvariant() switch
     {
         "w" or "ц" or "up" => new(Key.Up),
@@ -118,7 +120,7 @@ internal sealed class Terminal : ITerminal, IDisposable
                 ConsoleKey.Backspace => new Input(Key.Back),
                 _ => Input.Parse(key.KeyChar.ToString())
             };
-            return input with { MaxScroll = frame.MaxScroll };
+            return input.On(frame);
         }
     }
 
@@ -154,7 +156,7 @@ internal sealed class Terminal : ITerminal, IDisposable
         string? line = Console.ReadLine();
         if (line == null) return new Input(Key.Quit);
         if (editing) return line == "0" ? new Input(Key.Back) : new Input(Key.Pick, Text: line);
-        return Input.Parse(line) with { MaxScroll = frame.MaxScroll };
+        return Input.Parse(line).On(frame);
     }
 
     public void Dispose()

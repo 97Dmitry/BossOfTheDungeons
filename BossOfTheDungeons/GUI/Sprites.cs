@@ -108,6 +108,84 @@ internal static class Sprites
         .::+#:#::+.#.
         .++***+***.#.
         """);
+    private static readonly Sprite ShadowMage = new("""
+        ....+...+......
+        ...++:*:++..+..
+        ...:+oo#+:.+*+.
+        ...:+xxx+..*o*.
+        ...:x*x*x:..+..
+        ..+:xxxxx:+....
+        .++##+*+##+.#..
+        .:++x:+:x++##..
+        ..:#x+++x#:....
+        .+.:+x*x+:.+...
+        ..:++x+x++:....
+        .:+:xx+xx:+:...
+        .+.:+:::+:.+...
+        ...+..+..+.....
+        """);
+    private static readonly Sprite Rogue = new("""
+        ..........###o.
+        ...++++..o#..#.
+        ..++**++..o..:.
+        ..#xxx*x....#..
+        .:#*::##....#..
+        ..#+++:###..#..
+        .#oo####:###*..
+        +##***:::+..#..
+        .#**++**#:..#..
+        .:##::###...#..
+        ..#o#*#:#:..#..
+        .##o..#::...#..
+        .:#...:##...#..
+        .###..####..#..
+        """);
+    private static readonly Sprite Thief = new("""
+        .....++++++..
+        ....++*++..+.
+        ....+xxxx+...
+        ...:+x*x*+...
+        ...:#++##:..o
+        .::#*+++:##o.
+        ..##:##+#.*..
+        .#+:***#:#...
+        .#*##+::++...
+        .::+#..:#....
+        ...#....##...
+        ..##....###..
+        """);
+    private static readonly Sprite Paladin = new("""
+        .....***......o
+        ....*...*....o#
+        ....*#oo*....o#
+        ....##*##....o#
+        ....#x*x#....o#
+        ..#oo#*###o..o#
+        .*#oo###oo#.*o*
+        .####*###:##.*.
+        #ooooo#*##...*.
+        #oo+oo####.....
+        #o+++o#++#:....
+        .#o+o#..+#:....
+        ..#o#...+#:....
+        ...###..###....
+        """);
+    private static readonly Sprite Ranger = new("""
+        ....++.....*...
+        .++++++....:#..
+        ...+xx*:...:.#.
+        .##:+#x:...:.#.
+        .:#+++##..:..*.
+        ..#:**##.::::*o
+        ...#:+####:..*.
+        ..:+###++..:.#.
+        .:++*::++..:.#.
+        .+:+###:#..:#..
+        ...##..:#..*...
+        ..:#....##.....
+        ..:#....:#.....
+        ..###...###....
+        """);
     private static readonly Sprite Guard = new("""
         .#...###....
         .#..:##+#...
@@ -290,14 +368,26 @@ internal static class Sprites
     {
         CharacterClassEnum.Warrior => Warrior,
         CharacterClassEnum.Shadow => Shadow,
-        _ => Mage
+        CharacterClassEnum.Mage => Mage,
+        CharacterClassEnum.ShadowMage => ShadowMage,
+        CharacterClassEnum.Rogue => Rogue,
+        CharacterClassEnum.Thief => Thief,
+        CharacterClassEnum.Paladin => Paladin,
+        CharacterClassEnum.Ranger => Ranger,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
     public static Tone Accent(CharacterClassEnum kind) => kind switch
     {
         CharacterClassEnum.Warrior => Tone.Wine,
         CharacterClassEnum.Shadow => Tone.Teal,
-        _ => Tone.Blue
+        CharacterClassEnum.Mage => Tone.Blue,
+        CharacterClassEnum.ShadowMage => Tone.Violet,
+        CharacterClassEnum.Rogue => Tone.Red,
+        CharacterClassEnum.Thief => Tone.Copper,
+        CharacterClassEnum.Paladin => Tone.Blue,
+        CharacterClassEnum.Ranger => Tone.Green,
+        _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
     public static Sprite Monster(EnemyKind kind) => kind switch

@@ -124,8 +124,119 @@ internal static class SkillScene
         SkillId.Overtone => (Fork, Tone.Violet),
         SkillId.Vespers => (Chime, Tone.Blue),
         SkillId.Requiem => (Skull, Tone.Violet),
+        SkillId.Hex => (Hex, Tone.Green),
+        SkillId.Nightfall => (Moon, Tone.Violet),
+        SkillId.Hook => (Hook, Tone.Steel),
+        SkillId.Sweep => (Cutlass, Tone.Red),
+        SkillId.Filch => (Purse, Tone.Copper),
+        SkillId.Smoke => (Smoke, Tone.Green),
+        SkillId.Smite => (Sun, Tone.Ember),
+        SkillId.Sanctuary => (Chapel, Tone.Blue),
+        SkillId.Pin => (Arrow, Tone.Teal),
+        SkillId.Volley => (Volley, Tone.Green),
         _ => throw new ArgumentOutOfRangeException(nameof(id))
     };
+
+    private static readonly Sprite Hex = new("""
+        .+......+.
+        ..*....*..
+        ..++oo++..
+        .++o++o++.
+        +..+**+..+
+        ...oooo...
+        ..*....*..
+        .+......+.
+        """);
+    private static readonly Sprite Moon = new("""
+        ...oooo...
+        ..o++.....
+        .o++....*.
+        .o++..*...
+        .o+++....+
+        ..o++++++.
+        ...ooooo..
+        +........+
+        """);
+    private static readonly Sprite Hook = new("""
+        ......ooo.
+        ......o*o.
+        ......++..
+        .o....++..
+        .oo...++..
+        .o+...++..
+        ..o+++o...
+        ...ooo....
+        """);
+    private static readonly Sprite Cutlass = new("""
+        ........oo
+        ......ooo+
+        ....ooo++.
+        ...oo+++..
+        .+.o++....
+        ..**......
+        .*..+.....
+        o.........
+        """);
+    private static readonly Sprite Purse = new("""
+        ..o.+.o...
+        ...o+o....
+        ...***....
+        ..+ooo+...
+        .++o+o++..
+        .++ooo++..
+        ..+++++.*.
+        .....*..oo
+        """);
+    private static readonly Sprite Smoke = new("""
+        ....++.oo.
+        .oo+..++..
+        .++..o....
+        ....++..+.
+        .....*....
+        ....oo....
+        ...o++o...
+        ...oooo...
+        """);
+    private static readonly Sprite Sun = new("""
+        .+..o...+.
+        ..*.o..*..
+        ...ooo....
+        +*oo*oo*++
+        ...ooo....
+        ..*.o..*..
+        .+..o...+.
+        ....o.....
+        """);
+    private static readonly Sprite Chapel = new("""
+        ....*.....
+        ...***....
+        ....*.....
+        ...o+o....
+        ..o+++o...
+        .o++o++o..
+        ..o+*+o...
+        ..o+*+o...
+        """);
+    private static readonly Sprite Arrow = new("""
+        .....ooooo
+        .......ooo
+        ......o+.o
+        .....o+..o
+        ....o+....
+        .+.o+.....
+        .**+......
+        +++.......
+        """);
+    private static readonly Sprite Volley = new("""
+        .o..o..o..
+        .+..+..+..
+        .+..*..+..
+        .+..+..+..
+        .+..+..+..
+        o*o.+.o*o.
+        .*.o*o.*..
+        ....*.....
+        """);
 
     private static readonly Sprite Bastion = new("""
         ....oo....

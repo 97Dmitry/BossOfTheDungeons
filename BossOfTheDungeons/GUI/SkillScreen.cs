@@ -193,7 +193,7 @@ internal sealed class SkillScreen(Session session)
     private void Replace(int slot)
     {
         var skills = Enum.GetValues<SkillId>().Where(id => id != SkillId.Basic)
-            .OrderByDescending(Hero.Trophies.Contains).ToArray();
+            .OrderByDescending(Hero.Trophies.Contains).ThenBy(id => Skill.Get(id).Source != null).ToArray();
         var options = skills.Select(id =>
         {
             var skill = Skill.Get(id);
@@ -205,8 +205,8 @@ internal sealed class SkillScreen(Session session)
                     !known ? $"Трофей: {guardian}. При победе выпадет один из трёх приёмов." :
                     Hero.Skills.Contains(id) ? "Уже на панели." : null);
             }
-            return new Option(skill.Name, $"ур. {skill.Level}", Blocked:
-                Hero.Skills.Contains(id) ? "Уже на панели." : Hero.Level < skill.Level ? $"Требуется уровень {skill.Level}." : null);
+            return new Option(skill.Name, Hero.Profile.StartsWith(id) ? "старт" : $"ур. {skill.Level}", Blocked:
+                Hero.Skills.Contains(id) ? "Уже на панели." : !Hero.Knows(id) ? $"Требуется уровень {skill.Level}." : null);
         }).ToArray();
         int index = Menu.Choose(new Page("Выберите умение", options, i =>
         {

@@ -63,7 +63,7 @@ public sealed class BuildSynergyTests
         foreach (var foe in wave.Next.Enemies)
         {
             var burn = Assert.Single(foe.Effects.Active, e => e.Kind == Status.Burn);
-            Assert.Equal(seal ? DamageType.ChaosDamage : DamageType.MagicalDamage, burn.Type);
+            Assert.Equal(seal ? DamageType.ChaosDamage : DamageType.FireDamage, burn.Type);
             Assert.Single(foe.Effects.Active, e => e.Kind == Status.Poison);
         }
     }

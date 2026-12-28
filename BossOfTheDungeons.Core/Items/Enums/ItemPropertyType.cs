@@ -13,5 +13,16 @@ public enum ItemPropertyType
     MagicResistance,
     ChaosResistance,
     CriticalChance,
-    Mana
+    Mana,
+    AddedPhysical,
+    AddedMagic,
+    AddedChaos,
+    AddedFire,
+    AddedHoly,
+    PhysicalDamage,
+    MagicDamage,
+    ChaosDamage,
+    FireDamage,
+    HolyDamage,
+    PoisonOnHit
 }

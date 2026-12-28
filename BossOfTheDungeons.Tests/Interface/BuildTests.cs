@@ -6,6 +6,24 @@ namespace BossOfTheDungeons.Tests.Interface;
 public sealed class BuildTests
 {
     [Fact]
+    public void FittingAnEnvenomedFireBladePredictsThePartsAndPoisonOfTheEquippedSkill()
+    {
+        var hero = Arena.Hero();
+        var sword = new Item(ItemTypeEnum.Weapon, WeaponItemTypeEnum.OneHanded, 1, ItemRate.Magical,
+            [new(ItemPropertyType.AddedFire, 3), new(ItemPropertyType.PoisonOnHit, 8)]);
+        var fitting = GearInfo.Compare(hero, sword, Slot.Weapon1);
+        Assert.Empty(hero.Inventory.Equipped);
+        Arena.Wear(hero, sword);
+        var plan = SkillPlan.Build(hero, hero.Stats(), SkillId.SteelStrike);
+        var line = Assert.Single(fitting, l => l.Text.StartsWith("Стальной удар:", StringComparison.Ordinal));
+        Assert.Contains($"огонь 0 → {plan.Parts.Fire}", line.Text);
+        Assert.Contains($"+яд {plan.Power(Status.Poison)}/ход · {plan.Duration} х.", line.Text);
+        var panel = new Panel();
+        SkillInfo.Append(panel, hero, plan);
+        Assert.Contains(panel, l => l.Text.Contains($"{plan.Parts.Physical} физ. + {plan.Parts.Fire} огонь"));
+    }
+
+    [Fact]
     public void FittingShowsTheRequiredPathAndDoesNotPromiseTwoRingPowers()
     {
         var hero = TrainingExamples.Veteran(CharacterClassEnum.Paladin);

@@ -9,7 +9,7 @@ public sealed record Effect(Status Kind, int Power, int Turns)
     public bool Damaging => Kind is Status.Bleed or Status.Burn or Status.Poison;
     public DamageType Type => Kind switch
     {
-        Status.Burn => ChaosBurn ? DamageType.ChaosDamage : DamageType.MagicalDamage,
+        Status.Burn => ChaosBurn ? DamageType.ChaosDamage : DamageType.FireDamage,
         Status.Poison => DamageType.ChaosDamage,
         _ => DamageType.PhysicalDamage
     };

@@ -28,7 +28,7 @@ public static class Bestiary
             Status.Burn),
         [EnemyKind.Ringer] = new("Звонарь пустоты", 125, new(28, 18, 18),
             [Shock, Fracture, Toll, Poison, Block], [Toll, Siphon, Burn, Shock, Toll],
-            "Глушит половину урона ударов того же типа, что у предыдущего приёма. Защита сбивает резонанс. Каждое состояние на вас усиливает Набат.",
+            "Вдвое ослабляет часть удара, совпавшую с основным типом предыдущего приёма. Защита сбивает резонанс. Каждое состояние на вас усиливает Набат.",
             Status.Shock),
         [EnemyKind.Cinderling] = new("Угольник", 110, new(20, 25, 0), [Burn, Fracture, Flare, Block]),
         [EnemyKind.Briar] = new("Терновник", 105, new(8, 8, 28), [Poison, Bleed, Feed, Poison]),

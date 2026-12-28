@@ -4,5 +4,7 @@ public enum DamageType
 {
     MagicalDamage,
     PhysicalDamage,
-    ChaosDamage
+    ChaosDamage,
+    FireDamage,
+    HolyDamage
 }

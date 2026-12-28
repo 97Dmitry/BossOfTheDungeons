@@ -12,11 +12,15 @@ public sealed record HeroStats(
     public int GreatCutBonus { get; private init; }
     public int ShieldLineBarrier { get; private init; }
     public DeathBlast Blast { get; private init; }
+    public DamageParts Added { get; private init; }
+    public DamageParts Increased { get; private init; }
+    public int PoisonOnHit { get; private init; }
 
     public int BaseDamage(DamageType type) => Power + type switch
     {
         DamageType.PhysicalDamage => Math.Max(Strength, Dexterity) / 2,
-        DamageType.MagicalDamage => Intelligence / 2,
+        DamageType.MagicalDamage or DamageType.FireDamage => Intelligence / 2,
+        DamageType.HolyDamage => (Strength + Intelligence) / 4,
         DamageType.ChaosDamage => (Intelligence + Dexterity) / 4,
         _ => throw new ArgumentOutOfRangeException(nameof(type))
     };
@@ -112,6 +116,12 @@ public sealed record HeroStats(
         return new HeroStats(hp, mana - reserved, barrier, defense, str, dex, intelligence, power, hit, dot,
             hero.Has(Talent.Meteor) ? 0 : Math.Min(85, crit), multiplier, cost, reserved, active, aura, uniques)
         {
+            Added = new(Sum(ItemPropertyType.AddedPhysical), Sum(ItemPropertyType.AddedMagic),
+                Sum(ItemPropertyType.AddedChaos), Sum(ItemPropertyType.AddedFire), Sum(ItemPropertyType.AddedHoly)),
+            Increased = new(Sum(ItemPropertyType.PhysicalDamage), Sum(ItemPropertyType.MagicDamage),
+                Sum(ItemPropertyType.ChaosDamage), Sum(ItemPropertyType.FireDamage),
+                Sum(ItemPropertyType.HolyDamage) + (hero.Class == CharacterClassEnum.Paladin ? 15 : 0)),
+            PoisonOnHit = Sum(ItemPropertyType.PoisonOnHit),
             GreatCutBonus = Bonus(Talent.GreatCut, heavy ? 65 : 25),
             ShieldLineBarrier = Bonus(Talent.ShieldLine, hp * 9 / 100 + (shield ? defense.Armor / 5 : 0)),
             Blast = DeathBlast.For(hero, Wears(Relic.Bell))

@@ -11,7 +11,7 @@ public sealed record TransferPlan(int Source, int? Replace, Item Result)
         for (int i = 0; i < donor.Affixes.Length; i++)
         {
             var source = donor.Affixes[i];
-            if (source.Bound || source.Tier < target.BestTier) continue;
+            if (source.Bound || source.Tier < target.BestTier || !Modifier.Fits(source.Stat, target)) continue;
             var imprint = source with { Bound = true };
             var same = target.Affixes.FirstOrDefault(m => m.Stat == source.Stat);
             if (same == null && target.HasSpace(source.IsPrefix))

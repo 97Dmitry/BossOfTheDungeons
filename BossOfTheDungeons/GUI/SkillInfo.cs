@@ -11,7 +11,11 @@ internal static class SkillInfo
         string cost = plan.Id == SkillId.Basic ? $"+{hero.ManaGain} м." : Labels.Cost(plan);
         panel.Title($"{skill.Name}  ·  {cost}  ·  {area}");
         string damage = plan.Hits > 1 ? $"{plan.Hits} × {plan.Hit}" : $"{plan.Hit}";
-        panel.Add($"Сила удара: {damage} ({Labels.Damage(plan.Type)})");
+        string composition = plan.Parts[plan.Type] == plan.Hit ? Labels.Damage(plan.Type)
+            : string.Join(" + ", DamageParts.Types.Where(t => plan.Parts[t] > 0)
+                .Select(t => $"{plan.Parts[t]} {Labels.Damage(t)}"));
+        panel.Add($"Сила удара: {damage} ({composition})");
+        if (plan.Parts[plan.Type] != plan.Hit) panel.Hint($"Основной тип: {Labels.Damage(plan.Type)}.");
         if (plan.Facet != Facet.None)
         {
             var node = Facets.Describe(plan.Facet);

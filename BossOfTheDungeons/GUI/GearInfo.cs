@@ -159,6 +159,12 @@ internal static class GearInfo
         Change("сила умений", after.Power - before.Power);
         Change("удары", after.HitBonus - before.HitBonus, true);
         Change("состояния", after.DotBonus - before.DotBonus, true);
+        foreach (var type in DamageParts.Types)
+        {
+            Change(Labels.Damage(type), after.Added[type] - before.Added[type]);
+            Change(Labels.Damage(type), after.Increased[type] - before.Increased[type], true);
+        }
+        Change("яд", after.PoisonOnHit - before.PoisonOnHit, true);
         Change("крит", after.CriticalChance - before.CriticalChance, true);
         Change("множитель крита", after.CriticalMultiplier - before.CriticalMultiplier, true);
         if (gains.Count > 0) panel.Add(string.Join(" · ", gains), Tone.Green);
@@ -166,7 +172,7 @@ internal static class GearInfo
         if (gains.Count + losses.Count == 0) panel.Hint("Характеристики не изменятся.");
         if (before.Blast != after.Blast) CompareBlasts(panel, before.Blast, after.Blast);
         if (before.Has(UniqueId.AshSeal) != after.Has(UniqueId.AshSeal))
-            panel.Add(after.Has(UniqueId.AshSeal) ? "Поджог: маг. → хаос" : "Поджог: хаос → маг.", Tone.Violet);
+            panel.Add(after.Has(UniqueId.AshSeal) ? "Поджог: огонь → хаос" : "Поджог: хаос → огонь", Tone.Violet);
         CompareSkills(panel, hero, before, after, gear);
     }
 
@@ -194,6 +200,10 @@ internal static class GearInfo
             var changes = new List<string>();
             if (old.Type != plan.Type) changes.Add($"{Labels.Damage(old.Type)} → {Labels.Damage(plan.Type)}");
             if (old.Hit != plan.Hit) changes.Add($"{old.Hit} → {plan.Hit}");
+            if (old.Parts[old.Type] != old.Hit || plan.Parts[plan.Type] != plan.Hit)
+                foreach (var type in DamageParts.Types)
+                    if (old.Parts[type] != plan.Parts[type])
+                        changes.Add($"{Labels.Damage(type)} {old.Parts[type]} → {plan.Parts[type]}");
             var prior = old.Inflicts(hero).ToArray();
             var next = plan.Inflicts(hero, equipment: gear).ToArray();
             CompareEffects(prior, next, "");
@@ -217,7 +227,8 @@ internal static class GearInfo
                 {
                     string name = condition + Labels.StatusName(effect);
                     if (!to.Contains(effect)) changes.Add($"−{name}");
-                    else if (!from.Contains(effect)) changes.Add($"+{name}");
+                    else if (!from.Contains(effect)) changes.Add($"+{name}" + (plan.Power(effect) > 0
+                        ? $" {plan.Power(effect)}/ход · {plan.Duration} х." : ""));
                     else if (old.Power(effect) != plan.Power(effect))
                         changes.Add($"{name} {old.Power(effect)} → {plan.Power(effect)}/ход");
                 }

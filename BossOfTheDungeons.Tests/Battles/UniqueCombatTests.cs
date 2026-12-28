@@ -26,13 +26,13 @@ public sealed class UniqueCombatTests
         Assert.Equal(DamageType.MagicalDamage, SkillPlan.Build(mage, stats, SkillId.Lance).Type);
         var before = Fight(mage, Foe(EnemyKind.Chimera));
         var storm = Play(mage, before, Command.Attack(SkillId.Storm));
-        Assert.Equal(DamageType.MagicalDamage, Assert.Single(storm.Next.Wounds.Active).Type);
+        Assert.Equal(DamageType.FireDamage, Assert.Single(storm.Next.Wounds.Active).Type);
         var burn = Assert.Single(storm.Next.Enemies[0].Effects.Active, e => e.Kind == Status.Burn);
         Assert.Equal(DamageType.ChaosDamage, burn.Type);
         Assert.True(mage.Inventory.Unequip(Slot.Amulet));
-        Assert.Equal(DamageType.MagicalDamage, SkillPlan.Build(mage, mage.Stats(), SkillId.FireBall).Type);
+        Assert.Equal(DamageType.FireDamage, SkillPlan.Build(mage, mage.Stats(), SkillId.FireBall).Type);
         var normal = Play(mage, Fight(mage, Foe()), Command.Attack(SkillId.Storm));
-        Assert.Equal(DamageType.MagicalDamage, Assert.Single(normal.Next.Enemies[0].Effects.Active, e => e.Kind == Status.Burn).Type);
+        Assert.Equal(DamageType.FireDamage, Assert.Single(normal.Next.Enemies[0].Effects.Active, e => e.Kind == Status.Burn).Type);
     }
 
     [Theory]

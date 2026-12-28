@@ -55,7 +55,7 @@ internal static class BattleLog
                 EventKind.EnemyHeal => ($"{name}: лечение +{n}", Tone.Red),
                 EventKind.Enrage => ($"Вторая фаза: {name} · +25% силы", Tone.Red),
                 EventKind.Inherit => ($"{name} наследует эффект: {effect}", Tone.Red),
-                EventKind.Resonance => ("Резонанс: −50% урона ударами.", Tone.Red),
+                EventKind.Resonance => ("Резонанс: −50% урона совпавшего типа.", Tone.Red),
                 EventKind.Barrier => ($"Барьер +{n}", Tone.Teal),
                 EventKind.Wound => ($"На вас: {effect}", Tone.Red),
                 EventKind.WoundDamage => ($"Ваши раны: −{n}", Tone.Red),

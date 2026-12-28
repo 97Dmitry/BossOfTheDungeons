@@ -45,10 +45,10 @@ public static class ItemGenerator
         return item;
     }
 
-    internal static Item Upgrade(Dice random, Item item)
+    internal static Item Upgrade(Dice random, Item item, bool universalOnly = false)
     {
         if (!item.CanUpgrade) throw new InvalidOperationException("Нет места для свойства.");
-        return item.Add(Roll(random, item));
+        return item.Add(Roll(random, item, universalOnly: universalOnly));
     }
 
     internal static Item Reforge(Dice random, Item item, int index)
@@ -59,11 +59,12 @@ public static class ItemGenerator
         return item with { Affixes = item.Affixes.SetItem(index, replacement) };
     }
 
-    private static Modifier Roll(Dice random, Item item, bool? prefix = null)
+    private static Modifier Roll(Dice random, Item item, bool? prefix = null, bool universalOnly = false)
     {
         bool usePrefix = prefix ?? (item.HasSpace(true) && (!item.HasSpace(false) || random.Next(2) == 0));
         var choices = Enum.GetValues<ItemPropertyType>()
-            .Where(s => Modifier.IsPrefixStat(s) == usePrefix && item.Affixes.All(a => a.Stat != s))
+            .Where(s => Modifier.IsPrefixStat(s) == usePrefix && Modifier.Fits(s, universalOnly ? null : item)
+                && item.Affixes.All(a => a.Stat != s))
             .ToArray();
         var stat = choices[random.Next(choices.Length)];
         var rank = random.Next(1, 6 - item.BestTier);
@@ -77,6 +78,9 @@ public static class ItemGenerator
             ItemPropertyType.CriticalChance => rank + random.Next(2, 5),
             ItemPropertyType.Mana => rank > 2 ? 2 : 1,
             ItemPropertyType.Power => 1 + rank,
+            >= ItemPropertyType.AddedPhysical and <= ItemPropertyType.AddedHoly => rank * 2 + random.Next(1, 4),
+            >= ItemPropertyType.PhysicalDamage and <= ItemPropertyType.HolyDamage => rank * 10 + random.Next(6, 11),
+            ItemPropertyType.PoisonOnHit => rank * 4 + random.Next(3, 7),
             _ => rank + random.Next(1, 4)
         };
         return new Modifier(stat, roll, 5 - rank);

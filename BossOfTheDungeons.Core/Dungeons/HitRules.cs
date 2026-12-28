@@ -4,12 +4,12 @@ internal readonly record struct Hit(int Damage, bool Critical, int Leech);
 
 internal static class HitRules
 {
-    public static Hit Calculate(Character hero, HeroStats stats, SkillPlan skill, Enemy enemy, int life,
+    public static Hit Calculate(Character hero, HeroStats stats, SkillPlan skill, Enemy enemy, Battle state,
         double actionMultiplier, Dice dice, bool forceCritical, bool bypassBlock, bool pierce, bool bulwark)
     {
         bool afflicted = enemy.Effects.Active.Count > 0;
         bool shock = enemy.Effects.Has(Status.Shock);
-        bool rage = hero.Path == Ascendancy.Berserker && life * 2 <= stats.Life;
+        bool rage = hero.Path == Ascendancy.Berserker && state.Life * 2 <= stats.Life;
         bool ambush = hero.Path == Ascendancy.Assassin && enemy.Health == enemy.MaxHealth;
         bool bleeding = enemy.Effects.Has(Status.Bleed);
         bool shattered = enemy.Effects.Has(Status.Fracture);
@@ -19,14 +19,14 @@ internal static class HitRules
         if (hero.School == Discipline.FanKnives && skill.Area) critChance += 20;
         bool crit = stats.CriticalChance > 0 && (forceCritical || ambush || dice.Next(100) < critChance);
 
-        double damage = skill.Hit * actionMultiplier;
+        double damage = actionMultiplier;
         damage *= skill.Facet switch
         {
             Facet.Ambush when enemy.Health == enemy.MaxHealth => 1.35,
             Facet.Pursuit when enemy.Effects.Has(Status.Poison) => 1.25,
             Facet.Ferocity when crit => 1.45,
             Facet.Resonator when shock => 1.25,
-            Facet.LastStand when life * 2 <= stats.Life => 1.4,
+            Facet.LastStand when state.Life * 2 <= stats.Life => 1.4,
             _ => 1
         };
         if (skill.Id == SkillId.Crucible && enemy.Effects.Has(Status.Burn)) damage *= 2.1;
@@ -35,8 +35,6 @@ internal static class HitRules
         if (skill.Id == SkillId.SteelStrike && bleeding) damage *= 1 + stats.GreatCutBonus / 100.0;
         if (skill.Id == SkillId.Storm && shock && hero.Has(Talent.ChainBolt)) damage *= 1.6;
         if (skill.Id == SkillId.Nightfall && enemy.Effects.HasDifferentKinds && hero.Has(Talent.Solstice)) damage *= 1.5;
-        if (skill.Type == DamageType.ChaosDamage && enemy.Effects.Has(Status.Poison) && hero.Has(Talent.HollowMoon))
-            damage *= 1.35;
         if (skill.Id == SkillId.Hook && (shattered || enemy.Intent == Move.Block) && hero.Has(Talent.Board)) damage *= 1.45;
         if (skill.Id == SkillId.Filch && afflicted && hero.Has(Talent.Ransack)) damage *= 1.45;
         if (skill.Id == SkillId.Smoke && enemy.Effects.Has(Status.Poison) && hero.Has(Talent.Suffocate)) damage *= 1.55;
@@ -56,7 +54,6 @@ internal static class HitRules
         if (hero.Path == Ascendancy.Alchemist && enemy.Effects.Has(Status.Poison)) damage *= 1.3;
         if (hero.School == Discipline.Battering && enemy.Intent == Move.Block) damage *= 1.6;
         if (hero.Mastery == Discipline.Ruins && bleeding && shattered) damage *= 1.35;
-        if (hero.School == Discipline.Razor && crit && skill.Type == DamageType.PhysicalDamage) damage *= 1.4;
         if (hero.School == Discipline.Torch && enemy.Effects.Has(Status.Burn)) damage *= 1.25;
         if (hero.Mastery == Discipline.Exalt && shock && enemy.Effects.Has(Status.Burn)) damage *= 1.4;
         if (hero.School == Discipline.FirstBlood && enemy.Health == enemy.MaxHealth) damage *= 1.5;
@@ -75,12 +72,28 @@ internal static class HitRules
         pierce |= hero.Path == Ascendancy.Inquisitor && afflicted ||
             hero.Mastery == Discipline.RendVeil && enemy.Effects.HasDifferentKinds ||
             hero.School == Discipline.Chains && shock || skill.Id == SkillId.Ram && shattered;
-        if (bulwark && !shattered && !pierce && skill.Type == DamageType.PhysicalDamage) damage *= .65;
-        int dealt = DamageCalculation.Dealt(DamageCalculation.Round(damage), skill.Type,
-            enemy.Defense, enemy.Effects, pierce: pierce);
+        int dealt = 0;
+        foreach (var type in DamageParts.Types)
+        {
+            if (skill.Parts[type] == 0) continue;
+            double part = damage * skill.Parts[type];
+            if (state.BuffTurns > 0) part *= Rhythm.HitBonus(hero.Class, type, enemy);
+            if (type == DamageType.PhysicalDamage)
+            {
+                if (hero.School == Discipline.Razor && crit) part *= 1.4;
+                if (bulwark && !shattered && !pierce) part *= .65;
+            }
+            if (type == DamageType.ChaosDamage && enemy.Effects.Has(Status.Poison) && hero.Has(Talent.HollowMoon))
+                part *= 1.35;
+            if (type is DamageType.MagicalDamage or DamageType.HolyDamage &&
+                hero.School == Discipline.ArmorOfLight && state.Barrier > 0) part *= 1.32;
+            int amount = DamageCalculation.Dealt(DamageCalculation.Round(part), type,
+                enemy.Defense, enemy.Effects, pierce: pierce);
+            if (enemy.Resonance == type && skill.Id != SkillId.Overtone) amount = DamageCalculation.Round(amount * .5);
+            dealt += amount;
+        }
         if (enemy.Intent == Move.Block && !bypassBlock && !skill.Breach && skill.Id is not (SkillId.Ram or SkillId.Hook))
             dealt = DamageCalculation.Round(dealt * .35);
-        if (enemy.Resonance == skill.Type && skill.Id != SkillId.Overtone) dealt = DamageCalculation.Round(dealt * .5);
         int leech = skill.Leech + (rage ? 15 : 0) + (skill.Id == SkillId.Drain && afflicted ? 40 : 0);
         if (stats.Has(UniqueId.Retort) && enemy.Effects.Has(Status.Poison)) leech += 20;
         if (stats.Has(UniqueId.BlackSail) && crit && bleeding) leech += 24;

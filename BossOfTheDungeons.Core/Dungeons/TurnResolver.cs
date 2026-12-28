@@ -155,7 +155,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
             if (!skill.Area && i != command.Target) continue;
             var enemy = state.Enemies[i];
             if (!enemy.Alive) continue;
-            if (enemy.Resonance == skill.Type && skill.Id != SkillId.Overtone)
+            if (enemy.Resonance is { } type && skill.Parts[type] > 0 && skill.Id != SkillId.Overtone)
                 _events.Add(new(EventKind.Resonance, i));
             double targetBonus = multiplier;
             if (aura == Catalyst.Veil && i != command.Target) targetBonus *= .6;
@@ -206,7 +206,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
             percent += 10;
             if (stats.Has(UniqueId.NullShell)) Recover(stats.Life * 7 / 100);
         }
-        if (stats.Has(UniqueId.DarkOrbit) && skill.Type == DamageType.ChaosDamage && Affected(e => e.Effects.Has(Status.Shock)))
+        if (stats.Has(UniqueId.DarkOrbit) && skill.Parts.Chaos > 0 && Affected(e => e.Effects.Has(Status.Shock)))
             GainMana(2, report: true);
         if (hero.Mastery == Discipline.Gleam && Affected(e => e.Effects.Has(Status.Burn))) GainMana(2, report: true);
         if (hero.School == Discipline.Kite && skill.Area && state.Enemies.Count(e => e.Alive) > 1) GainMana(2, report: true);
@@ -230,17 +230,14 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         bool secondary)
     {
         _hitShocked |= enemy.Effects.Has(Status.Shock);
-        if (state.BuffTurns > 0) multiplier *= Rhythm.HitBonus(hero.Class, skill.Type, enemy);
         if (state.BuffTurns > 0 && hero.Class == CharacterClassEnum.Paladin && state.Barrier > 0) multiplier *= 1.3;
         if (state.Barrier > 0 && hero.Has(Talent.Beacon)) multiplier *= 1.22;
         if (state.Barrier > 0 && skill.Id == SkillId.Smite && hero.Has(Talent.SunHammer)) multiplier *= 1.4;
         if (hero.Mastery == Discipline.Shroud && state.Barrier > 0) multiplier *= 1.2;
-        if (hero.School == Discipline.ArmorOfLight && state.Barrier > 0 && skill.Type == DamageType.MagicalDamage)
-            multiplier *= 1.32;
         bool surprise = state.BuffTurns > 0 && hero.Class == CharacterClassEnum.Thief && !_events.Any(e => e.Kind == EventKind.Strike);
         bool longbow = aimed && !skill.Area && stats.Has(UniqueId.Longbow);
         if (longbow) multiplier *= 1.3;
-        var hit = HitRules.Calculate(hero, stats, skill, enemy, state.Life, multiplier, dice,
+        var hit = HitRules.Calculate(hero, stats, skill, enemy, state, multiplier, dice,
             forceCritical: surprise || manual && state.Guarded && hero.Mastery == Discipline.Tumble,
             bypassBlock: longbow || state.BuffTurns > 0 && hero.Class == CharacterClassEnum.Rogue,
             pierce: aimed && (hero.Path == Ascendancy.Marksman || skill.Id == SkillId.Pin && hero.Has(Talent.Sniper)),

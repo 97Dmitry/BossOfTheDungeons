@@ -30,16 +30,19 @@ public sealed record HeroStats(
         var profile = hero.Profile;
         int hp = profile.Life, armor = profile.Armor;
         int str = profile.Strength, dex = profile.Dexterity, intelligence = profile.Intelligence;
-        int addedStrength = Sum(ItemPropertyType.Strength) + Bonus(Talent.Might, 6);
+        int addedStrength = Sum(ItemPropertyType.Strength) + Bonus(Talent.Might, 6)
+            + Bonus(Talent.IronFrame, 4) + Bonus(Talent.SeaLegs, 4);
         str += addedStrength;
-        dex += Sum(ItemPropertyType.Dexterity) + Bonus(Talent.Agility, 6);
-        intelligence += Sum(ItemPropertyType.Intelligence) + Bonus(Talent.Insight, 6);
+        dex += Sum(ItemPropertyType.Dexterity) + Bonus(Talent.Agility, 6)
+            + Bonus(Talent.Nimble, 4) + Bonus(Talent.Rigging, 5) + Bonus(Talent.Feather, 4) + Bonus(Talent.Archer, 5);
+        intelligence += Sum(ItemPropertyType.Intelligence) + Bonus(Talent.Insight, 6)
+            + Bonus(Talent.Scholar, 4) + Bonus(Talent.Nocturne, 5);
         hp += (hero.Level - 1) * 8 + addedStrength * 2 + Sum(ItemPropertyType.Life)
-            + Bonus(Talent.Vigor, 20) + Bonus(Talent.Blood, 10);
+            + Bonus(Talent.Vigor, 20) + Bonus(Talent.Blood, 10) + Bonus(Talent.Resolve, 16);
         if (hero.Has(Talent.Bastion)) hp = hp * 125 / 100;
         if (hero.Has(Talent.Needle)) hp = hp * 85 / 100;
         if (Wears(Relic.Furnace)) hp = hp * 85 / 100;
-        armor += Sum(ItemPropertyType.Armor) + Bonus(Talent.Plates, 25);
+        armor += Sum(ItemPropertyType.Armor) + Bonus(Talent.Plates, 25) + Bonus(Talent.Rivets, 20);
         if (hero.School == Discipline.ShieldVow) armor += 55;
         var magic = intelligence + Sum(ItemPropertyType.MagicResistance) + Bonus(Talent.Shelter, 18)
             - (Wears(Relic.Rod) ? 20 : 0) - hero.ResistancePenalty;
@@ -61,8 +64,10 @@ public sealed record HeroStats(
         if (hero.Keepsake == Keepsake.Lens) barrier += hp * 30 / 100;
         if (hero.School == Discipline.AstralBody) barrier += hp * 22 / 100;
         if (hero.School == Discipline.Choir && aura != Aura.None) barrier += hp * 18 / 100;
+        if (hero.Has(Talent.Halo)) barrier += hp * 12 / 100;
         int mana = 7 + intelligence / 4 + Sum(ItemPropertyType.Mana) + Bonus(Talent.Reservoir, 3)
-            - (Wears(Relic.Bell) ? 2 : 0) + Bonus(Talent.Outbreak, -2);
+            - (Wears(Relic.Bell) ? 2 : 0) + Bonus(Talent.Outbreak, -2)
+            + Bonus(Talent.DeepWell, 2) + Bonus(Talent.Pockets, 2);
         if (Has(Sigil.Cistern)) mana += 3;
         if (hero.School == Discipline.Reserve) mana += 3;
         if (hero.Keepsake == Keepsake.Bellows) mana -= 2;
@@ -80,7 +85,8 @@ public sealed record HeroStats(
         int cost = Bonus(Talent.Overload, 1);
         bool dual = items.Count(i => i.Weapon == WeaponItemTypeEnum.OneHanded) == 2;
         if (dual) cost += Bonus(Talent.TwinBlades, -1);
-        int dot = Sum(ItemPropertyType.Affliction) + Bonus(Talent.Blight, 25) + Bonus(Talent.Venom, 15);
+        int dot = Sum(ItemPropertyType.Affliction) + Bonus(Talent.Blight, 25) + Bonus(Talent.Venom, 15)
+            + Bonus(Talent.Spores, 18);
         if (aura == Aura.Miasma) dot += 30;
         if (Has(Sigil.Marrow)) dot += 40;
         if (hero.Keepsake == Keepsake.Seed)
@@ -88,9 +94,11 @@ public sealed record HeroStats(
             dot += 55;
             hit -= 20;
         }
-        int crit = 5 + dex + Sum(ItemPropertyType.CriticalChance) + Bonus(Talent.Precision, 12);
+        int crit = 5 + dex + Sum(ItemPropertyType.CriticalChance) + Bonus(Talent.Precision, 12)
+            + Bonus(Talent.DeadAngle, 8);
         if (Has(Sigil.Twins)) crit += 15;
-        int multiplier = 160 + Bonus(Talent.Ambush, 60) + (dual && hero.Mastery == Discipline.Paired ? 45 : 0);
+        int multiplier = 160 + Bonus(Talent.Ambush, 60) + Bonus(Talent.Hawkeye, 35)
+            + (dual && hero.Mastery == Discipline.Paired ? 45 : 0);
         return new HeroStats(hp, mana - reserved, barrier, defense, str, dex, intelligence, power, hit, dot,
             hero.Has(Talent.Meteor) ? 0 : Math.Min(85, crit), multiplier, cost, reserved, active, aura);
     }

@@ -106,7 +106,8 @@ public sealed class Character
     }
 
     internal bool Learn(Talent talent) =>
-        Points > 0 && Talents.CanReach(talent, Learned) && _learned.Add(talent);
+        Points > 0 && Talents.CanReach(talent, Learned) &&
+        (Talents.Rule(talent).Owner is not { } owner || owner == Class) && _learned.Add(talent);
 
     internal bool Refund()
     {

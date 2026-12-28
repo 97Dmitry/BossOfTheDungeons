@@ -66,6 +66,7 @@ public sealed record Rhythm(string Resource, int Limit, string Name, string Buil
     {
         var heroClass = hero.Class;
         bool changed = action.TargetsEnemy() && action.Skill != state.LastAttack;
+        bool alternated = changed && state.LastAttack != null;
         bool repeat = action.TargetsEnemy() && action.Target == state.LastTarget;
         if (action.TargetsEnemy())
         {
@@ -103,6 +104,16 @@ public sealed record Rhythm(string Resource, int Limit, string Name, string Buil
         };
         if (hero.Mastery == Discipline.Harmonize && hero.ActiveSet.Aura != Aura.None && state.Guarded) gain++;
         if (hero.Mastery == Discipline.Swift && action.TargetsEnemy() && !repeat) gain++;
+        if (action.Skill != SkillId.Basic && hero.Has(Talent.WarDrum)) gain++;
+        if (alternated && hero.Has(Talent.Counterbeat)) gain++;
+        if (spent > 0 && hero.Has(Talent.Ionize)) gain++;
+        if (hero.Has(Talent.Scoundrel) && events.Any(e => e.Critical)) gain++;
+        if (repeat && hero.Has(Talent.SteadyAim)) gain++;
+        if (state.Guarded)
+        {
+            if (hero.Has(Talent.Meditation) || hero.Has(Talent.Pilgrim)) gain++;
+            if (hero.Has(Talent.Taunt)) gain += 2;
+        }
         state.Charge = Math.Min(For(heroClass).Limit, state.Charge + gain);
         return 0;
     }

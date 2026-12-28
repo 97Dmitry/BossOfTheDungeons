@@ -4,6 +4,7 @@ public enum Status { Bleed, Burn, Poison, Shock, Fracture }
 
 public sealed record Effect(Status Kind, int Power, int Turns)
 {
+    public bool Explosive { get; init; }
     public bool Damaging => Kind is Status.Bleed or Status.Burn or Status.Poison;
     public DamageType Type => Kind switch
     {
@@ -28,10 +29,19 @@ public sealed class Effects
     }
     internal Effects Copy() => new([.. _active]);
     internal void Cleanse() => _active.Clear();
-    internal void ConsumeDamage() => _active.RemoveAll(e => e.Damaging);
+    internal void ConsumeDamage(bool retainTick = false)
+    {
+        if (!retainTick)
+        {
+            _active.RemoveAll(e => e.Damaging);
+            return;
+        }
+        for (int i = 0; i < _active.Count; i++)
+            if (_active[i].Damaging) _active[i] = _active[i] with { Turns = 1 };
+    }
     internal void Remove(Status kind) => _active.RemoveAll(e => e.Kind == kind);
 
-    internal bool Apply(Status kind, int power, int turns)
+    internal bool Apply(Status kind, int power, int turns, bool explosive = false)
     {
         if (turns <= 0) return false;
         var existing = Active.Where(e => e.Kind == kind).ToArray();
@@ -44,10 +54,11 @@ public sealed class Effects
         else if (kind != Status.Poison && existing.Length > 0)
         {
             var old = existing[0];
-            if (old.Power > power || old.Power == power && old.Turns >= turns) return false;
+            if (old.Power > power || old.Power == power && (old.Turns > turns ||
+                old.Turns == turns && (old.Explosive || !explosive))) return false;
             _active.Remove(old);
         }
-        _active.Add(new Effect(kind, power, turns));
+        _active.Add(new Effect(kind, power, turns) { Explosive = explosive });
         return true;
     }
 

@@ -44,7 +44,7 @@ internal static class TrainingExamples
             state.Barrier = mode == 5 ? 10 : 0;
             state.Guarded = mode == 2;
             state.LastAttack = mode == 1 ? SkillId.Basic : before.Profile.Second;
-            state.LastTarget = mode == 0 ? null : 0;
+            state.LastTarget = mode switch { 0 => null, 4 => 1, _ => 0 };
             state.BuffTurns = mode == 5 ? 1 : 0;
             foreach (var cmd in before.Skills.Append(SkillId.Basic).Select(id => Command.Attack(id)).Append(Command.Guard))
                 for (int seed = 0; seed < 24; seed++)

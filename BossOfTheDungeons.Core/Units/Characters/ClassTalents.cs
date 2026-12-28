@@ -188,14 +188,14 @@ internal static class ClassTalents
     public static Node Describe(Talent id) => Entries.TryGetValue(id, out var entry)
         ? new(entry.Name, entry.Effect) : throw new ArgumentOutOfRangeException(nameof(id));
 
-    public static SkillTraining Training(Character hero, SkillId skill)
+    public static SkillTraining Training(Character hero, SkillId skill, Talent? next)
     {
         if (!hero.Profile.StartsWith(skill)) return default;
         var branch = Trees[hero.Class][hero.Profile.First == skill ? 0 : 1];
         SkillTraining result = default;
         foreach (var id in branch.Nodes)
         {
-            if (!hero.Has(id)) continue;
+            if (id != next && !hero.Has(id)) continue;
             result.Merge(Entries[id].Changes);
         }
         return result;

@@ -96,9 +96,12 @@ internal sealed class CampScreen(Session session)
                     panel.Hint("Enter — сменить умение или поддержку.");
                     break;
                 case 2:
-                    panel.Title($"Свободных очков: {Hero.Points}");
-                    panel.Add($"Изучено талантов: {Hero.Learned.Count}");
+                    panel.Title($"Свободно: {Hero.Points} · Изучено: {Hero.Learned.Count}");
+                    int number = Talents.Branches.Length;
+                    foreach (var branch in Talents.Personal(Hero.Class))
+                        panel.Add($"[{++number}] {branch.Name} · {branch.Nodes.Count(Hero.Has)}/{Talents.PointsPerBranch}", Tone.Teal);
                     panel.Space();
+                    panel.Title("1–6 · Общее кольцо");
                     TalentScreen.Map(panel, Hero);
                     panel.Space();
                     panel.Hint("Каждый уровень даёт очко. Крайние узлы меняют правила боя.");

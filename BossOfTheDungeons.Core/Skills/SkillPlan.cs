@@ -8,6 +8,7 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, int Hit, int Ailment
     private double BleedScale { get; init; } = 1;
     private double BurnScale { get; init; } = 1;
     private double PoisonScale { get; init; } = 1;
+    private bool ExtraPoison { get; init; }
     internal SkillTraining Training { get; init; }
     public int ExtraCriticalChance => Training.Critical;
     public int TalentBarrierPercent => Training.Barrier;
@@ -16,10 +17,24 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, int Hit, int Ailment
         Preview(hero, stats, id, hero.Supports(id));
 
     public static SkillPlan Preview(Character hero, HeroStats stats, SkillId id, IReadOnlyList<Support> links,
-        Facet? selected = null)
+        Facet? selected = null) => Calculate(hero, stats, id, links, selected, null);
+
+    // Only a starting skill's own branch may change its training. Keep the
+    // equipped links, facet and equipment unchanged while inspecting a node.
+    public static SkillPlan? PreviewLearning(Character hero, Talent talent)
+    {
+        if (!Talents.CanReach(talent, hero.Learned)) return null;
+        var branch = Talents.Personal(hero.Class).FirstOrDefault(b => b.Nodes.Contains(talent));
+        if (branch?.Skill is not { } id) return null;
+        return Calculate(hero, hero.Stats(), id, hero.Supports(id), null, talent);
+    }
+
+    private static SkillPlan Calculate(Character hero, HeroStats stats, SkillId id, IReadOnlyList<Support> links,
+        Facet? selected, Talent? next)
     {
         var skill = Skill.Get(id);
-        var training = ClassTalents.Training(hero, id);
+        var training = ClassTalents.Training(hero, id, next);
+        bool Trained(Talent node) => next == node || hero.Has(node);
         var facet = selected ?? hero.ActiveSet.FacetOf(id);
         bool Has(Support support) => links.Contains(support);
         var type = id == SkillId.Basic ? hero.Profile.BasicType : skill.Type;
@@ -35,7 +50,7 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, int Hit, int Ailment
         });
         if (facet == Facet.Grace) cost--;
         bool reaction = links.Any(Skill.IsReaction);
-        bool lance = id == SkillId.FireBall && hero.Has(Talent.FireLance);
+        bool lance = id == SkillId.FireBall && Trained(Talent.FireLance);
         bool area = !lance && (skill.Area || Has(Support.Fan));
         if (reaction && stats.Has(Sigil.Chorus)) cost--;
         if (reaction && hero.Mastery == Discipline.Liturgy && stats.Aura != Aura.None) cost -= 2;
@@ -48,9 +63,9 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, int Hit, int Ailment
         if (Has(Support.Fan)) basis *= .7;
         if (Has(Support.Thrift)) basis *= .8;
         if (reaction) basis *= .7;
-        if (id == SkillId.DoubleStrike && hero.Has(Talent.ThirdFang) ||
-            id == SkillId.Filch && hero.Has(Talent.QuickHands) ||
-            id == SkillId.Pin && hero.Has(Talent.TwinShot))
+        if (id == SkillId.DoubleStrike && Trained(Talent.ThirdFang) ||
+            id == SkillId.Filch && Trained(Talent.QuickHands) ||
+            id == SkillId.Pin && Trained(Talent.TwinShot))
         {
             hits++;
             basis *= id == SkillId.DoubleStrike ? .82 : .7;
@@ -101,6 +116,7 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, int Hit, int Ailment
             Has(Support.Confluence), Has(Support.Fortify), Has(Support.Breach), Has(Support.Contagion))
         {
             Training = training,
+            ExtraPoison = id == SkillId.Hex && Trained(Talent.Twinsign),
             BleedScale = hero.School == Discipline.Serration ? 1.45 : 1,
             BurnScale = hero.Mastery == Discipline.Oil ? 1.5 : 1,
             PoisonScale = (hero.Mastery == Discipline.Toxic ? 1.45 : 1) * (hero.Has(Talent.BlackSap) ? 1.3 : 1)
@@ -154,7 +170,7 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, int Hit, int Ailment
             poison && hero.School == Discipline.Solvent ||
             burn && Wears(Relic.Cinder) || poison && hero.Has(Talent.Corrosion)) yield return Status.Fracture;
         if (poison) yield return Status.Poison;
-        if (poison && Id == SkillId.Hex && hero.Has(Talent.Twinsign)) yield return Status.Poison;
+        if (poison && ExtraPoison) yield return Status.Poison;
         if (Id == SkillId.Plague && fractured) yield return Status.Poison;
     }
 }

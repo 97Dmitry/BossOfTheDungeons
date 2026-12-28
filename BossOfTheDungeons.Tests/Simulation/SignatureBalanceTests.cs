@@ -2,6 +2,60 @@ namespace BossOfTheDungeons.Tests.Simulation;
 
 public sealed class SignatureBalanceTests(ITestOutputHelper output)
 {
+    private static (EncounterTrial Plain, EncounterTrial Unique) Compare(BattleReview fight, Item item, int flaskPercent = 50)
+    {
+        // Only this review receives a hypothetical item. Both trials displace the same slots.
+        var hero = fight.Hero;
+        var inventory = hero.Inventory;
+        var slot = inventory.PreferredSlot(item);
+        EncounterTrial Wearing(Item candidate)
+        {
+            inventory.Backpack.Add(candidate);
+            Assert.True(inventory.Equip(inventory.Bag.Count - 1, slot));
+            return EncounterTrial.Play(hero, fight.Opening.Room, fight.Seed, flaskPercent);
+        }
+        var plain = Wearing(item with { Rarity = ItemRate.Rare, Unique = UniqueId.None });
+        var stats = hero.Stats();
+        var unique = Wearing(item);
+        Assert.True(hero.Stats().Has(item.Unique));
+        Assert.Equal(stats, hero.Stats() with { Uniques = UniqueId.None });
+        return (plain, unique);
+    }
+
+    [Theory]
+    [InlineData(CharacterClassEnum.Warrior, Ascendancy.Berserker)]
+    [InlineData(CharacterClassEnum.Shadow, Ascendancy.Raider)]
+    public void RevisitManaAndBasicAttacksWhenTheOriginalBuildPaysWithLife(CharacterClassEnum kind, Ascendancy path)
+    {
+        var build = ClassBuilds.For(kind, path);
+        var item = Uniques.For(path);
+        var runs = Enumerable.Range(6200, 32).Select(seed =>
+            new Expedition(kind, seed, Strategy.Tactical, build) { IgnoreUniques = true }
+                .Play(training: Training.Schools)).ToArray();
+        int baseline = 0;
+        foreach (var (useMana, flaskPercent) in new[] { (false, 50), (true, 50), (false, 25), (true, 25) })
+        {
+            int changed = 0, gates = 0, plainWins = 0, uniqueWins = 0, saved = 0, lost = 0;
+            foreach (var run in runs)
+                for (int depth = Dungeon.CampaignDepth; depth <= run.Depth; depth += Dungeon.BossInterval)
+                {
+                    var fight = new BattleReview(run, depth);
+                    if (useMana) Assert.True(fight.Hero.Unlink(Support.BloodPrice));
+                    var (plain, unique) = Compare(fight, item, flaskPercent);
+                    gates++;
+                    if (plain != unique) changed++;
+                    if (plain.Won) plainWins++;
+                    if (unique.Won) uniqueWins++;
+                    if (!plain.Won && unique.Won) saved++;
+                    if (plain.Won && !unique.Won) lost++;
+                }
+            output.WriteLine($"{path} mana={useMana} flask={flaskPercent}: {changed}/{gates} changed, " +
+                $"wins {plainWins}→{uniqueWins} (+{saved} -{lost})");
+            if (!useMana && flaskPercent == 50) baseline = changed;
+            if (useMana && flaskPercent == 25) Assert.True(changed > baseline);
+        }
+    }
+
     [Theory]
     [InlineData(CharacterClassEnum.Warrior)]
     [InlineData(CharacterClassEnum.Shadow)]
@@ -29,23 +83,7 @@ public sealed class SignatureBalanceTests(ITestOutputHelper output)
                 if (run.Cleared >= Dungeon.CampaignDepth) campaign++;
                 for (int depth = Dungeon.CampaignDepth; depth <= run.Depth; depth += Dungeon.BossInterval)
                 {
-                    // Only the isolated review receives a hypothetical item. The original run
-                    // continues with its own gear. Both trials displace the same slots.
-                    var fight = new BattleReview(run, depth);
-                    var hero = fight.Hero;
-                    var inventory = hero.Inventory;
-                    var slot = inventory.PreferredSlot(item);
-                    EncounterTrial Wearing(Item candidate)
-                    {
-                        inventory.Backpack.Add(candidate);
-                        Assert.True(inventory.Equip(inventory.Bag.Count - 1, slot));
-                        return EncounterTrial.Play(hero, fight.Opening.Room, fight.Seed);
-                    }
-                    var plain = Wearing(item with { Rarity = ItemRate.Rare, Unique = UniqueId.None });
-                    var stats = hero.Stats();
-                    var unique = Wearing(item);
-                    Assert.True(hero.Stats().Has(item.Unique));
-                    Assert.Equal(stats, hero.Stats() with { Uniques = UniqueId.None });
+                    var (plain, unique) = Compare(new BattleReview(run, depth), item);
                     gates++;
                     if (plain != unique) changed++;
                     if (!plain.Won && unique.Won) saved++;

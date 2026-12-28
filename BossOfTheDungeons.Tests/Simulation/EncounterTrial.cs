@@ -4,13 +4,14 @@ namespace BossOfTheDungeons.Tests.Simulation;
 internal readonly record struct EncounterTrial(bool Won, int Rounds, int Flasks, double Life, int Wounds, int Damage,
     int Mana, int Barrier)
 {
-    public static EncounterTrial Play(Character hero, Dungeon room, int seed)
+    public static EncounterTrial Play(Character hero, Dungeon room, int seed, int flaskPercent = 50)
     {
         var battle = Battle.Begin(hero, room);
         int flasks = 0, wounds = 0, damage = 0;
         while (!battle.Over)
         {
-            var move = Expedition.Move(hero, battle, seed, Strategy.Tactical, interrupt: true, empower: true);
+            var move = Expedition.Move(hero, battle, seed, Strategy.Tactical, interrupt: true, empower: true,
+                flaskPercent: flaskPercent);
             if (move.Kind == ActionKind.Flask) flasks++;
             var turn = new Combat(hero, battle, seed).Preview(move)!;
             foreach (var e in turn.Events)

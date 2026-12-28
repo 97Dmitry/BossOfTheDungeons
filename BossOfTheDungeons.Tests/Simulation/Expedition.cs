@@ -239,11 +239,12 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
         stats.Power * 6 + stats.HitBonus * 1.3 + stats.DotBonus * .45 + stats.CriticalChance * 1.5 + stats.Mana * 2;
 
     internal static Command Move(Character hero, Battle battle, int seed, Strategy strategy, int? priority = null,
-        bool interrupt = false, bool empower = false)
+        bool interrupt = false, bool empower = false, int flaskPercent = 50)
     {
         var combat = new Combat(hero, battle, seed);
         bool abstaining = battle.Contract is { Active: true, Kind: ContractKind.Abstinence };
-        if (!abstaining && strategy != Strategy.Basic && battle.Life * 2 <= combat.Stats.Life && combat.Blocked(Command.Flask) == null)
+        if (!abstaining && strategy != Strategy.Basic && battle.Life * 100 <= combat.Stats.Life * flaskPercent &&
+            combat.Blocked(Command.Flask) == null)
             return Command.Flask;
         if (strategy != Strategy.Tactical)
             return Command.Attack(SkillId.Basic, Enumerable.Range(0, battle.Enemies.Count).First(i => battle.Enemies[i].Alive));

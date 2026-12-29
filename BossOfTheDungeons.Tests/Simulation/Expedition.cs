@@ -20,6 +20,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
     public int RewardsForged { get; private set; }
     public int LastGearFloor { get; init; } = Dungeon.FinalDepth;
     public bool IgnoreUniques { get; init; }
+    public ForgeStrategy? Forge { get; init; }
     // A drop experiment can keep one earned jewel for the rest of the run.
     public UniqueId KeptJewel { get; init; }
 
@@ -95,7 +96,11 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
         if (_run.Contract is { Kind: ContractKind.Pilgrimage } oath)
             routes = routes.Where(r => !oath.BreaksOn(r)).ToArray();
         if (routes.Length == 1 || strategy == Strategy.Basic) return routes[0];
-        if (!scout) return _run.Depth < 14 ? Route.Treasury : routes[0];
+        if (!scout)
+        {
+            var usual = _run.Depth < 14 ? Route.Treasury : routes[0];
+            return Forge?.Passage(_run, routes, usual) ?? usual;
+        }
 
         // Only information visible in camp: opening intentions, enemy life, hazards and loot.
         var stats = Hero.Stats();
@@ -148,6 +153,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             Choose(new Decision.Equip(index, slot));
             Assert.True(Hero.Stats().Has(rune));
         }
+        Forge?.Improve(_run, Value);
         TradeSpareGear(saveForRunes: true);
     }
 
@@ -165,7 +171,10 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             RewardsForged++;
         }
         if (_run.Depth <= LastGearFloor)
+        {
             while (Upgrade(reserve)) { }
+            Forge?.Improve(_run, Value);
+        }
         if (reward != null)
         {
             RewardsEarned++;

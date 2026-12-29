@@ -4,17 +4,17 @@ internal static class AtlasMap
 {
     private static readonly District[] Gates = [District.Foundry, District.Gardens, District.Observatory];
 
-    public static void Draw(Layout view, Atlas city, District selected)
+    public static void Draw(Layout view, Atlas city, District? selected)
     {
         view.Heading();
         int next = 1;
         if (view.Width >= 63 && view.Bottom >= 18)
             next = Districts(view, city, selected);
-        string name = Bestiary.Get(Atlas.Ruler(selected)).Name;
-        view.ListAndDetails(next, "РАЙОН", $"Хозяин · {name}");
+        string subtitle = selected is { } id ? $"Хозяин · {Bestiary.Get(Atlas.Ruler(id)).Name}" : "ПОДРОБНОСТИ";
+        view.ListAndDetails(next, "КАРТА", subtitle);
     }
 
-    private static int Districts(Layout view, Atlas city, District selected)
+    private static int Districts(Layout view, Atlas city, District? selected)
     {
         var screen = view.Screen;
         bool portraits = view.Bottom >= (view.Wide ? 22 : 26);

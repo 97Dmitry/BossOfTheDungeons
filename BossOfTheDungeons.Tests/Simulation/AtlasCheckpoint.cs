@@ -24,6 +24,21 @@ internal static class AtlasCheckpoint
     public static Campaign Open() => Open(Completed());
     public static Campaign OpenTactical() => Open(CompletedTactical());
 
+    public static Campaign AfterThreeCrowns()
+    {
+        var game = new Expedition(CharacterClassEnum.Warrior, TacticalSeed, Strategy.Tactical,
+            ClassBuilds.For(CharacterClassEnum.Warrior, Ascendancy.Berserker), tactical: true);
+        var run = game.Play(training: Training.Path);
+        Assert.True(run.Play(new Decision.OpenAtlas()));
+        for (int circle = 0; circle < Atlas.LastRank; circle++)
+        {
+            foreach (var district in new[] { District.Gardens, District.Observatory, District.Foundry, District.Heart })
+                Conquer(run, district);
+            game.Refit();
+        }
+        return run;
+    }
+
     private static Campaign Open(Campaign run)
     {
         Assert.True(run.Play(new Decision.OpenAtlas()));

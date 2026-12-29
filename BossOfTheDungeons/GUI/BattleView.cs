@@ -121,7 +121,9 @@ internal sealed class BattleView
         string? status = battle.Contract is { } contract ? ContractScreen.Status(contract) : null;
         return new Page(status == null ? heading : $"{heading} · {status}", options, i => Details(i, Preview(i)))
         {
-            CompactTitle = _review || status == null ? heading : $"{floor} {clock} {status}",
+            CompactTitle = battle.Room.Visit is { Trial: true } trial
+                ? $"{prefix}Испытание {trial.Position} · {battle.Round}/{Battle.RoundLimit}"
+                : _review || status == null ? heading : $"{floor} {clock} {status}",
             Tag = _review ? "ТОЛЬКО ПРОГНОЗ" : location.ToUpperInvariant(),
             Draw = layout =>
             {

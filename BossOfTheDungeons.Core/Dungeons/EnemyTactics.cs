@@ -109,7 +109,7 @@ internal readonly record struct EnemyOption(EnemyAction Action, int Score)
         int life = before.Life - after.Life;
         int barrier = before.Barrier - after.Barrier;
         int damage = 20 * life + 12 * barrier;
-        int resource = Math.Max(0, before.Mana - after.Mana) * 4;
+        int resource = (Math.Max(0, before.Mana - after.Mana) + Math.Max(0, before.Flasks - after.Flasks)) * 4;
         int conditions = after.Wounds.Active.Count(effect => !before.Wounds.Active.Contains(effect));
         if (action.Kind != Move.Strike && conditions == 0 && life + barrier == 0 && resource == 0) return null;
         int value = 27 + damage / Math.Max(1, source.Strength) + resource + 13 * conditions - energy;

@@ -147,7 +147,7 @@ internal sealed class Session(Campaign run, Menu menu, Action checkpoint)
         int needed = decision switch
         {
             Decision.Enter => FightBudget,
-            Decision.Venture => FightBudget + 1,
+            Decision.Venture or Decision.Trial => FightBudget + 1,
             Decision.SwitchSkills when run.State == CampaignState.Crossroads => 2,
             _ => 1
         };

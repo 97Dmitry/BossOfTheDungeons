@@ -57,10 +57,10 @@ public sealed class ReplayTests
     {
         var run = Campaign.Start("Сова", kind, 37);
         var initial = Save(run);
-        Assert.Contains("\"Version\":12", initial);
+        Assert.Contains("\"Version\":13", initial);
         Assert.Contains("\"Revision\":1", initial);
         Assert.DoesNotContain("Encounters", initial);
-        Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Version\":12", "\"Version\":12,\"Encounters\":\"Hunts\"")));
+        Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Version\":13", "\"Version\":13,\"Encounters\":\"Hunts\"")));
         Assert.Equal(kind, Load(initial).Hero.Class);
         Assert.True(run.Play(new Decision.Learn(Talent.Vigor)));
         Assert.True(run.Play(new Decision.Enter(Route.Altar)));
@@ -170,6 +170,7 @@ public sealed class ReplayTests
     [InlineData(9)]
     [InlineData(10)]
     [InlineData(11)]
+    [InlineData(12)]
     public void IncompatibleVersionIsExplainedBeforeReadingObsoleteActions(int version)
     {
         string field = version == 8 ? "\"Encounters\":\"Hunts\"," : "";
@@ -610,7 +611,7 @@ public sealed class ReplayTests
     {
         // A recorded playthrough, independent of the current writer and simulation strategy.
         var run = Load("""
-            {"Version":12,"Revision":1,"Name":"Тарра","Class":"Mage","Seed":6557,"Actions":[
+            {"Version":13,"Revision":1,"Name":"Тарра","Class":"Mage","Seed":6557,"Actions":[
               {"action":"equip","Index":0,"Slot":"Weapon1"},
               {"action":"equip","Index":0,"Slot":"Weapon2"},
               {"action":"enter","Route":"Treasury"},
@@ -708,20 +709,20 @@ public sealed class ReplayTests
     [Theory]
     [InlineData("")]
     [InlineData("null")]
-    [InlineData("{\"Version\":12,\"Revision\":1}")]
-    [InlineData("""{"Version":12,"Revision":1,"Name":null,"Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":12,"Revision":1,"Name":"a","Class":"Mage","Seed":9,"Actions":null}""")]
-    [InlineData("""{"Version":12,"Revision":1,"Name":"a","Class":"Mage","Seed":9,"Actions":[null]}""")]
-    [InlineData("""{"Version":12,"Revision":1,"Name":"a","Class":"Mage","Actions":[]}""")]
-    [InlineData("""{"Version":12,"Revision":1,"Name":"a","Class":"Other","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":12,"Revision":1,"Name":"a","Class":1,"Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":12,"Revision":1,"Name":"a","Class":"Mage","Seed":9,"Seed":7,"Actions":[]}""")]
-    [InlineData("""{"Version":12,"Revision":1,"Name":"\u001b[H","Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":12,"Revision":1,"Name":"a","Class":"Mage","Seed":9,"Gold":999,"Actions":[]}""")]
-    [InlineData("""{"Version":12,"Version":12,"Revision":1,"Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":12,"Revision":1,"Revision":1,"Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":12,"Revision":"1","Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":"12","Revision":1,"Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData("{\"Version\":13,\"Revision\":1}")]
+    [InlineData("""{"Version":13,"Revision":1,"Name":null,"Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":13,"Revision":1,"Name":"a","Class":"Mage","Seed":9,"Actions":null}""")]
+    [InlineData("""{"Version":13,"Revision":1,"Name":"a","Class":"Mage","Seed":9,"Actions":[null]}""")]
+    [InlineData("""{"Version":13,"Revision":1,"Name":"a","Class":"Mage","Actions":[]}""")]
+    [InlineData("""{"Version":13,"Revision":1,"Name":"a","Class":"Other","Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":13,"Revision":1,"Name":"a","Class":1,"Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":13,"Revision":1,"Name":"a","Class":"Mage","Seed":9,"Seed":7,"Actions":[]}""")]
+    [InlineData("""{"Version":13,"Revision":1,"Name":"\u001b[H","Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":13,"Revision":1,"Name":"a","Class":"Mage","Seed":9,"Gold":999,"Actions":[]}""")]
+    [InlineData("""{"Version":13,"Version":13,"Revision":1,"Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":13,"Revision":1,"Revision":1,"Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":13,"Revision":"1","Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":"13","Revision":1,"Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
     public void MalformedOrAmbiguousHeaderIsRejected(string json) =>
         Assert.Throws<InvalidDataException>(() => Load(json));
 

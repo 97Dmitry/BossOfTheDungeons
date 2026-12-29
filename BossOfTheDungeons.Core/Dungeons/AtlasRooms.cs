@@ -3,29 +3,41 @@ namespace BossOfTheDungeons.Dungeons;
 internal static class AtlasRooms
 {
     internal static Dungeon Generate(RunRandom random, int encounter, Decision.Venture order, int rank,
-        int stage, int alarm, IReadOnlySet<SkillId> known, int seals = 0, bool tactical = false)
+        int stage, int alarm, IReadOnlySet<SkillId> known, int seals = 0, bool tactical = false,
+        ImmutableArray<District> trialOrder = default)
     {
         var district = order.District;
         var dice = random.For(StreamId.AtlasRoom, (int)district, encounter);
-        bool final = district == District.Heart || stage == Atlas.Stages;
-        var prize = Loot(random, encounter, order, final, rank, tactical);
-        var visit = new Crossing(district, rank, stage, order.Peril, alarm, prize);
-        var kinds = Residents(district, stage, dice);
+        // The second encounter on a direct route is a ruler room, including loot and hazards.
+        var route = order.Route.GetValueOrDefault();
+        bool trial = !trialOrder.IsDefault;
+        bool ruler = trial || district == District.Heart || stage == route.Battles;
+        var prize = Loot(random, encounter, order, ruler, rank, tactical);
+        var visit = new Crossing(district, rank, stage, order.Peril, alarm, prize)
+        {
+            Route = route,
+            Trial = trial,
+            TrialOrder = trial ? trialOrder : []
+        };
+        var kinds = Residents(district, ruler ? Atlas.Stages : stage, dice);
         Hazard[] hazards = Enum.GetValues<Hazard>();
         dice.Shuffle(hazards);
-        int count = stage == 2 || district == District.Heart ? 1 : 0;
+        int count = !ruler && stage == 2 || district == District.Heart ? 1 : 0;
         hazards = hazards[..(count + (order.Peril ? 1 : 0))];
         var enemies = new List<Enemy>();
         for (int i = 0; i < kinds.Length; i++)
         {
-            var trait = !final && i == 0 && stage == 2 ? (Trait)dice.Next(1, 5) : Trait.None;
+            var trait = !ruler && i == 0 && stage == 2 ? (Trait)dice.Next(1, 5) : Trait.None;
             enemies.Add(Spawn(kinds[i], trait, i, visit, hazards, seals, tactical));
         }
         Hunt.Protect(enemies, random.For(StreamId.AtlasAura, (int)district, encounter));
-        var room = new Dungeon(Dungeon.FinalDepth + encounter, final ? Route.Boss : Route.Treasury,
+        var room = new Dungeon(Dungeon.FinalDepth + encounter, ruler ? Route.Boss : Route.Treasury,
             Array.AsReadOnly(hazards), enemies.AsReadOnly())
         { Visit = visit };
-        prize = prize.WithEnemyDrops(random, room, known);
+        if (trial && district != District.Heart)
+            prize = prize with { Gold = 60, Shards = 4, HealPercent = Atlas.Recovery };
+        else
+            prize = prize.WithEnemyDrops(random, room, known);
         return room with { Visit = visit with { Prize = prize } };
     }
 
@@ -46,24 +58,28 @@ internal static class AtlasRooms
     private static Enemy Spawn(EnemyKind kind, Trait trait, int position, Crossing visit, Hazard[] hazards, int seals, bool tactical)
     {
         var type = Bestiary.Get(kind);
-        var (life, power) = visit.District == District.Heart ? (11500.0, 256.0) : visit.Stage switch
-        {
-            1 => (2100.0, 139.0),
-            2 => (1700.0, 112.0),
-            _ => (8200.0, 232.0)
-        };
+        var (life, power) = visit.District == District.Heart ? (11500.0, 256.0)
+            : visit.Ruler ? (8200.0, 232.0)
+            : visit.Stage == 1 ? (2100.0, 139.0) : (1700.0, 112.0);
         life *= type.LifePercent / 100.0 * (1 + Atlas.EnemyLifeBonus(visit.Rank, seals) / 100.0);
         power *= (1 + Atlas.EnemyPowerBonus(visit.Rank, seals, tactical) / 100.0) * (1 + .01 * Atlas.AlarmPower * visit.Alarm);
         if (tactical)
         {
-            life *= visit.Final ? .67 : .80;
+            life *= visit.Ruler ? .67 : .80;
             power *= .76;
+        }
+        if (visit.Route.Direct && visit.Ruler && visit.Peril) power *= 1 + AtlasRoute.DirectBreachPower / 100.0;
+        if (visit.Trial)
+        {
+            power *= 1 + Atlas.TrialPowerBonus / 100.0;
+            life *= 1 + Atlas.TrialLifeBonus / 100.0;
         }
         if (hazards.Contains(Hazard.Fury)) power *= 1.25;
         if (hazards.Contains(Hazard.Vitality)) life *= 1.3;
         if (trait != Trait.None) life *= 1.25;
         if (trait == Trait.Savage) power *= 1.2;
         int resist = trait == Trait.Insulated ? 20 : 0;
+        if (visit.Route.Siege) life *= 1.2;
         int hp = DamageCalculation.Round(life);
         return new Enemy
         {

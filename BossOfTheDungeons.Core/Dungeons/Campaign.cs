@@ -74,7 +74,8 @@ public sealed class Campaign
             CampaignState.Fighting when decision is Decision.Act turn => Act(turn.Command),
             CampaignState.Crowned when decision is Decision.EnterEcho => EnteredEcho = true,
             CampaignState.Completed when decision is Decision.OpenAtlas => OpenAtlas(),
-            CampaignState.Camp or CampaignState.Crossroads when decision is Decision.Venture venture => Venture(venture),
+            CampaignState.Camp or CampaignState.Crossroads when decision is Decision.Venture venture => Depart(Scout(venture)),
+            CampaignState.Camp or CampaignState.Crossroads when decision is Decision.Trial trial => Depart(Scout(trial)),
             CampaignState.Crossroads when decision is Decision.SwitchSkills => Hero.SwitchSkills(),
             CampaignState.Crossroads when decision is Decision.Extract => Extract(),
             CampaignState.Camp => AtCamp(decision),
@@ -88,6 +89,8 @@ public sealed class Campaign
     {
         Decision.Enter d when Atlas == null => Enter(d.Route),
         Decision.Carry d when Atlas != null => Carry(d.Keepsake),
+        Decision.LearnAtlas d when Atlas != null => Atlas.Learn(d.Talent),
+        Decision.RefundAtlas when Atlas != null => Atlas.Refund(Hero),
         Decision.Sign d => Sign(d),
         Decision.Rest => Rest(),
         Decision.Infuse d => Hero.Infuse(d.Infusion, Cleared),
@@ -120,6 +123,9 @@ public sealed class Campaign
     public Dungeon? Scout(Decision.Venture order) => State is CampaignState.Camp or CampaignState.Crossroads
         ? Atlas?.Scout(Random, order, Hero.Trophies, Tactical) : null;
 
+    public Dungeon? Scout(Decision.Trial order) => State is CampaignState.Camp or CampaignState.Crossroads
+        ? Atlas?.Scout(Random, order, Hero.Trophies, Tactical) : null;
+
     private bool OpenAtlas()
     {
         Atlas = new Atlas();
@@ -134,10 +140,15 @@ public sealed class Campaign
         return true;
     }
 
-    private bool Venture(Decision.Venture order)
+    private bool Depart(Dungeon? room)
     {
-        if (Scout(order) is not { Visit: { } visit } room) return false;
+        if (room?.Visit is not { } visit) return false;
         Atlas!.Depart(visit);
+        if (visit.Route.Direct && visit.Ruler && Atlas.Has(AtlasTalent.Recovery))
+        {
+            int max = Hero.Stats().Life;
+            Hero.ChangeHealth(max * AtlasRoute.DirectRecovery / 100, max);
+        }
         return BeginFight(room);
     }
 

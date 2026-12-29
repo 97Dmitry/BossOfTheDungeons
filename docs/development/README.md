@@ -2,7 +2,7 @@
 
 [Документация](../README.md) → Разработка · [Процесс SDD](workflow.md) · [Совместимость](replays.md)
 
-[Архитектура C4](architecture.md) связывает работающий путь команды в v12
+[Архитектура C4](architecture.md) связывает работающий путь команды в v13
 с исходным кодом и проверками. Там же отдельно разобран проект Listen Server
 на ASP.NET Core. Ниже приведены команды для текущей одиночной версии.
 
@@ -28,6 +28,9 @@ git diff --check
   и разрешает ходы врагов до следующего ввода.
   [RunRandom](../../BossOfTheDungeons.Core/Dungeons/RunRandom.cs) разделяет потоки
   случайности боя, разведки, добычи, лавки, кузни и контрактов.
+  [Atlas](../../BossOfTheDungeons.Core/Dungeons/Atlas.cs) ведёт дерево, текущую
+  вылазку, порядок правителей и рекорды. [AtlasRooms](../../BossOfTheDungeons.Core/Dungeons/AtlasRooms.cs)
+  готовит встречу с учётом номера входа, пути и опасностей.
   [EssencePlan](../../BossOfTheDungeons.Core/Dungeons/EssencePlan.cs) задаёт
   общие для примерки и оплаты условия ковки, шансы и границы свойств.
 - [Приложение](../../BossOfTheDungeons) отвечает за ввод, вывод и сохранение.

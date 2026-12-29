@@ -8,22 +8,22 @@ namespace BossOfTheDungeons.Tests.Persistence;
 
 public sealed class ReleaseReplayTests : IDisposable
 {
-    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("botd-v12-");
+    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("botd-v13-");
     private SaveStore Store => new(Path.Combine(_directory.FullName, Path.GetFileName(SaveStore.DefaultPath)));
     public void Dispose() => _directory.Delete(recursive: true);
 
     [Fact]
     public void DefaultGameCampaignAndReplayUseTheSameTacticalRules()
     {
-        Assert.Equal("run.v12.json", Path.GetFileName(SaveStore.DefaultPath));
-        var old = Path.Combine(_directory.FullName, "run.json");
+        Assert.Equal("run.v13.json", Path.GetFileName(SaveStore.DefaultPath));
+        var old = Path.Combine(_directory.FullName, "run.v12.json");
         File.WriteAllText(old, "старый поход");
         var terminal = new ScriptedTerminal("1", "1", "Тур", "1", "1", "4", "q");
         Assert.Equal(0, new Game(new Menu(terminal), Store, 37).Run());
         Assert.Equal(0, terminal.Remaining);
         Assert.Contains("Такт", terminal.Frames[^1]);
         using var json = JsonDocument.Parse(File.ReadAllBytes(Store.FilePath));
-        Assert.Equal(12, json.RootElement.GetProperty("Version").GetInt32());
+        Assert.Equal(13, json.RootElement.GetProperty("Version").GetInt32());
         Assert.Equal(1, json.RootElement.GetProperty("Revision").GetInt32());
         var expected = Campaign.Start("Тур", CharacterClassEnum.Warrior, 37);
         Assert.True(expected.Tactical);
@@ -90,7 +90,7 @@ public sealed class ReleaseReplayTests : IDisposable
     [InlineData("\"Revision\":2,")]
     public void WrongEditionIsRejectedBeforeObsoleteActionsAndOnlyReplacedAfterConsent(string revision)
     {
-        string json = $$"""{"Version":12,{{revision}}"Name":"Лис","Class":"Warrior","Seed":9,"Actions":[{"action":"obsolete"}]}""";
+        string json = $$"""{"Version":13,{{revision}}"Name":"Лис","Class":"Warrior","Seed":9,"Actions":[{"action":"obsolete"}]}""";
         File.WriteAllText(Store.FilePath, json);
         var error = Assert.Throws<InvalidDataException>(() => Store.Read());
         Assert.Contains("редакц", error.Message, StringComparison.OrdinalIgnoreCase);
@@ -103,12 +103,14 @@ public sealed class ReleaseReplayTests : IDisposable
         Assert.Equal("Тур", Store.Read()!.Hero.Name);
     }
 
-    [Fact]
-    public void ValidVersionElevenCampaignIsStillRejectedByTheGame()
+    [Theory]
+    [InlineData(11)]
+    [InlineData(12)]
+    public void PreviousCampaignsAreRejectedBeforeReadingActions(int version)
     {
-        const string old = """{"Version":11,"Name":"Лис","Class":"Warrior","Seed":9,"Actions":[]}""";
+        string old = $$"""{"Version":{{version}},"Revision":1,"Actions":[{"action":"obsolete"}]}""";
         using var stream = new MemoryStream(Encoding.UTF8.GetBytes(old));
         var error = Assert.Throws<InvalidDataException>(() => Replay.Read(stream));
-        Assert.Contains("Версия журнала 11", error.Message);
+        Assert.Contains($"Версия журнала {version}", error.Message);
     }
 }

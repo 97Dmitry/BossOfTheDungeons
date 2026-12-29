@@ -7,7 +7,7 @@ namespace BossOfTheDungeons.Persistence;
 // Changing the rules, the random sequence or the contract requires a version bump.
 internal sealed record Replay(int Version, int Revision, string Name, CharacterClassEnum Class, int Seed, Decision[] Actions)
 {
-    internal const int CurrentVersion = 12;
+    internal const int CurrentVersion = 13;
     internal const int CurrentRevision = 1;
 
     private static readonly JsonSerializerOptions Options = new()
@@ -23,9 +23,13 @@ internal sealed record Replay(int Version, int Revision, string Name, CharacterC
 
     private static void ConfigureDecisions(JsonTypeInfo contract)
     {
-        // A missing value-type field must not silently become a valid basic attack.
-        if (contract.Type == typeof(Command))
-            foreach (var property in contract.Properties) property.IsRequired = true;
+        // Persist only inputs. A missing flag must not silently change a route or an attack.
+        if (contract.Type == typeof(Command) || contract.Type == typeof(AtlasRoute) || contract.Type == typeof(Decision.Venture))
+        {
+            foreach (var property in contract.Properties.ToArray())
+                if (property.Set == null) contract.Properties.Remove(property);
+                else property.IsRequired = true;
+        }
         if (contract.Type != typeof(Decision)) return;
         contract.PolymorphismOptions = new JsonPolymorphismOptions
         {
@@ -37,6 +41,9 @@ internal sealed record Replay(int Version, int Revision, string Name, CharacterC
                 new(typeof(Decision.EnterEcho), "echo"),
                 new(typeof(Decision.OpenAtlas), "atlas"),
                 new(typeof(Decision.Venture), "venture"),
+                new(typeof(Decision.LearnAtlas), "learnAtlas"),
+                new(typeof(Decision.RefundAtlas), "refundAtlas"),
+                new(typeof(Decision.Trial), "trial"),
                 new(typeof(Decision.Extract), "extract"),
                 new(typeof(Decision.Carry), "keepsake"),
                 new(typeof(Decision.Sign), "contract"),

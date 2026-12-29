@@ -164,7 +164,6 @@ public sealed class SaveStore(string path) : ICampaignStore, IPartyStore, IHando
                 "journal" => "Тип похода, владелец или длина журнала не совпадают.",
                 "decisions" => "Нарушен порядок или тип решений похода.",
                 "commits" => "Нарушены ревизии или связи сетевых решений.",
-                "chronicle" => "Нарушена структура хроники.",
                 _ => "Не удалось проверить целостность базы PGlite."
             });
         return SaveInspection.InspectOpenSession(this);

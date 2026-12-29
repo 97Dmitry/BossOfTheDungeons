@@ -9,7 +9,7 @@ public sealed class StorageIntegrityTests : IDisposable
     public void Dispose() => _root.Delete(true);
 
     [Fact]
-    public void InspectionLeavesTheSlotAndChronicleUntouchedAndRejectsAnOrphanedBook()
+    public void InspectionLeavesTheSlotAndChronicleUntouched()
     {
         var store = Store;
         Assert.Throws<InvalidDataException>(store.CheckIntegrity);
@@ -31,11 +31,48 @@ public sealed class StorageIntegrityTests : IDisposable
             CheckCorruption(db, "UPDATE campaign SET history_length = 2", "journal");
             CheckCorruption(db, "UPDATE decision SET payload = '{\"party\":\"act\"}'", "decisions");
             CheckCorruption(db, "UPDATE hero SET seat = 1", "roster");
-            CheckCorruption(db, "UPDATE attempt SET position = 2", "chronicle");
             CheckCorruption(db, "SET LOCAL synchronous_commit = off", "durability");
-            db.Connection.Scalar("DELETE FROM chronicle");
         }
+    }
+
+    [Theory]
+    [InlineData("DELETE FROM chronicle")]
+    [InlineData("UPDATE attempt SET position = 2")]
+    public void CheckpointsAndRetriesPreserveDamagedChroniclesUntilExplicitReset(string damage)
+    {
+        var store = Store;
+        var previous = Campaign.Start("Ива", CharacterClassEnum.Mage, 8);
+        var run = Campaign.Start("Лис", CharacterClassEnum.Mage, 7);
+        using (store.OpenSession())
+        {
+            store.Write(run);
+            store.WriteChronicle(RunBook.Empty.Record(previous));
+        }
+        store.Sql(damage);
         Assert.Contains("хроники", Assert.Throws<InvalidDataException>(store.CheckIntegrity).Message);
+        using (var session = CampaignSession.Open(store))
+        {
+            var archive = Assert.IsType<RunArchive>(session.Archive);
+            Assert.NotNull(archive.Error);
+            Assert.Equal(DecisionStatus.Accepted, session.Play(new Decision.Enter(Route.Treasury)).Status);
+            Assert.Null(session.SaveError);
+            Assert.NotNull(archive.Error);
+            archive.Retry();
+            Assert.NotNull(archive.Error);
+        }
+        using (var db = new SaveDatabase(store.Location))
+        {
+            Assert.Equal(previous.AttemptId.ToString(), db.Connection.Scalar("SELECT \"Id\" FROM attempt"));
+            Assert.Single(db.Journal.Read(Replay.Read)!.History);
+            Assert.Throws<InvalidDataException>(db.Chronicle.Read);
+        }
+        using (store.OpenSession())
+        {
+            var archive = new RunArchive(store);
+            archive.Clear();
+            Assert.Null(archive.Error);
+            Assert.Empty(store.ReadChronicle().Attempts);
+        }
     }
 
     [Fact]

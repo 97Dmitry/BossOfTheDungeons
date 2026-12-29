@@ -61,14 +61,5 @@ SELECT CASE
         WHERE o.attempt IS NULL OR h.attempt IS NULL OR r.revision <> r.expected
            OR b.steps IS NULL OR b.steps NOT BETWEEN 1 AND 5 OR b.last_seat IS DISTINCT FROM r.seat::text
     ) THEN 'commits'
-    -- A cleared or never-created chronicle is valid. Orphaned rows are not.
-    WHEN (NOT EXISTS (SELECT FROM chronicle) AND
-          (EXISTS (SELECT FROM attempt) OR EXISTS (SELECT FROM best_time) OR EXISTS (SELECT FROM discovery)))
-      OR EXISTS (SELECT FROM (SELECT position, row_number() OVER (ORDER BY position) n FROM attempt) a WHERE position <> n)
-      OR EXISTS (SELECT FROM (SELECT position, row_number() OVER (ORDER BY position) n FROM best_time) b WHERE position <> n)
-      OR EXISTS (SELECT FROM attempt WHERE jsonb_typeof("Start") IS DISTINCT FROM 'object')
-      OR EXISTS (SELECT FROM best_time WHERE jsonb_typeof("Group"->'Start') IS DISTINCT FROM 'object'
-                     OR jsonb_typeof("Map") IS DISTINCT FROM 'object')
-        THEN 'chronicle'
     ELSE 'ok'
 END

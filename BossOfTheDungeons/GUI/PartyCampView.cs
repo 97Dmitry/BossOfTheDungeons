@@ -85,7 +85,7 @@ internal sealed class PartyCampView
         Page = new Page(title, options, i => pages[i]) { Header = header, Tag = Labels.Seed(run.Seed) };
     }
 
-    private static Panel Summary(PartyCampaign run, PartyDecision? decision, Dungeon? room)
+    internal static Panel Summary(PartyCampaign run, PartyDecision? decision, Dungeon? room)
     {
         var panel = new Panel();
         switch (decision)

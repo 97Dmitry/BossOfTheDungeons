@@ -52,7 +52,12 @@ internal static class TitleScreen
                 run.Rules.HasGoal ? run.Rules.Name : run.Atlas is { } atlas ? $"Атлас · {atlas.Rank}" : Labels.Floor(run.DisplayDepth), Tone.Teal));
         choices.AddRange([new("Новый поход", Color: Tone.Gold), new("Полевой справочник"),
             new("Испытания", Color: Tone.Teal), new("Одна жизнь", Color: Tone.Ember)]);
-        if (save) choices.Add(new("Хроника", Color: Tone.Violet));
+        if (save)
+        {
+            choices.Add(new("Хроника", Color: Tone.Violet));
+            choices.Add(new("Создать игру", "2–4", Tone.Teal));
+            choices.Add(new("Подключиться", Color: Tone.Teal));
+        }
         choices.Add(new("Выйти"));
 
         Panel Intro(int index)
@@ -113,6 +118,16 @@ internal static class TitleScreen
                         Storage(panel, chroniclePath);
                         panel.Hint("Посмотреть результаты походов и открытия героев.");
                         break;
+                    case 5 when save:
+                        panel.Title("Поход отряда · от 2 до 4 героев");
+                        panel.Add("Создать отряд или продолжить из отдельного файла. Локальная сеть или тестовый туннель через интернет.");
+                        panel.Hint("При передаче хоста друг получит историю решений, включая покупки и награды.");
+                        break;
+                    case 6 when save:
+                        panel.Title("Войти по приглашению хоста");
+                        panel.Add("Введите адрес HTTPS. Сверьте с другом отпечаток в локальной сети и код заявки.");
+                        panel.Hint("Одиночный поход остаётся у вас.");
+                        break;
                     default:
                         panel.Add(save ? "Вернуться в терминал. Прогресс хранится в журнале похода."
                             : "Поход не сохраняется. После выхода вернуться в него нельзя.");
@@ -124,7 +139,7 @@ internal static class TitleScreen
 
         return new Page("B O S S   O F   T H E   D U N G E O N S", choices, Intro)
         {
-            Tag = "v15 · " + (save ? "АВТОСОХРАНЕНИЕ" : "БЕЗ СОХРАНЕНИЯ"),
+            Tag = "v16 · " + (save ? "АВТОСОХРАНЕНИЕ" : "БЕЗ СОХРАНЕНИЯ"),
             Draw = Sanctuary.Title,
             Animated = true
         };

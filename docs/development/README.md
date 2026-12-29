@@ -3,12 +3,13 @@
 [Документация](../README.md) → Разработка · [Процесс SDD](workflow.md) · [Совместимость](replays.md)
 
 [Архитектура C4](architecture.md) связывает работающий путь команды в v15
-с исходным кодом и проверками. Там же отдельно разобран проект Listen Server
-на ASP.NET Core. Ниже приведены команды для текущей одиночной версии.
+с исходным кодом и проверками. Там же описаны сетевой режим v16
+и проверки SignalR. [Инструкция для двух терминалов](../player/network.md).
 
 Команды запускайте из корня решения. На Linux x64 проверено с SDK 11.0.101
-и C# 15. У игры нет внешних библиотек. Для тестов при первом запуске потребуется
-восстановить пакеты из NuGet.
+и C# 15. Для приложения нужны .NET 11 и ASP.NET Core 11. Первый запуск
+восстанавливает из NuGet клиент SignalR и тестовые зависимости. В Core
+нет зависимостей от ASP.NET Core или сети.
 
 ```sh
 dotnet build BossOfTheDungeons.sln -c Release
@@ -16,6 +17,19 @@ dotnet test -c Release
 dotnet format BossOfTheDungeons.sln --verify-no-changes
 git diff --check
 ```
+
+## Проверка сетевого режима v16
+
+[Публикация одним файлом и условия Cloudflare](publishing.md) ·
+[Безопасная передача и восстановление](handoff.md)
+
+```sh
+dotnet test -c Release --filter-namespace BossOfTheDungeons.Tests.Network
+dotnet test -c Release --filter-class BossOfTheDungeons.Tests.Persistence.NetworkJournalTests
+```
+
+Тесты открывают временные локальные порты на loopback. Проверка двух
+процессов использует файл во временном каталоге.
 
 ## Правила отряда v15
 

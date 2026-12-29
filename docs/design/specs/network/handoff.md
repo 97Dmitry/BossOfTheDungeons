@@ -1,6 +1,8 @@
 # 30. Добровольная передача хоста
 
-[План развития](../../README.md) → Сеть · **Проект** · v16 · После [№ 29](connection.md)
+[План развития](../../README.md) → Сеть · **Реализовано** · v16 · После [№ 29](connection.md)
+
+[Сценарий передачи](../../../player/network.md) · [Состояния журнала](../../../development/handoff.md) · [Тесты с остановкой процессов](../../../../BossOfTheDungeons.Tests/Network/PartyProcessTests.Handoff.cs)
 
 ## Задача игрока
 

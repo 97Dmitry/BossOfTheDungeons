@@ -1,0 +1,158 @@
+namespace BossOfTheDungeons.Network;
+
+internal static partial class PartyBoard
+{
+    private static void Fit(Panel lines, Character hero, Item item)
+    {
+        foreach (var slot in Inventory.Slots(item))
+            lines.AddRange(GearInfo.Compare(hero, item, slot));
+    }
+
+    private static void SetInfo(Panel lines, Character hero, SkillSet set)
+    {
+        var stats = HeroStats.Calculate(hero, hero.Inventory.Equipped.Values, set.Aura);
+        lines.Add($"{SkillSets.Name(set)} · {Auras.Describe(set.Aura).Name} · мана {stats.Mana}");
+        foreach (var skill in set.Skills)
+        {
+            var links = set.Supports(skill);
+            var plan = SkillPlan.Preview(hero, stats, skill, links, set.FacetOf(skill));
+            lines.Add($"{Skill.Get(skill).Name} · {Labels.Cost(plan)}");
+            if (links.Length > 0) lines.Add(string.Join(" + ", links.Select(s => Skill.Describe(s).Name)));
+            if (plan.Facet != Facet.None) lines.Add($"Грань · {Facets.Describe(plan.Facet).Name}");
+        }
+    }
+
+    private static string[] PersonalPreview(PartyCampaign run, int seat, Decision action, string label)
+    {
+        var hero = run.Heroes[seat];
+        var items = hero.Inventory;
+        var shop = run.Shops[seat];
+        var details = new Panel { label };
+
+        void Learn(Character candidate) =>
+            GearInfo.CompareBuild(details, hero, candidate, hero.Stats(), candidate.Stats(), [.. items.Equipped.Values]);
+
+        void PreviewSkill(SkillId id, Support[] links, Facet? facet = null) =>
+            SkillInfo.Append(details, hero, SkillPlan.Preview(hero, hero.Stats(), id, links, facet), links);
+
+        switch (action)
+        {
+            case Decision.Buy buy:
+                var item = shop.Products[buy.Index];
+                details.Add($"Останется {hero.Gold - item.Price} з. Вещь попадёт в сумку.");
+                Fit(details, hero, item);
+                break;
+            case Decision.Equip equip:
+                details.AddRange(GearInfo.Compare(hero, items.Bag[equip.Index], equip.Slot));
+                break;
+            case Decision.Trade trade:
+                details.Add("Вещь исчезнет из сумки.");
+                details.AddRange(GearInfo.Describe(items.Bag[trade.Index]));
+                break;
+            case Decision.Unequip remove:
+                details.AddRange(GearInfo.Describe(items.Equipped[remove.Slot]));
+                GearInfo.Changes(details, hero, items.Equipped.Where(pair => pair.Key != remove.Slot).Select(pair => pair.Value));
+                break;
+            case Decision.Forge upgrade:
+                var basis = items.Bag[upgrade.Index];
+                details.AddRange(GearInfo.Describe(basis));
+                details.Add(upgrade.Replace is int replace
+                    ? $"Свойство «{basis.Affixes[replace]}» заменится случайным той же группы."
+                    : $"Добавится случайное свойство. Лучший ранг на этой основе · T{basis.BestTier}.");
+                break;
+            case Decision.Inscribe rune:
+                var original = items.Bag[rune.Index];
+                var engraved = original with { Sigil = rune.Sigil };
+                if (original.Sigil != Sigil.None) details.Add($"Исчезнет руна «{Sigils.Describe(original.Sigil).Name}».");
+                foreach (var slot in Inventory.Slots(original))
+                {
+                    var stats = HeroStats.Calculate(hero, items.Preview(engraved, slot));
+                    details.Add(stats.Has(rune.Sigil) ? "Руна действует при примерке." : "Условие руны не выполнено.");
+                    details.AddRange(GearInfo.Compare(hero, engraved, slot));
+                }
+                break;
+            case Decision.Transfer transfer:
+                var target = items.Bag[transfer.Index];
+                var donor = items.Bag[transfer.Donor];
+                var plan = TransferPlan.Options(target, donor).Single(p => p.Source == transfer.Source && p.Replace == transfer.Replace);
+                details.Add($"Предмет {transfer.Donor + 1} исчезнет целиком.");
+                details.AddRange(GearInfo.Describe(donor));
+                if (transfer.Replace is int old) details.Add($"Будет потеряно «{target.Affixes[old]}».");
+                details.Add("Результат · свойство закрепится навсегда.");
+                Fit(details, hero, plan.Result);
+                break;
+            case Decision.Refine refine:
+                EssencePreview(details, hero, EssencePlan.Create(items.Bag[refine.Index], refine.Affix, refine.Damage)!);
+                break;
+            case Decision.Temper temper:
+                EssencePreview(details, hero, EssencePlan.Create(items.Bag[temper.Index], temper.Affix, null)!);
+                break;
+            case Decision.BuyPrayer or Decision.BuyRescue:
+                details.AddRange(PrayerScreen.Offers(hero, shop).Single(o => o.Purchase == action).Details);
+                break;
+            case Decision.Rest:
+                int life = hero.Stats().Life;
+                details.Add($"Жизнь {hero.Health} → {Math.Min(life, hero.Health + life / 2)}");
+                break;
+            case Decision.Infuse flask:
+                details.Add(Labels.Flask(hero, flask.Infusion));
+                details.Add(Infusions.Describe(flask.Infusion).Effect);
+                break;
+            case Decision.SwitchSkills:
+                if (hero.ReserveSet is { } reserve) SetInfo(details, hero, reserve);
+                else details.Add("Создать и включить второй набор · копию первого.");
+                break;
+            case Decision.BuySkill skill:
+                PreviewSkill(skill.Skill, []);
+                details.Add("После покупки поставьте умение в ячейку.");
+                break;
+            case Decision.SetSkill set:
+                if (set.Index < hero.Skills.Count)
+                    details.Add($"Снимется «{Skill.Get(hero.Skills[set.Index]).Name}» вместе со связями и гранью.");
+                PreviewSkill(set.Skill, []);
+                break;
+            case Decision.Shape shape:
+                PreviewSkill(shape.Skill, hero.Supports(shape.Skill), shape.Facet);
+                break;
+            case Decision.Link link:
+                if (hero.Links.TryGetValue(link.Support, out var previous))
+                    details.Add($"Поддержка снимется с «{Skill.Get(previous).Name}».");
+                details.Add(Skill.Describe(link.Support).Effect);
+                PreviewSkill(link.Skill, [.. hero.Supports(link.Skill), link.Support]);
+                break;
+            case Decision.Unlink unlink:
+                var linked = hero.Links[unlink.Support];
+                details.Add($"Снять с «{Skill.Get(linked).Name}»");
+                details.Add(Skill.Describe(unlink.Support).Effect);
+                break;
+            case Decision.Attune aura:
+                details.Add(Auras.Describe(aura.Aura).Effect);
+                var after = HeroStats.Calculate(hero, items.Equipped.Values, aura.Aura);
+                GearInfo.RuneChanges(details, hero.Stats(), after);
+                GearInfo.CompareBuild(details, hero, hero, hero.Stats(), after, [.. items.Equipped.Values]);
+                break;
+            case Decision.Learn learn:
+                details.Add(Talents.Describe(learn.Talent).Effect);
+                Learn(hero.PreviewLearning(learn.Talent)!);
+                break;
+            case Decision.Specialize path:
+                details.Add(Talents.Describe(path.Path).Effect);
+                details.Add("Подкласс выбирается до конца похода.");
+                break;
+            case Decision.Train train:
+                details.Add(PathTalents.Describe(train.Choice).Effect);
+                Learn(hero.PreviewLearning(train.Choice)!);
+                break;
+            case Decision.Refund:
+                details.Add($"Снимутся все таланты. Вернётся очков · {hero.Learned.Count}.");
+                break;
+            case Decision.RefundPath:
+                details.Add($"Подкласс сохранится. Вернётся очков · {hero.Disciplines.Count}.");
+                break;
+            case Decision.Carry keepsake:
+                details.Add(Keepsakes.Describe(keepsake.Keepsake).Effect);
+                break;
+        }
+        return Text(details);
+    }
+}

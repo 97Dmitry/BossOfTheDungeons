@@ -6,6 +6,7 @@
 
 | Что хочется сделать | Где искать |
 | --- | --- |
+| Создать отряд, подключиться или передать хост | [Игра по сети · v16](player/network.md) |
 | Разобраться с инициативой, замедлением и срывом | [Тактика v12](player/combat/tactics.md) |
 | Выбрать зал, понять карту и получить первую награду | [Лагерь и первый этаж](player/journey/README.md) |
 | Выбрать класс и разобраться в ветвях развития | [Классы и 24 подкласса](player/builds/classes.md) |
@@ -30,7 +31,7 @@
   [как противник принимает решение](design/specs/combat/enemy-ai.md).
 - **Отряд v15** · [бой отряда](design/specs/coop/party-combat.md) ·
   [молитвы](design/specs/progression/prayers.md) · [Listen Server](design/specs/network/listen-server.md).
-- **Архитектура C4:** [устройство v15 и проект сетевого режима](development/architecture.md).
+- **Архитектура C4:** [устройство v15 и сетевой режим v16](development/architecture.md).
 - **Игровой дизайн v15:** [действующий цикл и экономика](design/game-loop.md).
 - **Баланс:** [тактика, ковка и 48 сборок](balance/README.md) ·
   [отряды и молитвы v15](balance/party-release-v15.md) · [три режима v14](balance/modes-v14.md) ·

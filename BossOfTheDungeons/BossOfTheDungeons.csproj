@@ -5,5 +5,8 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../BossOfTheDungeons.Core/BossOfTheDungeons.Core.csproj" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.1" />
   </ItemGroup>
+  <Import Project="QuickTunnel.targets" Condition="Exists('QuickTunnel.targets')" />
 </Project>

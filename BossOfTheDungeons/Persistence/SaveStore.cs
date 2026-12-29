@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 
 namespace BossOfTheDungeons.Persistence;
 
@@ -36,9 +37,15 @@ internal sealed class SaveStore(string path)
 
     public Campaign? Read() => ReadFile(FilePath, Replay.Read);
     public SavedRun? ReadForReview() => ReadFile(FilePath, input => Replay.ReadDocument(input, root =>
-        root.ValueKind == System.Text.Json.JsonValueKind.Object && root.TryGetProperty(nameof(PartyReplay.Roster), out _)
+    {
+        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("NetworkVersion", out _))
+            return new SavedRun(Party: NetworkJournal.Parse(root).Restore());
+        return root.ValueKind == JsonValueKind.Object && root.TryGetProperty(nameof(PartyReplay.Roster), out _)
             ? new SavedRun(Party: PartyReplay.Restore(root))
-            : new SavedRun(Solo: Replay.Restore(root))));
+            : new SavedRun(Solo: Replay.Restore(root));
+    }));
+
+    public NetworkJournal? ReadNetwork() => ReadFile(FilePath, NetworkJournal.Read);
 
     public PartyCampaign? ReadParty() => ReadFile(FilePath, PartyReplay.Read);
     public RunBook ReadChronicle() => ReadFile(ChroniclePath, RunBook.Read) ?? RunBook.Empty;
@@ -58,10 +65,29 @@ internal sealed class SaveStore(string path)
     }
 
     public void Write(Campaign run) => Replace(FilePath, output => Replay.Write(output, run));
+
+    public void CreateNetwork(NetworkJournal journal) => Replace(FilePath, journal.Write, overwrite: false);
+
+    public void WriteNetwork(NetworkJournal journal)
+    {
+        // The room already replayed the accepted history and the candidate turn.
+        // Recheck the envelope and require the exact persisted prefix below.
+        var previous = ReadFile(FilePath, input => Replay.ReadDocument(input, NetworkJournal.Parse));
+        if (previous == null)
+        {
+            CreateNetwork(journal);
+            return;
+        }
+        if (previous.Revision == journal.Revision && previous.Digest == journal.Digest) return;
+        if (!journal.CanReplace(previous))
+            throw new InvalidDataException("Сетевой журнал перешёл другому хосту или изменился.");
+        Replace(FilePath, journal.Write);
+    }
+
     public void WriteParty(PartyCampaign run) => Replace(FilePath, output => PartyReplay.Write(output, run));
     public void WriteChronicle(RunBook book) => Replace(ChroniclePath, book.Write);
 
-    private static void Replace(string path, Action<Stream> write)
+    private static void Replace(string path, Action<Stream> write, bool overwrite = true)
     {
         string directory = Path.GetDirectoryName(path) ?? throw new IOException("Неверный путь.");
         Directory.CreateDirectory(directory);
@@ -76,7 +102,7 @@ internal sealed class SaveStore(string path)
                 if (stream.Length > MaxBytes) throw new InvalidDataException("Журнал слишком велик.");
                 stream.Flush(flushToDisk: true);
             }
-            File.Move(temporary, path, overwrite: true);
+            File.Move(temporary, path, overwrite);
             created = false;
         }
         finally

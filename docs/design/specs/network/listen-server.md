@@ -1,6 +1,8 @@
 # 28. Listen Server: один поход на 2–4 терминала
 
-[План развития](../../README.md) → Сеть · **Проект** · v16 · После [№ 27](../progression/prayers.md)
+[План развития](../../README.md) → Сеть · **Реализовано** · v16 · После [№ 27](../progression/prayers.md)
+
+[Запуск хоста и гостя](../../../player/network.md) · [Команды и подтверждения](../../../../BossOfTheDungeons/Network/PartyRoom.Commands.cs) · [Два процесса](../../../../BossOfTheDungeons.Tests/Network/PartyProcessTests.cs) · [Три клиента](../../../../BossOfTheDungeons.Tests/Network/PartyConnectionTests.cs)
 
 ## Задача игрока
 

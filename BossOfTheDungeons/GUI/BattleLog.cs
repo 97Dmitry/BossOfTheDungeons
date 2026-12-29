@@ -79,6 +79,9 @@ internal static class BattleLog
                 EventKind.AidDrain => ($"{name} · помощь Вестника: мана −{n}", Tone.Red),
                 EventKind.AidPower => ($"{name} · помощь Оракула: сила удара +25%", Tone.Red),
                 EventKind.AllyCleanse => ($"{name} очищен от состояний.", Tone.Red),
+                EventKind.TrialBarrier => ($"Добавка Литейщика · барьер −{n}", Tone.Red),
+                EventKind.TrialFlask => ($"Добавка Садовницы · фляга −{n} заряд", Tone.Red),
+                EventKind.TrialPower => ("Добавка Звездочёта · сила ×1,25", Tone.Red),
                 EventKind.EnemyStrike => ($"{name} наносит вам {n} урона", Tone.Red),
                 EventKind.Interrupted when e.InterruptedMove is { } move =>
                     ($"{name}: приём «{Intent.NameOf(move)}» сорван.", Tone.Teal),

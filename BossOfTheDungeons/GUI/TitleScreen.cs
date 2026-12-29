@@ -30,10 +30,15 @@ internal static class TitleScreen
                     _ => "Эхо пройдено"
                 };
                 string region = run.Atlas == null ? Dungeon.Region(run.DisplayDepth)
+                    : run.Atlas.InTrial ? $"Испытание · побед {run.Atlas.TrialWins.Length}/4"
                     : run.Atlas.Active is { } district ? Atlas.Describe(district).Name : "Атлас Изнанки";
                 panel.Add($"{region} · {state}");
                 panel.Add(Labels.Progress(run), Tone.Teal);
-                if (run.Atlas is { Active: not null } trip) panel.Title(AtlasScreen.AtRisk(trip));
+                if (run.Atlas is { Active: not null } trip)
+                {
+                    if (!trip.InTrial && trip.Active != District.Heart) panel.Add(Labels.AtlasRoute(trip.CurrentRoute));
+                    panel.Title(AtlasScreen.AtRisk(trip));
+                }
                 panel.Hint($"{Labels.Seed(run.Seed)} · Убито {run.Kills} · Ходов {run.Turns}");
             }
             else
@@ -61,7 +66,7 @@ internal static class TitleScreen
 
         return new Page("B O S S   O F   T H E   D U N G E O N S", choices, Intro)
         {
-            Tag = "ТАКТИКА v12 · " + (save ? "АВТОСОХРАНЕНИЕ" : "БЕЗ СОХРАНЕНИЯ"),
+            Tag = "АТЛАС v13 · " + (save ? "АВТОСОХРАНЕНИЕ" : "БЕЗ СОХРАНЕНИЯ"),
             Draw = Sanctuary.Title,
             Animated = true
         };

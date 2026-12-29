@@ -111,8 +111,13 @@ internal static class Labels
         : $"Пройдено: {run.Cleared} из {LastFloor(run.DisplayDepth)}";
 
     public static string Encounter(Dungeon room) => room.Visit is { } visit
-        ? visit.District == District.Heart ? visit.Name : $"{visit.Name} {visit.Position}"
+        ? visit.Trial ? $"Испытание {visit.Position} · {visit.Name}"
+            : visit.District == District.Heart ? visit.Name : $"{visit.Name} {visit.Position}"
         : Floor(room.Depth);
+
+    public static string AtlasRoute(AtlasRoute route) =>
+        (route.Direct ? "Прямой путь" : "Обычный путь") +
+        (route.Siege ? " · Осада" : "") + (route.RaisedAlarm ? " · Поднятая тревога" : "");
 
     public static string Guardian(int floor)
     {

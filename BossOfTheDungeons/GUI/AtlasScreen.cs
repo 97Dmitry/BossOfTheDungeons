@@ -1,6 +1,6 @@
 namespace BossOfTheDungeons.GUI;
 
-internal sealed class AtlasScreen(Session session)
+internal sealed partial class AtlasScreen(Session session)
 {
     private Campaign Run => session.Run;
     private Atlas City => Run.Atlas!;
@@ -25,6 +25,9 @@ internal sealed class AtlasScreen(Session session)
     {
         var panel = new Panel();
         panel.Title(city.Complete ? "Изнанка покорена" : city.HeartOpen ? "Сердце города открыто" : "Соберите три разные печати");
+        panel.Add($"Карта → 5 · Дерево Атласа · очки: {city.Points}", Tone.Teal);
+        if (city.Complete)
+            panel.Add($"Карта → 6 · Испытание {(city.TrialComplete ? "пройдено" : "открыто")}", Tone.Violet);
         if (city.Rank > 1) panel.Add(EnemyBonuses(city), Tone.Ember);
         if (city.Rank == Atlas.LastRank && !city.HeartOpen)
             panel.Hint($"Следующая печать: ещё +{Atlas.SealStep * (1 + city.Seals.Count)} п. п. к жизни и силе врагов.");
@@ -35,10 +38,17 @@ internal sealed class AtlasScreen(Session session)
         }
         panel.Space();
         panel.Add($"Кругов пройдено: {city.Crowns} · Тактов в круге: {city.CircleTurns}");
-        if (city.BestThird is int best) panel.Add($"Рекорд третьего круга: {best} тактов", Tone.Gold);
-        panel.Hint("Два отряда, затем хозяин. После каждого отряда можно вернуться с добычей. Поражение лишит только добычи этой вылазки.");
+        if (city.UsedShortcut) panel.Add("В этом круге был прямой путь.", Tone.Ember);
+        Records(panel, city);
+        panel.Hint("Один или два отряда, затем хозяин. После каждого отряда можно вернуться с добычей. Поражение лишит только добычи этой вылазки.");
         panel.Hint("В Сердце ждёт один бой с Именником. Победите трижды, чтобы покорить Изнанку.");
         return panel;
+    }
+
+    private static void Records(Panel panel, Atlas city)
+    {
+        if (city.BestThird is int best) panel.Add($"III · Без сокращений: {best} тактов", Tone.Gold);
+        if (city.BestDirectThird is int direct) panel.Add($"III · С сокращениями: {direct} тактов", Tone.Gold);
     }
 
     private static string EnemyBonuses(Atlas city) =>
@@ -50,9 +60,14 @@ internal sealed class AtlasScreen(Session session)
             ? new Option(Atlas.Describe(d).Name, City.HeartOpen ? "открыто" : $"{City.Seals.Count}/3",
                 Tone.Violet, City.HeartOpen ? null : "Получите печати трёх разных районов.")
             : new Option(Atlas.Describe(d).Name, City.Seals.Contains(d) ? "◆" : "◇",
-                City.Seals.Contains(d) ? Tone.Teal : Tone.Gold)).ToArray();
+                City.Seals.Contains(d) ? Tone.Teal : Tone.Gold)).ToList();
+        int tree = options.Count;
+        options.Add(new("Дерево Атласа", Color: Tone.Teal));
+        if (City.Complete) options.Add(new("Испытание", City.TrialComplete ? "пройдено" : "Пролом", Tone.Violet));
         Panel Details(int index)
         {
+            if (index == tree) return TreeOverview();
+            if (index > tree) return TrialOverview();
             var id = Districts[index];
             var district = Atlas.Describe(id);
             var charm = Keepsakes.From(id);
@@ -61,7 +76,7 @@ internal sealed class AtlasScreen(Session session)
             {
                 { district.Effect, Tone.Paper },
                 { id == District.Heart ? "Один бой · конец круга"
-                    : City.Seals.Contains(id) ? "Печать получена · повтор за добычей" : "Три боя · награда за район: печать", Tone.Teal }
+                    : City.Seals.Contains(id) ? "Печать получена · повтор за добычей" : "Два или три боя · награда: печать", Tone.Teal }
             };
             panel.Space();
             panel.Add($"{(City.Unlocked.Contains(charm) ? "Открыт" : "Первый трофей")} · {node.Name}", Tone.Violet);
@@ -81,17 +96,20 @@ internal sealed class AtlasScreen(Session session)
         int selected = 0;
         while (!Menu.Exiting)
         {
+            options[tree] = options[tree] with { Value = $"очки: {City.Points}" };
             selected = Menu.Choose(new Page($"Изнанка · {Labels.Progress(Run)}", options, Details)
             {
                 Animated = true,
                 Tag = $"ТАКТОВ В КРУГЕ  {City.CircleTurns}",
-                Draw = view => AtlasMap.Draw(view, City, Districts[view.Choice])
+                Draw = view => AtlasMap.Draw(view, City, view.Choice < tree ? Districts[view.Choice] : null)
             }, selected);
-            if (selected < 0 || Stakes(Districts[selected])) return;
+            if (selected < 0) return;
+            if (selected == tree) Tree();
+            else if (selected > tree ? Trial() : Stakes(Districts[selected])) return;
         }
     }
 
-    public bool Continue() => Stakes(City.Active!.Value);
+    public bool Continue() => City.InTrial ? Trial() : Stakes(City.Active!.Value);
 
     private static string Amounts(Rewards prize) => $"{prize.Gold} з. · {prize.Shards} оск.";
     public static string AtRisk(Atlas city) =>
@@ -102,53 +120,88 @@ internal sealed class AtlasScreen(Session session)
     private bool Stakes(District district)
     {
         bool away = City.Active != null;
+        var route = City.CurrentRoute;
         int selected = 0;
         while (!Menu.Exiting)
         {
-            Decision.Venture[] orders = [new(district, false), new(district, true)];
+            AtlasRoute? plan = !away && route != default ? route : null;
+            Decision.Venture[] orders = [new(district, false, plan), new(district, true, plan)];
             var rooms = orders.Select(o => Run.Scout(o)!).ToArray();
             var options = rooms.Select((room, i) => new Option(i == 0 ? "Дозор" : "Пролом",
                 $"угроз: {room.Hazards.Count}", i == 0 ? Tone.Teal : Tone.Ember)).ToList();
-            if (away)
-            {
-                options.Add(new("Забрать добычу", Color: Tone.Gold));
-                options.Add(new("Осмотреть добычу", $"{City.Cargo.Drops.Length + City.Cargo.Trophies.Length + City.Cargo.Essences.Length}"));
-                options.Add(new("Разобрать бой"));
-                if (session.Hero.CanSwitchSkills) options.Add(new("Сменить набор", SkillSets.Name(session.Hero.ActiveSet)));
-            }
-            var header = new Panel();
-            if (away) header.Title(AtRisk(City));
-            header.Add($"Тревога {City.Alarm}/{Atlas.MaxAlarm} · сила врагов +{City.Alarm * Atlas.AlarmPower}%",
-                City.Alarm > 0 ? Tone.Red : Tone.Dim);
-            header.Add($"Жизнь {session.Hero.Health}/{session.Hero.Stats().Life} · Фляга {session.Hero.Flasks}/{Character.MaxFlasks}",
-                Tone.Teal);
+            if (away) AddRest(options);
+            else if (district != District.Heart) AddRouteOptions(options, route);
+            var visit = rooms[0].Visit!;
+            var header = ExpeditionHeader(visit);
+            if (district != District.Heart)
+                header.Add(visit.Ruler ? $"Правитель · {Ruler(district)}"
+                    : away ? $"Второй отряд · {rooms[0].Enemies[0].Name}" : Itinerary(route, district), Tone.Copper);
             var page = new Page($"{Labels.Encounter(rooms[0])} · Ставка", options, index =>
-                index < 2 ? Preview(rooms[index]) : RestDetails(index))
+                index < 2 ? Preview(rooms[index]) : away ? RestDetails(index - 2) : RouteDetails(route, index))
             {
                 Tag = $"КРУГ  {City.Rank}",
                 Header = header,
                 Aside = i => i < 2 ? Illustrations.Target(rooms[i].Enemies[0]) : Illustrations.Camp(session.Hero)
             };
             selected = Menu.Choose(page, selected);
-            switch (selected)
+            if (selected < 0) return false;
+            if (selected < 2)
             {
-                case 0 or 1:
-                    if (!session.Play(orders[selected])) return false;
-                    if (City.LastReturn is { } result) Returned(result);
-                    return true;
-                case 2:
-                    if (Menu.Confirm("Прервать экспедицию", new Panel { AtRisk(City), "Забрать всё и вернуться без новой печати?" }, "Вернуться"))
-                    {
-                        if (!session.Play(new Decision.Extract())) break;
-                        Returned(City.LastReturn!);
-                        return true;
-                    }
-                    break;
-                case 3: Cargo(City.Cargo); break;
-                case 4: Chronicle.OpenCurrent(Run, Menu); break;
-                case 5: SkillSets.Open(session); break;
-                default: return false;
+                if (Enter(orders[selected])) return true;
             }
+            else if (away)
+            {
+                if (Rest(selected - 2)) return true;
+            }
+            else route = selected switch
+            {
+                2 => route with { Direct = !route.Direct },
+                3 => route with { Siege = !route.Siege },
+                _ => route with { RaisedAlarm = !route.RaisedAlarm }
+            };
+        }
+        return false;
+    }
+
+    private bool Enter(Decision order)
+    {
+        if (!session.Play(order)) return false;
+        if (City.LastReturn is { } result) Returned(result);
+        return true;
+    }
+
+    private Panel ExpeditionHeader(Crossing visit)
+    {
+        var header = new Panel();
+        if (City.Active != null)
+            header.Add(AtRisk(City), Tone.Gold, $"Добыча вылазки: {Amounts(City.Cargo)}");
+        header.Add($"Тревога {visit.Alarm}/{Atlas.MaxAlarm} · сила врагов +{visit.Alarm * Atlas.AlarmPower}%",
+            visit.Alarm > 0 ? Tone.Red : Tone.Dim);
+        header.Add($"Жизнь {session.Hero.Health}/{session.Hero.Stats().Life} · Фляга {session.Hero.Flasks}/{Character.MaxFlasks}",
+            Tone.Teal);
+        return header;
+    }
+
+    private void AddRest(List<Option> options)
+    {
+        options.Add(new("Забрать добычу", Color: Tone.Gold));
+        options.Add(new("Осмотреть добычу", $"{City.Cargo.Drops.Length + City.Cargo.Trophies.Length + City.Cargo.Essences.Length}"));
+        options.Add(new("Разобрать бой"));
+        if (session.Hero.CanSwitchSkills) options.Add(new("Сменить набор", SkillSets.Name(session.Hero.ActiveSet)));
+    }
+
+    private bool Rest(int action)
+    {
+        switch (action)
+        {
+            case 0:
+                string question = City.InTrial ? "Забрать добычу и начать испытание заново в другой раз?"
+                    : "Забрать всё и вернуться без новой печати и награды правителя?";
+                if (!Menu.Confirm("Прервать экспедицию", new Panel { AtRisk(City), question }, "Вернуться")) break;
+                return Enter(new Decision.Extract());
+            case 1: Cargo(City.Cargo); break;
+            case 2: Chronicle.OpenCurrent(Run, Menu); break;
+            case 3: SkillSets.Open(session); break;
         }
         return false;
     }
@@ -169,11 +222,13 @@ internal sealed class AtlasScreen(Session session)
         {
             panel.Add("Волну гасят активная защита или успешный срыв в этом такте.", Tone.Teal);
             panel.Hint("Лишняя угроза · 4 свойства");
+            if (visit.Trial && !visit.Final) panel.Hint("Без уникальных вещей, страниц и эссенций.");
         }
         foreach (var page in prize.Trophies) panel.Add($"Приём: {Skill.Get(page).Name}", Tone.Violet);
         EssenceScreen.Drops(panel, prize);
-        panel.Add(visit.Final ? "Победа вернёт вас с добычей."
-            : $"После победы +{Atlas.Recovery}% жизни. Каждый такт сверх {Atlas.Pace} даст +{Atlas.AlarmPower}% к силе следующих врагов.", Tone.Teal);
+        if (visit.Trial) TrialDetails(panel, visit);
+        else if (visit.District != District.Heart) RouteRules(panel, visit.Route, visit.Stage);
+        if (visit.Final) panel.Add("Победа вернёт вас с добычей.", Tone.Teal);
         panel.Add("Поражение: потеря всей добычи вылазки.", Tone.Red);
         panel.Space();
         CampScreen.AppendThreats(panel, session.Hero, room);
@@ -188,15 +243,16 @@ internal sealed class AtlasScreen(Session session)
     private Panel RestDetails(int index)
     {
         var panel = new Panel();
-        if (index == 5) return CharacterSheet.Skills(session.Hero);
-        if (index == 4)
+        if (index == 3) return CharacterSheet.Skills(session.Hero);
+        if (index == 2)
         {
             panel.Title("Последний бой");
             if (Run.LastTurn is { } turn) BattleLog.Append(panel, turn);
             panel.Hint("Enter — проверить каждый ход.");
             return panel;
         }
-        panel.Title(index == 2 ? "Возвращение без новой печати" : "Добыча пока под риском");
+        panel.Title(index != 0 ? "Добыча пока под риском"
+            : City.InTrial ? "Прогресс испытания сбросится" : "Возвращение без новой печати");
         foreach (var item in City.Cargo.Drops) panel.Add(item.Name, GearInfo.Color(item));
         foreach (var id in City.Cargo.Trophies) panel.Add($"Страница: {Skill.Get(id).Name}", Tone.Violet);
         EssenceScreen.Drops(panel, City.Cargo);
@@ -268,6 +324,7 @@ internal sealed class AtlasScreen(Session session)
         bool lost = trip.Kind == ReturnKind.Lost;
         string title = trip.Kind switch
         {
+            ReturnKind.TrialWon => "Испытание пройдено",
             ReturnKind.Lost => "Поражение · Возвращение",
             ReturnKind.Crowned when City.Complete => "Изнанка покорена",
             ReturnKind.Crowned => "Сердце замолчало",
@@ -285,13 +342,20 @@ internal sealed class AtlasScreen(Session session)
         EssenceScreen.Drops(panel, trip.Cargo, lost);
         if (trip.Unlocked != Keepsake.None) panel.Add($"Оберег: {Keepsakes.Describe(trip.Unlocked).Name}", Tone.Violet);
         if (trip.Kind == ReturnKind.Conquered)
+        {
             panel.Add(City.HeartOpen ? "Сердце города открыто." : $"Печати районов: {City.Seals.Count}/3", Tone.Teal);
+            if (trip.Unlocked != Keepsake.None) panel.Add($"Дерево Атласа +1 · свободно: {City.Points}", Tone.Teal);
+        }
         if (trip.Kind == ReturnKind.Crowned)
         {
             panel.Title($"Кругов пройдено: {City.Crowns}");
-            panel.Add(City.Complete ? $"Рекорд на третьем круге: {City.BestThird} тактов. Улучшите время или соберите недостающие приёмы."
+            Records(panel, City);
+            panel.Add(City.Complete ? "Карта → 6 · Испытание четырёх правителей."
                 : $"Печати погасли. Открыт круг {City.Rank}. Враги станут сильнее.");
         }
+        if (trip.Visit.Trial)
+            panel.Add(trip.Kind == ReturnKind.TrialWon ? "Отметка за четырёх правителей получена."
+                : "Порядок побед сброшен. Новая попытка начнётся с первого правителя.");
         if (lost) panel.Add("Герой и печати сохранены. Утрачена только добыча вылазки.");
         panel.Hint("Жизнь и фляга восстановлены.");
         var options = new List<Option> { new("Убежище", Color: Tone.Teal), new("Разобрать бой") };

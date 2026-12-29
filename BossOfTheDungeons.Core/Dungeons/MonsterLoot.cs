@@ -49,7 +49,7 @@ public static class MonsterLoot
 
     public static LootPool? For(Dungeon room, Enemy enemy)
     {
-        if (room.Depth < (enemy.Boss ? 4 : 5) ||
+        if (room.Visit is { Trial: true, Final: false } || room.Depth < (enemy.Boss ? 4 : 5) ||
             !Sources.TryGetValue(enemy.Kind, out var items)) return null;
         if (!enemy.Boss) return new(items, enemy.Trait == Trait.None ? 6 : 12);
         return new(items, room.Visit != null ? 70 : room.TwinGate ? 60 : 40);

@@ -95,7 +95,7 @@ public sealed class JournalLimitTests
         var directory = Directory.CreateTempSubdirectory("botd-long-");
         try
         {
-            var store = new SaveStore(Path.Combine(directory.FullName, "run.v12.json"));
+            var store = new SaveStore(Path.Combine(directory.FullName, "run.v13.json"));
             var run = AtlasCheckpoint.OpenTactical();
             Leave(run, 1);
             store.Write(run);
@@ -116,5 +116,32 @@ public sealed class JournalLimitTests
         {
             directory.Delete(recursive: true);
         }
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(85)]
+    [InlineData(86)]
+    public void TrialContinuationAlsoReservesAnExit(int remaining)
+    {
+        var run = AtlasCheckpoint.AfterThreeCrowns();
+        Assert.True(run.Play(new Decision.Trial(District.Foundry)));
+        AtlasCheckpoint.Finish(run);
+        Assert.Equal(CampaignState.Crossroads, run.State);
+        Leave(run, remaining);
+        var terminal = new ScriptedTerminal("0", "0");
+        int saves = 0;
+        var session = new Session(run, new Menu(terminal), () => saves++);
+        Assert.Equal(remaining >= 86, session.Play(new Decision.Trial(District.Gardens)));
+        if (remaining < 86)
+        {
+            Assert.Equal(remaining, run.DecisionsLeft);
+            Assert.Equal(0, saves);
+            Assert.Contains("Заберите добычу", Assert.Single(terminal.Frames));
+            int gold = run.Hero.Gold;
+            Assert.True(session.Play(new Decision.Extract()));
+            Assert.Equal(gold + 60, run.Hero.Gold);
+        }
+        Assert.Equal(1, saves);
     }
 }

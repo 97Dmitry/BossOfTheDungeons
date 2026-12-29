@@ -62,6 +62,8 @@ internal sealed partial class TurnResolver
         }
 
         actor.Marked = false;
+        // Even a guarded or interrupted Oblivion spends its place in the cycle.
+        if (action.Kind == Move.Oblivion && state.Room.Visit is { Trial: true }) actor.Oblivions++;
         actor.BreakAid();
         actor.Resonated = false;
         if (action.Kind is Move.Flare or Move.Toll) actor.BoostUntil = 0;
@@ -127,6 +129,8 @@ internal sealed partial class TurnResolver
         }
 
         double multiplier = actor.BoostUntil > state.Time && action.Kind is Move.Flare or Move.Toll ? 1.25 : 1;
+        if (!state.Guarded && state.Room.Visit is { Trial: true } trial && Intent.IsHeavy(action.Kind))
+            multiplier *= TrialEffect(index, trial);
         if (!state.Guarded && actor.AllySource is int source && state.Enemies[source].Kind == EnemyKind.Oracle)
         {
             multiplier *= 1.25;
@@ -139,6 +143,30 @@ internal sealed partial class TurnResolver
             actor.BoostUntil = state.Time + 2 * Initiative.Tick;
             _events.Add(new(EventKind.Boost, index));
         }
+    }
+
+    private double TrialEffect(int index, Crossing trial)
+    {
+        var actor = state.Enemies[index];
+        var source = trial.District == District.Heart
+            ? trial.TrialOrder[^(1 + actor.Oblivions % trial.TrialOrder.Length)]
+            : trial.District;
+        switch (source)
+        {
+            case District.Foundry when !actor.Effects.Has(Status.Fracture) && state.Barrier >= 2:
+                int lost = state.Barrier / 2;
+                state.Barrier -= lost;
+                _events.Add(new(EventKind.TrialBarrier, index, lost));
+                break;
+            case District.Gardens when state.Wounds.Has(Status.Poison) && state.Flasks > 0:
+                state.Flasks--;
+                _events.Add(new(EventKind.TrialFlask, index, 1));
+                break;
+            case District.Observatory when state.Mana < 3:
+                _events.Add(new(EventKind.TrialPower, index));
+                return 1.25;
+        }
+        return 1;
     }
 
     private void DrainAid(int index, Enemy actor, int lost)

@@ -7,7 +7,7 @@ namespace BossOfTheDungeons.Tests.Interface;
 public sealed class GameTests : IDisposable
 {
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("botd-ui-");
-    private SaveStore Store => new(Path.Combine(_directory.FullName, "run.v12.json"));
+    private SaveStore Store => new(Path.Combine(_directory.FullName, "run.v13.json"));
     public void Dispose() => _directory.Delete(recursive: true);
 
     private List<string> Play(params string[] lines)

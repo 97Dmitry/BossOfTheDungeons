@@ -36,6 +36,7 @@ public sealed partial record Enemy
     public const int MaxEnergy = 3;
     public int Energy { get; internal set; } = MaxEnergy;
     public int TurnsTaken { get; internal set; }
+    internal int Oblivions { get; set; }
     public bool Blocking { get; internal set; }
     public bool Marked { get; internal set; }
     public bool TauntImmune => Kind == EnemyKind.Leech;

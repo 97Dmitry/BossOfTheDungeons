@@ -325,7 +325,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
 
     // Compare the active bar on one unarmored target. Count one tick of guaranteed
     // wounds: repeated hits stack poison, but refresh bleed and burn.
-    private double Value(IEnumerable<Item> equipment)
+    internal double Value(IEnumerable<Item> equipment)
     {
         var items = equipment.ToArray();
         var stats = HeroStats.Calculate(Hero, items);

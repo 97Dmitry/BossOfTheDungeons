@@ -72,7 +72,8 @@ internal static class Chronicle
                 run.State == CampaignState.Fallen && options.Count == run.Cleared);
         if (run.Atlas is { } city)
             foreach (var visit in city.Visits)
-                Add($"{visit.Name} {visit.Position}", city.Losses.Contains(options.Count + 1));
+                Add(visit.Trial ? $"Испытание {visit.Position}" : $"{visit.Name} {visit.Position}",
+                    city.Losses.Contains(options.Count + 1));
         int selected = options.Count - 1;
         var reviews = new BattleReview?[options.Count];
         reviews[^1] = last;
@@ -88,6 +89,10 @@ internal static class Chronicle
             if (room.Visit is { } crossing)
             {
                 if (review.Defeat != null || review.Opening.Life == 0) panel.Add("Поражение · добыча вылазки утрачена", Tone.Red);
+                if (crossing.Trial && !crossing.TrialOrder.IsEmpty)
+                    panel.Add("Побеждены: " + string.Join(" → ", crossing.TrialOrder.Select(id => Bestiary.Get(Atlas.Ruler(id)).Name)));
+                if (!crossing.Trial && crossing.District != District.Heart)
+                    panel.Add(Labels.AtlasRoute(crossing.Route), Tone.Copper);
                 panel.Hint($"Тревога {crossing.Alarm}/{Atlas.MaxAlarm} · Оберег: {Keepsakes.Describe(review.Hero.Keepsake).Name}");
             }
             var lastState = review.Turns.Count == 0 ? review.Opening : review.Turns[^1].Result.Next;

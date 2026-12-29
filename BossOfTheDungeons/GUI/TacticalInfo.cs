@@ -28,6 +28,7 @@ internal static class TacticalInfo
             else if (!battle.InterruptSpent)
                 panel.Add($"X · метка за {Battle.InterruptCost} маны. Отменяет только тяжёлый приём и исчезает после одного действия цели. Один заряд на бой.", Tone.Gold);
         }
+        if (battle.Room.Visit is { Trial: true } trial) TrialRules(panel, trial.District);
         foreach (var slow in enemy.Slows.Active)
             panel.Add($"Замедление −{slow.Percent}% · осталось {Time(slow.Until - battle.Time)} т.", Tone.Violet);
         if (enemy.AllySource is int index)
@@ -41,6 +42,20 @@ internal static class TacticalInfo
             string boost = enemy.Kind == EnemyKind.Kiln ? "Жар · Вспышка" : "Резонанс · Набат";
             panel.Add($"{boost} ×1,25 · осталось {Time(enemy.BoostUntil - battle.Time)} т.", Tone.Red);
         }
+    }
+
+    private static void TrialRules(Panel panel, District district)
+    {
+        panel.Add("Испытание · защита или успешный срыв отменяют добавку.", Tone.Gold);
+        bool heart = district == District.Heart;
+        if (heart)
+            panel.Add("Забвение получает по одной добавке в обратном порядке побед. После третьей цикл повторяется. Защита и срыв тоже сдвигают очередь.");
+        if (heart || district == District.Foundry)
+            panel.Add((heart ? "Литейщик" : "Отливка") + " · если на враге нет излома, до удара теряете половину барьера с округлением вниз.");
+        if (heart || district == District.Gardens)
+            panel.Add((heart ? "Садовница" : "Цветение") + " · если вы отравлены, до удара теряете один заряд фляги.");
+        if (heart || district == District.Observatory)
+            panel.Add((heart ? "Звездочёт" : "Затмение") + " · сила удара ×1,25, если у вас меньше 3 маны после реакций.");
     }
 
     public static void HeroDetails(Panel panel, Battle battle, HeroStats stats, bool immune)

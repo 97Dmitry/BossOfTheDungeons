@@ -16,7 +16,127 @@ public sealed class AtlasScreenTests : IDisposable
         Assert.Equal(0, new Game(new Menu(terminal), Store, null).Run());
         Assert.Equal(0, terminal.Remaining);
         Assert.DoesNotContain(terminal.Frames, f => f.Contains("/24") && f.Contains("Этаж 25/"));
+        Assert.All(terminal.Frames, frame =>
+        {
+            string[] lines = frame.Split('\n');
+            Assert.True(lines.Length <= height);
+            Assert.All(lines, line => Assert.True(line.Length < width));
+        });
         return terminal.Frames;
+    }
+
+    [Theory]
+    [InlineData(42, 16)]
+    [InlineData(75, 16)]
+    [InlineData(75, 24)]
+    [InlineData(76, 16)]
+    [InlineData(120, 36)]
+    public void TrialAllowsScoutingTheRemainingRulersAndBankingTheFirstPrize(int width, int height)
+    {
+        var run = AtlasCheckpoint.AfterThreeCrowns();
+        Store.Write(run);
+        var scout = Play(width, height, "1", "1", "6", "s", "0", "q");
+        Assert.Contains("Испытание 1/4 · Пролом", scout[^2]);
+        Assert.Contains("Волна −", scout[^2]);
+        Assert.Contains("60 з. · 4 оск.", scout[^2]);
+        Assert.Contains("Именник", scout[^2]);
+        Assert.Equal(run.History, Store.Read()!.History);
+        Play(width, height, "1", "1", "6", "1", "q");
+        var saved = Store.Read()!;
+        Assert.Equal(new Decision.Trial(District.Foundry), saved.History[^1]);
+        Assert.True(saved.Battle!.Room.Visit!.Trial);
+        AtlasCheckpoint.Finish(saved);
+        Assert.True(saved.Atlas!.InTrial);
+        Store.Write(saved);
+        var branch = Play(width, height, "1", "4", "0", "3", "1", "q");
+        Assert.Contains("Испытание 2/4 · Пролом", branch[^1]);
+        Assert.Contains("Садовница", branch[^1]);
+        Assert.Contains("Звездочёт", branch[^1]);
+        Assert.Contains("60 з. · 4 оск.", branch[^1]);
+        Assert.Contains("Волна −", branch[1]);
+        Assert.Contains(branch, frame => frame.Contains(saved.Atlas.Cargo.Drops.Single().Name));
+        Assert.Equal(saved.History, Store.Read()!.History);
+        Play(width, height, "1", "6", "1", "2", "q");
+        var next = Store.Read()!;
+        Assert.IsType<Decision.SwitchSkills>(next.History[^2]);
+        Assert.Equal(new Decision.Trial(District.Observatory), next.History[^1]);
+        Assert.Equal([District.Foundry], next.Battle!.Room.Visit!.TrialOrder);
+        Store.Write(saved);
+        Play(width, height, "1", "3", "2", "1", "q");
+        var back = Store.Read()!;
+        Assert.Empty(back.Atlas!.TrialWins);
+        Assert.False(back.Atlas.InTrial);
+        Assert.Equal(run.Hero.Gold + 60, back.Hero.Gold);
+        Assert.Equal(run.Atlas!.Crowns, back.Atlas.Crowns);
+        Assert.Equal(run.Atlas.CircleTurns, back.Atlas.CircleTurns);
+    }
+
+    [Theory]
+    [InlineData(42, 16)]
+    [InlineData(75, 16)]
+    [InlineData(75, 24)]
+    [InlineData(76, 16)]
+    [InlineData(120, 36)]
+    public void RouteIsLocalUntilEntryAndTheNextFightIsTheRuler(int width, int height)
+    {
+        var run = AtlasCheckpoint.OpenTactical();
+        Store.Write(run);
+        var frames = Play(width, height, "1", "1", "1", "3", "5", "4", "0", "2", "q");
+        Assert.Contains(frames, f => f.Contains("1/2") && f.Contains("Тревога 2/4"));
+        Assert.Contains(frames, f => f.Contains("Картография II"));
+        Assert.Contains("Солёные сады 1/3", frames[^1]);
+        Assert.Contains("Тревога 0/4", frames[^1]);
+        var routeInfo = Play(width, height, "1", "1", "1", "3", "5", "]", "]", "]", "]", "]", "q");
+        Assert.Contains(routeInfo, f => f.Contains($"+{AtlasRoute.DirectBreachPower}% силы"));
+        Assert.Contains(routeInfo, f => f.Contains("лечения нет"));
+        Assert.Contains(routeInfo, f => f.Contains("За правителя ещё +4 оск."));
+        Assert.Contains(routeInfo, f => f.Contains("Досрочный выход"));
+        Assert.Equal(run.History, Store.Read()!.History);
+
+        Play(width, height, "1", "1", "1", "3", "5", "1", "q");
+        var saved = Store.Read()!;
+        var route = new AtlasRoute(Direct: true, RaisedAlarm: true);
+        Assert.Equal(new Decision.Venture(District.Foundry, false, route), saved.History[^1]);
+        Assert.Equal(route, saved.Battle!.Room.Visit!.Route);
+        AtlasCheckpoint.Finish(saved);
+        Store.Write(saved);
+        var branch = Play(width, height, "1", "s", "3", "1", "q");
+        Assert.Contains("Литейная 2/2", branch[^1]);
+        Assert.Contains("Медный литейщик", branch[^1]);
+        Assert.Contains("Забрать добычу", branch[^1]);
+        Assert.Equal(saved.History, Store.Read()!.History);
+        Play(width, height, "1", "2", "q");
+        var ruler = Store.Read()!;
+        Assert.Equal(new Decision.Venture(District.Foundry, true), ruler.History[^1]);
+        Assert.True(ruler.Battle!.Room.Visit!.Ruler);
+        Assert.Equal(route, ruler.Atlas!.CurrentRoute);
+    }
+
+    [Theory]
+    [InlineData(42, 16)]
+    [InlineData(75, 24)]
+    [InlineData(76, 16)]
+    [InlineData(120, 36)]
+    public void AtlasTreeLocksSecondNodesAndRefundsOnlyAfterConfirmation(int width, int height)
+    {
+        var run = AtlasCheckpoint.OpenTactical();
+        AtlasCheckpoint.Conquer(run, District.Gardens);
+        Store.Write(run);
+        var frames = Play(width, height, "1", "1", "5", "6", "5", "6", "7", "1", "q");
+        Assert.Contains(frames, f => f.Contains("Сначала") && f.Contains("Картография I"));
+        var saved = Store.Read()!;
+        Assert.Equal(0, saved.Atlas!.Points);
+        Assert.True(saved.Atlas.Has(AtlasTalent.DoubleHazard));
+        Assert.Equal(run.Hero.Gold, saved.Hero.Gold);
+        var plan = Play(width, height, "1", "1", "1", "4", "5", "]", "]", "1", "q");
+        Assert.Contains(plan, f => f.Contains("За правителя ещё +80 з. +4 оск."));
+        Assert.Equal(new AtlasRoute(Siege: true, RaisedAlarm: true), Store.Read()!.Atlas!.CurrentRoute);
+        Store.Write(saved);
+        Play(width, height, "1", "1", "5", "7", "2", "q");
+        var refund = Store.Read()!;
+        Assert.Empty(refund.Atlas!.Talents);
+        Assert.Equal(2, refund.Atlas.Points);
+        Assert.Equal(saved.Hero.Gold - Atlas.RefundPrice, refund.Hero.Gold);
     }
 
     [Theory]
@@ -42,7 +162,6 @@ public sealed class AtlasScreenTests : IDisposable
             var report = Play(width, height, keys);
             Assert.Contains(report, f => f.Contains(extra.Name));
             Assert.Contains(report, f => f.Contains("уже учтён"));
-            Assert.All(report, f => Assert.All(f.Split('\n'), line => Assert.True(line.Length < width)));
         }
         var saved = Store.Read()!;
         Assert.Equal(run.History.Count, saved.History.Count);

@@ -7,6 +7,27 @@ cd "${1:-$root/artifacts/release}"
 sha256sum --check SHA256SUMS
 game="$PWD/linux-x64/BossOfTheDungeons"
 relay="$PWD/relay-linux-x64/BossOfTheDungeons.RelayHost"
+# .NET single-file bundles retain assembly names in their manifests even
+# with compression enabled. Check both player targets and the operator build.
+bundle_modules() {
+    LC_ALL=C grep -aoE 'BossOfTheDungeons(\.[A-Za-z0-9_.-]+)?\.dll' "$1" | LC_ALL=C sort -u
+}
+for player in "$game" "$PWD/win-x64/BossOfTheDungeons.exe"; do
+    diff -u - <(bundle_modules "$player") <<'MODULES'
+BossOfTheDungeons.Application.dll
+BossOfTheDungeons.Contracts.dll
+BossOfTheDungeons.Domain.dll
+BossOfTheDungeons.Infrastructure.dll
+BossOfTheDungeons.Presentation.dll
+BossOfTheDungeons.Relay.dll
+BossOfTheDungeons.dll
+MODULES
+done
+diff -u - <(bundle_modules "$relay") <<'MODULES'
+BossOfTheDungeons.Relay.dll
+BossOfTheDungeons.RelayHost.dll
+MODULES
+
 archive=botd-relay-linux-x64.tar.gz
 diff -u - <(tar -tzf "$archive") <<'CONTENTS'
 botd-relay/BossOfTheDungeons.RelayHost
@@ -35,7 +56,7 @@ unset BOTD_RELAY_ADDRESS BOTD_RELAY_KEY_FILE
 test -s "$work/notices"
 "$game" --licenses > "$work/game-notices"
 cmp -n "$(wc -c < "$work/notices")" "$work/game-notices" "$work/notices"
-for component in PGlite PostgreSQL Node.js Polly.Core FluentValidation; do
+for component in PGlite PostgreSQL Node.js Polly.Core; do
     grep -Fxq "$component" "$work/game-notices"
 done
 

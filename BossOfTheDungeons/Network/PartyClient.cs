@@ -1,8 +1,5 @@
 using System.Net;
-using System.Net.Security;
 using System.Net.WebSockets;
-using System.Security.Cryptography;
-using System.Security.Cryptography.X509Certificates;
 using BossOfTheDungeons.Persistence;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR.Client;
@@ -14,49 +11,41 @@ internal sealed class PartyClient : IAsyncDisposable
     private readonly HubConnection _connection;
     private bool _disposed;
     private readonly HttpMessageInvoker _transport;
+    private readonly HttpMessageInvoker? _relayTransport;
 
-    private PartyClient(HubConnection connection, HttpMessageInvoker transport)
+    private PartyClient(HubConnection connection, HttpMessageInvoker transport, HttpMessageInvoker? relayTransport)
     {
         _connection = connection;
         _transport = transport;
+        _relayTransport = relayTransport;
     }
 
-    public static bool IsValidAddress(Uri address)
-    {
-        if (QuickTunnel.IsPublicAddress(address)) return true;
-        if (!address.IsAbsoluteUri || address.Scheme != Uri.UriSchemeHttps || address.Port < 1 ||
-            address.UserInfo.Length != 0 || address.HostNameType is not (UriHostNameType.IPv4 or UriHostNameType.IPv6) ||
-            !IPAddress.TryParse(address.IdnHost, out var ip) || !PartyServer.IsLocalAddress(ip)) return false;
-        // Reject even paths, credentials and controls that Uri would normalize away.
-        string root = address.GetLeftPart(UriPartial.Authority);
-        bool Exact(string value) => address.OriginalString.Equals(value, StringComparison.OrdinalIgnoreCase) ||
-            address.OriginalString.Equals(value + "/", StringComparison.OrdinalIgnoreCase);
-        return Exact(root) || address.IsDefaultPort && Exact(root + ":443");
-    }
+    public static bool IsValidAddress(Uri address) =>
+        RelayAddress.TryParse(address, true, out _) ||
+        RelayAddress.IsOrigin(address) && address.HostNameType is UriHostNameType.IPv4 or UriHostNameType.IPv6 &&
+        IPAddress.TryParse(address.IdnHost, out var ip) && PartyServer.IsLocalAddress(ip);
 
     public static async Task<PartyClient> ConnectAsync(Uri address, string fingerprint,
         Action<RoomView> update, Action onClosed, CancellationToken token = default)
     {
         if (!IsValidAddress(address)) throw new ArgumentException("Проверьте HTTPS-адрес.", nameof(address));
-        bool internet = QuickTunnel.IsPublicAddress(address);
-        if (internet ? fingerprint.Length != 0 : fingerprint.Length != 64 || !fingerprint.All(Uri.IsHexDigit))
-            throw new ArgumentException("Нужен отпечаток SHA-256.", nameof(fingerprint));
-        var pin = Convert.FromHexString(fingerprint);
-        var transport = new HttpMessageInvoker(new SocketsHttpHandler
+        var handler = RelayWire.Pinned(fingerprint);
+        HttpMessageInvoker? outer = null;
+        Uri host = address;
+        if (RelayAddress.TryParse(address, true, out var relay))
         {
-            AllowAutoRedirect = false,
-            UseCookies = false,
-            SslOptions = internet ? new() : new SslClientAuthenticationOptions
+            // The outer WebSocket carries the TLS records of the game's
+            // original loopback server. Its pin is verified independently.
+            outer = new HttpMessageInvoker(RelayWire.Pinned(relay.Fingerprint));
+            host = new Uri("https://127.0.0.1/");
+            handler.ConnectCallback = async (_, cancel) =>
             {
-                RemoteCertificateValidationCallback = (_, remote, _, errors) =>
-                    remote is X509Certificate2 cert &&
-                    (errors & ~SslPolicyErrors.RemoteCertificateChainErrors) == 0 &&
-                    DateTime.UtcNow >= cert.NotBefore.ToUniversalTime() &&
-                    DateTime.UtcNow <= cert.NotAfter.ToUniversalTime() &&
-                    CryptographicOperations.FixedTimeEquals(pin, cert.GetCertHash(HashAlgorithmName.SHA256))
-            }
-        });
-        var hub = new Uri(address, PartyServer.Path);
+                var socket = await RelayWire.ConnectAsync(outer, relay, RelayWire.Join + relay.Room, null, cancel);
+                return WebSocketStream.Create(socket, WebSocketMessageType.Binary, ownsWebSocket: true);
+            };
+        }
+        var transport = new HttpMessageInvoker(handler);
+        var hub = new Uri(host, PartyServer.Path);
         var socketAddress = new UriBuilder(hub) { Scheme = "wss" }.Uri;
         var connection = new HubConnectionBuilder()
             .WithUrl(hub, options =>
@@ -89,7 +78,7 @@ internal sealed class PartyClient : IAsyncDisposable
             onClosed();
             return Task.CompletedTask;
         };
-        var client = new PartyClient(connection, transport);
+        var client = new PartyClient(connection, transport, outer);
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -167,6 +156,10 @@ internal sealed class PartyClient : IAsyncDisposable
         if (_disposed) return;
         _disposed = true;
         try { await _connection.DisposeAsync(); }
-        finally { _transport.Dispose(); }
+        finally
+        {
+            _transport.Dispose();
+            _relayTransport?.Dispose();
+        }
     }
 }

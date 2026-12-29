@@ -11,3 +11,7 @@ TestResults/
 /party.local.json.chronicle.json
 /party.v16.json
 /party.v16.json.chronicle.json
+
+# Private relay credentials
+host.key
+relay.pfx

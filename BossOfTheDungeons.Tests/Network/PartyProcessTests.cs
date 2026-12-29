@@ -30,8 +30,11 @@ public sealed partial class PartyProcessTests
                 StandardOutputEncoding = Encoding.UTF8,
                 UseShellExecute = false
             };
+            // A developer's operator preset must never redirect a loopback test.
+            start.Environment.Remove("BOTD_RELAY_ADDRESS");
+            start.Environment.Remove("BOTD_RELAY_KEY_FILE");
             foreach (var arg in args) start.ArgumentList.Add(arg);
-            start.ArgumentList.Add("--plain");
+            if (args is not ["--relay", ..]) start.ArgumentList.Add("--plain");
             _process = Process.Start(start)!;
             _errors = _process.StandardError.ReadToEndAsync(_stop.Token);
         }

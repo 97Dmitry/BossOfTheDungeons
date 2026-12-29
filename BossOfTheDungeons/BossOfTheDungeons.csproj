@@ -8,5 +8,8 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="11.0.1" />
   </ItemGroup>
-  <Import Project="QuickTunnel.targets" Condition="Exists('QuickTunnel.targets')" />
+  <ItemGroup>
+    <EmbeddedResource Include="$(NetCoreRoot)LICENSE.txt" LogicalName="Runtime.License" />
+    <EmbeddedResource Include="$(NetCoreRoot)ThirdPartyNotices.txt" LogicalName="Runtime.Notices" />
+  </ItemGroup>
 </Project>

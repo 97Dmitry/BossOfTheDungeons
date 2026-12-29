@@ -11,7 +11,7 @@ namespace BossOfTheDungeons.Network;
 internal static partial class NetworkGame
 {
     private const string Internet = "internet";
-    private const string Privacy = "Тестовый туннель Cloudflare без гарантии связи. Оператор завершает TLS и может читать игровые данные.";
+    private const string Privacy = "Связь через ретранслятор. Оператор видит адреса и объём трафика. Игровые данные зашифрованы между игроками и хостом.";
     private const string Trust = "Хост хранит единственный действующий файл. При передаче другой игрок получит имена, сид и всю историю решений, включая покупки и награды. При потере файла продолжить нельзя.";
 
     internal static bool ConnectionError(Exception error) => error is IOException or WebSocketException
@@ -31,7 +31,7 @@ internal static partial class NetworkGame
 
     private static string? SelectHost(CancellationToken token = default)
     {
-        string? kind = Ask("1. Локальная сеть\n2. Через интернет · Cloudflare, тестовый доступ\n0. Отмена", token);
+        string? kind = Ask("1. Локальная сеть\n2. Через интернет · ретранслятор\n0. Отмена", token);
         if (kind == "2") return Internet;
         if (kind != "1") return null;
         Console.WriteLine("Выберите интерфейс или укажите IP:порт. Порт 0 назначается автоматически.");
@@ -103,7 +103,7 @@ internal static partial class NetworkGame
                 return await Serve(terminal, server, store, member, seed, players, stop.Token);
             }
             if (!Uri.TryCreate(guest, UriKind.Absolute, out var uri) || !PartyClient.IsValidAddress(uri))
-                return Error("Нужен HTTPS-адрес из приглашения без пути и параметров.");
+                return Error("Вставьте полный HTTPS-адрес из приглашения без лишних параметров.");
             return await Guest(terminal, uri, recovery, stop.Token);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { return 0; }
@@ -152,35 +152,97 @@ internal static partial class NetworkGame
         while (true)
         {
             token.ThrowIfCancellationRequested();
-            IPEndPoint? local = null;
             if (address != Internet)
             {
-                if (!IPEndPoint.TryParse(address, out local) || !PartyServer.IsLocalAddress(local.Address))
+                if (!IPEndPoint.TryParse(address, out var local) || !PartyServer.IsLocalAddress(local.Address))
                     throw new ArgumentException("Укажите локальный IP и порт.");
                 Console.WriteLine($"Запуск на {local}. Для остановки введите q.");
-            }
-            else if (!QuickTunnel.Available)
-                Console.WriteLine("В этой сборке нет cloudflared. Нужна однофайловая поставка с агентом.");
-            else if (!Confirm(Privacy + " Запустить вложенный агент до выхода из игры?", token)) return null;
-
-            if (local != null || QuickTunnel.Available)
-            {
                 try { return await PartyHost.Open(local, token); }
                 catch (Exception error) when (ConnectionError(error) && !token.IsCancellationRequested)
                 {
-                    if (local != null)
-                    {
-                        Console.Error.WriteLine("Проверьте, что интерфейс доступен и порт свободен. Для автоматического выбора укажите порт 0.");
-                        throw;
-                    }
-                    Console.WriteLine("Нет связи с туннелем или не прошла проверка WebSocket. Приглашение не выдано.");
+                    Console.Error.WriteLine("Проверьте, что интерфейс доступен и порт свободен. Для автоматического выбора укажите порт 0.");
+                    throw;
                 }
+            }
+
+            try
+            {
+                return await OpenInternet(token);
+            }
+            catch (Exception error) when (!token.IsCancellationRequested && RelayError(error))
+            {
+                Console.WriteLine(RelayErrorMessage(error));
             }
             string? next = Ask("1. Повторить\n2. Выбрать сеть заново\n0. Выйти с сохранением", token);
             if (next == "1") continue;
             if (next != "2" || SelectHost(token) is not { } another) return null;
             address = another;
         }
+    }
+
+    private static string RelayErrorMessage(Exception error) => error switch
+    {
+        InvalidDataException or UnauthorizedAccessException or ArgumentException =>
+            "Проверьте адрес ретранслятора и доступ к host.key. В Linux файлу нужны права 600 или 400.",
+        _ => "Нет подтверждения связи. Сверьте адрес, отпечаток ретранслятора и ключ. Проверьте доступность порта и WebSocket."
+    };
+
+    private static bool RelayError(Exception error) => ConnectionError(error) ||
+        error is InvalidDataException or UnauthorizedAccessException or ArgumentException;
+
+    private static RelayAddress OperatorAddress(string value) =>
+        Uri.TryCreate(value, UriKind.Absolute, out var uri) && RelayAddress.TryParse(uri, false, out var relay)
+            ? relay : throw new InvalidDataException("Проверьте адрес ретранслятора.");
+
+    private static Task<PartyHost> ConnectRelay(RelayAddress relay, string keyPath, CancellationToken token)
+    {
+        string hostKey;
+        try { hostKey = RelayIdentity.ReadToken(keyPath); }
+        catch (IOException error) { throw new InvalidDataException("Ошибка чтения ключа.", error); }
+        Console.WriteLine("Проверяем защищённое соединение с игровым хостом через ретранслятор…");
+        return PartyHost.OpenInternet(relay, hostKey, token);
+    }
+
+    internal static async Task<int> CheckRelay(string[] args)
+    {
+        if (args is not ["--check-relay", var address, "--key-file", var path] || path.StartsWith("--", StringComparison.Ordinal))
+            return Error("Запуск: --check-relay АДРЕС_РЕТРАНСЛЯТОРА --key-file ПУТЬ");
+        try
+        {
+            await using var probe = await ConnectRelay(OperatorAddress(address), path, CancellationToken.None);
+            Console.WriteLine("Комната создана. Получены ответ игрового хоста и встречное уведомление.");
+            return 0;
+        }
+        catch (Exception error) when (RelayError(error)) { return Error(RelayErrorMessage(error)); }
+    }
+
+    private static async Task<PartyHost?> OpenInternet(CancellationToken token)
+    {
+        // Never pair a preset key with a manually entered address or use an
+        // invitation as operator configuration. Validate before echoing.
+        string? address = Environment.GetEnvironmentVariable("BOTD_RELAY_ADDRESS");
+        string? keyPath = Environment.GetEnvironmentVariable("BOTD_RELAY_KEY_FILE");
+        RelayAddress? relay = null;
+        if (!string.IsNullOrEmpty(address) || !string.IsNullOrEmpty(keyPath))
+        {
+            if (string.IsNullOrEmpty(address) || string.IsNullOrEmpty(keyPath))
+            {
+                Console.WriteLine("Задайте BOTD_RELAY_ADDRESS и BOTD_RELAY_KEY_FILE вместе или уберите обе переменные.");
+                throw new InvalidDataException();
+            }
+            relay = OperatorAddress(address);
+            Console.WriteLine($"Ретранслятор {relay.Address}");
+        }
+        if (!Confirm(Privacy + " Создать комнату?", token)) return null;
+        if (relay == null)
+        {
+            address = Ask("Вставьте адрес ретранслятора от доверенного оператора. Enter · отмена", token);
+            if (string.IsNullOrEmpty(address)) return null;
+            relay = OperatorAddress(address);
+            keyPath = Ask("Путь к файлу host.key для этого ретранслятора. Enter · отмена", token);
+        }
+        if (string.IsNullOrEmpty(keyPath)) return null;
+        return await ConnectRelay(relay, keyPath, token);
     }
 
     private static async Task<int> Serve(PartyTerminal terminal, PartyHost server, SaveStore store,
@@ -192,7 +254,7 @@ internal static partial class NetworkGame
             while (await PlayHost(terminal, retry ?? server, store, member, seed, players, token))
             {
                 await (retry ?? server).DisposeAsync();
-                Console.WriteLine("Туннель закрылся. Принятые решения сохранены. Потребуется новое приглашение.");
+                Console.WriteLine("Связь с ретранслятором потеряна. Принятые решения сохранены. Потребуется новое приглашение.");
                 Console.WriteLine("1. Повторить через интернет\n2. Выбрать сеть заново\n0. Выйти");
                 string? choice = await terminal.NextLine(token);
                 string? address = choice switch { "1" => Internet, "2" => SelectHost(token), _ => null };
@@ -214,7 +276,7 @@ internal static partial class NetworkGame
         }
     }
 
-    // True means that the tunnel ended before the host closed the game.
+    // True means that the relay connection ended before the host closed the game.
     private static async Task<bool> PlayHost(PartyTerminal terminal, PartyHost server, SaveStore store,
         PartyMember? member, int? seed, int? players, CancellationToken token)
     {
@@ -241,7 +303,7 @@ internal static partial class NetworkGame
             var input = terminal.NextLine(token);
             if (server.Disconnected is { } ended && await Task.WhenAny(input, ended) == ended)
             {
-                Console.WriteLine("Туннель закрылся. Нажмите Enter для выбора сети.");
+                Console.WriteLine("Связь с ретранслятором потеряна. Нажмите Enter для выбора сети.");
                 await input;
                 return true;
             }

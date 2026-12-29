@@ -9,44 +9,34 @@ internal sealed class PartyHost : IPartyEndpoint, IHandoffEndpoint, IAsyncDispos
 {
     private bool _disposed;
     private PartyServer? _server;
-    private QuickTunnel? _tunnel;
+    private RelayTunnel? _tunnel;
     private volatile PartyRoom? _room;
     public Uri Address => _tunnel?.Address ?? _server!.Address;
     public string Fingerprint => _server!.Fingerprint;
     public Task? Disconnected => _tunnel?.Completion;
     public event Action<string, RoomView>? Updated;
 
-    public static async Task<PartyHost> Open(IPEndPoint? local, CancellationToken token)
+    public static Task<PartyHost> Open(IPEndPoint local, CancellationToken token) =>
+        Listen(local, null, null, token);
+
+    public static Task<PartyHost> OpenInternet(RelayAddress relay, string hostKey, CancellationToken token) =>
+        Listen(new IPEndPoint(IPAddress.Loopback, 0), relay, hostKey, token);
+
+    private static async Task<PartyHost> Listen(IPEndPoint local, RelayAddress? relay, string? hostKey, CancellationToken token)
     {
         var host = new PartyHost();
         try
         {
-            if (local == null)
-            {
-                host._server = await PartyServer.StartTunnelOriginAsync(host);
-                host._tunnel = await QuickTunnel.StartAsync(host._server.Address, token);
-            }
-            else host._server = await PartyServer.StartAsync(host, local.Address, local.Port);
+            host._server = await PartyServer.StartAsync(host, local.Address, local.Port);
+            if (relay != null)
+                host._tunnel = await RelayTunnel.OpenAsync(host._server, relay, hostKey!, token);
 
-            // Registration, DNS and WebSocket routing can become ready at
-            // different times. Never invite players on the strength of a URL.
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
-            timeout.CancelAfter(TimeSpan.FromSeconds(35));
-            while (true)
-            {
-                timeout.Token.ThrowIfCancellationRequested();
-                try
-                {
-                    await using var test = await PartyClient.ConnectAsync(host.Address, host.Fingerprint, _ => { },
-                        () => { }, timeout.Token);
-                    await test.ProbeAsync(host._server.Identity, timeout.Token);
-                    return host;
-                }
-                catch (Exception error) when (host.Disconnected is { IsCompleted: false } && NetworkGame.ConnectionError(error))
-                {
-                    await Task.Delay(TimeSpan.FromSeconds(2), timeout.Token);
-                }
-            }
+            // Follow the same route as a guest before allowing any joins.
+            // A successful HTTP upgrade alone does not establish reachability.
+            await using var test = await PartyClient.ConnectAsync(host.Address, host.Fingerprint, _ => { }, () => { }, token);
+            await test.ProbeAsync(host._server.Identity, token);
+            if (host.Disconnected?.IsCompleted == true) throw new IOException("Комната уже закрыта.");
+            return host;
         }
         catch
         {

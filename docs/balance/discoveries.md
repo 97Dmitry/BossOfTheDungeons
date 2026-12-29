@@ -1,6 +1,6 @@
 # Когда стоит менять сборку ради находки
 
-[Баланс v10](README.md) · [Правила находок](../design/specs/progression/build-defining-drops.md) · [Сборки без них](diversity.md)
+[Баланс](README.md) → Архив v10 · [Правила находок](../design/specs/progression/build-defining-drops.md) · [Сборки без них](diversity.md)
 
 У Плута «Перегон яда» без поддержек пригодился в 5 из 60 походов.
 После переноса «Бережливости» и «Дозора» — во всех 60. Первую корону

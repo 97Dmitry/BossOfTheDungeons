@@ -52,9 +52,16 @@ internal sealed class Layout
     public void Heading(string? result = null)
     {
         Screen.Fill(0, 0, Width, 1, Tone.Raised);
-        Screen.Put(1, 0, '◆', Tone.Ember);
         int available = Width - (result == null ? 4 : result.Length + HeadingMargins);
         string title = Page.Title.Length > available ? Page.CompactTitle ?? Page.Title : Page.Title;
+        // Drop the ornament and padding before losing a contract timer or the last outcome.
+        if (title.Length > available && (result == null || title.Length + 1 + result.Length <= Width))
+        {
+            Screen.Text(0, 0, Width, title, Tone.Gold, result == null);
+            if (result != null) Screen.Text(Width - result.Length, 0, result.Length, result, Tone.Paper);
+            return;
+        }
+        Screen.Put(1, 0, '◆', Tone.Ember);
         Screen.Text(3, 0, Width - 4, title, Tone.Gold);
         string tag = result ?? Page.Tag;
         if (title.Length + tag.Length + HeadingMargins <= Width)

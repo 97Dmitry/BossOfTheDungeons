@@ -5,9 +5,11 @@ using System.Text.Json.Serialization.Metadata;
 namespace BossOfTheDungeons.Persistence;
 
 // Changing the rules, the random sequence or the contract requires a version bump.
-internal sealed record Replay(int Version, string Name, CharacterClassEnum Class, int Seed, Decision[] Actions)
+internal sealed record Replay(int Version, int Revision, string Name, CharacterClassEnum Class, int Seed, Decision[] Actions)
 {
-    internal const int CurrentVersion = 11;
+    internal const int CurrentVersion = 12;
+    internal const int CurrentRevision = 1;
+
     private static readonly JsonSerializerOptions Options = new()
     {
         MaxDepth = 8,
@@ -67,7 +69,8 @@ internal sealed record Replay(int Version, string Name, CharacterClassEnum Class
 
     public static void Write(Stream output, Campaign run)
     {
-        var replay = new Replay(CurrentVersion, run.Hero.Name, run.Hero.Class, run.Seed, [.. run.History]);
+        if (!run.Tactical) throw new InvalidDataException("Для этого похода нужен другой формат журнала.");
+        var replay = new Replay(CurrentVersion, CurrentRevision, run.Hero.Name, run.Hero.Class, run.Seed, [.. run.History]);
         JsonSerializer.Serialize(output, replay, Options);
     }
 
@@ -88,6 +91,12 @@ internal sealed record Replay(int Version, string Name, CharacterClassEnum Class
                 throw new InvalidDataException("Неверный заголовок журнала.");
             if (version != CurrentVersion)
                 throw new InvalidDataException($"Версия журнала {version} несовместима с игрой. Нужна версия {CurrentVersion}.");
+
+            if (!root.TryGetProperty(nameof(Revision), out var edition) ||
+                edition.ValueKind != JsonValueKind.Number || !edition.TryGetInt32(out int revision))
+                throw new InvalidDataException("Некорректная редакция журнала.");
+            if (revision != CurrentRevision)
+                throw new InvalidDataException($"Редакция журнала v{version} несовместима с игрой. Нужна редакция {CurrentRevision}.");
             replay = JsonSerializer.Deserialize<Replay>(root, Options);
         }
         catch (Exception error) when (error is JsonException or NotSupportedException)

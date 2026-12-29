@@ -136,9 +136,8 @@ internal sealed class Game(Menu menu, SaveStore? store, int? seed)
 
 internal sealed class Session(Campaign run, Menu menu, Action checkpoint)
 {
-    // One entry and, at most, one flask and one paid action per round.
-    // Keep this admission check out of replay: older clients had no reserve.
-    private const int FightBudget = 1 + 2 * Battle.RoundLimit;
+    // Reserve entry and one flask per main action. Replay enforces only the absolute limit.
+    private const int FightBudget = 1 + 2 * Initiative.MaxActions;
     public Campaign Run => run;
     public Menu Menu => menu;
     public Character Hero => run.Hero;

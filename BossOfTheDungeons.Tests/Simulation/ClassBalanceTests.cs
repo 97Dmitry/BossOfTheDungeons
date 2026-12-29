@@ -18,14 +18,14 @@ public sealed class ClassBalanceTests(ITestOutputHelper output)
                 Assert.True(paths.Add(build.Path));
                 var shared = ClassBuilds.Shared(kind);
                 Assert.Equal(8, shared.Zip(build.Priorities).Count(p => p.First == p.Second));
-                var control = Campaign.Start("Сокол", kind, Start).Hero;
+                var control = Campaign.Start("Сокол", kind, Start, tactical: false).Hero;
                 control.GainExperience(10000);
                 foreach (var talent in shared) Assert.True(control.Learn(talent), $"{path}: {talent}");
                 Assert.Equal(0, control.Points);
                 Assert.Equal(Character.LevelCap, build.Priorities.Length);
                 Assert.Equal(12, build.Priorities.Except(shared).Count());
                 learned.UnionWith(build.Priorities);
-                var hero = Campaign.Start("Сокол", kind, Start).Hero;
+                var hero = Campaign.Start("Сокол", kind, Start, tactical: false).Hero;
                 hero.GainExperience(10000);
                 foreach (var talent in build.Priorities) Assert.True(hero.Learn(talent), $"{path}: {talent}");
                 Assert.Equal(0, hero.Points);
@@ -42,13 +42,13 @@ public sealed class ClassBalanceTests(ITestOutputHelper output)
         foreach (var (kind, path, final) in KeystoneBalanceTests.Cases)
         {
             var build = KeystoneBalanceTests.WithKeystone(ClassBuilds.For(kind, path), final);
-            var hero = Campaign.Start("Сокол", kind, Start).Hero;
+            var hero = Campaign.Start("Сокол", kind, Start, tactical: false).Hero;
             hero.GainExperience(10000);
             foreach (var talent in build.Priorities) Assert.True(hero.Learn(talent), $"{path}: {talent}");
             Assert.Equal(0, hero.Points);
             learned.UnionWith(build.Priorities);
         }
-        Assert.All(Talents.Branches, group => Assert.Contains(group.Root, learned.Union(ClassBuilds.Shared(CharacterClassEnum.Warrior))));
+        Assert.All(Talents.For(tactical: false), group => Assert.Contains(group.Root, learned.Union(ClassBuilds.Shared(CharacterClassEnum.Warrior))));
     }
 
     [Theory]

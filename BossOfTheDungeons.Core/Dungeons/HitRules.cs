@@ -7,6 +7,7 @@ internal static class HitRules
     public static Hit Calculate(Character hero, HeroStats stats, SkillPlan skill, Enemy enemy, Battle state,
         double actionMultiplier, Dice dice, bool forceCritical, bool bypassBlock, bool pierce, bool bulwark)
     {
+        bool blocking = state.IsBlocking(enemy);
         bool afflicted = enemy.Effects.Active.Count > 0;
         bool shock = enemy.Effects.Has(Status.Shock);
         bool rage = hero.Path == Ascendancy.Berserker && state.Life * 2 <= stats.Life;
@@ -39,12 +40,12 @@ internal static class HitRules
         if (bleeding) damage *= 1 + stats.GreatCutBonus / 100.0;
         if (burning && hero.Has(Talent.Bellows)) damage *= 1.15;
         if (shattered && hero.Has(Talent.Fault)) damage *= 1.15;
-        if (enemy.Intent == Move.Block && hero.Has(Talent.RivetBreaker)) damage *= 1.25;
+        if (blocking && hero.Has(Talent.RivetBreaker)) damage *= 1.25;
         if (enemy.Effects.HasDifferentKinds && hero.Has(Talent.Solstice)) damage *= 1.3;
         if (afflicted && hero.Has(Talent.CrossCut)) damage *= 1.1;
         if (stats.TwoHanded && enemy.Boss && hero.Has(Talent.GiantSlayer)) damage *= 1.35;
         if (skill.Confluence && enemy.Effects.HasDifferentKinds) damage *= 1.4;
-        if (skill.Breach && enemy.Intent == Move.Block) damage *= 1.3;
+        if (skill.Breach && blocking) damage *= 1.3;
         if (stats.Has(UniqueId.Unmask) && enemy.Effects.HasDifferentKinds)
         {
             damage *= 1.2;
@@ -58,7 +59,7 @@ internal static class HitRules
         if (hero.Has(Discipline.Bounty) && crit && enemy.Effects.Has(Status.Poison)) damage *= 1.3;
         if (hero.Has(Discipline.Frenzy) && bleeding && state.BuffTurns > 0) damage *= 1.28;
         if (hero.Path == Ascendancy.Alchemist && enemy.Effects.Has(Status.Poison)) damage *= 1.3;
-        if (hero.Has(Discipline.Battering) && enemy.Intent == Move.Block) damage *= 1.6;
+        if (hero.Has(Discipline.Battering) && blocking) damage *= 1.6;
         if (hero.Has(Discipline.Ruins) && bleeding && shattered) damage *= 1.35;
         if (hero.Has(Discipline.Torch) && burning) damage *= 1.25;
         if (hero.Has(Discipline.Exalt) && shock && burning) damage *= 1.4;
@@ -105,10 +106,15 @@ internal static class HitRules
                 hero.Has(Discipline.ArmorOfLight) && state.Barrier > 0) part *= 1.32;
             int amount = DamageCalculation.Dealt(DamageCalculation.Round(part), type,
                 enemy.Defense, enemy.Effects, pierce: ignoreDefense);
-            if (enemy.Resonance == type && skill.Id != SkillId.Overtone) amount = DamageCalculation.Round(amount * .5);
+            if (enemy.Resonance == type && skill.Id != SkillId.Overtone)
+            {
+                int reduced = DamageCalculation.Round(amount * .5);
+                if (state.Tactical && reduced < amount) enemy.Resonated = true;
+                amount = reduced;
+            }
             dealt += amount;
         }
-        if (enemy.Intent == Move.Block && !bypassBlock && !skill.Breach && skill.Id is not (SkillId.Ram or SkillId.Hook))
+        if (blocking && !bypassBlock && !skill.Breach && skill.Id is not (SkillId.Ram or SkillId.Hook))
             dealt = DamageCalculation.Round(dealt * .35);
         int leech = skill.Leech + (rage ? 15 : 0) + (skill.Id == SkillId.Drain && afflicted ? 40 : 0);
         if (stats.Has(UniqueId.Retort) && enemy.Effects.Has(Status.Poison)) leech += 20;

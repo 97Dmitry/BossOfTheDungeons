@@ -31,14 +31,20 @@ public readonly record struct Intent(Move Kind, DamageType Type, int Power, Stat
         Move.Sentence => "Приговор",
         Move.Exile => "Отлучение",
         Move.GlassHail => "Град стекла",
+        Move.Taunt => "Провокация",
+        Move.Aid => "Связь",
+        Move.Restore => "Лечение союзника",
+        Move.Cleanse => "Очищение союзника",
+        Move.Slow => "Замедление",
         _ => throw new ArgumentOutOfRangeException(nameof(move))
     };
 
-    public static Intent Read(Enemy enemy, Effects wounds)
+    public static Intent Read(Enemy enemy, Effects wounds) => Read(enemy, wounds, enemy.Intent);
+
+    internal static Intent Read(Enemy enemy, Effects wounds, Move move, double multiplier = 1)
     {
         double power = enemy.Strength * (enemy.Enraged ? 1.25 : 1) * (enemy.Stoked ? 1.4 : 1);
-        int Scale(double factor) => DamageCalculation.Round(power * factor);
-        var move = enemy.Intent;
+        int Scale(double factor) => DamageCalculation.Round(power * factor * multiplier);
         return move switch
         {
             Move.Strike => new(move, PhysicalDamage, Scale(1)),

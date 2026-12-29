@@ -332,6 +332,7 @@ internal sealed class CampScreen(Session session)
         }
         var battle = Battle.Begin(hero, room);
         var defense = hero.Stats().Defense;
+        if (battle.Tactical) panel.Add($"Ваша инициатива {TacticalInfo.Speed(battle.HeroInitiative)}", Tone.Teal);
         foreach (var enemy in room.Enemies)
         {
             panel.Space();

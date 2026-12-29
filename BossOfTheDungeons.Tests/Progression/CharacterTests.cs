@@ -2,6 +2,19 @@ namespace BossOfTheDungeons.Tests.Progression;
 
 public sealed class CharacterTests
 {
+    [Fact]
+    public void PublicFactoriesUseTheSameTacticalRules()
+    {
+        var hero = Character.Create("Тур", CharacterClassEnum.Warrior);
+        var run = Campaign.Start("Тур", CharacterClassEnum.Warrior, 37);
+        Assert.True(hero.Tactical);
+        Assert.True(Battle.Begin(hero, run.Scout(Route.Shelter)).Tactical);
+        Assert.True(run.Tactical);
+        Assert.True(run.Restart().Tactical);
+        Assert.True(run.Play(new Decision.Enter(Route.Shelter)));
+        Assert.True(run.Battle!.Tactical);
+    }
+
     [Theory]
     [InlineData(CharacterClassEnum.Warrior, SkillId.SteelStrike, 100, 10, 4, 1)]
     [InlineData(CharacterClassEnum.Shadow, SkillId.DoubleStrike, 75, 4, 10, 2)]

@@ -34,8 +34,8 @@ internal sealed class AtlasScreen(Session session)
             panel.Add($"{(lit ? "◆" : "◇")}  {Atlas.Describe(district).Name}", lit ? Tone.Teal : Tone.Dim);
         }
         panel.Space();
-        panel.Add($"Кругов пройдено: {city.Crowns} · Ходов в круге: {city.CircleTurns}");
-        if (city.BestThird is int best) panel.Add($"Рекорд третьего круга: {best} ходов", Tone.Gold);
+        panel.Add($"Кругов пройдено: {city.Crowns} · Тактов в круге: {city.CircleTurns}");
+        if (city.BestThird is int best) panel.Add($"Рекорд третьего круга: {best} тактов", Tone.Gold);
         panel.Hint("Два отряда, затем хозяин. После каждого отряда можно вернуться с добычей. Поражение лишит только добычи этой вылазки.");
         panel.Hint("В Сердце ждёт один бой с Именником. Победите трижды, чтобы покорить Изнанку.");
         return panel;
@@ -84,7 +84,7 @@ internal sealed class AtlasScreen(Session session)
             selected = Menu.Choose(new Page($"Изнанка · {Labels.Progress(Run)}", options, Details)
             {
                 Animated = true,
-                Tag = $"ХОДОВ В КРУГЕ  {City.CircleTurns}",
+                Tag = $"ТАКТОВ В КРУГЕ  {City.CircleTurns}",
                 Draw = view => AtlasMap.Draw(view, City, Districts[view.Choice])
             }, selected);
             if (selected < 0 || Stakes(Districts[selected])) return;
@@ -132,7 +132,10 @@ internal sealed class AtlasScreen(Session session)
             selected = Menu.Choose(page, selected);
             switch (selected)
             {
-                case 0 or 1: return session.Play(orders[selected]);
+                case 0 or 1:
+                    if (!session.Play(orders[selected])) return false;
+                    if (City.LastReturn is { } result) Returned(result);
+                    return true;
                 case 2:
                     if (Menu.Confirm("Прервать экспедицию", new Panel { AtRisk(City), "Забрать всё и вернуться без новой печати?" }, "Вернуться"))
                     {
@@ -159,18 +162,18 @@ internal sealed class AtlasScreen(Session session)
         {
             { $"За бой: {Amounts(prize)}", Tone.Gold },
             { main.Name, GearInfo.Color(main) },
-            { visit.Peril ? $"Волна −{Crossing.WaveDamage(session.Hero.Stats().Life)} каждый {Crossing.WaveInterval}-й ход" : "Обычный риск · 3 свойства", visit.Peril ? Tone.Ember : Tone.Dim }
+            { visit.Peril ? $"Волна −{Crossing.WaveDamage(session.Hero.Stats().Life)} каждый {Crossing.WaveInterval}-й такт" : "Обычный риск · 3 свойства", visit.Peril ? Tone.Ember : Tone.Dim }
         };
         foreach (var extra in prize.Drops.Skip(1)) panel.Add($"+ {extra.Name}", GearInfo.Color(extra));
         if (visit.Peril)
         {
-            panel.Add("Защита или срыв гасят волну.", Tone.Teal);
+            panel.Add("Волну гасят активная защита или успешный срыв в этом такте.", Tone.Teal);
             panel.Hint("Лишняя угроза · 4 свойства");
         }
         foreach (var page in prize.Trophies) panel.Add($"Приём: {Skill.Get(page).Name}", Tone.Violet);
         EssenceScreen.Drops(panel, prize);
         panel.Add(visit.Final ? "Победа вернёт вас с добычей."
-            : $"После победы +{Atlas.Recovery}% жизни. Каждый ход сверх {Atlas.Pace} даст +{Atlas.AlarmPower}% к силе следующих врагов.", Tone.Teal);
+            : $"После победы +{Atlas.Recovery}% жизни. Каждый такт сверх {Atlas.Pace} даст +{Atlas.AlarmPower}% к силе следующих врагов.", Tone.Teal);
         panel.Add("Поражение: потеря всей добычи вылазки.", Tone.Red);
         panel.Space();
         CampScreen.AppendThreats(panel, session.Hero, room);
@@ -273,7 +276,7 @@ internal sealed class AtlasScreen(Session session)
         };
         var panel = new Panel
         {
-            { $"{trip.Visit.Name} · Круг {trip.Visit.Rank} · Ходов: {trip.Rounds}", Tone.Copper },
+            { $"{trip.Visit.Name} · Круг {trip.Visit.Rank} · Тактов: {trip.Rounds}", Tone.Copper },
             { $"{(lost ? "Потеряно" : "Получено")}: {Amounts(trip.Cargo)}", lost ? Tone.Red : Tone.Gold }
         };
         foreach (var item in trip.Cargo.Drops) panel.Add(item.Name, lost ? Tone.Dim : GearInfo.Color(item));
@@ -286,7 +289,7 @@ internal sealed class AtlasScreen(Session session)
         if (trip.Kind == ReturnKind.Crowned)
         {
             panel.Title($"Кругов пройдено: {City.Crowns}");
-            panel.Add(City.Complete ? $"Рекорд на третьем круге: {City.BestThird} ходов. Улучшите время или соберите недостающие приёмы."
+            panel.Add(City.Complete ? $"Рекорд на третьем круге: {City.BestThird} тактов. Улучшите время или соберите недостающие приёмы."
                 : $"Печати погасли. Открыт круг {City.Rank}. Враги станут сильнее.");
         }
         if (lost) panel.Add("Герой и печати сохранены. Утрачена только добыча вылазки.");

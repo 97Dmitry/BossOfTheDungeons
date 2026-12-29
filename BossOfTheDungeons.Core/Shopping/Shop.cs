@@ -8,12 +8,12 @@ public sealed class Shop
 
     internal Shop() => Products = _products.AsReadOnly();
 
-    internal void Refresh(Dice random, int level)
+    internal void Refresh(Dice random, int level, bool tactical = false)
     {
         _products.Clear();
-        _products.Add(ItemGenerator.Generate(random, level, ItemRate.Magical, ItemTypeEnum.Weapon));
-        _products.Add(ItemGenerator.Generate(random, level, ItemRate.Magical, ItemTypeEnum.Armor));
-        for (int i = 0; i < 4; i++) _products.Add(ItemGenerator.Generate(random, level));
+        _products.Add(ItemGenerator.Generate(random, level, ItemRate.Magical, ItemTypeEnum.Weapon, tactical));
+        _products.Add(ItemGenerator.Generate(random, level, ItemRate.Magical, ItemTypeEnum.Armor, tactical));
+        for (int i = 0; i < 4; i++) _products.Add(ItemGenerator.Generate(random, level, tactical: tactical));
     }
 
     internal bool Buy(Character hero, int index)
@@ -28,7 +28,7 @@ public sealed class Shop
 
     internal static bool BuySkill(Character hero, SkillId id)
     {
-        if (hero.Gold < SkillPrice || hero.Knows(id) || !Skill.Ordinary.Contains(id)) return false;
+        if (hero.Gold < SkillPrice || hero.Knows(id) || !Skill.OrdinaryFor(hero.Tactical).Contains(id)) return false;
         hero.Study(id);
         hero.Gold -= SkillPrice;
         return true;

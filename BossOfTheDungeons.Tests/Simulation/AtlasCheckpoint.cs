@@ -6,25 +6,37 @@ internal static class AtlasCheckpoint
         Strategy.Tactical, ClassBuilds.For(CharacterClassEnum.Warrior, Ascendancy.Berserker))
         .Play(training: Training.Path).History.ToArray();
 
-    public static Campaign Completed()
+    private const int TacticalSeed = 104;
+    private static readonly Decision[] TacticalDecisions = new Expedition(CharacterClassEnum.Warrior, TacticalSeed,
+        Strategy.Tactical, ClassBuilds.For(CharacterClassEnum.Warrior, Ascendancy.Berserker), tactical: true)
+        .Play(training: Training.Path).History.ToArray();
+
+    public static Campaign CompletedTactical() => Complete(Campaign.Start("Дозор", CharacterClassEnum.Warrior, TacticalSeed), TacticalDecisions);
+    public static Campaign Completed() => Complete(Campaign.Start("Дозор", CharacterClassEnum.Warrior, 100, tactical: false), Decisions);
+
+    private static Campaign Complete(Campaign run, Decision[] history)
     {
-        var run = Campaign.Start("Дозор", CharacterClassEnum.Warrior, 100);
-        foreach (var action in Decisions) Assert.True(run.Play(action));
+        foreach (var action in history) Assert.True(run.Play(action));
         Assert.Equal(CampaignState.Completed, run.State);
         return run;
     }
 
-    public static Campaign Open()
+    public static Campaign Open() => Open(Completed());
+    public static Campaign OpenTactical() => Open(CompletedTactical());
+
+    private static Campaign Open(Campaign run)
     {
-        var run = Completed();
         Assert.True(run.Play(new Decision.OpenAtlas()));
         return run;
     }
 
-    public static Campaign OpenWithoutUniques(int seed)
+    public static Campaign OpenWithoutUniques(int seed) => OpenWithoutUniques(seed, tactical: false);
+    public static Campaign OpenWithoutUniquesTactical(int seed) => OpenWithoutUniques(seed, tactical: true);
+
+    private static Campaign OpenWithoutUniques(int seed, bool tactical)
     {
         var build = ClassBuilds.For(CharacterClassEnum.Warrior, Ascendancy.Berserker);
-        var game = new Expedition(CharacterClassEnum.Warrior, seed, Strategy.Tactical, build) { IgnoreUniques = true };
+        var game = new Expedition(CharacterClassEnum.Warrior, seed, Strategy.Tactical, build, tactical) { IgnoreUniques = true };
         var run = game.Play(training: Training.Path);
         Assert.True(run.Play(new Decision.OpenAtlas()));
         return run;
@@ -52,7 +64,7 @@ internal static class AtlasCheckpoint
                 do
                 {
                     Assert.True(run.Play(new Decision.Venture(district, peril)));
-                    Finish(run);
+                    if (run.OpeningDefeat == null) Finish(run);
                 } while (run.State == CampaignState.Crossroads);
                 if (run.Atlas!.LastReturn!.Kind != ReturnKind.Lost) break;
                 if (attempt == 4) return false;

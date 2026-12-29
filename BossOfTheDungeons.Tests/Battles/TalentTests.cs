@@ -14,17 +14,23 @@ public sealed class TalentTests
         return hero;
     }
 
-    [Fact]
-    public void EveryBranchHasFourDistinctPathsWithSymmetricExclusions()
+    [Theory]
+    [InlineData(false, 186)]
+    [InlineData(true, 192)]
+    public void EveryBranchHasFourDistinctPathsWithSymmetricExclusions(bool tactical, int count)
     {
-        var nodes = Talents.Branches.SelectMany(b => b.Nodes).Order().ToArray();
-        Assert.Equal(186, nodes.Length);
-        Assert.Equal(Enum.GetValues<Talent>(), nodes);
-        foreach (var branch in Talents.Branches)
+        var branches = Talents.For(tactical);
+        var nodes = branches.SelectMany(b => b.Nodes).Order().ToArray();
+        Assert.Equal(count, nodes.Length);
+        Assert.Equal(Enum.GetValues<Talent>().Take(count), nodes);
+        foreach (var branch in branches)
             foreach (var focus in new[] { branch.Focus, branch.OtherFocus })
                 foreach (var keystone in new[] { branch.Keystone, branch.OtherKeystone })
                 {
-                    var hero = Build(branch.Root, branch.Junction);
+                    var hero = Build();
+                    hero.Tactical = tactical;
+                    Assert.True(hero.Learn(branch.Root));
+                    Assert.True(hero.Learn(branch.Junction));
                     Assert.False(hero.Learn(keystone));
                     Assert.True(hero.Learn(focus));
                     Assert.False(hero.Learn(Talents.Rule(focus).Excludes!.Value));

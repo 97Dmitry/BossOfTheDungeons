@@ -7,7 +7,7 @@ namespace BossOfTheDungeons.Tests.Interface;
 public sealed class GameTests : IDisposable
 {
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("botd-ui-");
-    private SaveStore Store => new(Path.Combine(_directory.FullName, "run.json"));
+    private SaveStore Store => new(Path.Combine(_directory.FullName, "run.v12.json"));
     public void Dispose() => _directory.Delete(recursive: true);
 
     private List<string> Play(params string[] lines)
@@ -18,15 +18,17 @@ public sealed class GameTests : IDisposable
         return terminal.Frames;
     }
 
-    // Keep the public keyboard walkthrough and its screenshots reproducible.
+    // Keep the public keyboard walkthrough and its comparison reproducible.
     [Fact]
     public void HandbookRunMatchesTheForecastAndCanBeReviewedWithoutChangingTheSave()
     {
         var frames = Play("1", "3", "Тарра", "3", "1", "1", "0", "4", "e",
             "1", "2", "2", "2", "1", "6", "c", "0", "0", "1", "", "s", "", "q");
         Assert.Contains(frames, frame => frame.Contains("Золото 54 · Цена 21 · Останется 33"));
-        Assert.Contains("Жизнь 78 → 73", frames[^2]);
-        Assert.Contains("Барьер 16 → 0", frames[^2]);
+        Assert.Contains("Жизнь 60 → 60", frames[^2]);
+        Assert.Contains("Барьер 3", frames[^2]);
+        Assert.Contains("−41 врагам", frames[^2]);
+        Assert.Contains("жизнь −11  барьер −3", frames[^1]);
         Assert.Contains("Мана 10 → 7", frames[^2]);
         Assert.Contains("Заряд 0 → 3/6", frames[^2]);
         Assert.Contains("врагам −51", frames[^1]);
@@ -38,14 +40,14 @@ public sealed class GameTests : IDisposable
         Assert.Equal(7, run.History.Count);
         Assert.Equal((54, 3), (run.Hero.Gold, run.Hero.Shards));
         var battle = run.Battle!;
-        Assert.Equal((2, 2), (run.Depth, battle.Round));
-        Assert.Equal((73, 0, 7, 3), (battle.Life, battle.Barrier, battle.Mana, battle.Charge));
+        Assert.Equal((2, 3, 2106), (run.Depth, battle.Round, battle.Time));
+        Assert.Equal((49, 0, 7, 3), (battle.Life, battle.Barrier, battle.Mana, battle.Charge));
         Assert.Equal([24, 30], battle.Enemies.Select(enemy => enemy.Health));
 
         var terminal = new ScriptedTerminal("2", "1", "4", "q");
         Chronicle.ReadOnly(run, new Menu(terminal));
         Assert.Contains("Вариант: Защита", terminal.Frames[^1]);
-        Assert.Contains("Жизнь 78  ·  Барьер 11  ·  Мана 10", terminal.Frames[^1]);
+        Assert.Contains("Жизнь 60  ·  Барьер 3  ·  Мана 10", terminal.Frames[^1]);
         Assert.Equal(bytes, File.ReadAllBytes(Store.FilePath));
 
         var finish = Play("1", "2", "f", "2", "1", "q");
@@ -54,13 +56,13 @@ public sealed class GameTests : IDisposable
         Assert.Contains("Открыт этаж 3", finish[^2]);
         var camp = Store.Read()!;
         Assert.Equal(CampaignState.Camp, camp.State);
-        Assert.Equal((3, 86, 71), (camp.Depth, camp.Hero.Health, camp.Hero.Gold));
+        Assert.Equal((3, 71, 71), (camp.Depth, camp.Hero.Health, camp.Hero.Gold));
     }
 
     [Fact]
     public void ContractCanBePreviewedFromScoutingAndSignedOnlyAfterConfirmation()
     {
-        var run = EchoCheckpoint.Before();
+        var run = EchoCheckpoint.BeforeTactical();
         Store.Write(run);
         var preview = Play("1", "1", "с", "a", "1", "1", "0", "q");
         Assert.Contains(preview, f => f.Contains("Контракты Эха"));
@@ -82,7 +84,7 @@ public sealed class GameTests : IDisposable
     [InlineData(76)]
     public void ContractPromptShowsTheCostAndRiskWithoutScrolling(int width)
     {
-        var run = EchoCheckpoint.Before();
+        var run = EchoCheckpoint.BeforeTactical();
         Store.Write(run);
         var terminal = new ScriptedTerminal("1", "c", "a", "2", "q") { Width = width, Height = 16 };
         Assert.Equal(0, new Game(new Menu(terminal), Store, 37).Run());
@@ -98,10 +100,10 @@ public sealed class GameTests : IDisposable
     [Fact]
     public void RepeatingAPassageNeedsConfirmationAndCancelLeavesTheSignatureIntact()
     {
-        var run = EchoCheckpoint.Before();
+        var run = EchoCheckpoint.BeforeTactical();
         int start = run.History.Count;
         Assert.True(run.Play(new Decision.Sign(ContractKind.Pilgrimage, Slot.Belt)));
-        foreach (var decision in EchoCheckpoint.Through(18).Skip(start)) Assert.True(run.Play(decision));
+        foreach (var decision in EchoCheckpoint.ThroughTactical(18).Skip(start)) Assert.True(run.Play(decision));
         Store.Write(run);
         var canceled = Play("1", "e", "1", "q");
         Assert.Contains("Повтор зала", canceled[^2]);
@@ -114,7 +116,7 @@ public sealed class GameTests : IDisposable
     [Fact]
     public void DrinkingDuringAbstinenceWarnsBeforeTheFreeAction()
     {
-        var run = EchoCheckpoint.Before();
+        var run = EchoCheckpoint.BeforeTactical();
         Assert.True(run.Play(new Decision.Sign(ContractKind.Abstinence, Slot.Gloves)));
         Assert.True(run.Play(new Decision.Infuse(Infusion.Rust)));
         var route = Dungeon.Routes(17).First(r => !run.Scout(r).Hazards.Contains(Hazard.Drought));
@@ -133,33 +135,34 @@ public sealed class GameTests : IDisposable
     [Fact]
     public void ForecastWarnsBeforeFallingBelowTheLifeThresholdAndDecliningDoesNotSpendATurn()
     {
-        var run = EchoCheckpoint.Before();
-        foreach (var slot in run.Hero.Inventory.Equipped.Keys.ToArray())
+        var run = EchoCheckpoint.BeforeTactical();
+        // A blood payment can break the oath immediately, without forecasting enemy moves.
+        Assert.True(run.Play(new Decision.Refund()));
+        foreach (var slot in run.Hero.Inventory.Equipped.Keys.Where(s => s is not (Slot.Gloves or Slot.Boots)).ToArray())
             Assert.True(run.Play(new Decision.Unequip(slot)));
+        foreach (var support in run.Hero.Links.Keys.ToArray())
+            Assert.True(run.Play(new Decision.Unlink(support)));
+        Assert.True(run.Play(new Decision.Link(Support.BloodPrice, SkillId.SteelStrike)));
         Assert.True(run.Play(new Decision.Sign(ContractKind.Abstinence, Slot.Boots)));
-        Assert.True(run.Play(new Decision.Enter(Route.Shelter)));
-        var attack = Command.Attack(SkillId.Basic);
-        while (run.Battle is { } state)
-        {
-            var next = new Combat(run.Hero, state, run.Seed).Preview(attack)!.Next;
-            if (next.Contract!.Broken)
-            {
-                Assert.True(next.Life > 0);
-                break;
-            }
-            Assert.True(run.Play(new Decision.Act(attack)));
-            if (run.Battle != null)
-                attack = Command.Attack(SkillId.Basic, Enumerable.Range(0, state.Enemies.Count).First(i => next.Enemies[i].Alive));
-        }
-        Assert.NotNull(run.Battle);
-        Store.Write(run);
+        Assert.True(run.Play(new Decision.Enter(Route.Treasury)));
+        Assert.True(run.Play(new Decision.Act(Command.Guard)));
+        var state = run.Battle!;
         int minimum = EchoContract.MinimumLife(run.Hero.Stats().Life);
-        var frames = Play("1", "1", "1", "q");
-        Assert.Contains($"ниже порога ({minimum})", frames[1]);
-        Assert.Contains("Сорвать контракт", frames[2]);
+        Assert.Equal(minimum, state.Life);
+        Assert.True(state.Contract!.Active);
+        var strike = Command.Attack(SkillId.SteelStrike, state.Provoker ?? 0);
+        var preview = new Combat(run.Hero, state, run.Seed).Preview(strike)!.Next;
+        Assert.InRange(preview.Life, 1, minimum - 1);
+        Assert.True(preview.Contract!.Broken);
+        Store.Write(run);
+
+        var frames = Play("1", "s", "", "1", "q");
+        Assert.Contains($"ниже порога ({minimum})", frames[2]);
+        Assert.Contains("Сорвать контракт", frames[3]);
         Assert.Equal(run.History, Store.Read()!.History);
-        Play("1", "1", "2", "q");
+        Play("1", "2", "2", "q");
         var after = Store.Read()!;
+        Assert.Equal(new Decision.Act(strike), after.History[^1]);
         Assert.Equal(run.Turns + 1, after.Turns);
         Assert.True(after.LastTurn!.Next.Contract!.Broken);
     }
@@ -167,9 +170,9 @@ public sealed class GameTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void ReviewingARecordedFlaskComparesTheFullRoundIfItWasPlayed(bool completed)
+    public void ReviewingARecordedFlaskSeparatesItFromTheFollowingAction(bool completed)
     {
-        var run = EchoCheckpoint.Before();
+        var run = EchoCheckpoint.BeforeTactical();
         Assert.True(run.Play(new Decision.Sign(ContractKind.Abstinence, Slot.Gloves)));
         Assert.True(run.Play(new Decision.Infuse(Infusion.Rust)));
         var route = Dungeon.Routes(17).First(r => !run.Scout(r).Hazards.Contains(Hazard.Drought));
@@ -184,12 +187,24 @@ public sealed class GameTests : IDisposable
         var review = new BattleReview(run, 17);
         Chronicle.Compare(review, review.Turns[0], new Menu(terminal));
         var comparison = terminal.Frames[^1];
-        Assert.Contains(completed ? "Было: Фляга → Защита" : "Здесь прервана запись", comparison);
-        Assert.Contains($"Жизнь {run.LastTurn!.Next.Life}  ·  Барьер {run.LastTurn.Next.Barrier}", comparison);
+        var drink = review.Turns[0].Result.Next;
+        Assert.Equal(review.Opening.Time, drink.Time);
+        Assert.Equal(review.Opening.Flasks - 1, drink.Flasks);
+        Assert.Contains("Было: Фляга", comparison);
+        Assert.DoesNotContain("Фляга → Защита", comparison);
+        Assert.Contains($"Жизнь {drink.Life}  ·  Барьер {drink.Barrier}", comparison);
         Assert.Contains("Контракт сорван", comparison);
-        Assert.Contains("Вариант:", comparison);
-        Assert.Contains("Сухая чаша", comparison);
+        Assert.Contains("Вариант: Удар", comparison);
+        Assert.Contains("Сухая чаша 0/3", comparison);
         Assert.Equal(completed ? 2 : 1, review.Turns.Count);
+        if (completed)
+        {
+            var next = new ScriptedTerminal("1", "q");
+            Chronicle.Compare(review, review.Turns[1], new Menu(next));
+            Assert.Contains("Было: Фляга → Защита", next.Frames[^1]);
+            Assert.Contains("Вариант: Фляга → Удар", next.Frames[^1]);
+            Assert.True(review.Turns[1].Result.Next.Time > drink.Time);
+        }
     }
 
     [Fact]
@@ -198,7 +213,7 @@ public sealed class GameTests : IDisposable
         var first = Play("1", "1", "Бирюк", "3", "1", "1", "0", "1", "1", "2", "q");
         var run = Store.Read()!;
         Assert.True(run.Hero.Has(Talent.Vigor));
-        Assert.Equal(2, run.Battle!.Round);
+        Assert.Equal((3, 2223), (run.Battle!.Round, run.Battle.Time));
         Assert.Equal(3, run.History.Count);
         var resumed = Play("1", "s", "?", "0", "6", "0", "0", "q");
         Assert.Contains("Продолжить", resumed[0]);
@@ -206,7 +221,7 @@ public sealed class GameTests : IDisposable
         Assert.Equal(first[^1], resumed[2]);
         Assert.Contains("Полевой справочник", resumed[3]);
         Assert.Contains("Противники", resumed[5]);
-        Assert.Contains("Бой · ход 2", resumed[^1]);
+        Assert.Contains("Бой · такт 3", resumed[^1]);
         Assert.Equal(run.History, Store.Read()!.History);
     }
 
@@ -219,13 +234,13 @@ public sealed class GameTests : IDisposable
         var run = Store.Read()!;
         Assert.Equal(2, run.History.Count);
         Assert.False(run.Battle!.Guarded);
-        Assert.Equal(2, run.Battle.Round);
+        Assert.Equal((3, 2223), (run.Battle.Round, run.Battle.Time));
     }
 
     [Fact]
     public void RetryStartsWithTheFallenHerosSeedAndAllowsChoosingAnotherClass()
     {
-        var dead = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic).Play();
+        var dead = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic, tactical: true).Play();
         Store.Write(dead);
         var frames = Play("1", "3", "2", "3", "Тарра", "q");
         Assert.Contains("Сид подземелья: 7", frames[0]);
@@ -241,7 +256,7 @@ public sealed class GameTests : IDisposable
     [Fact]
     public void PostmortemReviewCannotChangeTheSavedOutcome()
     {
-        var dead = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic).Play();
+        var dead = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic, tactical: true).Play();
         Assert.Equal(CampaignState.Fallen, dead.State);
         Store.Write(dead);
         var original = File.ReadAllText(Store.FilePath);
@@ -254,17 +269,19 @@ public sealed class GameTests : IDisposable
     }
 
     [Fact]
-    public void CheckingAGuidedEscapeEvaluatesTheEnemyResponseWithoutRewinding()
+    public void DefeatReviewShowsTheFatalHitButDoesNotInventAnEscape()
     {
-        var run = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic).Play();
+        var run = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic, tactical: true).Play();
         Store.Write(run);
         var original = File.ReadAllBytes(Store.FilePath);
-        var frames = Play("1", "1", "1", "", "q");
-        Assert.Contains("На последнем ходу можно было выжить", frames[1]);
-        Assert.Contains("Фляга → Защита", frames[2]);
-        Assert.Contains("После фляги", frames[3]);
-        Assert.Contains("Вариант: Фляга → Защита", frames[4]);
-        Assert.Contains("Жизнь 34", frames[4]);
+        var frames = Play("1", "1", "1", "", "4", "q");
+        Assert.Contains("Время 7,5 · Латник −3", frames[1]);
+        Assert.Contains("Латник · Тиски", frames[2]);
+        Assert.Contains("Жизнь 3 → 0", frames[3]);
+        Assert.Contains("Жизнь 3 → 3", frames[4]);
+        Assert.Contains("Вариант: Защита", frames[5]);
+        Assert.Contains("Только свои действия", frames[5]);
+        Assert.DoesNotContain("Тиски", frames[5]);
         Assert.Equal(original, File.ReadAllBytes(Store.FilePath));
         Assert.Equal(CampaignState.Fallen, Store.Read()!.State);
     }
@@ -274,22 +291,30 @@ public sealed class GameTests : IDisposable
     [InlineData(75, 16)]
     [InlineData(76, 16)]
     [InlineData(100, 25)]
-    public void ComparingASecondStepShowsWhyTheSameSpellHasADifferentOutcome(int width, int height)
+    public void ComparingRecordedStepsUsesTheActualStartingStateOfEachAction(int width, int height)
     {
         var run = new Expedition(CharacterClassEnum.Mage, 195, Strategy.Tactical,
-            Build.For(Ascendancy.Elementalist)).Play();
+            Build.For(Ascendancy.Elementalist), tactical: true).Play();
         var history = run.History.ToArray();
-        var terminal = new ScriptedTerminal("2", "", "w", "", "5", "2", "", "q") { Width = width, Height = height };
+        var terminal = new ScriptedTerminal("2", "", "w", "", "1", "0", "0", "s", "", "5", "q") { Width = width, Height = height };
         Chronicle.ReadOnly(run, new Menu(terminal));
-        Assert.Contains("Проверить ход 3", terminal.Frames[^3]);
-        var frame = terminal.Frames[^1];
-        Assert.Contains("ходы 2–3", frame);
-        Assert.Contains("2: Грозовая пика → Ключник в цепях", frame);
-        Assert.Contains("2: Защита", frame);
-        Assert.Equal(2, frame.Split("3: Огненный шар → Ключник в цепях").Length - 1);
-        Assert.Contains("Жизнь 0 ", frame);
-        Assert.Contains("Жизнь 106 ", frame);
         Assert.Equal(CampaignState.Fallen, run.State);
+        Assert.Equal(0, terminal.Remaining);
+        var first = terminal.Frames[5];
+        Assert.Contains("Только свои действия", first);
+        Assert.Contains("Было: Грозовая пика → Ключник в цепях", first);
+        Assert.Contains("Вариант: Удар → Ключник в цепях", first);
+        Assert.Contains("Жизнь 211  ·  Барьер 0  ·  Мана 4", first);
+        Assert.Contains("Жизнь 191  ·  Барьер 0  ·  Мана 12", first);
+        Assert.Contains("Ключник в цепях: 0 → 1036", first);
+        Assert.Contains("Жизнь 102 → 0", terminal.Frames[8]);
+        var last = terminal.Frames[^1];
+        Assert.Contains("Только свои действия", last);
+        Assert.Contains("Было: Удар → Горн без сна", last);
+        Assert.Contains("Вариант: Защита", last);
+        Assert.Contains("Жизнь 102  ·  Барьер 0  ·  Мана 7", last);
+        Assert.DoesNotContain("Ключник в цепях", last);
+        Assert.DoesNotContain(terminal.Frames, f => f.Contains("Проверить ход"));
         Assert.Equal(history, run.History);
     }
 
@@ -298,45 +323,56 @@ public sealed class GameTests : IDisposable
     [InlineData(75, 16)]
     [InlineData(76, 16)]
     [InlineData(100, 25)]
-    public void GuidedReviewTargetsTheHeavyMoveAndCarriesInterruptsAcrossTwoRounds(int width, int height)
+    public void ReviewingAnInterruptShowsTheMarkThenTheSpentChargeWithoutRevealingIntent(int width, int height)
     {
-        var run = new Expedition(CharacterClassEnum.Mage, 185, Strategy.Tactical,
-            Build.For(Ascendancy.Elementalist)).Play();
-        var terminal = new ScriptedTerminal("1", "", "", "q") { Width = width, Height = height };
+        var expedition = new Expedition(CharacterClassEnum.Mage, 185, Strategy.Tactical,
+            Build.For(Ascendancy.Elementalist), tactical: true).Play();
+        var run = expedition.Restart();
+        foreach (var action in expedition.History)
+        {
+            Assert.True(run.Play(action));
+            if (run.Battle?.Room.Depth == 4) break;
+        }
+        Assert.True(run.Play(new Decision.Act(Command.Interrupt(SkillId.FireBall))));
+        Assert.True(run.Play(new Decision.Act(Command.Guard)));
+        var history = run.History.ToArray();
+        var terminal = new ScriptedTerminal("", "1", "", "q") { Width = width, Height = height };
         Chronicle.ReadOnly(run, new Menu(terminal));
         Assert.Contains("Срыв ВКЛ", terminal.Frames[^2]);
-        Assert.Contains("×Молот", terminal.Frames[^2]);
+        Assert.Contains("Жизнь 103  ·  Барьер 20  ·  Мана 10", terminal.Frames[^1]);
+        Assert.DoesNotContain("Тиски", terminal.Frames[^2]);
+        Assert.DoesNotContain("Молот", terminal.Frames[^2]);
         Assert.Contains("Срыв + Огненный шар", terminal.Frames[^1]);
         Assert.Contains("Ключник в цепях", terminal.Frames[^1]);
-        Assert.Contains("Жизнь 188 ", terminal.Frames[^1]);
         Assert.DoesNotContain("Проверить ход", terminal.Frames[^1]);
-        Assert.Equal(CampaignState.Fallen, run.State);
 
-        var forced = new Expedition(CharacterClassEnum.Mage, 182, Strategy.Tactical,
-            Build.For(Ascendancy.Elementalist)).Play();
-        var second = new ScriptedTerminal("1", "d", "", "", "q") { Width = width, Height = height };
-        Chronicle.ReadOnly(forced, new Menu(second));
+        var second = new ScriptedTerminal("", "2", "x", "1", "q") { Width = width, Height = height };
+        Chronicle.ReadOnly(run, new Menu(second));
         Assert.Contains("Срыв 0/1", second.Frames[^2]);
-        Assert.Contains("ходы 2–3", second.Frames[^1]);
-        Assert.Contains("2: Срыв + Огненный шар", second.Frames[^1]);
-        Assert.Contains("3: Защита", second.Frames[^1]);
-        Assert.Contains("Жизнь 292 ", second.Frames[^1]);
+        Assert.Equal(second.Frames[^3], second.Frames[^2]);
+        Assert.Contains("Было: Защита", second.Frames[^1]);
+        Assert.Contains("Жизнь 103  ·  Барьер 12  ·  Мана 13", second.Frames[^1]);
+        Assert.Contains("Вариант: Удар", second.Frames[^1]);
         Assert.DoesNotContain("Проверить ход", second.Frames[^1]);
-        Assert.Equal(CampaignState.Fallen, forced.State);
+        Assert.Equal(history, run.History);
     }
 
     [Fact]
-    public void ReadOnlyReviewHasNoRetryAndDrinkingStillRequiresAMove()
+    public void ReadOnlyReviewHasNoRetryAndDrinkingDoesNotAdvanceTime()
     {
-        var run = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic).Play();
-        var terminal = new ScriptedTerminal("2", "", "", "5", "4", "q");
+        var run = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic, tactical: true).Play();
+        var terminal = new ScriptedTerminal("2", "", "", "5", "q");
         var history = run.History.ToArray();
         Chronicle.ReadOnly(run, new Menu(terminal));
         Assert.Equal(0, terminal.Remaining);
         Assert.Contains("ТОЛЬКО ЧТЕНИЕ", terminal.Frames[0]);
         Assert.DoesNotContain("Повторить поход", terminal.Frames[0]);
-        Assert.Contains("После фляги", terminal.Frames[^2]);
-        Assert.Contains("Вариант: Фляга → Защита", terminal.Frames[^1]);
+        Assert.Contains("Жизнь 3  ·  Барьер 0  ·  Мана 7", terminal.Frames[^1]);
+        Assert.Contains("Жизнь 36  ·  Барьер 0  ·  Мана 7", terminal.Frames[^1]);
+        Assert.Contains("Фляга: +33 здоровья", terminal.Frames[^1]);
+        Assert.Contains("Вариант: Фляга", terminal.Frames[^1]);
+        Assert.Contains("Только свои действия", terminal.Frames[^1]);
+        Assert.DoesNotContain("Тиски", terminal.Frames[^1]);
         Assert.Equal(history, run.History);
     }
 
@@ -345,21 +381,23 @@ public sealed class GameTests : IDisposable
     [InlineData(75)]
     [InlineData(76)]
     [InlineData(120)]
-    public void LastRoundAndSuggestedSequenceRemainVisible(int width)
+    public void LastActionAndActualCauseOfDeathRemainVisible(int width)
     {
-        var dead = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic).Play();
-        var page = DefeatScreen.Build(new BattleReview(dead, dead.Depth), false);
+        var dead = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic, tactical: true).Play();
+        var page = DefeatScreen.Build(new BattleReview(dead, dead.Depth));
         var frame = Layout.Render(page, 0, 0, width, 16, false);
-        Assert.Contains("Латник", frame.Text);
-        Assert.Contains("Фляга → Защита", frame.Text);
-        Assert.Contains("Жизнь 34", frame.Text);
+        Assert.Contains("Время 7,5 · Латник −3", frame.Text);
+        Assert.Contains("В походе: Удар", frame.Text);
+        Assert.Contains("Латник · Тиски", frame.Text);
+        Assert.Contains("Латник наносит вам 3 урона", frame.Text);
+        Assert.DoesNotContain("можно было выжить", frame.Text);
         Assert.All(frame.Text.Split('\n'), line => Assert.True(line.Length < width));
     }
 
     [Fact]
     public void ComparingDepthsShowsTheLoadoutBeforeEachFightAndPreservesTheSave()
     {
-        var played = new Expedition(CharacterClassEnum.Warrior, 0, Strategy.Tactical).Play();
+        var played = new Expedition(CharacterClassEnum.Warrior, 0, Strategy.Tactical, tactical: true).Play();
         var run = played.Restart();
         foreach (var action in played.History)
         {
@@ -388,8 +426,8 @@ public sealed class GameTests : IDisposable
     [Fact]
     public void TheSixteenthVictoryEndsTheCampaignUntilThePlayerEntersEcho()
     {
-        var run = EchoCheckpoint.Before(16);
-        var fight = EchoCheckpoint.Through(17).Skip(run.History.Count)
+        var run = EchoCheckpoint.BeforeTactical(16);
+        var fight = EchoCheckpoint.ThroughTactical(17).Skip(run.History.Count)
             .TakeWhile(d => d is Decision.Enter or Decision.Act).ToArray();
         foreach (var action in fight[..^1]) Assert.True(run.Play(action));
         Store.Write(run);
@@ -417,8 +455,7 @@ public sealed class GameTests : IDisposable
     [Fact]
     public void FinalPairCanBeDefeatedFromAResumedSaveThroughTheTerminal()
     {
-        var expedition = new Expedition(CharacterClassEnum.Warrior, 100, Strategy.Tactical, Build.For(Ascendancy.Berserker));
-        var completed = expedition.Play();
+        var completed = AtlasCheckpoint.CompletedTactical();
         Assert.Equal(CampaignState.Completed, completed.State);
         var run = completed.Restart();
         foreach (var action in completed.History)
@@ -438,11 +475,13 @@ public sealed class GameTests : IDisposable
             var command = action.Command;
             var enemies = run.Battle!.Enemies;
             if (!enemies[selected].Alive) selected = 1 - selected;
-            if (command.Kind == ActionKind.Attack && selected != command.Target)
+            if (command.TargetsEnemy() && selected != command.Target)
             {
                 keys.Add("d");
                 selected = command.Target;
             }
+            if (command.Kind == ActionKind.Interrupt) keys.Add("x");
+            if (command.Kind == ActionKind.Empower) keys.Add("f");
             int key = command.Kind switch
             {
                 ActionKind.Guard => 5,
@@ -655,7 +694,7 @@ public sealed class GameTests : IDisposable
     [Fact]
     public void KeeperGiftsUnlockInOrderAndReplayBeforeTheNextFight()
     {
-        var played = new Expedition(CharacterClassEnum.Warrior, 0, Strategy.Tactical).Play();
+        var played = new Expedition(CharacterClassEnum.Warrior, 0, Strategy.Tactical, tactical: true).Play();
         var run = played.Restart();
         foreach (var decision in played.History)
         {

@@ -15,7 +15,7 @@ public sealed class SharedTreeScreenTests
         Assert.Equal(0, new Game(new Menu(terminal), null, 37).Run());
         Assert.Equal(0, terminal.Remaining);
         Assert.Contains("Огонь и яд", terminal.Frames[^2]);
-        Assert.Contains("Без поджога 17, по горящей цели 31", terminal.Frames[^2]);
+        Assert.Matches(@"Без поджога 17, по\s+горящей цели 31", terminal.Frames[^2]);
         Assert.Contains("вместо поджога — яд", terminal.Frames[^1]);
         Assert.Contains("Очки: 1", terminal.Frames[^1]);
     }
@@ -25,7 +25,8 @@ public sealed class SharedTreeScreenTests
     [InlineData(Talent.BurnToPoison)]
     public void ComparingAFinalShowsItsCostAndMatchesBothSkillSheets(Talent final)
     {
-        var hero = Battles.TrainingExamples.Veteran(CharacterClassEnum.Mage);
+        var hero = Campaign.Start("Искра", CharacterClassEnum.Mage, 37).Hero;
+        hero.GainExperience(10000);
         foreach (var talent in new[] { Talent.WeaponSparks, Talent.PotentWounds, Talent.FractureIgnition })
             Assert.True(hero.Learn(talent));
         var before = hero.Stats();
@@ -47,7 +48,7 @@ public sealed class SharedTreeScreenTests
         {
             Assert.Contains(preview, line => line.Text.Contains("вместо поджога — яд"));
             Assert.Contains(panel, line => line.Text.Contains("Удары ×0,8. Вместо поджога — доза яда."));
-            Assert.Contains(panel, line => line.Text.Contains($"яд {fire.Power(Status.Poison)}/ход"));
+            Assert.Contains(panel, line => line.Text.Contains($"яд {fire.Power(Status.Poison)}/такт"));
         }
         Assert.Equal(before, hero.Stats());
     }
@@ -67,7 +68,7 @@ public sealed class SharedTreeScreenTests
             Assert.Contains("←→ раздел", terminal.Frames[0]);
             Assert.Contains("R сброс", terminal.Frames[0]);
             int index = 0, section = 0;
-            foreach (int count in new[] { 6, 6, 7, 6, 6 })
+            foreach (int count in new[] { 6, 6, 7, 7, 6 })
             {
                 Assert.Contains($"1–{count}", terminal.Frames[section]);
                 for (int number = 1; number <= count; number++)
@@ -101,10 +102,31 @@ public sealed class SharedTreeScreenTests
         Assert.Contains("Состояния · 7/7", frames[3]);
         Assert.Contains("Сочетания состояний", frames[4]);
         Assert.Contains("Огонь и яд", frames[5]);
-        Assert.Contains("Способы атаки · 1/6", frames[6]);
+        Assert.Contains("Способы атаки · 1/7", frames[6]);
         Assert.Contains("Огонь и яд", frames[9]);
         Assert.True(run.Hero.Has(Talent.WeaponSparks));
         Assert.Single(run.History);
+    }
+
+    [Theory]
+    [InlineData(42, 16)]
+    [InlineData(75, 24)]
+    [InlineData(76, 16)]
+    [InlineData(120, 36)]
+    public void InitiativeFollowsReactionsBeforeEquipmentAndCanBeReachedFromEitherSide(int width, int height)
+    {
+        var run = Campaign.Start("Ветер", CharacterClassEnum.Thief, 7);
+        var terminal = Open(run, width, height, "d", "d", "7", "d", "0", "7", "a", "d", "d", "a", "1", "q");
+        var frames = terminal.Frames;
+        Assert.Contains("Состояния · 7/7", frames[3]);
+        Assert.Contains("Способы атаки · 1/7", frames[4]);
+        Assert.Contains("Способы атаки · 7/7", frames[6]);
+        Assert.Contains("Реакции", frames[7]);
+        Assert.Contains("Инициатива", frames[8]);
+        Assert.Contains("Бой со щитом", frames[9]);
+        Assert.True(run.Hero.Has(Talent.Fleet));
+        Assert.Single(run.History);
+        Assert.Equal(11.3f, run.Hero.Stats().Initiative);
     }
 
     [Theory]
@@ -169,7 +191,7 @@ public sealed class SharedTreeScreenTests
         var run = Campaign.Start("Искра", CharacterClassEnum.Mage, 37);
         var terminal = Open(run, 120, 36, "d", "2", "q");
         Assert.Contains("Пиромант", terminal.Frames[^1]);
-        Assert.Contains("Огненный шар: 18 → 22 · поджог 5 → 6/ход", terminal.Frames[^1]);
+        Assert.Contains("Огненный шар: 18 → 22 · поджог 5 → 6/такт", terminal.Frames[^1]);
         Assert.Equal(1, run.Hero.Points);
         Assert.Empty(run.History);
     }

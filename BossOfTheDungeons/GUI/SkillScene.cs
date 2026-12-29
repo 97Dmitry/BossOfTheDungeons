@@ -136,9 +136,31 @@ internal static class SkillScene
         SkillId.Volley => (Volley, Tone.Green),
         SkillId.EmberWard => (EmberWard, Tone.Ember),
         SkillId.DistillVenom => (Alembic, Tone.Green),
+        SkillId.Slow => (Hourglass, Tone.Blue),
+        SkillId.HeavyAir => (HeavyAir, Tone.Violet),
         _ => throw new ArgumentOutOfRangeException(nameof(id))
     };
 
+    private static readonly Sprite Hourglass = new("""
+        .++++++++.
+        .o******o.
+        ..o****o..
+        ...o**o...
+        ...o*+o...
+        ..o.*..o..
+        .o.****.o.
+        .++++++++.
+        """);
+    private static readonly Sprite HeavyAir = new("""
+        ......oo..
+        ..oo.o++o.
+        .o++o++++o
+        o*+******o
+        .oooooooo.
+        .+..+..+..
+        o+oo+oo+o.
+        .o..o..o..
+        """);
     private static readonly Sprite EmberWard = new("""
         ....**....
         ..oo++oo..

@@ -8,7 +8,7 @@ public sealed class TurnTests
     [Fact]
     public void PreviewIsPureAndIdenticalToCommitEvenAfterExploringOtherOptions()
     {
-        var run = Campaign.Start("Тень", CharacterClassEnum.Shadow, -18);
+        var run = Campaign.Start("Тень", CharacterClassEnum.Shadow, -18, tactical: false);
         Assert.True(run.Play(new Decision.Enter(Route.Altar)));
         var battle = run.Battle!;
         var enemy = battle.Enemies[0];

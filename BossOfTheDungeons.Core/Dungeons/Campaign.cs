@@ -11,6 +11,7 @@ public sealed class Campaign
     public IReadOnlyList<Decision> History { get; }
     public int DecisionsLeft => DecisionLimit - _history.Count;
     public int Seed { get; }
+    public bool Tactical => Hero.Tactical;
     public Character Hero { get; }
     public Shop Shop { get; } = new();
     public int Cleared { get; private set; }
@@ -25,6 +26,7 @@ public sealed class Campaign
     public bool OffersContracts => Atlas == null && State == CampaignState.Camp && EnteredEcho &&
         Cleared % Dungeon.BossInterval == 0 && Contract == null;
     public Battle? Battle { get; private set; }
+    internal Battle? OpeningDefeat { get; private set; }
     public Rewards? LastRewards { get; private set; }
     public PlayedTurn? LastAction { get; private set; }
     public Forecast? LastTurn => LastAction?.Result;
@@ -46,17 +48,21 @@ public sealed class Campaign
         History = _history.AsReadOnly();
     }
 
-    internal Campaign Restart() => Start(Hero.Name, Hero.Class, Seed);
+    internal Campaign Restart() => Start(Hero.Name, Hero.Class, Seed, Tactical);
 
-    public static Campaign Start(string name, CharacterClassEnum heroClass, int seed)
+    public static Campaign Start(string name, CharacterClassEnum heroClass, int seed) =>
+        Start(name, heroClass, seed, tactical: true);
+
+    // The test assembly can reproduce historical benchmarks with their original rules.
+    internal static Campaign Start(string name, CharacterClassEnum heroClass, int seed, bool tactical)
     {
-        var hero = Character.Create(name, heroClass);
+        var hero = Character.Create(name, heroClass, tactical);
         var run = new Campaign(hero, seed);
         hero.Inventory.Backpack.Add(new Item(ItemTypeEnum.Weapon, WeaponItemTypeEnum.OneHanded, 1, ItemRate.Common, []));
         hero.Inventory.Equip(0, Slot.Weapon1);
-        hero.Inventory.Backpack.Add(ItemGenerator.Generate(run.Random.For(StreamId.Start), 1, ItemRate.Magical));
+        hero.Inventory.Backpack.Add(ItemGenerator.Generate(run.Random.For(StreamId.Start), 1, ItemRate.Magical, tactical: tactical));
         hero.Link(Support.Thrift, hero.Skills[0]);
-        run.Shop.Refresh(run.Random.For(StreamId.Shop), 1);
+        run.Shop.Refresh(run.Random.For(StreamId.Shop), 1, tactical);
         return run;
     }
 
@@ -109,10 +115,10 @@ public sealed class Campaign
         _ => false
     };
 
-    public Dungeon Scout(Route route) => Dungeon.Generate(Random, Depth, route);
+    public Dungeon Scout(Route route) => Dungeon.Generate(Random, Depth, route, Tactical);
 
     public Dungeon? Scout(Decision.Venture order) => State is CampaignState.Camp or CampaignState.Crossroads
-        ? Atlas?.Scout(Random, order, Hero.Trophies) : null;
+        ? Atlas?.Scout(Random, order, Hero.Trophies, Tactical) : null;
 
     private bool OpenAtlas()
     {
@@ -132,10 +138,7 @@ public sealed class Campaign
     {
         if (Scout(order) is not { Visit: { } visit } room) return false;
         Atlas!.Depart(visit);
-        Battle = Battle.Begin(Hero, room);
-        LastRewards = null;
-        LastAction = null;
-        return true;
+        return BeginFight(room);
     }
 
     private bool Extract()
@@ -146,7 +149,7 @@ public sealed class Campaign
     }
 
     private void RefreshRefuge() =>
-        Shop.Refresh(Random.For(StreamId.AtlasShop, 0, Atlas!.Encounters), ItemGenerator.LevelCap);
+        Shop.Refresh(Random.For(StreamId.AtlasShop, 0, Atlas!.Encounters), ItemGenerator.LevelCap, Tactical);
 
     public EchoContract? Offer(Decision.Sign order) =>
         OffersContracts ? EchoContract.Offer(Random, Depth, order) : null;
@@ -162,17 +165,28 @@ public sealed class Campaign
     private bool Enter(Route route)
     {
         if (!Dungeon.Routes(Depth).Contains(route)) return false;
-        Battle = Battle.Begin(Hero, Scout(route), Contract);
+        return BeginFight(Scout(route));
+    }
+
+    private bool BeginFight(Dungeon room)
+    {
+        Battle = Combat.Open(Hero, Battle.Begin(Hero, room, Contract), Seed);
         Contract = Battle.Contract;
         LastRewards = null;
         LastAction = null;
+        OpeningDefeat = null;
+        if (Battle.Over)
+        {
+            OpeningDefeat = Battle;
+            return FinishFight();
+        }
         return true;
     }
 
     private bool Act(Command command)
     {
         var before = Battle!;
-        var forecast = new Combat(Hero, before, Seed).Preview(command);
+        var forecast = new Combat(Hero, before, Seed).Commit(command);
         if (forecast == null) return false;
 
         LastAction = new PlayedTurn(before, command, forecast);
@@ -180,9 +194,12 @@ public sealed class Campaign
         Contract = Battle.Contract;
         if (command.Kind != ActionKind.Flask) Turns++;
         Kills += forecast.Events.Count(e => e.Kind == EventKind.Death);
-        if (!Battle.Over) return true;
+        return !Battle.Over || FinishFight();
+    }
 
-        Hero.EndFight(Battle.Life, Battle.Flasks, Battle.KillsToCharge);
+    private bool FinishFight()
+    {
+        Hero.EndFight(Battle!.Life, Battle.Flasks, Battle.KillsToCharge);
         if (Atlas != null)
         {
             LastRewards = Atlas.Finish(Battle, Hero);
@@ -193,7 +210,7 @@ public sealed class Campaign
         }
         if (Battle.Won)
         {
-            LastRewards = Rewards.Roll(Random.For(StreamId.Loot, Depth, (int)Battle.Room.Route), Battle.Room);
+            LastRewards = Rewards.Roll(Random.For(StreamId.Loot, Depth, (int)Battle.Room.Route), Battle.Room, Tactical);
             LastRewards = LastRewards.WithEnemyDrops(Random, Battle.Room, Hero.Trophies);
             if (Contract is { Fulfilled: true })
                 LastRewards = LastRewards with { Drops = [.. LastRewards.Drops, Contract.Reward] };
@@ -201,7 +218,7 @@ public sealed class Campaign
             if (Battle.Room.LeavesSeal) Hero.ResistancePenalty += Dungeon.SealPenalty;
             if (Battle.Room.Route == Route.Boss && !EnteredEcho) Hero.GuardiansDefeated++;
             Cleared++;
-            Shop.Refresh(Random.For(StreamId.Shop, Cleared), Depth);
+            Shop.Refresh(Random.For(StreamId.Shop, Cleared), Depth, Tactical);
         }
         if (Contract is { Active: false }) Contract = null;
         Battle = null;
@@ -251,12 +268,12 @@ public sealed class Campaign
         if (replace is int affix)
         {
             if (affix < 0 || affix >= item.Affixes.Length || item.Affixes[affix].Bound) return false;
-            bag[index] = ItemGenerator.Reforge(dice, item, affix);
+            bag[index] = ItemGenerator.Reforge(dice, item, affix, Tactical);
         }
         else
         {
             if (!item.CanUpgrade) return false;
-            bag[index] = ItemGenerator.Upgrade(dice, item);
+            bag[index] = ItemGenerator.Upgrade(dice, item, tactical: Tactical);
         }
         Hero.Shards -= cost;
         _ordinaryCrafts++;

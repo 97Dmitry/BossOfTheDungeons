@@ -1,13 +1,10 @@
 namespace BossOfTheDungeons.Dungeons;
 
 // One instance per speculative or committed turn. No writes to the original battle or hero.
-internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state, Dice dice)
+internal sealed partial class TurnResolver(Character hero, HeroStats stats, Battle state, Dice dice)
 {
     private readonly List<BattleEvent> _events = [];
     private readonly Queue<(int Index, int Blast, bool SpreadShock, bool Lantern)> _deaths = new();
-    // Only actual gains count. Damage between enemy replies never refills these allowances.
-    private int _healingLeft = stats.Life * Battle.HealingPercentPerTurn / 100;
-    private int _barrierLeft = stats.Life * Battle.BarrierPercentPerTurn / 100;
     private int _skillMana;
     private bool _lowMana;
     private bool _hitShocked;
@@ -28,6 +25,30 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         if (!state.Over && Reaction.Match(hero, command, state, _events) is { } reaction)
             React(reaction);
 
+        if (state.Tactical)
+        {
+            state.Provoker = null;
+            state.HeroActions++;
+            state.HeroReadiness -= Initiative.Threshold;
+        }
+        else FinishRound(command);
+
+        IReadOnlyList<BattleEvent> rhythmEvents = state.SinceLastAction.IsEmpty
+            ? _events : [.. state.SinceLastAction, .. _events];
+        GainMana(Rhythm.Finish(hero, state, command, rhythmEvents, _skillMana, _lowMana, _hitShocked, _pathCharge), report: true);
+        if (_events.Any(e => e.Kind == EventKind.Forget)) state.Charge = 0;
+        state.SinceLastAction = [];
+        if (!state.Tactical)
+        {
+            if (!state.Over) state.Round++;
+            state.Healed = state.BarrierGained = 0;
+        }
+        state.Drank = false;
+        return new Forecast(state, _events.AsReadOnly());
+    }
+
+    private void FinishRound(Command command)
+    {
         TickEnemies();
         Respond(command.Kind == ActionKind.Interrupt ? command.Target : -1);
         if (!state.Over && state.NextWave == state.Round)
@@ -47,17 +68,16 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
             state.Life = 0;
             _events.Add(new(EventKind.Collapse));
         }
-        GainMana(Rhythm.Finish(hero, state, command, _events, _skillMana, _lowMana, _hitShocked, _pathCharge), report: true);
-        if (_events.Any(e => e.Kind == EventKind.Forget)) state.Charge = 0;
-        if (!state.Over) state.Round++;
-        state.Drank = false;
-        return new Forecast(state, _events.AsReadOnly());
     }
 
     private void Guard()
     {
         GainMana(hero.GuardManaGain);
-        foreach (var enemy in state.Enemies) enemy.Resonance = null;
+        foreach (var enemy in state.Enemies)
+        {
+            enemy.Resonance = null;
+            enemy.Resonated = false;
+        }
         _events.Add(new(EventKind.Guard));
         if (stats.ShieldLineBarrier > 0) GrantBarrier(stats.ShieldLineBarrier);
         if (stats.TwoHanded && hero.Has(Talent.HeavyGuard)) GrantBarrier(stats.Life * 15 / 100);
@@ -106,7 +126,11 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         if (changed && aimed && hero.Path == Ascendancy.Swashbuckler) bonus *= 1.35;
         if (changed && aimed && stats.Has(UniqueId.TwinStep)) GrantBarrier(stats.Life / 10);
         if (changed && state.LastAttack == SkillId.Basic && stats.Has(UniqueId.RaidSpurs)) bonus *= 1.45;
-        if (command.Kind == ActionKind.Interrupt) state.InterruptSpent = true;
+        if (command.Kind == ActionKind.Interrupt)
+        {
+            state.InterruptSpent = true;
+            if (state.Tactical) Mark(command.Target);
+        }
         if (command.Kind == ActionKind.Empower)
         {
             state.Charge = 0;
@@ -326,11 +350,13 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         if (!manual && state.Barrier > 0 && hero.Has(Discipline.Grasp)) leech += 18;
         if (leech > 0) Recover(DamageCalculation.Round(damage * leech / 100.0));
         if (!enemy.Alive) return;
+        if (state.Tactical && skill.SlowPercent > 0 && enemy.Slows.Apply(skill.SlowPercent, state.Time + skill.SlowDuration))
+            _events.Add(new(EventKind.Slowed, i, skill.SlowPercent, Skill: skill.Id));
         // A hit cannot trigger itself: Plague checks fracture before Corrosion can add it.
         var triggers = skill.Inflicts(hero, hit.Critical, burning: enemy.Effects.Has(Status.Burn),
             fractured: enemy.Effects.Has(Status.Fracture), bleeding: enemy.Effects.Has(Status.Bleed),
             poisoned: enemy.Effects.Has(Status.Poison), shocked: enemy.Effects.Has(Status.Shock), fullHealth: fullHealth,
-            secondary: secondary, blocking: enemy.Intent == Move.Block);
+            secondary: secondary, blocking: state.IsBlocking(enemy));
         // Pay out the old bleed after the hit but before applying any new wounds.
         if (skill.Id == SkillId.Basic && stats.Has(UniqueId.Reaper) &&
             enemy.Effects.Active.FirstOrDefault(e => e.Kind == Status.Bleed) is { } bleed)
@@ -373,17 +399,24 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
     private void TickEnemies()
     {
         int purifier = -1;
+        bool ticked = !state.Tactical;
         for (int i = 0; i < state.Enemies.Count; i++)
         {
             var enemy = state.Enemies[i];
             if (!enemy.Alive) continue;
             if (enemy.Catalyst == Catalyst.Purifier && !enemy.Effects.Has(Status.Shock)) purifier = i;
+            ticked |= enemy.Effects.Active.Any(e => e.Damaging && e.NextAt == state.Time);
             PeriodicDamage(i, enemy, harvest: false);
-            enemy.Effects.Elapse();
+            if (!state.Tactical) enemy.Effects.Elapse();
         }
+        // Settle all damage at this instant before deaths spread wounds. Compare
+        // new doses against unpaid ticks only. Shock and fracture still apply to blasts.
+        if (state.Tactical && _deaths.Count > 0)
+            foreach (var enemy in state.Enemies)
+                if (enemy.Alive) enemy.Effects.Elapse(timed: true, damageOnly: true);
         ResolveDeaths();
         // The last turn of shock still counts. A blast can kill or shock the bearer too.
-        if (purifier < 0 || !state.Enemies[purifier].Alive || state.Enemies[purifier].Effects.Has(Status.Shock)) return;
+        if (!ticked || purifier < 0 || !state.Enemies[purifier].Alive || state.Enemies[purifier].Effects.Has(Status.Shock)) return;
         int removed = 0;
         foreach (var enemy in state.Enemies)
         {
@@ -396,7 +429,8 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
 
     private void PeriodicDamage(int index, Enemy enemy, bool harvest, Effect? bleed = null)
     {
-        int power = bleed == null ? enemy.Effects.Damage(enemy.Defense, remaining: harvest)
+        int power = state.Tactical && !harvest ? enemy.Effects.DueDamage(enemy.Defense)
+            : bleed == null ? enemy.Effects.Damage(enemy.Defense, remaining: harvest)
             : enemy.Effects.DamagePerTurn(bleed, enemy.Defense) * bleed.Turns;
         if (power == 0) return;
         if (hero.Has(Talent.Saturation) && enemy.Effects.HasDifferentKinds) power = DamageCalculation.Round(power * 1.16);
@@ -423,9 +457,10 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
 
     private int GrantBarrier(int amount, bool report = true)
     {
-        int gain = Math.Min(_barrierLeft, Math.Min(stats.Life / 2 - state.Barrier, amount));
+        int remaining = stats.Life * Battle.BarrierPercentPerTurn / 100 - state.BarrierGained;
+        int gain = Math.Min(remaining, Math.Min(stats.Life / 2 - state.Barrier, amount));
         if (gain <= 0) return 0;
-        _barrierLeft -= gain;
+        state.BarrierGained += gain;
         state.Barrier += gain;
         if (report) _events.Add(new(EventKind.Barrier, Amount: gain));
         return gain;
@@ -440,6 +475,7 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         // Effects can expire before the queue is drained. Evaluate death conditions now.
         if (!target.Alive)
         {
+            if (state.Tactical) Disconnect(i);
             int blast = stats.Blast.AtDeath(target.Effects);
             _deaths.Enqueue((i, blast, stats.Has(UniqueId.WindAsh) && target.Effects.Has(Status.Shock),
                 stats.Has(UniqueId.BoneLantern) && target.Effects.Active.Any(e => e.Damaging)));
@@ -507,8 +543,14 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
         foreach (var effect in source.Effects.Active)
         {
             if (effect.Kind != status) continue;
-            int turns = extend && effect.Turns < Infusions.ExtensionLimit ? effect.Turns + 1 : effect.Turns;
-            if (target.Effects.Apply(status, effect.Power, turns, effect.Explosive, effect.ChaosBurn))
+            // The killing tick has already been paid. It must not hit a second
+            // enemy immediately just because its roster position comes later.
+            bool paid = state.Tactical && effect.NextAt == state.Time;
+            int turns = effect.Turns - (paid ? 1 : 0);
+            if (turns <= 0) continue;
+            if (extend && turns < Infusions.ExtensionLimit) turns++;
+            int due = paid ? effect.NextAt + Initiative.Tick : effect.NextAt;
+            if (target.Effects.Apply(status, effect.Power, turns, effect.Explosive, effect.ChaosBurn, due))
                 _events.Add(new(EventKind.Afflicted, index, Status: status));
         }
     }
@@ -531,20 +573,22 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
     {
         int power = intent.Damage(stats.Defense, state.Wounds, state.Guarded);
         int lost = HurtHero(power, EventKind.EnemyStrike, index);
+        if (state.Tactical) DrainAid(index, enemy, lost);
         if (state.Life <= 0) return;
-        if (enemy.CanFeed(state.Wounds) && lost >= 2)
+        if (enemy.CanFeed(state.Wounds, intent.Kind) && lost >= 2)
         {
             int heal = Math.Min(lost / 2, enemy.MaxHealth - enemy.Health);
-            enemy.Health += heal;
+            if (state.Tactical) heal = enemy.Heal(heal, state.TicksFinished);
+            else enemy.Health += heal;
             if (heal > 0) _events.Add(new(EventKind.EnemyHeal, index, heal));
         }
         if (state.Guarded)
         {
             if (stats.Has(UniqueId.Reprisal) && enemy.Effects.Apply(Status.Shock, 0, 2))
                 _events.Add(new(EventKind.Afflicted, index, Status: Status.Shock));
-            if (enemy.BreaksOnGuard && enemy.Effects.Apply(Status.Fracture, 0, 2))
+            if (enemy.BreaksOnGuardFor(intent.Kind) && enemy.Effects.Apply(Status.Fracture, 0, 2))
                 _events.Add(new(EventKind.Afflicted, index, Status: Status.Fracture));
-            if (enemy.Intent == Move.Cast && enemy.Effects.Apply(Status.Burn, enemy.Strength / 2, 3))
+            if (intent.Kind == Move.Cast && enemy.Effects.Apply(Status.Burn, enemy.Strength / 2, 3))
                 _events.Add(new(EventKind.Afflicted, index, Status: Status.Burn));
             double ratio = hero.Path == Ascendancy.Guardian ? .7 : hero.Has(Discipline.Reprisal) ? .55 : 0;
             if (hero.Has(Discipline.Discharge) && enemy.Effects.Has(Status.Shock)) ratio += .25;
@@ -558,13 +602,17 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
             }
             return;
         }
-        if (enemy.Intent == Move.Siphon) state.Mana = Math.Max(0, state.Mana - 2);
-        if (enemy.Intent == Move.Oblivion) _events.Add(new(EventKind.Forget, index));
-        if (enemy.Intent == Move.Eclipse && state.Mana > 0)
+        if (intent.Kind == Move.Oblivion)
         {
-            int drained = Math.Min(3, state.Mana);
+            _events.Add(new(EventKind.Forget, index, state.Charge));
+            state.Charge = 0;
+        }
+        if (intent.Kind is Move.Siphon or Move.Eclipse && state.Mana > 0)
+        {
+            int drained = Math.Min(intent.Kind == Move.Siphon ? 2 : 3, state.Mana);
             state.Mana -= drained;
-            _events.Add(new(EventKind.DrainMana, index, drained));
+            if (state.Tactical || intent.Kind == Move.Eclipse)
+                _events.Add(new(EventKind.DrainMana, index, drained));
         }
         if (intent.Effect is { } effect) Wound(index, enemy, effect);
         if (enemy.Inherited is { } legacy) Wound(index, enemy, legacy);
@@ -589,9 +637,10 @@ internal sealed class TurnResolver(Character hero, HeroStats stats, Battle state
 
     private void Recover(int amount)
     {
-        int gain = Math.Min(_healingLeft, Math.Min(amount, stats.Life - state.Life));
+        int remaining = stats.Life * Battle.HealingPercentPerTurn / 100 - state.Healed;
+        int gain = Math.Min(remaining, Math.Min(amount, stats.Life - state.Life));
         if (gain <= 0) return;
-        _healingLeft -= gain;
+        state.Healed += gain;
         state.Life += gain;
         _events.Add(new(EventKind.Leech, Amount: gain));
     }

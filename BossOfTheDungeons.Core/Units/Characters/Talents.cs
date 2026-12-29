@@ -41,7 +41,8 @@ public enum Talent
     DeepWell, WarCry, Ionize, Meditation, HighTide, SecondWind,
     Pockets, Frugality, Bread, Scoundrel, Smokescreen, EmptyWell,
 
-    WeaponSparks, PotentWounds, FractureIgnition, VenomFocus, MagicToFire, BurnToPoison
+    WeaponSparks, PotentWounds, FractureIgnition, VenomFocus, MagicToFire, BurnToPoison,
+    Fleet, SteadyStride, LightStep, BarrierStride, Haste, LingeringChill
 }
 
 public enum Ascendancy
@@ -70,7 +71,7 @@ public sealed record TalentRule(ImmutableArray<Talent> Parents, Talent? Excludes
 public static class Talents
 {
     public const int PointsPerBranch = 4;
-    public static ImmutableArray<TalentBranch> Branches { get; } =
+    private static readonly ImmutableArray<TalentBranch> ClassicBranches =
     [
         new("Здоровье и броня", Vigor, Plates, Shelter, Shieldcraft, Bastion, Riposte),
         new("Сила и удары", Might, Edge, Crusher, Heavy, Meteor, Shatter),
@@ -108,6 +109,11 @@ public static class Talents
         new("Усиление класса", DeepWell, WarCry, Ionize, Meditation, HighTide, SecondWind),
         new("Расход маны", Pockets, Frugality, Bread, Scoundrel, Smokescreen, EmptyWell)
     ];
+    internal static TalentBranch Initiative { get; } =
+        new("Инициатива", Fleet, SteadyStride, LightStep, BarrierStride, Haste, LingeringChill);
+    public static ImmutableArray<TalentBranch> Branches { get; } = ClassicBranches.Insert(25, Initiative);
+    public static ImmutableArray<TalentBranch> For(bool tactical) => tactical ? Branches : ClassicBranches;
+
     private static readonly Dictionary<Talent, TalentRule> Rules = BuildGraph();
 
     private static Dictionary<Talent, TalentRule> BuildGraph()
@@ -367,6 +373,12 @@ public static class Talents
         Scoundrel => new("Азарт", "Критический удар даёт +1 к шкале класса один раз за ход."),
         Smokescreen => new("Дымовая завеса", "Если после оплаты осталось до половины маны, атака даёт барьер в 10% здоровья."),
         EmptyWell => new("До последней капли", "Умение, потратившее последнюю ману, бьёт в 1,45 раза сильнее."),
+        Fleet => new("Быстрый шаг", "+0,30 к инициативе."),
+        SteadyStride => new("Ровный шаг", "Полученные замедления слабее на 25%."),
+        LightStep => new("Налегке", "+0,50 к инициативе без щита."),
+        BarrierStride => new("Скольжение", "+0,50 к инициативе, пока у вас есть барьер."),
+        Haste => new("Спешка", "+1,00 к инициативе. Сила ударов ×0,85."),
+        LingeringChill => new("Вечная стужа", "Наложенные вами замедления длятся на 25% дольше."),
         _ => throw new ArgumentOutOfRangeException(nameof(talent))
     };
 

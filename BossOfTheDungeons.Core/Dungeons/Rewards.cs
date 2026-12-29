@@ -30,11 +30,11 @@ public sealed record Rewards(int Gold, int Experience, int Shards, int HealPerce
         };
     }
 
-    internal static Rewards Roll(Dice random, Dungeon room)
+    internal static Rewards Roll(Dice random, Dungeon room, bool tactical = false)
     {
         if (room.Visit is { Prize: var prize }) return prize;
         var (gold, xp, shards, heal) = Guaranteed(room);
-        Item Drop(ItemRate? rate = null) => ItemGenerator.Generate(random, room.Depth, rate);
+        Item Drop(ItemRate? rate = null) => ItemGenerator.Generate(random, room.Depth, rate, tactical: tactical);
         ImmutableArray<Item> drops = room.Route switch
         {
             Route.Shelter => [Drop()],

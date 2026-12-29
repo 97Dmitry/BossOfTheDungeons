@@ -24,5 +24,6 @@ public enum ItemPropertyType
     ChaosDamage,
     FireDamage,
     HolyDamage,
-    PoisonOnHit
+    PoisonOnHit,
+    Initiative
 }

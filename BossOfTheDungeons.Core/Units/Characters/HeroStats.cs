@@ -18,6 +18,14 @@ public sealed record HeroStats(
     public bool HasShield { get; private init; }
     public bool TwoHanded { get; private init; }
     public bool DualWield { get; private init; }
+    private float BaseInitiative { get; init; }
+    private bool BarrierStride { get; init; }
+    public int SlowResistance { get; private init; }
+    public float Initiative => InitiativeAt(Barrier);
+    public float EffectiveSlow(float slowPercent) => slowPercent * (100 - SlowResistance) / 100;
+    public float InitiativeAt(int barrier, float slowPercent = 0) =>
+        Dungeons.Initiative.Calculate(BaseInitiative + (BarrierStride && barrier > 0 ? .5f : 0),
+            EffectiveSlow(slowPercent));
 
     public int BaseDamage(DamageType type) => Power + type switch
     {
@@ -127,6 +135,10 @@ public sealed record HeroStats(
         return new HeroStats(hp, mana - reserved, barrier, defense, str, dex, intelligence, power, hit, dot,
             hero.Has(Talent.Meteor) ? 0 : Math.Min(85, crit), multiplier, cost, reserved, active, aura, uniques)
         {
+            BaseInitiative = profile.Initiative + (Sum(ItemPropertyType.Initiative) + Bonus(Talent.Fleet, 30) +
+                (shield ? 0 : Bonus(Talent.LightStep, 50)) + Bonus(Talent.Haste, 100)) / 100f,
+            BarrierStride = hero.Has(Talent.BarrierStride),
+            SlowResistance = Bonus(Talent.SteadyStride, 25),
             HasShield = shield,
             TwoHanded = heavy,
             DualWield = dual,

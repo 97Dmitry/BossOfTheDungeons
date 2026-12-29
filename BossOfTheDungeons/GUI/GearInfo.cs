@@ -173,6 +173,10 @@ internal static class GearInfo
             if (diff == 0) return;
             (diff > 0 ? gains : losses).Add($"{stat} {diff:+0;-0}{(percent ? "%" : "")}");
         }
+        if (hero.Tactical && after.Initiative != before.Initiative)
+            (after.Initiative > before.Initiative ? gains : losses).Add(
+                $"инициатива {TacticalInfo.Speed(before.Initiative)} → {TacticalInfo.Speed(after.Initiative)}");
+        Change("защита от замедления", after.SlowResistance - before.SlowResistance, true);
         Change("жизнь", after.Life - before.Life);
         Change("барьер", after.Barrier - before.Barrier);
         Change("мана", after.Mana - before.Mana);
@@ -225,6 +229,8 @@ internal static class GearInfo
         Item[] gear, Item[] priorGear, SkillSet set)
     {
         bool shown = false;
+        string perTick = hero.Tactical ? "/такт" : "/ход";
+        string unit = hero.Tactical ? " т." : " х.";
         foreach (var id in set.Skills.Append(SkillId.Basic))
         {
             var links = set.Supports(id);
@@ -244,6 +250,8 @@ internal static class GearInfo
             {
                 if (from != to) changes.Add($"{name} {from} → {to}{suffix}");
             }
+            if (old.SlowDuration != plan.SlowDuration)
+                changes.Add($"замедление {TacticalInfo.Time(old.SlowDuration)} → {TacticalInfo.Time(plan.SlowDuration)} т.");
             Change("ударов", old.Hits, plan.Hits);
             Change("похищение", old.Leech, plan.Leech, "%");
             Change("барьер", old.TalentBarrierPercent, plan.TalentBarrierPercent, "%");
@@ -251,7 +259,7 @@ internal static class GearInfo
             if (old.Cull != plan.Cull) changes.Add(plan.Cull ? "+казнь" : "−казнь");
             var prior = SkillInfo.Conditions(hero, old, before.CriticalChance, priorGear).ToArray();
             var next = SkillInfo.Conditions(candidate, plan, after.CriticalChance, gear).ToArray();
-            if (prior.Length + next.Length > 0) Change("срок", old.Duration, plan.Duration, " х.");
+            if (prior.Length + next.Length > 0) Change("срок", old.Duration, plan.Duration, unit);
             foreach (var key in prior.Union(next))
             {
                 var (condition, effect) = key;
@@ -260,8 +268,8 @@ internal static class GearInfo
                 int current = next.Count(e => e == key);
                 if (current == 0) changes.Add($"−{name}");
                 else if (previous == 0) changes.Add($"+{name}" + (plan.Power(effect) > 0
-                    ? $" {plan.Power(effect)}/ход · {plan.Duration} х." : ""));
-                else Change(name, old.Power(effect), plan.Power(effect), "/ход");
+                    ? $" {plan.Power(effect)}{perTick} · {plan.Duration}{unit}" : ""));
+                else Change(name, old.Power(effect), plan.Power(effect), perTick);
                 if (Math.Max(previous, current) > 1) Change("доз яда", previous, current);
             }
             if (old.Cost != plan.Cost || old.LifeCost != plan.LifeCost)

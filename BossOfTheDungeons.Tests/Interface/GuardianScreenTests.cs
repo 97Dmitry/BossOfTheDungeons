@@ -134,7 +134,7 @@ public sealed class GuardianScreenTests
         int selected = view.IndexOfAction(recorded);
         Assert.Equal(Command.Attack(SkillId.SteelStrike, expectedTarget), view.Commands[selected]);
         Assert.Equal(Command.Guard, view.Commands[view.IndexOfAction(Command.Guard)]);
-        var details = BattleLog.Inspect(battle, view.Target, hero.Stats().Defense);
+        var details = BattleLog.Inspect(battle, view.Target, hero.Stats());
         Assert.Equal(spent, details.Any(line => line.Text.Contains("Срыв уже использован")));
         Assert.Equal(!spent, details.Any(line => line.Text.Contains("X добавит срыв")));
     }

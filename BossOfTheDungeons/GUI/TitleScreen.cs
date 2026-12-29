@@ -21,7 +21,7 @@ internal static class TitleScreen
                 panel.Title(Labels.Identity(run.Hero));
                 string state = run.State switch
                 {
-                    CampaignState.Fighting => $"Бой · ход {run.Battle!.Round}",
+                    CampaignState.Fighting => $"Бой · такт {run.Battle!.Round}",
                     CampaignState.Camp when run.Atlas != null => "Убежище",
                     CampaignState.Crossroads => "Развилка",
                     CampaignState.Camp => $"Лагерь перед этажом {run.Depth}",
@@ -61,7 +61,7 @@ internal static class TitleScreen
 
         return new Page("B O S S   O F   T H E   D U N G E O N S", choices, Intro)
         {
-            Tag = save ? "АВТОСОХРАНЕНИЕ" : "БЕЗ СОХРАНЕНИЯ",
+            Tag = "ТАКТИКА v12 · " + (save ? "АВТОСОХРАНЕНИЕ" : "БЕЗ СОХРАНЕНИЯ"),
             Draw = Sanctuary.Title,
             Animated = true
         };
@@ -81,6 +81,7 @@ internal static class TitleScreen
             panel.Title($"{profile.Name}  ·  {profile.Style}");
             panel.Add($"{Skill.Get(profile.First).Name}  +  {Skill.Get(profile.Second).Name}", Tone.Teal);
             panel.Add($"Жизнь {stats.Life}   Барьер {stats.Barrier}   Мана {stats.Mana}");
+            panel.Add($"Инициатива {TacticalInfo.Speed(stats.Initiative)}", Tone.Teal);
             panel.Add($"{rhythm.Resource} {rhythm.Limit} → {rhythm.Name} на 2 хода", Tone.Gold);
             panel.Add(profile.Opening);
             panel.Add("После этажа 4: " + string.Join(" · ", Talents.Paths(kind).Select(p => Talents.Describe(p).Name)), Tone.Violet);
@@ -108,6 +109,7 @@ internal static class TitleScreen
         var panel = new Panel();
         panel.Title(Labels.Identity(run.Hero));
         if (defeat != null) DefeatScreen.Summary(panel, defeat);
+        else if (fallen) panel.Add("Герой пал до своего первого хода.", Tone.Red);
         panel.Space();
         panel.Add(fallen
             ? "На воротах стало на одно имя меньше."

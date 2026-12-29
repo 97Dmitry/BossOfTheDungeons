@@ -53,7 +53,7 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
         return depth == FinalDepth ? [order[2], EnemyKind.Ringer] : order[..2];
     }
 
-    internal static Dungeon Generate(RunRandom streams, int depth, Route route)
+    internal static Dungeon Generate(RunRandom streams, int depth, Route route, bool tactical = false)
     {
         if (depth is < 1 or > FinalDepth) throw new ArgumentOutOfRangeException(nameof(depth));
         if (!Routes(depth).Contains(route)) throw new ArgumentException("Проход закрыт.", nameof(route));
@@ -90,6 +90,12 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
             {
                 life *= boss ? .75 : 1.16;
                 strength *= boss ? .69 : 1.12;
+            }
+            // Faster enemies can act before the first input, including in groups.
+            if (tactical && depth > 1)
+            {
+                strength *= depth <= CampaignDepth ? .67 : depth == FinalDepth ? .65 : .62;
+                if (boss && depth > CampaignDepth) life *= depth == FinalDepth ? .96 : .86;
             }
             if (hazards.Contains(Hazard.Fury)) strength *= 1.25;
             if (hazards.Contains(Hazard.Vitality)) life *= 1.3;

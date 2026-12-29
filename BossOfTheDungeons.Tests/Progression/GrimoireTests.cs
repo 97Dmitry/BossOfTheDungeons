@@ -33,7 +33,7 @@ public class GrimoireTests
                 Assert.Equal(30, hero.Gold);
                 Assert.True(hero.Knows(id));
             }
-            Assert.Equal(17, run.History.Count);
+            Assert.Equal(19, run.History.Count);
             Assert.Empty(hero.Trophies);
             Assert.Equal(opening, hero.Skills);
             Assert.True(run.Play(new Decision.SwitchSkills()));

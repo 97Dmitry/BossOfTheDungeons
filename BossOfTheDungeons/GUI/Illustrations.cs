@@ -29,13 +29,13 @@ internal static class Illustrations
     public static Portrait Hero(CharacterClassEnum heroClass) =>
         new(Sprites.Hero(heroClass), Sprites.Accent(heroClass), Tone.Gold);
 
-    public static Portrait Target(Enemy enemy)
+    public static Portrait Target(Enemy enemy, int? time = null)
     {
         var panel = new Panel();
         panel.Center(enemy.Name, Tone.Gold);
         if (enemy.Trait != Trait.None) panel.Center(Bestiary.TraitInfo(enemy.Trait).Name, Tone.Violet);
         panel.Center($"Броня {enemy.Defense.Armor} · М {enemy.Defense.Magic}% · Х {enemy.Defense.Chaos}%", Tone.Dim);
-        if (enemy.Effects.Active.Count > 0) panel.Center(Labels.Effects(enemy.Effects), Tone.Violet);
+        if (enemy.Effects.Active.Count > 0) panel.Center(Labels.Effects(enemy.Effects, time), Tone.Violet);
         return new(Sprites.Monster(enemy.Kind), Sprites.Accent(enemy.Kind), enemy.Boss ? Tone.Gold : Tone.Red, panel);
     }
 

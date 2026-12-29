@@ -65,10 +65,10 @@ public sealed class EndgameTests(ITestOutputHelper output)
         Assert.True(100 * (breach - Math.Max(frozenCrowns, scatteredCrowns)) >= 15 * starts);
     }
 
-    internal static Talent[] RandomGroups(int seed)
+    internal static Talent[] RandomGroups(int seed, bool tactical = false)
     {
         var dice = new Dice((ulong)seed);
-        var groups = Talents.Branches.ToArray();
+        var groups = Talents.For(tactical).ToArray();
         dice.Shuffle(groups);
         return groups.Take(5).SelectMany(g => new[]
         {
@@ -82,9 +82,9 @@ public sealed class EndgameTests(ITestOutputHelper output)
         var battle = fight.Opening;
         while (!battle.Over)
         {
-            var move = alternate && battle.Round % 2 == 1 ? Command.Guard
+            var move = alternate && !battle.Guarded ? Command.Guard
                 : Expedition.Move(fight.Hero, battle, fight.Seed, alternate ? Strategy.Basic : Strategy.Equipped);
-            battle = new Combat(fight.Hero, battle, fight.Seed).Preview(move)!.Next;
+            battle = new Combat(fight.Hero, battle, fight.Seed).Commit(move)!.Next;
         }
         return battle.Won;
     }

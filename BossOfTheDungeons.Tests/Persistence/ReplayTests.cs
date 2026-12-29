@@ -57,10 +57,10 @@ public sealed class ReplayTests
     {
         var run = Campaign.Start("Сова", kind, 37);
         var initial = Save(run);
-        Assert.Contains("\"Version\":13", initial);
+        Assert.Contains("\"Version\":14", initial);
         Assert.Contains("\"Revision\":1", initial);
         Assert.DoesNotContain("Encounters", initial);
-        Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Version\":13", "\"Version\":13,\"Encounters\":\"Hunts\"")));
+        Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Version\":14", "\"Version\":14,\"Encounters\":\"Hunts\"")));
         Assert.Equal(kind, Load(initial).Hero.Class);
         Assert.True(run.Play(new Decision.Learn(Talent.Vigor)));
         Assert.True(run.Play(new Decision.Enter(Route.Altar)));
@@ -243,13 +243,18 @@ public sealed class ReplayTests
         else
         {
             Assert.Contains(Uniques.Get(unique), cargo.Drops);
+            Assert.Equal(run.Collected.Contains(unique), fork.Collected.Contains(unique));
             Assert.Equal(inBag, fork.Hero.Inventory.Bag.Count(i => i.Unique == unique));
         }
         Assert.True(fork.Play(new Decision.Extract()));
         var home = Reload(fork);
         Assert.Equal(bar, home.Hero.Skills);
         if (unique == UniqueId.None) Assert.True(home.Play(new Decision.SetSkill(3, page)));
-        else Assert.Equal(inBag + 1, home.Hero.Inventory.Bag.Count(i => i.Unique == unique));
+        else
+        {
+            Assert.Equal(inBag + 1, home.Hero.Inventory.Bag.Count(i => i.Unique == unique));
+            Assert.Contains(unique, RunBook.Empty.Record(home).Knowledge.Items);
+        }
         Assert.False(home.Play(new Decision.Extract()));
     }
 
@@ -611,7 +616,7 @@ public sealed class ReplayTests
     {
         // A recorded playthrough, independent of the current writer and simulation strategy.
         var run = Load("""
-            {"Version":13,"Revision":1,"Name":"Тарра","Class":"Mage","Seed":6557,"Actions":[
+            {"Version":14,"Revision":1,"Mode":"Normal","Challenge":"None","AttemptId":"2563327d-fdea-4bc7-abf5-a3dd2a803722","Name":"Тарра","Class":"Mage","Seed":6557,"Actions":[
               {"action":"equip","Index":0,"Slot":"Weapon1"},
               {"action":"equip","Index":0,"Slot":"Weapon2"},
               {"action":"enter","Route":"Treasury"},
@@ -706,23 +711,26 @@ public sealed class ReplayTests
         Assert.False(loaded.Play(new Decision.Enter(Route.Shelter)));
     }
 
+    private const string ValidHeader =
+        """{"Version":14,"Revision":1,"Mode":"Normal","Challenge":"None","AttemptId":"2563327d-fdea-4bc7-abf5-a3dd2a803722",""";
+
     [Theory]
     [InlineData("")]
     [InlineData("null")]
-    [InlineData("{\"Version\":13,\"Revision\":1}")]
-    [InlineData("""{"Version":13,"Revision":1,"Name":null,"Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":13,"Revision":1,"Name":"a","Class":"Mage","Seed":9,"Actions":null}""")]
-    [InlineData("""{"Version":13,"Revision":1,"Name":"a","Class":"Mage","Seed":9,"Actions":[null]}""")]
-    [InlineData("""{"Version":13,"Revision":1,"Name":"a","Class":"Mage","Actions":[]}""")]
-    [InlineData("""{"Version":13,"Revision":1,"Name":"a","Class":"Other","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":13,"Revision":1,"Name":"a","Class":1,"Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":13,"Revision":1,"Name":"a","Class":"Mage","Seed":9,"Seed":7,"Actions":[]}""")]
-    [InlineData("""{"Version":13,"Revision":1,"Name":"\u001b[H","Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":13,"Revision":1,"Name":"a","Class":"Mage","Seed":9,"Gold":999,"Actions":[]}""")]
-    [InlineData("""{"Version":13,"Version":13,"Revision":1,"Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":13,"Revision":1,"Revision":1,"Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":13,"Revision":"1","Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":"13","Revision":1,"Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData("{\"Version\":14,\"Revision\":1}")]
+    [InlineData(ValidHeader + """ "Name":null,"Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData(ValidHeader + """ "Name":"a","Class":"Mage","Seed":9,"Actions":null}""")]
+    [InlineData(ValidHeader + """ "Name":"a","Class":"Mage","Seed":9,"Actions":[null]}""")]
+    [InlineData(ValidHeader + """ "Name":"a","Class":"Mage","Actions":[]}""")]
+    [InlineData(ValidHeader + """ "Name":"a","Class":"Other","Seed":9,"Actions":[]}""")]
+    [InlineData(ValidHeader + """ "Name":"a","Class":1,"Seed":9,"Actions":[]}""")]
+    [InlineData(ValidHeader + """ "Name":"a","Class":"Mage","Seed":9,"Seed":7,"Actions":[]}""")]
+    [InlineData(ValidHeader + """ "Name":"\u001b[H","Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData(ValidHeader + """ "Name":"a","Class":"Mage","Seed":9,"Gold":999,"Actions":[]}""")]
+    [InlineData("""{"Version":14,"Version":14,"Revision":1,"Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":14,"Revision":1,"Revision":1,"Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":14,"Revision":"1","Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":"14","Revision":1,"Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
     public void MalformedOrAmbiguousHeaderIsRejected(string json) =>
         Assert.Throws<InvalidDataException>(() => Load(json));
 
@@ -739,7 +747,7 @@ public sealed class ReplayTests
     [InlineData("""{"action":"enter","Route":"Shelter"},{"action":"act","Command":{"Kind":"Guard","Skill":"Basic","Target":2}}""")]
     public void InvalidHistoryNeverReturnsAPartialRun(string actions)
     {
-        var json = $$"""{"Version":{{Replay.CurrentVersion}},"Revision":{{Replay.CurrentRevision}},"Name":"a","Class":"Mage","Seed":9,"Actions":[{{actions}}]}""";
+        var json = ValidHeader + $$""" "Name":"a","Class":"Mage","Seed":9,"Actions":[{{actions}}]}""";
         Assert.Throws<InvalidDataException>(() => Load(json));
     }
 
@@ -747,7 +755,7 @@ public sealed class ReplayTests
     public void OlderOrNewerRulesDoNotReplaySilently()
     {
         var error = Assert.Throws<InvalidDataException>(() =>
-            Load("""{"Version":999,"Name":"a","Class":"Warrior","Seed":0,"Actions":[]}"""));
+            Load("""{"Version":999,"Mode":"Normal","Challenge":"None","AttemptId":"2563327d-fdea-4bc7-abf5-a3dd2a803722","Name":"a","Class":"Warrior","Seed":0,"Actions":[]}"""));
         Assert.Contains("999", error.Message);
     }
 }

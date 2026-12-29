@@ -162,8 +162,9 @@ internal sealed class SkillScreen(Session session)
                 var node = Skill.Describe(s);
                 if (links.Contains(s)) return new Option(node.Name, "снять", Tone.Teal, Marker: "◆");
                 int level = Skill.Unlock(s);
-                string value = level > Hero.Level ? $"ур. {level}" : Hero.Links.ContainsKey(s) ? "перенос" : "";
-                string? blocked = Skill.LinkBlock(s, skill, links, Hero.Level);
+                string value = Hero.Rules.SelfReliant && Skill.IsReaction(s) ? "запрет"
+                    : level > Hero.Level ? $"ур. {level}" : Hero.Links.ContainsKey(s) ? "перенос" : "";
+                string? blocked = Skill.LinkBlock(s, skill, links, Hero);
                 if (links.Length >= Hero.LinkSlots) blocked ??= "Сначала снимите поддержку со знаком ◆.";
                 return new Option(node.Name, value, Skill.IsReaction(s) ? Tone.Violet : Tone.Paper, blocked);
             }).ToArray();
@@ -233,7 +234,7 @@ internal sealed class SkillScreen(Session session)
         var panel = new Panel { { node.Name, Tone.Teal }, node.Effect };
         if (blocked)
         {
-            if (Skill.IsReaction(support)) panel.Hint(SkillInfo.ReactionPrice);
+            if (Skill.IsReaction(support) && !Hero.Rules.SelfReliant) panel.Hint(SkillInfo.ReactionPrice);
             return panel;
         }
         Support[] links;

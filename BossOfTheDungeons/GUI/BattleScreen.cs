@@ -35,7 +35,7 @@ internal sealed class BattleScreen(Session session)
                 continue;
             if (next?.Life == 0)
             {
-                bool proceed = Run.Atlas is { } trip
+                bool proceed = Run.Atlas is { } trip && !Run.Rules.OneLife
                     ? session.Menu.Confirm("Поражение в Изнанке", new Panel
                     {
                         { AtlasScreen.AtRisk(trip), Tone.Gold },
@@ -59,6 +59,8 @@ internal sealed class BattleScreen(Session session)
     {
         string progress = Run.State switch
         {
+            CampaignState.Victory => $"Цель достигнута · {Run.Rules.Name}",
+            CampaignState.Crowned when Run.Rules.HasGoal => $"Дальше — Эхо. Цель · {Run.Rules.Goal}",
             CampaignState.Crowned => "Кампания пройдена. Эхо — по желанию.",
             CampaignState.Completed => "Эхо пройдено. Все этажи позади.",
             _ when Run.Depth % Dungeon.BossInterval == 0 =>
@@ -89,7 +91,7 @@ internal sealed class BattleScreen(Session session)
             summary.Add("Второй набор умений: F в лагере.", Tone.Violet);
         if (previousLevel < 5 && Hero.Level >= 5) summary.Add("Открыто третье умение.", Tone.Violet);
         foreach (var support in Enum.GetValues<Support>().Where(Skill.IsReaction))
-            if (previousLevel < Skill.Unlock(support) && Hero.Level >= Skill.Unlock(support))
+            if (!Run.Rules.SelfReliant && previousLevel < Skill.Unlock(support) && Hero.Level >= Skill.Unlock(support))
                 summary.Add($"Доступна реакция «{Skill.Describe(support).Name}» в меню связей.", Tone.Violet);
         if (Run.LastTurn.Next.Room.Route == Route.Boss && !Run.EnteredEcho)
             summary.Add(Run.Cleared == Dungeon.BossInterval
@@ -98,7 +100,7 @@ internal sealed class BattleScreen(Session session)
         if (Run.Cleared == Sigils.UnlockFloor) summary.Add("Кузня: открыты руны.", Tone.Violet);
         if (Run.Depth == Essence.FirstFloor) summary.Add("В разведке теперь видны источники эссенций.", Tone.Copper);
         foreach (var infusion in Enum.GetValues<Infusion>())
-            if (Infusions.Unlock(infusion) == Run.Cleared)
+            if (!Run.Rules.NoFlask && Infusions.Unlock(infusion) == Run.Cleared)
                 summary.Add($"Открыт настой «{Infusions.Describe(infusion).Name}» · Дары хранителей [9].", Tone.Teal);
         if (Run.LastTurn!.Next.Room.LeavesSeal)
             summary.Add($"Печать хранителя: сопротивления −{Dungeon.SealPenalty} п. п. (всего −{Hero.ResistancePenalty}).", Tone.Red);

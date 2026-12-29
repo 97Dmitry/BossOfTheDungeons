@@ -28,7 +28,7 @@ internal static class CampScene
         {
             var actor = run.Hero;
             var state = actor.Stats();
-            string stock = $"Золото {actor.Gold} · Осколки {actor.Shards} · Фляга {actor.Flasks}/{Character.MaxFlasks}";
+            string stock = $"Золото {actor.Gold} · Осколки {actor.Shards} · {Flask(actor)}";
             view.Screen.Fill(0, 1, view.Width, 1, Tone.Slate);
             view.Screen.Text(1, 1, view.Width - 2, stock, Tone.Gold, true);
             string health = $"ЖЗ {actor.Health}/{state.Life} · Б {state.Barrier} · Таланты +{actor.Points}";
@@ -36,6 +36,8 @@ internal static class CampScene
             view.Screen.Text(1, 2, view.Width - 2, identity.Length + health.Length + 5 <= view.Width
                 ? $"{identity}   {health}" : health, Tone.Teal, true);
             int y = 3;
+            if (run.Rules.HasGoal)
+                view.Screen.Text(1, y++, view.Width - 2, $"Цель · {run.Rules.Goal}", Tone.Ember, true);
             if (atlas && view.Bottom >= 22)
                 y = Map(view, run, 0, y, view.Width, spread: false);
             view.ListAndDetails(y, view.Wide ? guardian : "МЕНЮ", title);
@@ -54,7 +56,7 @@ internal static class CampScene
         int bar = left - hp.Length - 6;
         c.Meter(2, 3, bar, hero.Health, stats.Life, hero.Health * 3 <= stats.Life ? Tone.Red : Tone.Teal);
         c.Text(3 + bar, 3, hp.Length, hp, Tone.Teal);
-        c.Text(1, 4, left - 2, $"Барьер {stats.Barrier}  ·  Фляга {hero.Flasks}/{Character.MaxFlasks}", Tone.Blue, true);
+        c.Text(1, 4, left - 2, $"Барьер {stats.Barrier}  ·  {Flask(hero)}", Tone.Blue, true);
         c.Fill(0, 5, left, 1, Tone.Raised);
         c.Text(1, 5, left - 2, Labels.Wallet(hero), Tone.Gold, true);
         int step = view.Bottom >= 34 ? 2 : 1;
@@ -72,6 +74,8 @@ internal static class CampScene
 
         int x = left + 1, w = c.Width - x;
         int start = 2;
+        if (run.Rules.HasGoal)
+            c.Text(x + 2, 1, w - 4, $"Цель · {run.Rules.Goal}", Tone.Ember);
         if (atlas) start = Map(view, run, x, start, w, view.Bottom >= 24) + 1;
         view.Caption(x + 2, start, w - 4, title);
         int rows = view.Bottom - start - 1;
@@ -89,6 +93,9 @@ internal static class CampScene
         if (atlas && rows - used >= 3)
             FirstMoves(view, entrance, stats.Defense, x + 2, start + used + 2, w - 4, rows - used - 1);
     }
+
+    private static string Flask(Character hero) =>
+        hero.Rules.NoFlask ? "Без фляги" : $"Фляга {hero.Flasks}/{Character.MaxFlasks}";
 
     private static void FirstMoves(Layout view, Battle entrance, Defense defense, int x, int y, int w, int h)
     {

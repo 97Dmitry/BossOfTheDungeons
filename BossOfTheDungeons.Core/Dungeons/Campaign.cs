@@ -2,15 +2,17 @@ using BossOfTheDungeons.Shopping;
 
 namespace BossOfTheDungeons.Dungeons;
 
-public enum CampaignState { Camp, Fighting, Fallen, Crowned, Completed, Crossroads }
+public enum CampaignState { Camp, Fighting, Fallen, Crowned, Completed, Crossroads, Victory }
 
-public sealed class Campaign
+public sealed partial class Campaign
 {
     public const int DecisionLimit = 16_384;
     private readonly List<Decision> _history = [];
     public IReadOnlyList<Decision> History { get; }
     public int DecisionsLeft => DecisionLimit - _history.Count;
     public int Seed { get; }
+    public Guid AttemptId { get; }
+    public RunRules Rules => Hero.Rules;
     public bool Tactical => Hero.Tactical;
     public Character Hero { get; }
     public Shop Shop { get; } = new();
@@ -31,33 +33,52 @@ public sealed class Campaign
     public PlayedTurn? LastAction { get; private set; }
     public Forecast? LastTurn => LastAction?.Result;
     public int Depth => Atlas == null ? Math.Min(Dungeon.FinalDepth, Cleared + 1) : Dungeon.FinalDepth + Atlas.Encounters;
-    public int DisplayDepth => State == CampaignState.Crowned ? Cleared : Depth;
+    public int DisplayDepth => Cleared == Dungeon.CampaignDepth && !EnteredEcho ? Cleared : Depth;
     public int RestPrice => 12 + Math.Min(Depth, Dungeon.FinalDepth) * 2;
     private RunRandom Random => new(Seed);
 
     public CampaignState State => !Hero.Alive ? CampaignState.Fallen
+        : Rules.NoFlask && Cleared == Dungeon.CampaignDepth ? CampaignState.Victory
+        : Rules.SelfReliant && Cleared == Dungeon.FinalDepth ? CampaignState.Victory
+        : Rules.OneLife && Atlas is { Crowns: > 0 } ? CampaignState.Victory
         : Atlas == null && Cleared == Dungeon.FinalDepth ? CampaignState.Completed
         : Cleared == Dungeon.CampaignDepth && !EnteredEcho ? CampaignState.Crowned
         : Battle != null ? CampaignState.Fighting
         : Atlas?.Active != null ? CampaignState.Crossroads : CampaignState.Camp;
 
-    private Campaign(Character hero, int seed)
+    private Campaign(Character hero, int seed, Guid attemptId)
     {
         Hero = hero;
         Seed = seed;
+        AttemptId = attemptId;
         History = _history.AsReadOnly();
+        Encountered = new ReadOnlySet<EnemyKind>(_encountered);
+        Witnessed = new ReadOnlySet<EventKind>(_witnessed);
+        Collected = new ReadOnlySet<UniqueId>(_collected);
     }
 
-    internal Campaign Restart() => Start(Hero.Name, Hero.Class, Seed, Tactical);
+    internal Campaign Restart() => Start(Hero.Name, Hero.Class, Seed, Rules, AttemptId, Tactical);
 
     public static Campaign Start(string name, CharacterClassEnum heroClass, int seed) =>
-        Start(name, heroClass, seed, tactical: true);
+        Start(name, heroClass, seed, default(RunRules));
+
+    public static Campaign Start(string name, CharacterClassEnum heroClass, int seed, RunRules rules) =>
+        Start(name, heroClass, seed, rules, Guid.NewGuid());
+
+    public static Campaign Start(string name, CharacterClassEnum heroClass, int seed, RunRules rules, Guid attemptId) =>
+        Start(name, heroClass, seed, rules, attemptId, tactical: true);
 
     // The test assembly can reproduce historical benchmarks with their original rules.
-    internal static Campaign Start(string name, CharacterClassEnum heroClass, int seed, bool tactical)
+    internal static Campaign Start(string name, CharacterClassEnum heroClass, int seed, bool tactical) =>
+        Start(name, heroClass, seed, default, Guid.NewGuid(), tactical);
+
+    private static Campaign Start(string name, CharacterClassEnum heroClass, int seed, RunRules rules,
+        Guid attemptId, bool tactical)
     {
-        var hero = Character.Create(name, heroClass, tactical);
-        var run = new Campaign(hero, seed);
+        if (!rules.Valid) throw new ArgumentOutOfRangeException(nameof(rules));
+        if (attemptId == Guid.Empty) throw new ArgumentException("Нет идентификатора попытки.", nameof(attemptId));
+        var hero = Character.Create(name, heroClass, tactical, rules);
+        var run = new Campaign(hero, seed, attemptId);
         hero.Inventory.Backpack.Add(new Item(ItemTypeEnum.Weapon, WeaponItemTypeEnum.OneHanded, 1, ItemRate.Common, []));
         hero.Inventory.Equip(0, Slot.Weapon1);
         hero.Inventory.Backpack.Add(ItemGenerator.Generate(run.Random.For(StreamId.Start), 1, ItemRate.Magical, tactical: tactical));
@@ -81,8 +102,10 @@ public sealed class Campaign
             CampaignState.Camp => AtCamp(decision),
             _ => false
         };
-        if (accepted) _history.Add(decision);
-        return accepted;
+        if (!accepted) return false;
+        _history.Add(decision);
+        Observe(decision);
+        return true;
     }
 
     private bool AtCamp(Decision decision) => decision switch
@@ -120,8 +143,12 @@ public sealed class Campaign
 
     public Dungeon Scout(Route route) => Dungeon.Generate(Random, Depth, route, Tactical);
 
-    public Dungeon? Scout(Decision.Venture order) => State is CampaignState.Camp or CampaignState.Crossroads
-        ? Atlas?.Scout(Random, order, Hero.Trophies, Tactical) : null;
+    public Dungeon? Scout(Decision.Venture order)
+    {
+        if (Rules.OneLife && !order.Peril) return null;
+        return State is CampaignState.Camp or CampaignState.Crossroads
+            ? Atlas?.Scout(Random, order, Hero.Trophies, Tactical) : null;
+    }
 
     public Dungeon? Scout(Decision.Trial order) => State is CampaignState.Camp or CampaignState.Crossroads
         ? Atlas?.Scout(Random, order, Hero.Trophies, Tactical) : null;
@@ -215,7 +242,7 @@ public sealed class Campaign
         {
             LastRewards = Atlas.Finish(Battle, Hero);
             if (Battle.Won) Cleared++;
-            if (Atlas.Active == null) RefreshRefuge();
+            if (Atlas.Active == null && Hero.Alive) RefreshRefuge();
             Battle = null;
             return true;
         }

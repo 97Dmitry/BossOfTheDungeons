@@ -17,16 +17,16 @@ internal static class DefeatScreen
             (hit.Amount > 0 ? $" −{hit.Amount}" : ""), Tone.Red);
     }
 
-    public static void Open(BattleReview review, Menu menu)
+    public static void Open(BattleReview review, Menu menu, Campaign? run = null)
     {
         if (review.Defeat == null)
         {
-            Chronicle.ShowTurns(review, menu);
+            Chronicle.ShowTurns(review, menu, run);
             return;
         }
         var page = Build(review);
         while (!menu.Exiting && menu.Choose(page) == 0)
-            Chronicle.ShowTurns(review, menu);
+            Chronicle.ShowTurns(review, menu, run);
     }
 
     internal static Page Build(BattleReview review)

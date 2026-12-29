@@ -139,6 +139,11 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
     public static bool Compatible(Support support, SkillId id, Support[] current, int level) =>
         LinkBlock(support, id, current, level) == null;
 
+    public static string? LinkBlock(Support support, SkillId id, Support[] current, Character hero) =>
+        hero.Rules.SelfReliant && IsReaction(support)
+            ? "Испытание «Своими руками» запрещает реакции."
+            : LinkBlock(support, id, current, hero.Level);
+
     public static string? LinkBlock(Support support, SkillId id, Support[] current, int level)
     {
         if (!Enum.IsDefined(support) || !Enum.IsDefined(id) || id == SkillId.Basic) return "Невозможно связать.";

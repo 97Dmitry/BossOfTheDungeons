@@ -20,6 +20,7 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         }
         string title = view.Choice == commands ? "ЦЕЛЬ" : view.Choice > commands ? "ЖУРНАЛ" : "ПРОГНОЗ";
         if (battle.Tactical && view.Choice < commands) title = "ПРОГНОЗ · ВАШ ХОД";
+        if (hero.Rules.NoFlask && view.Choice == commands - 1) title = "ФЛЯГА НЕДОСТУПНА";
         var tone = Tone.Copper;
         if (after is { Over: true })
         {
@@ -292,7 +293,8 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         bool gate = battle.Enemies[target].Boss;
         var c = view.Screen;
         int y = 1;
-        string statsLine = $"{battle.Life}/{stats.Life}  Б {battle.Barrier}  М {battle.Mana}/{stats.Mana}  ×{battle.Flasks}";
+        string statsLine = $"{battle.Life}/{stats.Life}  Б {battle.Barrier}  М {battle.Mana}/{stats.Mana}" +
+            (hero.Rules.NoFlask ? "" : $"  ×{battle.Flasks}");
         int meter = c.Width - statsLine.Length - 3;
         c.Meter(1, y, meter, battle.Life, stats.Life, Tone.Teal, after?.Life);
         c.Text(meter + 2, y++, statsLine.Length, statsLine, Tone.Teal);

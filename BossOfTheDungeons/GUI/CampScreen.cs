@@ -20,6 +20,11 @@ internal sealed class CampScreen(Session session)
                 if (i == 0 && routes.Length > 0) _route = (_route + delta + routes.Length) % routes.Length;
             });
             selected = index;
+            if (key == Key.R || key == Key.Pick && selected == 9)
+            {
+                session.Encyclopedia();
+                continue;
+            }
             if (key == Key.F)
             {
                 SkillSets.Open(session);
@@ -81,14 +86,15 @@ internal sealed class CampScreen(Session session)
                 : new("Оберег", Hero.Keepsake == Keepsake.None ? "—" : Keepsakes.Describe(Hero.Keepsake).Name, Tone.Violet),
             new("Персонаж"),
             new("Дары хранителей", locked ? $"этаж {Dungeon.BossInterval}" : PathScreen.Available(Hero) != null ? "◆" : "✓",
-                Tone.Violet, locked ? path.Effect : null)
+                Tone.Violet, locked ? path.Effect : null),
+            new("Энциклопедия", "R", Tone.Copper)
         ];
         Panel Describe(int choice)
         {
             var panel = new Panel();
             switch (choice)
             {
-                case 0: return room == null ? AtlasScreen.Overview(Run.Atlas!) : NextHall(room);
+                case 0: return room == null ? AtlasScreen.Overview(Run.Atlas!, Run.Rules.OneLife) : NextHall(room);
                 case 1:
                     panel = CharacterSheet.Skills(Hero);
                     if (Hero.CanSwitchSkills) panel.Insert(0, new Line("F — сравнить и сменить набор.", Tone.Copper));
@@ -137,27 +143,37 @@ internal sealed class CampScreen(Session session)
                     panel.Title("У костра");
                     panel.Add($"Жизнь {Hero.Health} → {Math.Min(Hero.Health + life / 2, life)} из {life}", Tone.Green);
                     panel.Add($"Отдых вернёт до 50% здоровья за {Run.RestPrice} золота.");
-                    panel.Hint("Фляга заряжается за убийства.");
+                    panel.Hint(Run.Rules.NoFlask ? "В испытании без фляги отдых разрешён." : "Фляга заряжается за убийства.");
                     break;
                 case 7: return Profile();
                 case 8:
                     panel = Specialization();
                     panel.Space();
+                    if (Run.Rules.NoFlask)
+                    {
+                        panel.Hint("В испытании «Без фляги» пить нельзя.");
+                        break;
+                    }
                     panel.Title($"Фляга · {Infusions.Describe(Hero.Infusion).Name}");
                     panel.Add(Labels.Flask(Hero, Hero.Infusion));
                     panel.Hint("Каждый хранитель открывает один настой. Менять их можно в лагере бесплатно.");
+                    break;
+                case 9:
+                    panel.Title("Энциклопедия");
+                    panel.Hint("R — посмотреть открытия. Поход останется без изменений.");
                     break;
             }
             return panel;
         }
         if (room == null) return AtlasScreen.Refuge(Run, options, Describe);
         var entrance = Battle.Begin(Hero, room);
-        string camp = Run.EnteredEcho ? "Лагерь · Эхо" : "Лагерь";
-        var shortcuts = new List<Key> { Key.E };
+        string camp = Run.Rules.HasGoal ? $"Лагерь · {Run.Rules.Name}" : Run.EnteredEcho ? "Лагерь · Эхо" : "Лагерь";
+        var shortcuts = new List<Key> { Key.E, Key.R };
         if (Run.OffersContracts || Run.Contract != null) shortcuts.Add(Key.C);
         if (Hero.CanSwitchSkills) shortcuts.Add(Key.F);
         return new Page($"{camp} · {Labels.Progress(Run)}", options, Describe)
         {
+            CompactTitle = Run.Rules.HasGoal ? camp : null,
             Draw = layout => CampScene.Draw(layout, Run, entrance),
             Animated = true,
             Shortcuts = shortcuts,
@@ -212,6 +228,7 @@ internal sealed class CampScreen(Session session)
                 var id = recipes[index - 1];
                 var recipe = Infusions.Describe(id);
                 var panel = new Panel { { recipe.Name, Tone.Gold }, recipe.Effect, "" };
+                if (Run.Rules.NoFlask) panel.Add("Настой можно менять, пить из фляги запрещено.", Tone.Ember);
                 panel.Add($"Сейчас: {Labels.Flask(Hero, Hero.Infusion)}");
                 if (id != Hero.Infusion)
                     panel.Add($"Станет: {Labels.Flask(Hero, id)}", Tone.Teal);

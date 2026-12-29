@@ -1,8 +1,12 @@
+using BossOfTheDungeons.Persistence;
+
 namespace BossOfTheDungeons.GUI;
 
 internal sealed class Menu(ITerminal terminal)
 {
     public bool Exiting { get; private set; }
+    public Discoveries Knowledge { get; set; } = Discoveries.Empty;
+    public void OpenEncyclopedia(Campaign run) => Encyclopedia.Show(this, Knowledge.Include(run));
     public string? Warning { get; set; }
 
     public int Choose(Page page, int start = 0) => Choose(() => page, start);

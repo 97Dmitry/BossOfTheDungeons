@@ -4,6 +4,7 @@ namespace BossOfTheDungeons;
 
 internal sealed class Game(Menu menu, SaveStore? store, int? seed)
 {
+    private readonly RunArchive? _archive = store == null ? null : new(store);
     private Campaign? _current;
     private string? _loadError;
     private bool _unsaved;
@@ -11,10 +12,10 @@ internal sealed class Game(Menu menu, SaveStore? store, int? seed)
     public int Run()
     {
         using var session = store?.OpenSession();
+        _archive?.Load();
         try
         {
             _current = store?.Read();
-            menu.Warning = JournalNotice();
         }
         catch (Exception error) when (IsSaveError(error))
         {
@@ -26,10 +27,11 @@ internal sealed class Game(Menu menu, SaveStore? store, int? seed)
                 { Terminal.SafeText(store!.FilePath), Tone.Dim }
             });
         }
+        UpdateNotice();
         while (!menu.Exiting)
         {
             bool exists = _current != null;
-            int choice = menu.Choose(TitleScreen.Start(_current, seed, store != null));
+            int choice = menu.Choose(TitleScreen.Start(_current, seed, store != null, store?.ChroniclePath));
             if (choice < 0) break;
             if (!exists) choice++;
             switch (choice)
@@ -39,7 +41,18 @@ internal sealed class Game(Menu menu, SaveStore? store, int? seed)
                     if (NewRun(seed)) Explore();
                     break;
                 case 2: Guide.Show(menu); break;
-                case 3: return Finish();
+                case 3:
+                    int index = menu.Choose(TitleScreen.Challenges());
+                    if (index >= 0 && NewRun(seed, TitleScreen.Challenge(index))) Explore();
+                    break;
+                case 4:
+                    if (NewRun(seed, new RunRules(RunMode.OneLife))) Explore();
+                    break;
+                case 5 when _archive != null:
+                    var repeat = ArchiveScreen.Open(menu, _archive, UpdateNotice);
+                    if (repeat is { } start && NewRun(start.Seed, start.Rules, start.Class)) Explore();
+                    break;
+                default: return Finish();
             }
         }
         return Finish();
@@ -61,13 +74,21 @@ internal sealed class Game(Menu menu, SaveStore? store, int? seed)
         _ => null
     };
 
+    private void UpdateNotice()
+    {
+        menu.Knowledge = _archive?.Book.Knowledge ?? Discoveries.Empty;
+        if (!_unsaved)
+            menu.Warning = JournalNotice() ?? (_archive?.Error == null ? null : "Ошибка хроники · откройте «Хронику»");
+    }
+
     private void Checkpoint()
     {
         try
         {
             store?.Write(_current!);
-            menu.Warning = JournalNotice();
             _unsaved = false;
+            _archive?.Update(_current!);
+            UpdateNotice();
         }
         catch (Exception error) when (IsSaveError(error))
         {
@@ -76,7 +97,7 @@ internal sealed class Game(Menu menu, SaveStore? store, int? seed)
         }
     }
 
-    private bool NewRun(int? forcedSeed)
+    private bool NewRun(int? forcedSeed, RunRules rules = default, CharacterClassEnum? initial = null)
     {
         if (_loadError != null || _current != null)
         {
@@ -86,12 +107,12 @@ internal sealed class Game(Menu menu, SaveStore? store, int? seed)
             if (!menu.Confirm("Новый поход", warning, "Заменить поход")) return false;
         }
         int number = forcedSeed ?? Random.Shared.Next();
-        int index = menu.Choose(TitleScreen.Classes(number));
+        int index = menu.Choose(TitleScreen.Classes(number, rules, store?.ChroniclePath), (int)(initial ?? default));
         if (index < 0) return false;
         var heroClass = (CharacterClassEnum)index;
         string? name = menu.Name(Labels.Class(heroClass));
         if (name == null) return false;
-        _current = Campaign.Start(name, heroClass, number);
+        _current = Campaign.Start(name, heroClass, number, rules);
         _loadError = null;
         Checkpoint();
         return true;
@@ -125,7 +146,7 @@ internal sealed class Game(Menu menu, SaveStore? store, int? seed)
                     else if (action == EndAction.OpenAtlas) session.Play(new Decision.OpenAtlas());
                     else if (action == EndAction.Retry)
                     {
-                        if (NewRun(run.Seed)) session = new Session(_current!, menu, Checkpoint);
+                        if (NewRun(run.Seed, run.Rules, run.Hero.Class)) session = new Session(_current!, menu, Checkpoint);
                     }
                     else return;
                     break;
@@ -141,6 +162,8 @@ internal sealed class Session(Campaign run, Menu menu, Action checkpoint)
     public Campaign Run => run;
     public Menu Menu => menu;
     public Character Hero => run.Hero;
+
+    public void Encyclopedia() => menu.OpenEncyclopedia(run);
 
     public bool Play(Decision decision)
     {

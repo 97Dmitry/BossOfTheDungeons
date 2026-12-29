@@ -11,7 +11,7 @@ internal static class Chronicle
     ];
 
     // Keep the selected section when moving up and down between encounters.
-    private static int Browse(Menu menu, Page page, int selected, Func<int, Character> hero)
+    private static int Browse(Menu menu, Page page, int selected, Func<int, Character> hero, Campaign? run)
     {
         int section = 0;
         int count = Sections.Length + 1;
@@ -23,14 +23,23 @@ internal static class Chronicle
             {
                 Header = new Panel { { label, Tone.Teal } },
                 Adjust = "сборка",
+                Shortcuts = run == null ? [] : [Key.R],
+                Footer = run == null ? null : "R Энциклопедия · ←→ Сборка · Esc Назад",
                 Details = section == 0 ? page.Details : i => Sections[section - 1].Show(hero(i))
             };
         }
-        return menu.Choose(Build, selected, (_, delta) => section = (section + delta + count) % count);
+        while (!menu.Exiting)
+        {
+            var result = menu.Select(Build, selected, (_, delta) => section = (section + delta + count) % count);
+            if (result.Key != Key.R) return result.Index;
+            selected = result.Index;
+            menu.OpenEncyclopedia(run!);
+        }
+        return -1;
     }
 
     public static void OpenCurrent(Campaign run, Menu menu) =>
-        ShowTurns(new BattleReview(run, run.Depth), menu);
+        ShowTurns(new BattleReview(run, run.Depth), menu, run);
 
     public static void ReadOnly(Campaign run, Menu menu)
     {
@@ -44,7 +53,7 @@ internal static class Chronicle
         while (!menu.Exiting)
         {
             var action = TitleScreen.End(menu, run, last?.Defeat, readOnly);
-            if (action == EndAction.Defeat) DefeatScreen.Open(last!, menu);
+            if (action == EndAction.Defeat) DefeatScreen.Open(last!, menu, run);
             else if (action == EndAction.Review) Open(run, menu, last);
             else return action;
         }
@@ -56,7 +65,11 @@ internal static class Chronicle
         var battles = run.History.OfType<Decision.Enter>().ToArray();
         if (battles.Length == 0)
         {
-            menu.Show("Разбор боёв", new Panel { "В этом походе ещё нет боёв." });
+            var empty = new Page("Разбор боёв", [new("Назад"), new("Энциклопедия")],
+                _ => new Panel { "В этом походе ещё нет боёв." })
+            { Shortcuts = [Key.R] };
+            while (!menu.Exiting && menu.Select(() => empty, 0) is { Index: 1 } or { Key: Key.R })
+                menu.OpenEncyclopedia(run);
             return;
         }
         var options = new List<Option>();
@@ -122,13 +135,13 @@ internal static class Chronicle
         };
         while (!menu.Exiting)
         {
-            selected = Browse(menu, page, selected, i => Review(i).Hero);
+            selected = Browse(menu, page, selected, i => Review(i).Hero, run);
             if (selected < 0) return;
-            ShowTurns(Review(selected), menu);
+            ShowTurns(Review(selected), menu, run);
         }
     }
 
-    internal static void ShowTurns(BattleReview review, Menu menu)
+    internal static void ShowTurns(BattleReview review, Menu menu, Campaign? run = null)
     {
         var turns = review.Turns;
         if (turns.Count == 0)
@@ -183,7 +196,7 @@ internal static class Chronicle
         int selected = turns.Count - 1;
         while (!menu.Exiting)
         {
-            selected = Browse(menu, page, selected, _ => review.Hero);
+            selected = Browse(menu, page, selected, _ => review.Hero, run);
             if (selected < 0) return;
             Compare(review, turns[selected], menu);
         }

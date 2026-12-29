@@ -6,9 +6,11 @@ internal enum Training { Standard, Path, Trophies }
 // A reproducible playtest using only player-visible information and legal decisions.
 // Basic: no camp decisions. Equipped: same build as Tactical, but just swings the weapon.
 internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strategy strategy, Build? build = null,
-    bool tactical = false)
+    bool tactical = false, RunRules? rules = null)
 {
-    private readonly Campaign _run = Campaign.Start("Дозор", heroClass, seed, tactical);
+    private readonly Campaign _run = rules is { } mode
+        ? Campaign.Start("Дозор", heroClass, seed, mode)
+        : Campaign.Start("Дозор", heroClass, seed, tactical);
     private Character Hero => _run.Hero;
     private Inventory Inventory => Hero.Inventory;
     private readonly List<int> _rounds = [];
@@ -233,8 +235,11 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
                     Choose(new Decision.SetSkill(i, target.Skills[i]));
         }
         foreach (var (support, skill) in target.Links)
+        {
+            if (_run.Rules.SelfReliant && Skill.IsReaction(support)) continue;
             if (!Hero.Links.ContainsKey(support) && Hero.Level >= Skill.Unlock(support))
                 Choose(new Decision.Link(support, skill));
+        }
     }
 
     private void DefaultBuild()

@@ -106,7 +106,8 @@ internal static class Labels
 
     public static string Floor(int floor) => $"Этаж {floor}/{LastFloor(floor)}";
 
-    public static string Progress(Campaign run) => run.Atlas is { } atlas
+    public static string Progress(Campaign run) => run.Rules.OneLife && run.State == CampaignState.Victory
+        ? "Первая корона Атласа" : run.Atlas is { } atlas
         ? $"Круг {atlas.Rank} · Печати {atlas.Seals.Count}/3"
         : $"Пройдено: {run.Cleared} из {LastFloor(run.DisplayDepth)}";
 

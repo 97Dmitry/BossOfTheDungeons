@@ -4,6 +4,7 @@ internal static class SkillScene
 {
     public static string Summary(SkillPlan plan)
     {
+        if (Skill.IsPartyOnly(plan.Id)) return $"Вручную  {Labels.Cost(plan)}";
         string hit = plan.Hits == 1 ? $"{plan.Hit}" : $"{plan.Hits}×{plan.Hit}";
         return $"Сила {hit}  {Labels.Cost(plan)}";
     }
@@ -12,7 +13,8 @@ internal static class SkillScene
     {
         view.Heading();
         string sets = hero.CanSwitchSkills ? " F наборы" : "";
-        string facet = hero.Level >= Facets.UnlockLevel && view.Choice < hero.Skills.Count ? " E грань" : "";
+        bool manual = view.Choice < hero.Skills.Count && Skill.IsPartyOnly(hero.Skills[view.Choice]);
+        string facet = !manual && hero.Level >= Facets.UnlockLevel && view.Choice < hero.Skills.Count ? " E грань" : "";
         string aura = hero.Level >= Auras.UnlockLevel ? " C аура" : "";
         string keys = $"R смена{facet}{aura}{sets}";
         view.Controls = view.Width >= 87
@@ -83,6 +85,11 @@ internal static class SkillScene
                 c.Text(x, row, w, active ? $"‹ {name} ›" : name, active ? Tone.Gold : Tone.Paper, true);
             }
             c.Text(x, row + 1, w, Summary(plan), plan.Cost > stats.Mana ? Tone.Red : Tone.Paper, true);
+            if (Skill.IsPartyOnly(id))
+            {
+                c.Text(x, row + 2, w, "Без поддержек", Tone.Dim, true);
+                continue;
+            }
             var links = hero.Supports(id);
             for (int s = 0; s < hero.LinkSlots; s++)
             {
@@ -138,9 +145,42 @@ internal static class SkillScene
         SkillId.DistillVenom => (Alembic, Tone.Green),
         SkillId.Slow => (Hourglass, Tone.Blue),
         SkillId.HeavyAir => (HeavyAir, Tone.Violet),
+        SkillId.Shout => (Horn, Tone.Gold),
+        SkillId.Bandage => (Bandage, Tone.Green),
+        SkillId.Cover => (Shield, Tone.Teal),
         _ => throw new ArgumentOutOfRangeException(nameof(id))
     };
 
+    private static readonly Sprite Horn = new("""
+        ......+..*
+        .....+*...
+        ...++**.+.
+        .++***+...
+        .+**+*+.++
+        ..++..+...
+        ..+*+..+*.
+        ...++.....
+        """);
+    private static readonly Sprite Bandage = new("""
+        ......ooo.
+        .....o**+o
+        ....o**++o
+        ...o++**o.
+        ..o**++o..
+        .o++**o...
+        o**++o....
+        .ooo......
+        """);
+    private static readonly Sprite Shield = new("""
+        ....++....
+        .+++**+++.
+        .+**++**+.
+        .+*++++*+.
+        .+**++**+.
+        ..+****+..
+        ...+**+...
+        ....++....
+        """);
     private static readonly Sprite Hourglass = new("""
         .++++++++.
         .o******o.

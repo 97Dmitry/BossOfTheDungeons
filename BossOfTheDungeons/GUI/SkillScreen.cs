@@ -11,7 +11,8 @@ internal sealed class SkillScreen(Session session)
         while (!Menu.Exiting)
         {
             var options = Hero.Skills.Select(id =>
-                new Option(Skill.Get(id).Name, $"{Hero.Supports(id).Length}/{Hero.LinkSlots}")).ToList();
+                new Option(Skill.Get(id).Name, Skill.IsPartyOnly(id) ? "вручную"
+                    : $"{Hero.Supports(id).Length}/{Hero.LinkSlots}")).ToList();
             if (options.Count < Hero.SkillSlots) options.Add(new("Свободное место", "+", Tone.Teal));
             Panel Info(int i)
             {
@@ -56,7 +57,7 @@ internal sealed class SkillScreen(Session session)
             else if (key == Key.C) Attune();
             else if (key == Key.E)
             {
-                if (selected < Hero.Skills.Count) Shape(Hero.Skills[selected]);
+                if (selected < Hero.Skills.Count && !Skill.IsPartyOnly(Hero.Skills[selected])) Shape(Hero.Skills[selected]);
             }
             else if (key == Key.R || selected == Hero.Skills.Count) Replace(selected);
             else selected = Edit(selected);
@@ -65,7 +66,7 @@ internal sealed class SkillScreen(Session session)
 
     private void Attune()
     {
-        var choices = Enum.GetValues<Aura>();
+        var choices = Auras.For(Hero.InParty);
         var active = Hero.ActiveSet.Aura;
         var before = Hero.Stats();
         var options = choices.Select(a =>
@@ -97,7 +98,7 @@ internal sealed class SkillScreen(Session session)
             return panel;
         })
         { Tag = "ОДНА АУРА НА НАБОР", Footer = "↑↓ аура  Enter выбрать  [ ]  Esc назад" };
-        int index = Menu.Choose(page, Array.IndexOf(choices, active));
+        int index = Menu.Choose(page, choices.IndexOf(active));
         if (index >= 0 && choices[index] != active) session.Play(new Decision.Attune(choices[index]));
     }
 
@@ -193,7 +194,7 @@ internal sealed class SkillScreen(Session session)
 
     private void Replace(int slot)
     {
-        var skills = Skill.OrdinaryFor(Hero.Tactical).Concat(Grimoire.All)
+        var skills = Skill.OrdinaryFor(Hero).Concat(Grimoire.All)
             .OrderByDescending(Hero.Trophies.Contains).ThenByDescending(Hero.Knows)
             .ThenBy(id => Skill.Get(id).Source != null).ToArray();
         var options = skills.Select(id =>

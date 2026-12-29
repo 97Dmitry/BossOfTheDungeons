@@ -3,8 +3,10 @@ namespace BossOfTheDungeons.Dungeons;
 // One instance per speculative or committed turn. No writes to the original battle or hero.
 internal sealed partial class TurnResolver(Character hero, HeroStats stats, Battle state, Dice dice)
 {
-    private readonly List<BattleEvent> _events = [];
-    private readonly Queue<(int Index, int Blast, bool SpreadShock, bool Lantern)> _deaths = new();
+    private List<BattleEvent> _events = [];
+    internal IReadOnlyList<BattleEvent> Events => _events;
+    private Queue<Death> _deaths = new();
+    private readonly record struct Death(TurnResolver Killer, int Index, int Blast, bool SpreadShock, bool Lantern, int? Pyre);
     private int _skillMana;
     private bool _lowMana;
     private bool _hitShocked;
@@ -13,18 +15,31 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
 
     public Forecast Resolve(Command command)
     {
+        BeginAction(command);
+        if (command.Kind == ActionKind.Guard) Guard();
+        else ManualAttack(command);
+        state.Guarded = command.Kind == ActionKind.Guard;
+        if (!state.Over && Reaction.Match(hero, command, state, OwnEvents(_events)) is { } reaction)
+            React(reaction);
+
+        FinishAction(command, _skillMana);
+        return new Forecast(state, _events.AsReadOnly());
+    }
+
+    // A party assist takes a normal turn, but has no hit or reaction.
+    internal void BeginAction(Command command)
+    {
         if (command.Kind == ActionKind.Guard && state.Barrier > 0 && stats.Has(UniqueId.ShieldBell))
             Recover(stats.Life * 8 / 100);
         if (hero.Class == CharacterClassEnum.Paladin && (state.BuffTurns > 0 || command.Kind == ActionKind.Empower))
             GrantBarrier(stats.Life * 12 / 100);
-        if (hero.Has(Discipline.LastWall) && command.Skill == SkillId.Basic && state.Life * 2 <= stats.Life)
+        if (hero.Has(Discipline.LastWall) && command.Skill == SkillId.Basic &&
+            command.Kind != ActionKind.Revive && state.Life * 2 <= stats.Life)
             GrantBarrier(stats.Life * 12 / 100);
-        if (command.Kind == ActionKind.Guard) Guard();
-        else ManualAttack(command);
-        state.Guarded = command.Kind == ActionKind.Guard;
-        if (!state.Over && Reaction.Match(hero, command, state, _events) is { } reaction)
-            React(reaction);
+    }
 
+    internal void FinishAction(Command command, int spent)
+    {
         if (state.Tactical)
         {
             state.Provoker = null;
@@ -35,7 +50,7 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
 
         IReadOnlyList<BattleEvent> rhythmEvents = state.SinceLastAction.IsEmpty
             ? _events : [.. state.SinceLastAction, .. _events];
-        GainMana(Rhythm.Finish(hero, state, command, rhythmEvents, _skillMana, _lowMana, _hitShocked, _pathCharge), report: true);
+        GainMana(Rhythm.Finish(hero, state, command, OwnEvents(rhythmEvents), spent, _lowMana, _hitShocked, _pathCharge), report: true);
         if (_events.Any(e => e.Kind == EventKind.Forget)) state.Charge = 0;
         state.SinceLastAction = [];
         if (!state.Tactical)
@@ -44,7 +59,6 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
             state.Healed = state.BarrierGained = 0;
         }
         state.Drank = false;
-        return new Forecast(state, _events.AsReadOnly());
     }
 
     private void FinishRound(Command command)
@@ -95,16 +109,16 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
         {
             var enemy = state.Enemies[i];
             if (!enemy.Alive) continue;
-            if (fracture && enemy.Effects.Apply(Status.Fracture, 0, 3))
-                _events.Add(new(EventKind.Afflicted, i, Status: Status.Fracture));
-            if (shock && enemy.Effects.Apply(Status.Shock, 0, 2))
-                _events.Add(new(EventKind.Afflicted, i, Status: Status.Shock));
+            if (fracture && enemy.Effects.Apply(Status.Fracture, 0, 3, owner: state.Seat))
+                _events.Add(new(EventKind.Afflicted, i, Status: Status.Fracture) { Owner = state.Seat });
+            if (shock && enemy.Effects.Apply(Status.Shock, 0, 2, owner: state.Seat))
+                _events.Add(new(EventKind.Afflicted, i, Status: Status.Shock) { Owner = state.Seat });
             if (embers && enemy.Effects.ExtendDamage(1, Infusions.ExtensionLimit, Status.Burn) > 0)
                 _events.Add(new(EventKind.Extend, i, 1, Status.Burn));
-            if (antidote && enemy.Effects.ConsumeWeakestDoses(2) is > 0 and var count)
+            if (antidote && enemy.Effects.TakeDoses(2) is { Length: > 0 } doses)
             {
-                _events.Add(new(EventKind.Antidote, i, count));
-                GrantBarrier(stats.Life * 8 * count / 100);
+                _events.Add(new BattleEvent(EventKind.Antidote, i, doses.Length).By(state.Seat, doses));
+                GrantBarrier(stats.Life * 8 * doses.Length / 100);
             }
         }
     }
@@ -152,7 +166,7 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
         int gain = Math.Min(stats.Mana - state.Mana, amount);
         if (gain <= 0) return 0;
         state.Mana += gain;
-        if (report) _events.Add(new(EventKind.Mana, Amount: gain));
+        if (report) _events.Add(new(EventKind.Mana, Amount: gain) { Owner = state.Seat });
         return gain;
     }
 
@@ -304,15 +318,16 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
     private bool ExchangeWounds(SkillPlan skill, int target)
     {
         var effects = state.Enemies[target].Effects;
-        if (skill.Id == SkillId.EmberWard && effects.ConsumeBurnTurn() is int power)
+        if (skill.Id == SkillId.EmberWard && effects.ConsumeBurnTurn() is { } burn)
         {
-            int barrier = GrantBarrier(Math.Min(power, stats.Life * 18 / 100), report: false);
-            _events.Add(new(EventKind.WoundSpent, target, barrier, Status.Burn, Skill: skill.Id));
+            int barrier = GrantBarrier(Math.Min(burn.Power, stats.Life * 18 / 100), report: false);
+            _events.Add(new BattleEvent(EventKind.WoundSpent, target, barrier, Status.Burn, Skill: skill.Id).By(state.Seat, burn));
         }
-        if (skill.Id != SkillId.DistillVenom || skill.LifeCost != 0 || effects.ConsumeWeakestDoses(2, requireAll: true) == 0)
+        if (skill.Id != SkillId.DistillVenom || skill.LifeCost != 0 ||
+            effects.TakeDoses(2, requireAll: true) is not { Length: 2 } doses)
             return false;
         int mana = GainMana(Math.Min(skill.Cost, 3));
-        _events.Add(new(EventKind.WoundSpent, target, mana, Status.Poison, Skill: skill.Id));
+        _events.Add(new BattleEvent(EventKind.WoundSpent, target, mana, Status.Poison, Skill: skill.Id).By(state.Seat, doses));
         return true;
     }
 
@@ -366,18 +381,18 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
             if (!enemy.Alive) return;
         }
         if (skill.Id == SkillId.Lance) enemy.Effects.Remove(Status.Shock);
-        if (skill.Id == SkillId.Crucible && enemy.Effects.Has(Status.Burn))
+        if (skill.Id == SkillId.Crucible && enemy.Effects.Active.FirstOrDefault(e => e.Kind == Status.Burn) is { } burn)
         {
             enemy.Effects.Remove(Status.Burn);
-            _events.Add(new(EventKind.Extinguish, i));
+            _events.Add(new BattleEvent(EventKind.Extinguish, i).By(state.Seat, burn));
         }
         if (hero.Has(Talent.Shatter)) enemy.Effects.Remove(Status.Fracture);
         foreach (var status in triggers)
         {
             bool explosive = status == Status.Burn && hero.Has(Talent.Pyre);
             int power = skill.Power(status);
-            if (!enemy.Effects.Apply(status, power, skill.Duration, explosive, skill.ChaosBurn)) continue;
-            _events.Add(new(EventKind.Afflicted, i, Status: status));
+            if (!enemy.Effects.Apply(status, power, skill.Duration, explosive, skill.ChaosBurn, owner: state.Seat)) continue;
+            _events.Add(new(EventKind.Afflicted, i, Status: status) { Owner = state.Seat });
             if (status == Status.Poison && manual && !skill.Area && !_fangsUsed && stats.Has(UniqueId.TwinFangs))
                 CopyDose(i, power, skill.Duration - 1);
         }
@@ -390,8 +405,8 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
         {
             var target = state.Enemies[i];
             if (i == source || !target.Alive) continue;
-            if (target.Effects.Apply(Status.Poison, power, turns))
-                _events.Add(new(EventKind.CopiedPoison, i, turns, Status.Poison));
+            if (target.Effects.Apply(Status.Poison, power, turns, owner: state.Seat))
+                _events.Add(new(EventKind.CopiedPoison, i, turns, Status.Poison) { Owner = state.Seat });
             return;
         }
     }
@@ -415,6 +430,11 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
             foreach (var enemy in state.Enemies)
                 if (enemy.Alive) enemy.Effects.Elapse(timed: true, damageOnly: true);
         ResolveDeaths();
+        Purge(purifier, ticked);
+    }
+
+    private void Purge(int purifier, bool ticked)
+    {
         // The last turn of shock still counts. A blast can kill or shock the bearer too.
         if (!ticked || purifier < 0 || !state.Enemies[purifier].Alive || state.Enemies[purifier].Effects.Has(Status.Shock)) return;
         int removed = 0;
@@ -433,6 +453,14 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
             : bleed == null ? enemy.Effects.Damage(enemy.Defense, remaining: harvest)
             : enemy.Effects.DamagePerTurn(bleed, enemy.Defense) * bleed.Turns;
         if (power == 0) return;
+        Effect[] spent = state.Seat == null || !harvest ? [] :
+            bleed == null ? [.. enemy.Effects.Active.Where(e => e.Damaging)] : [bleed];
+        int damage = HurtEnemy(index, WoundPower(enemy, power), harvest ? EventKind.Harvest : EventKind.Ailment, spent: spent);
+        WoundBenefits(enemy, damage);
+    }
+
+    private int WoundPower(Enemy enemy, int power)
+    {
         if (hero.Has(Talent.Saturation) && enemy.Effects.HasDifferentKinds) power = DamageCalculation.Round(power * 1.16);
         if (hero.Has(Discipline.DuskHarvest) && enemy.Effects.HasDifferentKinds)
             power = DamageCalculation.Round(power * 1.3);
@@ -440,7 +468,12 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
             power = DamageCalculation.Round(power * 1.2);
         if (stats.Has(UniqueId.Barbs) && enemy.Effects.Has(Status.Bleed) && enemy.Effects.Has(Status.Poison))
             power = DamageCalculation.Round(power * 1.35);
-        int damage = HurtEnemy(index, power, harvest ? EventKind.Harvest : EventKind.Ailment);
+        return power;
+    }
+
+    private void WoundBenefits(Enemy enemy, int damage)
+    {
+        if (state.Life <= 0) return;
         if (hero.Has(Talent.BlackVeil)) GrantBarrier(stats.Life * 4 / 100);
         if (hero.Has(Talent.DarkSustenance)) Recover(DamageCalculation.Round(damage * .14));
         if (hero.Has(Discipline.Panacea)) Recover(DamageCalculation.Round(damage * .12));
@@ -455,30 +488,38 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
             GrantBarrier(DamageCalculation.Round(damage * .25));
     }
 
-    private int GrantBarrier(int amount, bool report = true)
+    internal int GrantBarrier(int amount, bool report = true)
     {
         int remaining = stats.Life * Battle.BarrierPercentPerTurn / 100 - state.BarrierGained;
         int gain = Math.Min(remaining, Math.Min(stats.Life / 2 - state.Barrier, amount));
         if (gain <= 0) return 0;
         state.BarrierGained += gain;
         state.Barrier += gain;
-        if (report) _events.Add(new(EventKind.Barrier, Amount: gain));
+        if (report) _events.Add(new(EventKind.Barrier, Amount: gain) { Owner = state.Seat });
         return gain;
     }
 
-    private int HurtEnemy(int i, int damage, EventKind cause, bool critical = false)
+    private int HurtEnemy(int i, int damage, EventKind cause, bool critical = false, ReadOnlySpan<Effect> spent = default)
     {
         var target = state.Enemies[i];
         if (!target.Alive) return 0;
         int dealt = target.Hurt(damage);
-        _events.Add(new(cause, i, dealt, Critical: critical));
+        _events.Add(new BattleEvent(cause, i, dealt, Critical: critical).By(state.Seat, spent));
         // Effects can expire before the queue is drained. Evaluate death conditions now.
         if (!target.Alive)
         {
             if (state.Tactical) Disconnect(i);
+            // A reaction may select a new target before the party refreshes its queue.
+            if (state.Party != null)
+                foreach (var member in state.Party.Members)
+                    if (member.Provoker == i) member.Provoker = null;
+            int? pyre = state.Seat == null ? null : target.Effects.Active.FirstOrDefault(e => e.Explosive)?.Owner;
+            if (pyre == state.Seat) pyre = null;
             int blast = stats.Blast.AtDeath(target.Effects);
-            _deaths.Enqueue((i, blast, stats.Has(UniqueId.WindAsh) && target.Effects.Has(Status.Shock),
-                stats.Has(UniqueId.BoneLantern) && target.Effects.Active.Any(e => e.Damaging)));
+            // Only the caster of the active burn owns its pyre, even if an ally dealt the last hit.
+            if (pyre != null) blast -= stats.Blast.Pyre;
+            _deaths.Enqueue(new(this, i, blast, stats.Has(UniqueId.WindAsh) && target.Effects.Has(Status.Shock),
+                stats.Has(UniqueId.BoneLantern) && target.Effects.Active.Any(e => e.Damaging), pyre));
         }
         return dealt;
     }
@@ -486,56 +527,72 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
     private void ResolveDeaths()
     {
         // A living -> dead transition enqueues exactly once, including chain explosions.
-        while (_deaths.TryDequeue(out var death))
+        while (_deaths.TryDequeue(out var death)) death.Killer.ResolveDeath(death);
+    }
+
+    private void RewardKill(bool lantern)
+    {
+        if (hero.Keepsake != Keepsake.Lens && state.Flasks < Character.MaxFlasks && --state.KillsToCharge == 0)
         {
-            var (index, explosion, spreadShock, lantern) = death;
-            _events.Add(new(EventKind.Death, index));
-            if (hero.Keepsake != Keepsake.Lens && state.Flasks < Character.MaxFlasks && --state.KillsToCharge == 0)
-            {
-                state.Flasks++;
-                state.KillsToCharge = 3;
-                _events.Add(new(EventKind.Recharge));
-            }
-            if (hero.Has(Talent.Harvest)) Recover(stats.Life * 6 / 100);
-            if (lantern)
-            {
-                GrantBarrier(stats.Life * 15 / 100);
-                GainMana(2, report: true);
-            }
-            if (hero.Has(Discipline.Plunder)) GainMana(3, report: true);
-            if (hero.Has(Discipline.SeaWolf)) Recover(stats.Life * 15 / 100);
-            if (hero.Has(Discipline.Hunt)) GrantBarrier(stats.Life * 13 / 100);
-            if (hero.Has(Discipline.Tithe))
-            {
-                GainMana(2, report: true);
-                GrantBarrier(stats.Life * 15 / 100);
-            }
-            bool outbreak = hero.Has(Talent.Outbreak);
-            bool wildfire = hero.Has(Discipline.Wildfire);
-            bool trail = hero.Has(Discipline.VenomTrail);
-            var source = state.Enemies[index];
-            var legacy = state.Room.TwinGate ? source.Type.Legacy : null;
-            if (explosion == 0 && !outbreak && !trail && !wildfire && !spreadShock && legacy == null) continue;
-            for (int i = 0; i < state.Enemies.Count; i++)
-            {
-                var enemy = state.Enemies[i];
-                if (!enemy.Alive) continue;
-                if (legacy != null)
-                {
-                    enemy.Inherited = legacy;
-                    _events.Add(new(EventKind.Inherit, i, Status: legacy));
-                }
-                if (outbreak || trail) Spread(source, enemy, i, Status.Poison, trail);
-                trail = false;
-                if (wildfire) Spread(source, enemy, i, Status.Burn);
-                if (spreadShock && enemy.Effects.Apply(Status.Shock, 0, 2))
-                    _events.Add(new(EventKind.Afflicted, i, Status: Status.Shock));
-                if (explosion == 0) continue;
-                int damage = DamageCalculation.Dealt(source.MaxHealth * explosion / 100,
-                    DamageType.ChaosDamage, enemy.Defense, enemy.Effects);
-                HurtEnemy(i, damage, EventKind.Explosion);
-            }
+            state.Flasks++;
+            state.KillsToCharge = 3;
+            _events.Add(new(EventKind.Recharge) { Owner = state.Seat });
         }
+        if (hero.Has(Talent.Harvest)) Recover(stats.Life * 6 / 100);
+        if (lantern)
+        {
+            GrantBarrier(stats.Life * 15 / 100);
+            GainMana(2, report: true);
+        }
+        if (hero.Has(Discipline.Plunder)) GainMana(3, report: true);
+        if (hero.Has(Discipline.SeaWolf)) Recover(stats.Life * 15 / 100);
+        if (hero.Has(Discipline.Hunt)) GrantBarrier(stats.Life * 13 / 100);
+        if (hero.Has(Discipline.Tithe))
+        {
+            GainMana(2, report: true);
+            GrantBarrier(stats.Life * 15 / 100);
+        }
+    }
+
+    private void ResolveDeath(Death death)
+    {
+        int index = death.Index;
+        _events.Add(new(EventKind.Death, index) { Owner = state.Seat });
+        bool alive = state.Life > 0;
+        if (alive) RewardKill(death.Lantern);
+        bool outbreak = alive && hero.Has(Talent.Outbreak);
+        bool wildfire = alive && hero.Has(Discipline.Wildfire);
+        bool trail = alive && hero.Has(Discipline.VenomTrail);
+        var source = state.Enemies[index];
+        var legacy = state.Room.TwinGate ? source.Type.Legacy : null;
+        TurnResolver? pyre = death.Pyre is int owner && state.Party?.Members[owner].Life > 0 ? Author(owner) : null;
+        int explosion = alive ? death.Blast : 0;
+        if (explosion == 0 && !outbreak && !trail && !wildfire && !death.SpreadShock && legacy == null && pyre == null) return;
+        for (int i = 0; i < state.Enemies.Count; i++)
+        {
+            var enemy = state.Enemies[i];
+            if (!enemy.Alive) continue;
+            if (legacy != null)
+            {
+                enemy.Inherited = legacy;
+                _events.Add(new(EventKind.Inherit, i, Status: legacy));
+            }
+            if (outbreak || trail) Spread(source, enemy, i, Status.Poison, trail);
+            trail = false;
+            if (wildfire) Spread(source, enemy, i, Status.Burn);
+            if (alive && death.SpreadShock && enemy.Effects.Apply(Status.Shock, 0, 2, owner: state.Seat))
+                _events.Add(new(EventKind.Afflicted, i, Status: Status.Shock) { Owner = state.Seat });
+            if (explosion != 0) Explode(source, i, explosion);
+            if (enemy.Alive && pyre != null) pyre.Explode(source, i);
+        }
+    }
+
+    private void Explode(Enemy source, int index, int? percent = null)
+    {
+        var enemy = state.Enemies[index];
+        int damage = DamageCalculation.Dealt(source.MaxHealth * (percent ?? stats.Blast.Pyre) / 100,
+            DamageType.ChaosDamage, enemy.Defense, enemy.Effects);
+        HurtEnemy(index, damage, EventKind.Explosion);
     }
 
     private void Spread(Enemy source, Enemy target, int index, Status status, bool extend = false)
@@ -550,8 +607,8 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
             if (turns <= 0) continue;
             if (extend && turns < Infusions.ExtensionLimit) turns++;
             int due = paid ? effect.NextAt + Initiative.Tick : effect.NextAt;
-            if (target.Effects.Apply(status, effect.Power, turns, effect.Explosive, effect.ChaosBurn, due))
-                _events.Add(new(EventKind.Afflicted, index, Status: status));
+            if (target.Effects.Apply(status, effect.Power, turns, effect.Explosive, effect.ChaosBurn, due, effect.Owner))
+                _events.Add(new(EventKind.Afflicted, index, Status: status) { Owner = effect.Owner });
         }
     }
 
@@ -584,12 +641,12 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
         }
         if (state.Guarded)
         {
-            if (stats.Has(UniqueId.Reprisal) && enemy.Effects.Apply(Status.Shock, 0, 2))
-                _events.Add(new(EventKind.Afflicted, index, Status: Status.Shock));
-            if (enemy.BreaksOnGuardFor(intent.Kind) && enemy.Effects.Apply(Status.Fracture, 0, 2))
-                _events.Add(new(EventKind.Afflicted, index, Status: Status.Fracture));
-            if (intent.Kind == Move.Cast && enemy.Effects.Apply(Status.Burn, enemy.Strength / 2, 3))
-                _events.Add(new(EventKind.Afflicted, index, Status: Status.Burn));
+            if (stats.Has(UniqueId.Reprisal) && enemy.Effects.Apply(Status.Shock, 0, 2, owner: state.Seat))
+                _events.Add(new(EventKind.Afflicted, index, Status: Status.Shock) { Owner = state.Seat });
+            if (enemy.BreaksOnGuardFor(intent.Kind) && enemy.Effects.Apply(Status.Fracture, 0, 2, owner: state.Seat))
+                _events.Add(new(EventKind.Afflicted, index, Status: Status.Fracture) { Owner = state.Seat });
+            if (intent.Kind == Move.Cast && enemy.Effects.Apply(Status.Burn, enemy.Strength / 2, 3, owner: state.Seat))
+                _events.Add(new(EventKind.Afflicted, index, Status: Status.Burn) { Owner = state.Seat });
             double ratio = hero.Path == Ascendancy.Guardian ? .7 : hero.Has(Discipline.Reprisal) ? .55 : 0;
             if (hero.Has(Discipline.Discharge) && enemy.Effects.Has(Status.Shock)) ratio += .25;
             if (hero.Has(Talent.Retribution)) ratio += .45;
@@ -621,10 +678,18 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
     private void Wound(int index, Enemy enemy, Status status)
     {
         int dot = status is Status.Shock or Status.Fracture ? 0 : DamageCalculation.Round(enemy.Strength * .22);
-        if (state.Wounds.Apply(status, dot, 3)) _events.Add(new(EventKind.Wound, index, Status: status));
+        if (!state.Wounds.Apply(status, dot, 3)) return;
+        _events.Add(new(EventKind.Wound, index, Status: status));
+        if (state is { Prayer: Prayer.Cleansing, PrayerTriggered: false, Life: > 0 } &&
+            state.Wounds.Has(Status.Bleed) && state.Wounds.Has(Status.Burn) && state.Wounds.Has(Status.Poison))
+        {
+            int before = state.Wounds.Active.Count;
+            state.Wounds.ConsumeDamage();
+            _events.Add(state.InvokePrayer(before - state.Wounds.Active.Count));
+        }
     }
 
-    private int HurtHero(int amount, EventKind cause, int subject = -1)
+    internal int HurtHero(int amount, EventKind cause, int subject = -1)
     {
         if (amount <= 0) return 0;
         int absorbed = Math.Min(amount, state.Barrier);
@@ -632,16 +697,23 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
         int loss = Math.Min(state.Life, amount - absorbed);
         state.Life -= loss;
         _events.Add(new(cause, subject, loss + absorbed));
+        if (cause == EventKind.EnemyStrike && state is { Prayer: Prayer.Protection, PrayerTriggered: false, Life: > 0 }
+            && 4 * state.Life <= stats.Life && 4 * (state.Life + loss) > stats.Life)
+        {
+            int gain = GrantBarrier(stats.Life * Battle.BarrierPercentPerTurn / 100, report: false);
+            _events.Add(state.InvokePrayer(gain));
+        }
         return loss;
     }
 
-    private void Recover(int amount)
+    internal int Recover(int amount)
     {
         int remaining = stats.Life * Battle.HealingPercentPerTurn / 100 - state.Healed;
         int gain = Math.Min(remaining, Math.Min(amount, stats.Life - state.Life));
-        if (gain <= 0) return;
+        if (gain <= 0) return 0;
         state.Healed += gain;
         state.Life += gain;
-        _events.Add(new(EventKind.Leech, Amount: gain));
+        _events.Add(new BattleEvent(EventKind.Leech, Amount: gain) { Owner = state.Seat });
+        return gain;
     }
 }

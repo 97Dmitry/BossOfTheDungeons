@@ -1,6 +1,8 @@
+using BossOfTheDungeons.Dungeons;
+
 namespace BossOfTheDungeons.Shopping;
 
-public sealed class Shop
+public sealed partial class Shop
 {
     public const int SkillPrice = 30;
     private readonly List<Item> _products = [];
@@ -8,8 +10,9 @@ public sealed class Shop
 
     internal Shop() => Products = _products.AsReadOnly();
 
-    internal void Refresh(Dice random, int level, bool tactical = false)
+    internal void Refresh(Dice random, int level, bool tactical = false, Dice? rescue = null)
     {
+        RescueOffer = rescue == null ? null : Rescues.ShopOffer(rescue);
         _products.Clear();
         _products.Add(ItemGenerator.Generate(random, level, ItemRate.Magical, ItemTypeEnum.Weapon, tactical));
         _products.Add(ItemGenerator.Generate(random, level, ItemRate.Magical, ItemTypeEnum.Armor, tactical));
@@ -28,7 +31,7 @@ public sealed class Shop
 
     internal static bool BuySkill(Character hero, SkillId id)
     {
-        if (hero.Gold < SkillPrice || hero.Knows(id) || !Skill.OrdinaryFor(hero.Tactical).Contains(id)) return false;
+        if (hero.Gold < SkillPrice || hero.Knows(id) || !Skill.OrdinaryFor(hero).Contains(id)) return false;
         hero.Study(id);
         hero.Gold -= SkillPrice;
         return true;

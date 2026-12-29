@@ -1,8 +1,10 @@
 namespace BossOfTheDungeons.Dungeons;
 
-// Target is a stable roster position for support actions. There is only one opposing hero.
+// Target is an ally in the enemy roster. Victim identifies the opposing hero in party fights.
 internal readonly record struct EnemyAction(Move Kind, int Target = -1)
 {
+    internal int Victim { get; init; }
+    internal bool Attacks => Target < 0 && Kind is not (Move.Block or Move.Taunt or Move.Slow);
     internal int Cost => Kind switch
     {
         Move.Strike => 0,

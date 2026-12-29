@@ -56,7 +56,7 @@ public sealed class ClassSelectionTests
         });
         var emblems = Enum.GetValues<SkillId>().Where(id => id != SkillId.Basic)
             .Select(id => SkillScene.Portrait(id).Image).ToArray();
-        Assert.Equal(35, emblems.Distinct().Count());
+        Assert.Equal(38, emblems.Distinct().Count());
         Assert.All(emblems, image =>
         {
             Assert.InRange(image.Width, 1, 10);

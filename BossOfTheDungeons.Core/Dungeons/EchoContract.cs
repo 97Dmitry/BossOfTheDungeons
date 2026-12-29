@@ -79,21 +79,21 @@ public sealed record EchoContract
     // In v12 only elapsed time counts. At the exact deadline a ready
     // participant (or a due wound) can still deliver the winning hit.
     internal EchoContract Observe(Battle next, int maximumLife, bool drank = false, bool awaitingInput = false)
+        => Observe(next.Time, next.Won, next.Life == 0 || Kind == ContractKind.Abstinence &&
+            (drank || !awaitingInput && next.Life < MinimumLife(maximumLife)));
+
+    // The party uses one elapsed time and a violation by any participant.
+    internal EchoContract Observe(int battleTime, bool won, bool violation)
     {
         if (!Active) return this;
-        int time = Elapsed + next.Time;
-        int wins = Wins + (next.Won ? 1 : 0);
-        bool broken = next.Life == 0 || Kind switch
-        {
-            ContractKind.Abstinence => drank || !awaitingInput && next.Life < MinimumLife(maximumLife),
-            ContractKind.Haste => time > TurnLimit * Initiative.Tick ||
-                time == TurnLimit * Initiative.Tick && next.Won && wins < Rooms,
-            _ => false
-        };
+        int time = Elapsed + battleTime;
+        int wins = Wins + (won ? 1 : 0);
+        bool broken = violation || Kind == ContractKind.Haste && (time > TurnLimit * Initiative.Tick ||
+            time == TurnLimit * Initiative.Tick && won && wins < Rooms);
         return this with
         {
             Time = time,
-            Elapsed = next.Won ? time : Elapsed,
+            Elapsed = won ? time : Elapsed,
             Turns = (time + Initiative.Tick - 1) / Initiative.Tick,
             Wins = wins,
             Broken = broken

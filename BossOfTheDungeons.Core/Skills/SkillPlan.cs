@@ -41,6 +41,9 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
         Facet? selected = null)
     {
         var skill = Skill.Get(id);
+        if (Skill.IsPartyOnly(id))
+            return new SkillPlan(id, skill.Type, default, 0, 0, null, 0, false, skill.Cost, 0, 0, false, true,
+                Facet.None, stats.ActiveSigils, stats.Aura, false, false, false, false);
         int Bonus(Talent node, int value) => hero.Has(node) ? value : 0;
         var facet = selected ?? hero.ActiveSet.FacetOf(id);
         bool Has(Support support) => links.Contains(support);

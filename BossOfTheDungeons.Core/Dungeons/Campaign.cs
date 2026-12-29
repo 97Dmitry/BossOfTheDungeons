@@ -52,9 +52,7 @@ public sealed partial class Campaign
         Seed = seed;
         AttemptId = attemptId;
         History = _history.AsReadOnly();
-        Encountered = new ReadOnlySet<EnemyKind>(_encountered);
-        Witnessed = new ReadOnlySet<EventKind>(_witnessed);
-        Collected = new ReadOnlySet<UniqueId>(_collected);
+        Encounters = _encounters.AsReadOnly();
     }
 
     internal Campaign Restart() => Start(Hero.Name, Hero.Class, Seed, Rules, AttemptId, Tactical);
@@ -93,10 +91,10 @@ public sealed partial class Campaign
         bool accepted = State switch
         {
             CampaignState.Fighting when decision is Decision.Act turn => Act(turn.Command),
-            CampaignState.Crowned when decision is Decision.EnterEcho => EnteredEcho = true,
+            CampaignState.Crowned when decision is Decision.EnterEcho => EnterEcho(),
             CampaignState.Completed when decision is Decision.OpenAtlas => OpenAtlas(),
-            CampaignState.Camp or CampaignState.Crossroads when decision is Decision.Venture venture => Depart(Scout(venture)),
-            CampaignState.Camp or CampaignState.Crossroads when decision is Decision.Trial trial => Depart(Scout(trial)),
+            CampaignState.Camp or CampaignState.Crossroads when decision is Decision.Venture venture => Depart(Scout(venture), venture.Prayer),
+            CampaignState.Camp or CampaignState.Crossroads when decision is Decision.Trial trial => Depart(Scout(trial), trial.Prayer),
             CampaignState.Crossroads when decision is Decision.SwitchSkills => Hero.SwitchSkills(),
             CampaignState.Crossroads when decision is Decision.Extract => Extract(),
             CampaignState.Camp => AtCamp(decision),
@@ -110,11 +108,18 @@ public sealed partial class Campaign
 
     private bool AtCamp(Decision decision) => decision switch
     {
-        Decision.Enter d when Atlas == null => Enter(d.Route),
-        Decision.Carry d when Atlas != null => Carry(d.Keepsake),
+        Decision.Enter d when Atlas == null => Enter(d.Route, d.Prayer),
         Decision.LearnAtlas d when Atlas != null => Atlas.Learn(d.Talent),
         Decision.RefundAtlas when Atlas != null => Atlas.Refund(Hero),
         Decision.Sign d => Sign(d),
+        _ => Personal(decision)
+    };
+
+    // Both camp models delegate personal actions here. Shared transitions are
+    // deliberately absent, so a party member cannot start a private encounter.
+    internal bool Personal(Decision decision) => decision switch
+    {
+        Decision.Carry d when Atlas != null => Carry(d.Keepsake),
         Decision.Rest => Rest(),
         Decision.Infuse d => Hero.Infuse(d.Infusion, Cleared),
         Decision.Learn d => Hero.Learn(d.Talent),
@@ -125,11 +130,13 @@ public sealed partial class Campaign
         Decision.Inscribe d => Inscribe(d.Index, d.Sigil),
         Decision.SwitchSkills => Hero.SwitchSkills(),
         Decision.Shape d => Hero.Level >= Facets.UnlockLevel && Hero.ActiveSet.Shape(d.Skill, d.Facet),
-        Decision.Attune d => Hero.Level >= Auras.UnlockLevel && Hero.ActiveSet.Attune(d.Aura),
+        Decision.Attune d => Hero.Level >= Auras.UnlockLevel && Hero.Attune(d.Aura),
         Decision.SetSkill d => Hero.SetSkill(d.Index, d.Skill),
         Decision.Link d => Hero.Link(d.Support, d.Skill),
         Decision.Unlink d => Hero.Unlink(d.Support),
+        Decision.BuyRescue d => Shop.BuyRescue(Hero, d.Item),
         Decision.Buy d => Shop.Buy(Hero, d.Index),
+        Decision.BuyPrayer d => Shop.BuyPrayer(Hero, d.Prayer),
         Decision.BuySkill d => Shop.BuySkill(Hero, d.Skill),
         Decision.Trade d => Shop.Trade(Hero, d.Index, d.Salvage),
         Decision.Equip d => Hero.Inventory.Equip(d.Index, d.Slot),
@@ -153,9 +160,11 @@ public sealed partial class Campaign
     public Dungeon? Scout(Decision.Trial order) => State is CampaignState.Camp or CampaignState.Crossroads
         ? Atlas?.Scout(Random, order, Hero.Trophies, Tactical) : null;
 
-    private bool OpenAtlas()
+    internal bool EnterEcho() => EnteredEcho = true;
+
+    internal bool OpenAtlas(Atlas? shared = null)
     {
-        Atlas = new Atlas();
+        Atlas = shared ?? new Atlas();
         return true;
     }
 
@@ -167,9 +176,9 @@ public sealed partial class Campaign
         return true;
     }
 
-    private bool Depart(Dungeon? room)
+    private bool Depart(Dungeon? room, Prayer prayer)
     {
-        if (room?.Visit is not { } visit) return false;
+        if (room?.Visit is not { } visit || !PreparePrayer(room, prayer)) return false;
         Atlas!.Depart(visit);
         if (visit.Route.Direct && visit.Ruler && Atlas.Has(AtlasTalent.Recovery))
         {
@@ -186,8 +195,18 @@ public sealed partial class Campaign
         return true;
     }
 
-    private void RefreshRefuge() =>
-        Shop.Refresh(Random.For(StreamId.AtlasShop, 0, Atlas!.Encounters), ItemGenerator.LevelCap, Tactical);
+    internal void AdvanceAtlas(bool won)
+    {
+        if (won) Cleared++;
+        if (Atlas!.Active == null && (Hero.Alive || Hero.InParty && won)) RefreshRefuge();
+    }
+
+    internal void RefreshRefuge()
+    {
+        Shop.RestockPrayers(Hero, Depth);
+        Shop.Refresh(Random.For(StreamId.AtlasShop, 0, Atlas!.Encounters), ItemGenerator.LevelCap, Tactical,
+            Hero.InParty ? Random.For(StreamId.AtlasRescueShop, 0, Atlas.Encounters) : null);
+    }
 
     public EchoContract? Offer(Decision.Sign order) =>
         OffersContracts ? EchoContract.Offer(Random, Depth, order) : null;
@@ -200,15 +219,16 @@ public sealed partial class Campaign
         return true;
     }
 
-    private bool Enter(Route route)
+    private bool Enter(Route route, Prayer prayer)
     {
         if (!Dungeon.Routes(Depth).Contains(route)) return false;
-        return BeginFight(Scout(route));
+        var room = Scout(route);
+        return PreparePrayer(room, prayer) && BeginFight(room);
     }
 
     private bool BeginFight(Dungeon room)
     {
-        Battle = Combat.Open(Hero, Battle.Begin(Hero, room, Contract), Seed);
+        Battle = Combat.Open(Hero, Battle.Begin(Hero, room, Contract) with { Prayer = _encounters[^1].Prayer }, Seed);
         Contract = Battle.Contract;
         LastRewards = null;
         LastAction = null;
@@ -237,30 +257,44 @@ public sealed partial class Campaign
 
     private bool FinishFight()
     {
-        Hero.EndFight(Battle!.Life, Battle.Flasks, Battle.KillsToCharge);
-        if (Atlas != null)
+        var battle = Battle!;
+        if (ReturnOnDefeat(battle))
         {
-            LastRewards = Atlas.Finish(Battle, Hero);
-            if (Battle.Won) Cleared++;
-            if (Atlas.Active == null && Hero.Alive) RefreshRefuge();
-            Battle = null;
+            PrayersTriggered++;
             return true;
         }
-        if (Battle.Won)
+        Hero.EndFight(battle.Life, battle.Flasks, battle.KillsToCharge);
+        if (Atlas != null)
         {
-            LastRewards = Rewards.Roll(Random.For(StreamId.Loot, Depth, (int)Battle.Room.Route), Battle.Room, Tactical);
-            LastRewards = LastRewards.WithEnemyDrops(Random, Battle.Room, Hero.Trophies);
+            LastRewards = Atlas.Finish(battle, Hero, Returns > 0);
+            AdvanceAtlas(battle.Won);
+        }
+        else if (battle.Won)
+        {
+            LastRewards = RollFloor(battle.Room);
             if (Contract is { Fulfilled: true })
                 LastRewards = LastRewards with { Drops = [.. LastRewards.Drops, Contract.Reward] };
             LastRewards.Grant(Hero);
-            if (Battle.Room.LeavesSeal) Hero.ResistancePenalty += Dungeon.SealPenalty;
-            if (Battle.Room.Route == Route.Boss && !EnteredEcho) Hero.GuardiansDefeated++;
-            Cleared++;
-            Shop.Refresh(Random.For(StreamId.Shop, Cleared), Depth, Tactical);
+            AdvanceFloor(battle.Room);
         }
+        FinishPrayer(battle);
         if (Contract is { Active: false }) Contract = null;
         Battle = null;
         return true;
+    }
+
+    internal Rewards RollFloor(Dungeon room) =>
+        Rewards.Roll(Random.For(StreamId.Loot, room.Depth, (int)room.Route), room, Tactical)
+            .WithEnemyDrops(Random, room, Hero.Trophies);
+
+    internal void AdvanceFloor(Dungeon room)
+    {
+        if (room.LeavesSeal) Hero.ResistancePenalty += Dungeon.SealPenalty;
+        if (room.Route == Route.Boss && !EnteredEcho) Hero.GuardiansDefeated++;
+        Cleared++;
+        Shop.RestockPrayers(Hero, Depth);
+        Shop.Refresh(Random.For(StreamId.Shop, Cleared), Depth, Tactical,
+            Hero.InParty && Depth >= Rescues.UnlockFloor ? Random.For(StreamId.RescueShop, Cleared) : null);
     }
 
     private bool Rest()

@@ -65,10 +65,11 @@ public sealed record Rhythm(string Resource, int Limit, string Name, string Buil
         IReadOnlyList<BattleEvent> events, int spent, bool lowMana, bool hitShocked, bool pathCharge)
     {
         var heroClass = hero.Class;
-        bool changed = action.TargetsEnemy() && action.Skill != state.LastAttack;
+        bool attack = action.TargetsEnemy() && !Skill.IsPartyOnly(action.Skill);
+        bool changed = attack && action.Skill != state.LastAttack;
         bool alternated = changed && state.LastAttack != null;
-        bool repeat = action.TargetsEnemy() && action.Target == state.LastTarget;
-        if (action.TargetsEnemy())
+        bool repeat = attack && action.Target == state.LastTarget;
+        if (attack)
         {
             state.LastAttack = action.Skill;
             state.LastTarget = action.Target;
@@ -87,23 +88,23 @@ public sealed record Rhythm(string Resource, int Limit, string Name, string Buil
                 _ => 0
             };
         }
-        if (heroClass == CharacterClassEnum.Ranger && action.TargetsEnemy() && !repeat) state.Charge = 0;
+        if (heroClass == CharacterClassEnum.Ranger && attack && !repeat) state.Charge = 0;
         int gain = heroClass switch
         {
-            CharacterClassEnum.Warrior => (action.Skill == SkillId.Basic ? 1 : 0) + (struck ? 1 : 0),
+            CharacterClassEnum.Warrior => (action.Skill == SkillId.Basic && action.Kind != ActionKind.Revive ? 1 : 0) + (struck ? 1 : 0),
             CharacterClassEnum.Shadow => (changed ? 1 : 0) + (events.Any(e => e.Critical) ? 1 : 0),
             CharacterClassEnum.Mage => spent,
             CharacterClassEnum.ShadowMage => Math.Min(2, events
                 .Where(e => e.Kind is EventKind.Ailment or EventKind.Harvest).Select(e => e.Subject).Distinct().Count()),
             CharacterClassEnum.Rogue => (events.Any(e => e.Kind == EventKind.Afflicted &&
                 e.Status is Status.Fracture or Status.Bleed) ? 1 : 0) + (events.Any(e => e.Kind == EventKind.Death) ? 1 : 0),
-            CharacterClassEnum.Thief when action.TargetsEnemy() => lowMana ? 2 : 1,
+            CharacterClassEnum.Thief when attack => lowMana ? 2 : 1,
             CharacterClassEnum.Paladin => (state.Guarded ? 2 : 0) + (hitShocked ? 1 : 0),
-            CharacterClassEnum.Ranger when action.TargetsEnemy() => 1,
+            CharacterClassEnum.Ranger when attack => 1,
             _ => 0
         };
         if (hero.Has(Discipline.Harmonize) && hero.ActiveSet.Aura != Aura.None && state.Guarded) gain++;
-        if (hero.Has(Discipline.Swift) && action.TargetsEnemy() && !repeat) gain++;
+        if (hero.Has(Discipline.Swift) && attack && !repeat) gain++;
         if (hero.Has(Discipline.Rebound) && events.Any(e => e.Kind == EventKind.Reaction)) gain++;
         if (pathCharge || hitShocked && hero.Has(Discipline.Afterglow)) gain++;
         if (alternated && hero.Has(Talent.Counterbeat)) gain++;

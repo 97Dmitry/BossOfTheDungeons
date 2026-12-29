@@ -10,6 +10,12 @@ internal static class SkillInfo
         string area = plan.Area ? "все цели" : "одна цель";
         string cost = plan.Id == SkillId.Basic ? $"+{hero.ManaGain} м." : Labels.Cost(plan);
         panel.Title($"{skill.Name}  ·  {cost}  ·  {area}");
+        if (Skill.IsPartyOnly(plan.Id))
+        {
+            panel.Add(skill.Description, Tone.Teal);
+            panel.Hint("Ручной приём отряда. Без удара, поддержек и граней.");
+            return;
+        }
         string damage = plan.Hits > 1 ? $"{plan.Hits} × {plan.Hit}" : $"{plan.Hit}";
         string composition = plan.Parts[plan.Type] == plan.Hit ? Labels.Damage(plan.Type)
             : string.Join(" + ", DamageParts.Types.Where(t => plan.Parts[t] > 0)

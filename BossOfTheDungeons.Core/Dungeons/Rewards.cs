@@ -2,6 +2,8 @@ namespace BossOfTheDungeons.Dungeons;
 
 public sealed record Rewards(int Gold, int Experience, int Shards, int HealPercent, ImmutableArray<Item> Drops)
 {
+    internal static readonly Rewards Empty = new(0, 0, 0, 0, []);
+    public ImmutableArray<Rescue> RescueItems { get; init; } = [];
     public ImmutableArray<SkillId> Trophies { get; init; } = [];
     public ImmutableArray<DamageType> Essences { get; init; } = [];
 
@@ -47,14 +49,29 @@ public sealed record Rewards(int Gold, int Experience, int Shards, int HealPerce
         return new Rewards(gold, xp, shards, heal, drops);
     }
 
+    internal Rewards Pack(Rewards prize) => new(Gold + prize.Gold, 0, Shards + prize.Shards, 100,
+        [.. Drops, .. prize.Drops])
+    {
+        RescueItems = [.. RescueItems, .. prize.RescueItems],
+        Trophies = [.. Trophies, .. prize.Trophies],
+        Essences = [.. Essences, .. prize.Essences]
+    };
+
     internal void Grant(Character hero)
     {
+        foreach (var item in RescueItems) hero.AddRescue(item, 1);
         hero.Gold += Gold;
         hero.Shards += Shards;
         foreach (var type in Essences) hero.AddEssence(type, 1);
         hero.Inventory.Backpack.AddRange(Drops);
         foreach (var skill in Trophies) hero.Study(skill);
         hero.GainExperience(Experience);
+        Recover(hero);
+    }
+
+    internal void Recover(Character hero)
+    {
+        if (!hero.Alive) return;
         int max = hero.Stats().Life;
         hero.ChangeHealth(max * HealPercent / 100, max);
         if (HealPercent == 100)

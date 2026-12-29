@@ -25,6 +25,8 @@ internal sealed class GearScreen(Session session)
             var choices = items.Select(item => new Option(item.Name, shopping ? $"{item.Price} з." : $"ур. {item.Level}",
                 GearInfo.Color(item), shopping && Hero.Gold < item.Price ? "Не хватает золота." : null)).ToList();
             if (shopping) choices.Add(new("Купить умения", $"{Shopping.Shop.SkillPrice} з.", Tone.Teal));
+            if (shopping && PrayerScreen.Unlocked(session.Run))
+                choices.Add(new("Молитвы", Color: Tone.Violet));
             Page Create()
             {
                 var header = Labels.Overview(Hero);
@@ -36,6 +38,13 @@ internal sealed class GearScreen(Session session)
                         "C сравнить  E надеть  F кузня  R / X");
                 return new Page(title, choices, i =>
                 {
+                    if (i > items.Count)
+                    {
+                        var stock = new Panel { "Одна молитва на бой. Выберите её при входе в зал." };
+                        PrayerScreen.Stock(stock, Hero);
+                        stock.Hint("Enter — посмотреть условия, цены и пополнить запас.");
+                        return stock;
+                    }
                     if (i == items.Count)
                         return new Panel { "Все обычные умения доступны любому классу.",
                             "Покупка откроет умение в обоих наборах. В лагере нажмите 2 и выберите место на панели.",
@@ -59,9 +68,11 @@ internal sealed class GearScreen(Session session)
             });
             index = chosen;
             if (index < 0) return;
-            if (index == items.Count)
+            if (index >= items.Count)
             {
-                if (key != Key.C) BuySkills();
+                if (key == Key.C) continue;
+                if (index == items.Count) BuySkills();
+                else PrayerScreen.Shop(session);
                 continue;
             }
             var item = items[index];
@@ -107,7 +118,7 @@ internal sealed class GearScreen(Session session)
     private void BuySkills()
     {
         const int price = Shopping.Shop.SkillPrice;
-        var skills = Skill.OrdinaryFor(Hero.Tactical);
+        var skills = Skill.OrdinaryFor(Hero);
         int selected = 0;
         while (!Menu.Exiting)
         {

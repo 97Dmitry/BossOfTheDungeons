@@ -1,0 +1,207 @@
+using BossOfTheDungeons.Shopping;
+
+namespace BossOfTheDungeons.Dungeons;
+
+public sealed partial class PartyCampaign
+{
+    private readonly Campaign[] _camps;
+    private readonly List<PartyDecision> _history = [];
+    private readonly Rewards?[] _lastRewards;
+    private readonly EchoContract?[] _contracts;
+    private ImmutableArray<int> _entrants = [];
+    private IEnumerable<int> Living => Enumerable.Range(0, Heroes.Count).Where(Alive);
+
+    private readonly RunDiscoveries _discoveries = new();
+    public IReadOnlySet<EnemyKind> Encountered => _discoveries.Encountered;
+    public IReadOnlySet<EventKind> Witnessed => _discoveries.Witnessed;
+    public IReadOnlySet<UniqueId> Collected => _discoveries.Collected;
+    public int Seed { get; }
+    public Guid AttemptId { get; }
+    public IReadOnlyList<PartyMember> Roster { get; }
+    public IReadOnlyList<Character> Heroes { get; }
+    public IReadOnlyList<Shop> Shops { get; }
+    public IReadOnlyList<Rewards?> LastRewards { get; }
+    public IReadOnlyList<EchoContract?> Contracts { get; }
+    public IReadOnlyList<PartyDecision> History { get; }
+    public int DecisionsLeft => Campaign.DecisionLimit - _history.Count;
+    public PartyBattle? Battle { get; private set; }
+    public PartyBattle? LastBattle { get; private set; }
+    public PartyProposal? Pending { get; private set; }
+    public int Leader { get; private set; }
+    public CampaignState State => Battle != null ? CampaignState.Fighting : _camps[Leader].State;
+    public int Cleared => _camps[0].Cleared;
+    public int Depth => _camps[0].Depth;
+    public int DisplayDepth => _camps[0].DisplayDepth;
+    public int RestPrice => _camps[0].RestPrice;
+    public bool EnteredEcho => _camps[0].EnteredEcho;
+    public bool OffersContracts => State == CampaignState.Camp && _camps[Leader].OffersContracts &&
+        Contracts.All(c => c == null);
+
+    private PartyCampaign(IReadOnlyList<PartyMember> roster, int seed, Guid attemptId)
+    {
+        Seed = seed;
+        AttemptId = attemptId;
+        var random = new RunRandom(seed);
+        _camps = new Campaign[roster.Count];
+        for (int seat = 0; seat < roster.Count; seat++)
+        {
+            var member = roster[seat];
+            if (member == null || !Enum.IsDefined(member.Class))
+                throw new ArgumentException("Неизвестный участник отряда.", nameof(roster));
+            _camps[seat] = Campaign.Start(member.Name, member.Class, random.ForSeat(seat).Seed, default, attemptId);
+            _camps[seat].Hero.InParty = true;
+        }
+
+        Heroes = Array.AsReadOnly(_camps.Select(c => c.Hero).ToArray());
+        Roster = Array.AsReadOnly(Heroes.Select(h => new PartyMember(h.Name, h.Class)).ToArray());
+        Shops = Array.AsReadOnly(_camps.Select(c => c.Shop).ToArray());
+        _lastRewards = new Rewards?[Heroes.Count];
+        LastRewards = Array.AsReadOnly(_lastRewards);
+        _contracts = new EchoContract?[Heroes.Count];
+        Contracts = Array.AsReadOnly(_contracts);
+        History = _history.AsReadOnly();
+        _cargo = Enumerable.Repeat(Rewards.Empty, Heroes.Count).ToArray();
+        _lastReturns = new ReturnTrip?[Heroes.Count];
+        _prizes = new Rewards?[Heroes.Count];
+        Cargo = Array.AsReadOnly(_cargo);
+        LastReturns = Array.AsReadOnly(_lastReturns);
+    }
+
+    public static PartyCampaign Start(IReadOnlyList<PartyMember> roster, int seed, Guid? attemptId = null)
+    {
+        ArgumentNullException.ThrowIfNull(roster);
+        if (roster.Count is < 2 or > 4)
+            throw new ArgumentOutOfRangeException(nameof(roster), "В отряде от двух до четырёх героев.");
+        return new PartyCampaign(roster, seed, attemptId ?? Guid.NewGuid());
+    }
+
+    public bool Alive(int seat) => seat >= 0 && seat < Heroes.Count &&
+        (Battle == null ? Heroes[seat].Alive : Battle.Members[seat].Life > 0);
+
+    public bool Play(int sender, PartyDecision decision) => decision != null && decision.Seat == sender && Play(decision);
+
+    internal bool Play(PartyDecision decision)
+    {
+        if (decision == null || DecisionsLeft == 0) return false;
+        bool accepted = decision switch
+        {
+            PartyDecision.Confirm confirm => Confirm(confirm),
+            PartyDecision.Decline decline => Decline(decline),
+            _ when !Alive(decision.Seat) || Pending?.Decision is PartyDecision.Revive => false,
+            PartyDecision.Revive request => Propose(request),
+            PartyDecision.Act act => Act(act),
+            _ when Battle != null => false,
+            PartyDecision.Personal personal => Personal(personal),
+            PartyDecision.Propose or PartyDecision.PassLead or PartyDecision.OfferGift => Propose(decision),
+            _ => false
+        };
+        if (accepted) _history.Add(decision);
+        return accepted;
+    }
+
+    private bool Personal(PartyDecision.Personal personal)
+    {
+        bool accepted = State switch
+        {
+            CampaignState.Camp => _camps[personal.Seat].Personal(personal.Action),
+            CampaignState.Crossroads when DecisionsLeft > ExitBudget => personal.Action switch
+            {
+                Decision.SwitchSkills => Heroes[personal.Seat].SwitchSkills(),
+                Decision.Attune { Aura: Aura.None } when Heroes[personal.Seat].ActiveSet.Aura == Aura.Challenge &&
+                    !PartyBattle.CanBegin(Heroes) => Heroes[personal.Seat].Attune(Aura.None),
+                _ => false
+            },
+            _ => false
+        };
+        if (!accepted) return false;
+        RemoveUsedItems(personal.Seat);
+        Pending = null;
+        return true;
+    }
+
+    private Dungeon Floor(Route route) => Dungeon.Generate(new RunRandom(Seed), Depth, route, tactical: true);
+
+    public Dungeon Scout(Route route) => PartyBattle.Scale(Floor(route), Heroes.Count);
+
+    public EchoContract? Offer(int seat, Decision.Sign order) =>
+        OffersContracts && Alive(seat) ? _camps[seat].Offer(order) : null;
+
+    private void Sign(Decision.Sign sign)
+    {
+        foreach (int seat in Living)
+        {
+            _contracts[seat] = _camps[seat].Offer(sign);
+            Heroes[seat].Shards -= EchoContract.Price;
+        }
+    }
+
+    private void Begin(Dungeon room, Prayer prayer, int? payer)
+    {
+        Array.Clear(_lastRewards);
+        LastBattle = null;
+        _entrants = [.. Living];
+        foreach (int seat in _entrants) _contracts[seat] = _contracts[seat]?.Enter(room.Route);
+        Battle = PartyBattle.Begin(Heroes, room, Seed, prayer: prayer, prayerPayer: payer);
+        Resolve(Battle, drank: false);
+    }
+
+    private bool Act(PartyDecision.Act act)
+    {
+        if (Battle is not { } battle || !battle.Play(new PartyCommand(act.Seat, act.Action))) return false;
+        Resolve(battle, act.Action.Kind == ActionKind.Flask);
+        return true;
+    }
+
+    private void Resolve(PartyBattle battle, bool drank)
+    {
+        if (!Alive(Leader)) Leader = Living.FirstOrDefault(Leader);
+        if (_contracts.Any(c => c?.Active == true))
+        {
+            bool broken = _contracts.Any(c => c?.Kind == ContractKind.Abstinence) &&
+                (drank || battle.BelowContractMinimum);
+            for (int i = 0; i < Heroes.Count; i++)
+                _contracts[i] = _contracts[i]?.Observe(battle.Time, battle.Won, broken);
+        }
+        if (battle.Over) Finish(battle);
+        _discoveries.Observe(battle.Room, battle.Events.Select(e => e.Event), battle.Prayer, battle.Over, battle.Won);
+    }
+
+    private void Finish(PartyBattle battle)
+    {
+        if (!ReturnOnDefeat(battle))
+        {
+            ElapsedTicks += battle.Round;
+            foreach (int seat in _entrants)
+            {
+                var member = battle.Members[seat];
+                Heroes[seat].EndFight(member.Life, member.Flasks, member.KillsToCharge);
+            }
+            if (Atlas != null) FinishAtlas(battle);
+            else if (battle.Won) AwardFloor(battle.Room);
+            for (int i = 0; i < Heroes.Count; i++)
+                if (_contracts[i]?.Active == false) _contracts[i] = null;
+        }
+        FinishPrayer(battle);
+        LastBattle = battle;
+        Battle = null;
+    }
+
+    private void AwardFloor(Dungeon room)
+    {
+        for (int seat = 0; seat < Heroes.Count; seat++)
+        {
+            if (_entrants.Contains(seat))
+            {
+                var personal = new RunRandom(Seed).ForSeat(seat);
+                var rewards = RegisterDrops(seat, Rescues.Include(personal, room, _camps[seat].RollFloor(room)));
+                if (_contracts[seat] is { Fulfilled: true } contract)
+                    rewards = rewards with { Drops = rewards.Drops.Add(contract.Reward) };
+                rewards.Grant(Heroes[seat]);
+                _discoveries.Collect(rewards);
+                _lastRewards[seat] = rewards;
+            }
+            else Heroes[seat].GainExperience(Rewards.Guaranteed(room).Experience);
+            _camps[seat].AdvanceFloor(room);
+        }
+    }
+}

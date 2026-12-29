@@ -3,6 +3,8 @@ using System.Text;
 
 namespace BossOfTheDungeons.Persistence;
 
+internal sealed record SavedRun(Campaign? Solo = null, PartyCampaign? Party = null);
+
 internal sealed class SaveStore(string path)
 {
     private const int MaxBytes = 4 * 1024 * 1024;
@@ -16,7 +18,7 @@ internal sealed class SaveStore(string path)
                 Environment.SpecialFolderOption.DoNotVerify);
             if (string.IsNullOrEmpty(root))
                 throw new IOException("Нет папки данных пользователя. Укажите --save ПУТЬ или --no-save.");
-            return Path.Combine(root, "BossOfTheDungeons", "run.v14.json");
+            return Path.Combine(root, "BossOfTheDungeons", "run.v15.json");
         }
     }
 
@@ -33,6 +35,12 @@ internal sealed class SaveStore(string path)
     }
 
     public Campaign? Read() => ReadFile(FilePath, Replay.Read);
+    public SavedRun? ReadForReview() => ReadFile(FilePath, input => Replay.ReadDocument(input, root =>
+        root.ValueKind == System.Text.Json.JsonValueKind.Object && root.TryGetProperty(nameof(PartyReplay.Roster), out _)
+            ? new SavedRun(Party: PartyReplay.Restore(root))
+            : new SavedRun(Solo: Replay.Restore(root))));
+
+    public PartyCampaign? ReadParty() => ReadFile(FilePath, PartyReplay.Read);
     public RunBook ReadChronicle() => ReadFile(ChroniclePath, RunBook.Read) ?? RunBook.Empty;
 
     private static T? ReadFile<T>(string path, Func<Stream, T> read) where T : class
@@ -50,6 +58,7 @@ internal sealed class SaveStore(string path)
     }
 
     public void Write(Campaign run) => Replace(FilePath, output => Replay.Write(output, run));
+    public void WriteParty(PartyCampaign run) => Replace(FilePath, output => PartyReplay.Write(output, run));
     public void WriteChronicle(RunBook book) => Replace(ChroniclePath, book.Write);
 
     private static void Replace(string path, Action<Stream> write)

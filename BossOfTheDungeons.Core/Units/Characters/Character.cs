@@ -2,11 +2,12 @@ using BossOfTheDungeons.Dungeons;
 
 namespace BossOfTheDungeons.Units;
 
-public sealed class Character
+public sealed partial class Character
 {
     public const int LevelCap = 20;
     public const int MaxFlasks = 3;
     public bool Tactical { get; internal set; }
+    public bool InParty { get; internal set; }
     public RunRules Rules { get; }
     public string Name { get; }
     public CharacterClassEnum Class { get; }
@@ -19,7 +20,7 @@ public sealed class Character
     public bool Knows(SkillId skill) => Profile.StartsWith(skill) || _purchased.Contains(skill) || _trophies.Contains(skill);
     internal void Study(SkillId skill)
     {
-        if (Skill.OrdinaryFor(Tactical).Contains(skill)) _purchased.Add(skill);
+        if (Skill.OrdinaryFor(this).Contains(skill)) _purchased.Add(skill);
         else if (Grimoire.All.Contains(skill)) _trophies.Add(skill);
         else throw new ArgumentOutOfRangeException(nameof(skill));
     }
@@ -209,6 +210,7 @@ public sealed class Character
     }
 
     public Support[] Supports(SkillId skill) => ActiveSet.Supports(skill);
+    internal bool Attune(Aura aura) => Auras.For(InParty).Contains(aura) && ActiveSet.Attune(aura);
     internal bool SetSkill(int index, SkillId skill) => ActiveSet.SetSkill(this, index, skill);
     internal bool Link(Support support, SkillId skill) => ActiveSet.Link(this, support, skill);
     internal bool Unlink(Support support) => ActiveSet.Unlink(support, Level);

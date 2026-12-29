@@ -225,6 +225,7 @@ internal sealed class BattleView
                 panel.Add($"Без фляги · минимум {EchoContract.MinimumLife(combat.Stats.Life)} жизни {(battle.Tactical ? "после каждого действия или раны" : "в конце хода")}", Tone.Violet);
             panel.Space();
         }
+        PrayerScreen.Status(panel, battle.Prayer, battle.PrayerTriggered, battle.Over);
         if (battle.Tactical)
         {
             if (battle.Provoker is int source)

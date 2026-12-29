@@ -10,6 +10,7 @@ public sealed class Combat(Character hero, Battle battle, int seed)
     {
         flask = null;
         if (battle.Over) return "Бой уже завершён.";
+        if (Skill.IsPartyOnly(command.Skill)) return "Выберите адресата в бою отряда.";
         if (battle.Tactical && battle.HeroReadiness < Initiative.Threshold) return "Герой ещё не готов.";
         if (!command.TargetsEnemy() && (command.Skill != SkillId.Basic || command.Target != 0))
             return "Для этого действия не нужны умение и цель.";

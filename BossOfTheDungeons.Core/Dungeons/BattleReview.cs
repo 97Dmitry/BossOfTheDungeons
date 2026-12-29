@@ -12,17 +12,22 @@ public sealed class BattleReview
     public DefeatAnalysis? Defeat { get; }
     public int Seed { get; }
 
-    public BattleReview(Campaign source, int depth)
+    public bool Returned { get; }
+
+    public BattleReview(Campaign source, int depth) : this(source,
+        source.Encounters.LastOrDefault(e => e.Room.Depth == depth) ??
+        throw new ArgumentOutOfRangeException(nameof(depth)))
+    { }
+
+    public BattleReview(Campaign source, EncounterLog entry)
     {
-        if (depth <= 0 || depth > source.Depth) throw new ArgumentOutOfRangeException(nameof(depth));
+        if (!source.Encounters.Contains(entry)) throw new ArgumentException("Нет такой встречи.", nameof(entry));
+        Returned = entry.Returned;
         var copy = source.Restart();
         int next = 0;
-        while (copy.Depth != depth || copy.Battle == null && copy.OpeningDefeat == null)
-        {
-            if (next >= source.History.Count) throw new ArgumentOutOfRangeException(nameof(depth));
+        while (next <= entry.Position)
             if (!copy.Play(source.History[next++]))
                 throw new InvalidOperationException("Не удалось восстановить историю похода.");
-        }
         Hero = copy.Hero;
         Seed = source.Seed;
         Opening = copy.Battle ?? copy.OpeningDefeat!;
@@ -32,6 +37,11 @@ public sealed class BattleReview
         {
             var result = new Combat(Hero, before, Seed).Commit(action.Command)
                 ?? throw new InvalidOperationException("Не удалось восстановить ход.");
+            if (result.Next.Over && entry.FinalPrayer is { } prayer)
+            {
+                result.Next.PrayerTriggered = true;
+                result = result with { Events = [.. result.Events, prayer] };
+            }
             turns.Add(new PlayedTurn(before, action.Command, result));
             before = result.Next;
             if (before.Over) break;

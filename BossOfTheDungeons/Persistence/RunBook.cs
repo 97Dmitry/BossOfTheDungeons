@@ -8,22 +8,22 @@ internal enum Achievement { NoFlask, SelfReliant, OneLife, Crown, FourRulers }
 
 // A mode and challenge identify a single goal in this edition of the rules.
 internal sealed record StartConditions(int Version, int Revision, RunMode Mode, ChallengeId Challenge,
-    int Seed, CharacterClassEnum Class)
+    int Seed, CharacterClassEnum Class, int PartySize = 1)
 {
     public RunRules Rules => new(Mode, Challenge);
     public bool Valid => Version == Replay.CurrentVersion && Revision == Replay.CurrentRevision &&
-        Enum.IsDefined(Class) && Rules.Valid;
+        Enum.IsDefined(Class) && Rules.Valid && PartySize is >= 1 and <= 4 && (PartySize == 1 || !Rules.HasGoal);
 }
 
 internal sealed record Attempt(Guid Id, StartConditions Start, string Name, Ascendancy Path, int Decisions,
-    int Ticks, int Cleared, int Crowns, int Seals, CampaignState State)
+    int Ticks, int Cleared, int Crowns, int Seals, CampaignState State, int Returns = 0)
 {
     public bool Valid => Id != Guid.Empty && Start.Valid && Character.ValidName(Name) && Enum.IsDefined(Path) &&
-        Decisions is >= 0 and <= Campaign.DecisionLimit && Ticks >= 0 && Cleared >= 0 && Crowns >= 0 &&
+        Decisions is >= 0 and <= Campaign.DecisionLimit && Returns >= 0 && Returns <= Decisions && Ticks >= 0 && Cleared >= 0 && Crowns >= 0 &&
         Seals is >= 0 and <= 3 && Enum.IsDefined(State) && (State != CampaignState.Victory || Start.Rules.HasGoal);
 }
 
-internal sealed record RecordGroup(StartConditions Start, int Rank, Stake Stake, bool Direct);
+internal sealed record RecordGroup(StartConditions Start, int Rank, Stake Stake, bool Direct, bool Returned = false);
 internal sealed record BestTime(RecordGroup Group, Guid Id, string Name, Ascendancy Path, int Ticks,
     AtlasRoute Map, ImmutableArray<AtlasTalent> Talents)
 {
@@ -44,6 +44,9 @@ internal sealed record Discoveries(ImmutableHashSet<EnemyKind> Enemies, Immutabl
 
     public Discoveries Include(Campaign run) => new(Enemies.Union(run.Encountered), Events.Union(run.Witnessed),
         Skills.Union(run.Hero.Trophies), Items.Union(run.Collected));
+
+    public Discoveries Include(PartyCampaign run) => new(Enemies.Union(run.Encountered), Events.Union(run.Witnessed),
+        Skills.Union(run.Heroes.SelectMany(h => h.Trophies)), Items.Union(run.Collected));
 }
 
 internal sealed record RunBook(int Version, ImmutableArray<Attempt> Attempts, ImmutableArray<BestTime> Records,
@@ -86,41 +89,57 @@ internal sealed record RunBook(int Version, ImmutableArray<Attempt> Attempts, Im
 
     public RunBook Record(Campaign run)
     {
-        var hero = run.Hero;
         var start = new StartConditions(Replay.CurrentVersion, Replay.CurrentRevision, run.Rules.Mode,
-            run.Rules.Challenge, run.Seed, hero.Class);
-        var attempt = new Attempt(run.AttemptId, start, hero.Name, hero.Path, run.History.Count, run.ElapsedTicks,
-            run.Cleared, run.Atlas?.Crowns ?? 0, run.Atlas?.Seals.Count ?? 0, run.State);
+            run.Rules.Challenge, run.Seed, run.Hero.Class);
+        var attempt = new Attempt(run.AttemptId, start, run.Hero.Name, run.Hero.Path, run.History.Count, run.ElapsedTicks,
+            run.Cleared, run.Atlas?.Crowns ?? 0, run.Atlas?.Seals.Count ?? 0, run.State, run.Returns);
+        return Record(attempt, run.Atlas, Knowledge.Include(run));
+    }
+
+    public RunBook Record(PartyCampaign run)
+    {
+        var host = run.Heroes[0];
+        var start = new StartConditions(PartyReplay.CurrentVersion, PartyReplay.CurrentRevision,
+            RunMode.Normal, ChallengeId.None, run.Seed, host.Class, run.Roster.Count);
+        var attempt = new Attempt(run.AttemptId, start, host.Name, host.Path, run.History.Count,
+            run.ElapsedTicks + (run.Battle?.Round ?? 0), run.Cleared, run.Atlas?.Crowns ?? 0,
+            run.Atlas?.Seals.Count ?? 0, run.State, run.Returns);
+        return Record(attempt, run.Atlas, Knowledge.Include(run));
+    }
+
+    private RunBook Record(Attempt attempt, Atlas? atlas, Discoveries knowledge)
+    {
+        var start = attempt.Start;
         if (Attempts.Any(a => a.Id == attempt.Id && a.Decisions >= attempt.Decisions)) return this;
 
         var records = Records.ToDictionary(r => r.Group);
         var marks = Achievements;
-        if (run.Atlas is { Crowns: > 0 }) marks = marks.Add(Achievement.Crown);
-        if (run.Atlas is { TrialComplete: true }) marks = marks.Add(Achievement.FourRulers);
-        if (run.State == CampaignState.Victory)
+        if (atlas is { Crowns: > 0 }) marks = marks.Add(Achievement.Crown);
+        if (atlas is { TrialComplete: true }) marks = marks.Add(Achievement.FourRulers);
+        if (attempt.State == CampaignState.Victory)
         {
-            marks = marks.Add(run.Rules.NoFlask ? Achievement.NoFlask :
-                run.Rules.SelfReliant ? Achievement.SelfReliant : Achievement.OneLife);
-            Register(run.ElapsedTicks, hero.Path, run.Atlas?.Circles.LastOrDefault());
+            marks = marks.Add(start.Rules.NoFlask ? Achievement.NoFlask :
+                start.Rules.SelfReliant ? Achievement.SelfReliant : Achievement.OneLife);
+            Register(attempt.Ticks, attempt.Path, atlas?.Circles.LastOrDefault());
         }
-        else if (!run.Rules.HasGoal && run.Atlas != null)
-            foreach (var circle in run.Atlas.Circles) Register(circle.Ticks, circle.Path, circle);
+        else if (!start.Rules.HasGoal && atlas != null)
+            foreach (var circle in atlas.Circles) Register(circle.Ticks, circle.Path, circle);
 
         return this with
         {
             Attempts = [attempt, .. Attempts.Where(a => a.Id != attempt.Id).Take(Limit - 1)],
             Records = [.. records.Values],
             Achievements = marks,
-            Knowledge = Knowledge.Include(run)
+            Knowledge = knowledge
         };
 
         void Register(int ticks, Ascendancy path, CircleResult? circle)
         {
             var map = circle?.Map ?? default;
-            var group = new RecordGroup(start, run.Rules.HasGoal ? 0 : circle!.Rank,
-                circle?.Stake ?? Stake.Patrol, !run.Rules.HasGoal && map.Direct);
+            var group = new RecordGroup(start, start.Rules.HasGoal ? 0 : circle!.Rank,
+                circle?.Stake ?? Stake.Patrol, !start.Rules.HasGoal && map.Direct, circle?.Returned == true);
             if (records.TryGetValue(group, out var previous) && previous.Ticks <= ticks) return;
-            records[group] = new(group, run.AttemptId, hero.Name, path, ticks, map, circle?.Talents ?? []);
+            records[group] = new(group, attempt.Id, attempt.Name, path, ticks, map, circle?.Talents ?? []);
         }
     }
 }

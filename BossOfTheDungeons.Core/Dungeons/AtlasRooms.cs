@@ -4,7 +4,7 @@ internal static class AtlasRooms
 {
     internal static Dungeon Generate(RunRandom random, int encounter, Decision.Venture order, int rank,
         int stage, int alarm, IReadOnlySet<SkillId> known, int seals = 0, bool tactical = false,
-        ImmutableArray<District> trialOrder = default)
+        ImmutableArray<District> trialOrder = default, RunRandom? loot = null)
     {
         var district = order.District;
         var dice = random.For(StreamId.AtlasRoom, (int)district, encounter);
@@ -12,7 +12,7 @@ internal static class AtlasRooms
         var route = order.Route.GetValueOrDefault();
         bool trial = !trialOrder.IsDefault;
         bool ruler = trial || district == District.Heart || stage == route.Battles;
-        var prize = Loot(random, encounter, order, ruler, rank, tactical);
+        var prize = Loot(loot ?? random, encounter, order, ruler, rank, tactical);
         var visit = new Crossing(district, rank, stage, order.Peril, alarm, prize)
         {
             Route = route,
@@ -37,7 +37,7 @@ internal static class AtlasRooms
         if (trial && district != District.Heart)
             prize = prize with { Gold = 60, Shards = 4, HealPercent = Atlas.Recovery };
         else
-            prize = prize.WithEnemyDrops(random, room, known);
+            prize = prize.WithEnemyDrops(loot ?? random, room, known);
         return room with { Visit = visit with { Prize = prize } };
     }
 

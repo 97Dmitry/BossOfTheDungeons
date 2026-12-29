@@ -87,9 +87,9 @@ internal static class ClassBuilds
 
             Ascendancy.Templar => Plan((GoldenEdge, SunHammer), (GlassShell, Beacon), (ShieldLine, Retribution),
                 (Echo, Thrift), (OnGuard, Fortify), SkillId.Lance, Cull, [D.ArmorOfLight, D.ShieldVow, D.Reprisal, D.Providence]),
-            Ascendancy.Justicar => Plan((Prayer, SunHammer), (Flux, Spectrum), (Mercy, Grounding),
+            Ascendancy.Justicar => Plan((Talent.Prayer, SunHammer), (Flux, Spectrum), (Mercy, Grounding),
                 (Echo, Confluence), (Thrift, OnGuard), SkillId.Lance, Breach, [D.Chains, D.Inquest, D.Exalt, D.Sentence]),
-            Ascendancy.Cantor => Plan((Prayer, SunHammer), (ReflexWard, Rejoinder), (Meditation, SecondWind),
+            Ascendancy.Cantor => Plan((Talent.Prayer, SunHammer), (ReflexWard, Rejoinder), (Meditation, SecondWind),
                 (OnGuard, Echo), (Thrift, Fortify), SkillId.Lance, Cull, [D.Choir, D.Liturgy, D.FireHymn, D.Chord], Aura.Ward),
 
             Ascendancy.Marksman => Plan((DeepBite, GreatCut), (Economy, Isolation), (SteadyAim, KillZone),

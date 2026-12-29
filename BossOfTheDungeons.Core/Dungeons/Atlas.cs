@@ -22,6 +22,10 @@ public sealed record Crossing(District District, int Rank, int Stage, bool Peril
 public sealed record ReturnTrip(ReturnKind Kind, Crossing Visit, Rewards Cargo, int Rounds,
     Keepsake Unlocked = Keepsake.None);
 
+public enum Stake { Patrol, Breach, Mixed }
+public sealed record CircleResult(int Rank, int Ticks, Stake Stake, AtlasRoute Map,
+    Ascendancy Path, ImmutableArray<AtlasTalent> Talents);
+
 // The bank, the current stake and the encounter counter have separate lifetimes.
 // Only returning to the refuge can move items into the hero's inventory.
 public sealed class Atlas
@@ -45,6 +49,9 @@ public sealed class Atlas
     private readonly HashSet<AtlasTalent> _talents = [];
     private readonly HashSet<District> _seals = [];
     private readonly HashSet<Keepsake> _unlocked = [];
+    private readonly List<CircleResult> _circles = [];
+    private int _circleStart;
+    public IReadOnlyList<CircleResult> Circles { get; }
     private readonly List<Crossing> _visits = [];
     private readonly HashSet<int> _losses = [];
 
@@ -79,6 +86,7 @@ public sealed class Atlas
         Seals = new ReadOnlySet<District>(_seals);
         Unlocked = new ReadOnlySet<Keepsake>(_unlocked);
         Visits = _visits.AsReadOnly();
+        Circles = _circles.AsReadOnly();
         Losses = new ReadOnlySet<int>(_losses);
     }
 
@@ -224,6 +232,12 @@ public sealed class Atlas
         bool heart = visit.District == District.Heart;
         if (heart)
         {
+            // Include failed and evacuated trips, never the independent four-ruler trial.
+            var visits = _visits.Skip(_circleStart).Where(v => !v.Trial).ToArray();
+            var stake = visits.All(v => v.Peril) ? Stake.Breach : visits.Any(v => v.Peril) ? Stake.Mixed : Stake.Patrol;
+            var map = new AtlasRoute(UsedShortcut, visits.Any(v => v.Route.Siege), visits.Any(v => v.Route.RaisedAlarm));
+            _circles.Add(new(Rank, CircleTurns, stake, map, hero.Path, [.. Talents.Order()]));
+            _circleStart = Encounters;
             _seals.Clear();
             if (Rank == LastRank)
             {
@@ -247,7 +261,7 @@ public sealed class Atlas
     {
         LastReturn = new ReturnTrip(kind, _visits[^1], Cargo, TripTurns, unlocked);
         if (kind != ReturnKind.Lost) Cargo.Grant(hero);
-        else hero.EndFight(hero.Stats().Life, Character.MaxFlasks, 3);
+        else if (!hero.Rules.OneLife) hero.EndFight(hero.Stats().Life, Character.MaxFlasks, 3);
         TrialWins = [];
         Active = null;
         Alarm = 0;

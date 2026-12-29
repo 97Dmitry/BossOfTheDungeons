@@ -68,7 +68,7 @@ public sealed class SkillSet
     {
         var current = Supports(skill);
         if (!Skills.Contains(skill) || current.Length >= hero.LinkSlots ||
-            !Skill.Compatible(support, skill, current, hero.Level)) return false;
+            Skill.LinkBlock(support, skill, current, hero) != null) return false;
         Unlink(support, hero.Level);
         _links[support] = skill;
         return true;

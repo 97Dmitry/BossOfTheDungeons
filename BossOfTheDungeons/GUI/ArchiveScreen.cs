@@ -1,0 +1,167 @@
+using BossOfTheDungeons.Persistence;
+
+namespace BossOfTheDungeons.GUI;
+
+internal static class ArchiveScreen
+{
+    public static StartConditions? Open(Menu menu, RunArchive archive, Action refresh)
+    {
+        int selected = 0;
+        while (!menu.Exiting)
+        {
+            var book = archive.Book;
+            var options = new Option[]
+            {
+                new("Походы", $"{book.Attempts.Length}/{RunBook.Limit}"),
+                new("Рекорды", book.Records.Length.ToString(), Tone.Gold),
+                new("Достижения", $"{book.Achievements.Count}/{Enum.GetValues<Achievement>().Length}"),
+                new("Энциклопедия", Color: Tone.Teal),
+                new("Обновить из сохранения"),
+                new("Очистить хронику", Color: Tone.Red)
+            };
+            Panel Details(int i)
+            {
+                var panel = new Panel();
+                if (archive.Error != null) panel.Add(Terminal.SafeText(archive.Error), Tone.Red);
+                panel.Add(i switch
+                {
+                    0 => "Последние 50 попыток. Выберите строку, чтобы повторить поход с тем же сидом и правилами.",
+                    1 => "Лучшее время до цели или за круг Атласа. При равенстве остаётся первая победа.",
+                    2 => "Первые победы в режимах, первая корона и четыре правителя.",
+                    3 => "Встреченные враги, механики, полученные приёмы и вещи всех героев.",
+                    4 => "Заново прочитать сохранённый поход и добавить его в хронику. Продолжение обновит прежнюю строку.",
+                    _ => "Удалить все результаты и открытия. Файл текущего похода сохранится."
+                });
+                panel.Hint(Terminal.SafeText(archive.Path));
+                return panel;
+            }
+            selected = menu.Choose(new Page("Хроника", options, Details), selected);
+            if (selected < 0) break;
+            switch (selected)
+            {
+                case 0:
+                    if (Browse(menu, "Походы", book.Attempts, a => a.Start,
+                        a => new Option(a.Name, Outcome(a.State)), Describe) is { } attempt) return attempt;
+                    break;
+                case 1:
+                    if (Browse(menu, "Рекорды", book.Records, r => r.Group.Start,
+                        r => new Option(r.Name, $"{r.Ticks} т.", Tone.Gold), Describe) is { } best) return best;
+                    break;
+                case 2: Achievements(menu, book); break;
+                case 3: Encyclopedia.Show(menu, book.Knowledge); break;
+                case 4:
+                    archive.Retry();
+                    refresh();
+                    menu.Show("Обновление хроники", new Panel
+                    {
+                        { archive.Error == null ? "Поход учтён." : Terminal.SafeText(archive.Error),
+                            archive.Error == null ? Tone.Green : Tone.Red }
+                    });
+                    break;
+                case 5:
+                    if (menu.Confirm("Очистить хронику", new Panel
+                    {
+                        "Удалить походы, рекорды, достижения и открытия? Восстановить их из хроники будет нельзя.",
+                        { Terminal.SafeText(archive.Path), Tone.Dim }, "Текущий поход сохранится."
+                    }, "Очистить"))
+                    {
+                        archive.Clear();
+                        refresh();
+                    }
+                    break;
+            }
+        }
+        return null;
+    }
+
+    private static StartConditions? Browse<T>(Menu menu, string title, IReadOnlyList<T> rows,
+        Func<T, StartConditions> start, Func<T, Option> label, Func<T, Panel> describe)
+    {
+        if (rows.Count == 0)
+        {
+            menu.Show(title, new Panel { "Записей пока нет." });
+            return null;
+        }
+        var page = new Page(title, rows.Select(label).ToArray(), i => describe(rows[i]))
+        { Footer = "Enter Повторить · Esc Назад" };
+        int selected = 0;
+        while (!menu.Exiting && (selected = menu.Choose(page, selected)) >= 0)
+        {
+            var row = rows[selected];
+            var panel = describe(row);
+            panel.Hint("Новый герой начнёт с первого этажа. Добыча и умения остаются у прежнего героя.");
+            if (menu.Confirm("Повторить условия", panel, "Выбрать героя")) return start(row);
+        }
+        return null;
+    }
+
+    private static Panel Profile(StartConditions start, string name, Ascendancy path, int ticks)
+    {
+        string subclass = path == Ascendancy.None ? "без подкласса" : Talents.Describe(path).Name;
+        return new Panel
+        {
+            { $"{start.Rules.Name} · {ticks} т.", Tone.Gold },
+            $"{name} · {Labels.Class(start.Class)} · {subclass}",
+            { $"{Labels.Seed(start.Seed)} · v{start.Version}.{start.Revision}", Tone.Teal }
+        };
+    }
+
+    private static string Outcome(CampaignState state) => state switch
+    {
+        CampaignState.Victory => "Победа",
+        CampaignState.Fallen => "Поражение",
+        CampaignState.Crowned => "Корона собора",
+        CampaignState.Completed => "Эхо пройдено",
+        CampaignState.Crossroads => "Развилка",
+        CampaignState.Fighting => "В бою",
+        _ => "В пути"
+    };
+
+    private static Panel Describe(Attempt attempt)
+    {
+        var panel = Profile(attempt.Start, attempt.Name, attempt.Path, attempt.Ticks);
+        panel.Add(attempt.Start.Rules.Goal);
+        panel.Add($"{Outcome(attempt.State)} · Побед в боях {attempt.Cleared}");
+        if (attempt.Cleared >= Dungeon.FinalDepth) panel.Add($"Корон Атласа {attempt.Crowns} · Печатей {attempt.Seals}/3");
+        return panel;
+    }
+
+    private static Panel Describe(BestTime result)
+    {
+        var group = result.Group;
+        var panel = Profile(group.Start, result.Name, result.Path, result.Ticks);
+        panel.Add(group.Rank == 0 ? group.Start.Rules.Goal : $"Круг Атласа · сложность {group.Rank}");
+        if (group.Rank > 0 || group.Start.Rules.OneLife)
+        {
+            panel.Add(group.Stake switch
+            {
+                Stake.Patrol => "Только Дозор",
+                Stake.Breach => "Только Пролом",
+                _ => "Смешанная ставка"
+            });
+            panel.Add(Labels.AtlasRoute(result.Map));
+            panel.Hint(result.Talents.IsEmpty ? "Без вложений в Атлас" :
+                "Атлас · " + string.Join(", ", result.Talents.Select(AtlasScreen.TalentName)));
+        }
+        return panel;
+    }
+
+    private static void Achievements(Menu menu, RunBook book)
+    {
+        var marks = Enum.GetValues<Achievement>();
+        string Name(Achievement mark) => mark switch
+        {
+            Achievement.NoFlask => "Без фляги",
+            Achievement.SelfReliant => "Своими руками",
+            Achievement.OneLife => "Одна жизнь",
+            Achievement.Crown => "Первая корона Атласа",
+            _ => "Четыре правителя"
+        };
+        var options = marks.Select(m => new Option(Name(m), book.Achievements.Contains(m) ? "✓" : "·")).ToArray();
+        menu.Choose(new Page("Достижения", options, i => new Panel
+        {
+            { Name(marks[i]), Tone.Gold },
+            book.Achievements.Contains(marks[i]) ? "Получено" : "Пока не получено"
+        }));
+    }
+}

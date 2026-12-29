@@ -60,6 +60,33 @@ public sealed class SaveStoreTests : IDisposable
         Assert.Equal(incomplete, File.ReadAllText(store.FilePath));
     }
 
+    [Theory]
+    [InlineData("\"Version\":1,", "\"Version\":2,")]
+    [InlineData("\"Seed\":7,", "")]
+    [InlineData("\"Attempts\":[", "\"Attempts\":[null,")]
+    [InlineData("\"Enemies\":[]", "\"Enemies\":[\"Unknown\"]")]
+    [InlineData("\"Skills\":[]", "\"Skills\":null")]
+    [InlineData("\"Achievements\":[]", "\"Achievements\":[],\"Achievements\":[]")]
+    public void UnsupportedOrMalformedChronicleStaysOnDisk(string part, string replacement)
+    {
+        var store = new SaveStore(Path.Combine(_directory.FullName, "run.json"));
+        var run = Campaign.Start("Лис", CharacterClassEnum.Mage, 7);
+        store.Write(run);
+        store.WriteChronicle(RunBook.Empty.Record(run));
+        string valid = File.ReadAllText(store.ChroniclePath);
+        Assert.DoesNotContain("Actions", valid);
+        Assert.DoesNotContain(store.FilePath, valid);
+        Assert.Contains(part, valid);
+        string broken = valid.Replace(part, replacement);
+        File.WriteAllText(store.ChroniclePath, broken);
+        Assert.Throws<InvalidDataException>(store.ReadChronicle);
+        var archive = new RunArchive(store);
+        archive.Retry();
+        Assert.NotNull(archive.Error);
+        Assert.Equal(broken, File.ReadAllText(store.ChroniclePath));
+        Assert.Equal(run.AttemptId, store.Read()!.AttemptId);
+    }
+
     [Fact]
     public void OversizedFileIsRefusedBeforeParsing()
     {

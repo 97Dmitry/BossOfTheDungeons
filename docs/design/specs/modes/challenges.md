@@ -1,6 +1,11 @@
 # 22. Режимы и испытания
 
-[План развития](../../README.md) → Режимы · **Проект** · v14 · После [№ 21](../endgame/atlas-trials.md)
+[План развития](../../README.md) → Режимы · **В игре** · v14 · После [№ 21](../endgame/atlas-trials.md)
+
+В [игре](../../../player/modes.md) выбор фиксируется в [заголовке журнала](../../../development/replays.md).
+Реализацию проверяют [тесты ограничений](../../../../BossOfTheDungeons.Tests/Progression/ChallengeTests.cs),
+[ввод с клавиатуры](../../../../BossOfTheDungeons.Tests/Interface/RunModeScreenTests.cs)
+и [сравнение режимов](../../../balance/modes-v14.md).
 
 ## Задача игрока
 

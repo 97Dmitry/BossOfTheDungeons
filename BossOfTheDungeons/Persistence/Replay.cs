@@ -5,9 +5,10 @@ using System.Text.Json.Serialization.Metadata;
 namespace BossOfTheDungeons.Persistence;
 
 // Changing the rules, the random sequence or the contract requires a version bump.
-internal sealed record Replay(int Version, int Revision, string Name, CharacterClassEnum Class, int Seed, Decision[] Actions)
+internal sealed record Replay(int Version, int Revision, string Name, CharacterClassEnum Class, int Seed,
+    RunMode Mode, ChallengeId Challenge, Guid AttemptId, Decision[] Actions)
 {
-    internal const int CurrentVersion = 13;
+    internal const int CurrentVersion = 14;
     internal const int CurrentRevision = 1;
 
     private static readonly JsonSerializerOptions Options = new()
@@ -77,8 +78,17 @@ internal sealed record Replay(int Version, int Revision, string Name, CharacterC
     public static void Write(Stream output, Campaign run)
     {
         if (!run.Tactical) throw new InvalidDataException("Для этого похода нужен другой формат журнала.");
-        var replay = new Replay(CurrentVersion, CurrentRevision, run.Hero.Name, run.Hero.Class, run.Seed, [.. run.History]);
+        var replay = new Replay(CurrentVersion, CurrentRevision, run.Hero.Name, run.Hero.Class, run.Seed,
+            run.Rules.Mode, run.Rules.Challenge, run.AttemptId, [.. run.History]);
         JsonSerializer.Serialize(output, replay, Options);
+    }
+
+    private static T HeaderEnum<T>(JsonElement root, string name) where T : struct, Enum
+    {
+        if (root.TryGetProperty(name, out var field) && field.ValueKind == JsonValueKind.String &&
+            Enum.TryParse<T>(field.GetString(), out var value) && Enum.IsDefined(value) && field.ValueEquals(value.ToString()))
+            return value;
+        throw new InvalidDataException("Неизвестный режим или испытание.");
     }
 
     public static Campaign Read(Stream input)
@@ -104,6 +114,11 @@ internal sealed record Replay(int Version, int Revision, string Name, CharacterC
                 throw new InvalidDataException("Некорректная редакция журнала.");
             if (revision != CurrentRevision)
                 throw new InvalidDataException($"Редакция журнала v{version} несовместима с игрой. Нужна редакция {CurrentRevision}.");
+            var rules = new RunRules(HeaderEnum<RunMode>(root, nameof(Mode)), HeaderEnum<ChallengeId>(root, nameof(Challenge)));
+            if (!rules.Valid) throw new InvalidDataException("Несовместимые режим и испытание.");
+            if (!root.TryGetProperty(nameof(AttemptId), out var id) || id.ValueKind != JsonValueKind.String ||
+                !id.TryGetGuid(out var attempt) || attempt == Guid.Empty)
+                throw new InvalidDataException("Некорректный идентификатор попытки.");
             replay = JsonSerializer.Deserialize<Replay>(root, Options);
         }
         catch (Exception error) when (error is JsonException or NotSupportedException)
@@ -114,7 +129,8 @@ internal sealed record Replay(int Version, int Revision, string Name, CharacterC
         if (!Character.ValidName(replay.Name) || !Enum.IsDefined(replay.Class) || replay.Actions.Length > Campaign.DecisionLimit)
             throw new InvalidDataException("Некорректные параметры похода.");
 
-        var run = Campaign.Start(replay.Name, replay.Class, replay.Seed);
+        var run = Campaign.Start(replay.Name, replay.Class, replay.Seed,
+            new RunRules(replay.Mode, replay.Challenge), replay.AttemptId);
         foreach (var decision in replay.Actions)
             if (decision is null || !run.Play(decision))
                 throw new InvalidDataException($"Недопустимое действие №{run.History.Count + 1}.");

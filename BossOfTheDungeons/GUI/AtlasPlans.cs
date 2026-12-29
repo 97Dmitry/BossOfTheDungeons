@@ -12,6 +12,8 @@ internal sealed partial class AtlasScreen
         (AtlasTalent.DoubleHazard, "Картография II", "Можно включить сразу обе опасности карты.")
     ];
 
+    internal static string TalentName(AtlasTalent talent) => Nodes.First(n => n.Id == talent).Name;
+
     private Panel TreeOverview() => new()
     {
         { $"Дерево Атласа · свободно очков: {City.Points}", Tone.Teal },
@@ -79,7 +81,9 @@ internal sealed partial class AtlasScreen
         if (selected == 4 && !route.RaisedAlarm)
             panel.Add($"Поднятая тревога · начать с {AtlasRoute.AlarmCost} делений. За правителя +{AtlasRoute.AlarmShards} оск.");
         RouteRules(panel, route, 1);
-        panel.Hint("3–5 — сменить путь или опасности. 1–2 — выбрать ставку и начать бой. Esc отменит настройку.");
+        panel.Hint(Run.Rules.OneLife
+            ? "3–5 — сменить путь или опасности. 2 — начать бой в Проломе. Esc отменит настройку."
+            : "3–5 — сменить путь или опасности. 1–2 — выбрать ставку и начать бой. Esc отменит настройку.");
         return panel;
     }
 

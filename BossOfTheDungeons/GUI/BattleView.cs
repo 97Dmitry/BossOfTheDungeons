@@ -87,18 +87,23 @@ internal sealed class BattleView
                     options.Add(new("Защита", Hero.Has(Talent.Riposte) ? "выпад" : $"+{Hero.GuardManaGain} м.", Tone.Blue, blocked));
                     break;
                 case ActionKind.Flask:
-                    options.Add(new("Фляга", $"×{battle.Flasks}", Tone.Green, blocked));
+                    options.Add(new("Фляга", Hero.Rules.NoFlask ? "запрет" : $"×{battle.Flasks}", Tone.Green, blocked));
                     break;
             }
         }
         options.Add(new("Осмотреть врага", Color: Tone.Dim));
         if (_lastTurn != null) options.Add(new("Разбор боя", Color: Tone.Dim));
         else if (!_review && battle.OpeningEvents.Count > 0) options.Add(new("До первого хода", Color: Tone.Copper));
-        Forecast? Preview(int i) => i < commands.Length ? combat.Preview(commands[i]) : null;
+        Forecast? Preview(int i) => i < commands.Length && options[i].Blocked == null ? combat.Preview(commands[i]) : null;
         Panel Details(int i, Forecast? forecast)
         {
             if (i == commands.Length) return BattleLog.Inspect(battle, Target, combat.Stats, Hero.Has(Discipline.Providence));
             var panel = new Panel();
+            if (Hero.Rules.NoFlask && i < commands.Length && commands[i].Kind == ActionKind.Flask)
+            {
+                panel.Add("Можно лечиться умениями и отдыхать в лагере.");
+                return panel;
+            }
             if (i < commands.Length) Describe(panel, battle, combat, commands[i], forecast);
             else if (_lastTurn == null) BattleLog.Opening(panel, battle);
             else

@@ -11,20 +11,28 @@ internal sealed partial class AtlasScreen(Session session)
         new($"Убежище · {Labels.Progress(run)}", options, details)
         {
             Tag = "АТЛАС ИЗНАНКИ",
-            Header = new Panel
-            {
-                { $"{Labels.Wallet(run.Hero)} · Фляга {run.Hero.Flasks}/{Character.MaxFlasks}", Tone.Gold },
-                { $"{Labels.Identity(run.Hero)} · Оберег: {Keepsakes.Describe(run.Hero.Keepsake).Name}", Tone.Teal,
-                    $"Оберег: {Keepsakes.Describe(run.Hero.Keepsake).Name}" }
-            },
+            Header = RefugeHeader(run),
             Aside = _ => Illustrations.Camp(run.Hero),
-            Shortcuts = run.Hero.CanSwitchSkills ? [Key.F] : []
+            Shortcuts = run.Hero.CanSwitchSkills ? [Key.F, Key.R] : [Key.R]
         };
 
-    public static Panel Overview(Atlas city)
+    private static Panel RefugeHeader(Campaign run)
+    {
+        var panel = new Panel
+        {
+            { $"{Labels.Wallet(run.Hero)} · Фляга {run.Hero.Flasks}/{Character.MaxFlasks}", Tone.Gold },
+            { $"{Labels.Identity(run.Hero)} · Оберег: {Keepsakes.Describe(run.Hero.Keepsake).Name}", Tone.Teal,
+                $"Оберег: {Keepsakes.Describe(run.Hero.Keepsake).Name}" }
+        };
+        if (run.Rules.OneLife) panel.Add($"Цель · {run.Rules.Goal}", Tone.Ember);
+        return panel;
+    }
+
+    public static Panel Overview(Atlas city, bool oneLife = false)
     {
         var panel = new Panel();
         panel.Title(city.Complete ? "Изнанка покорена" : city.HeartOpen ? "Сердце города открыто" : "Соберите три разные печати");
+        if (oneLife) panel.Add("Одна жизнь · только Пролом. Поражение завершит поход.", Tone.Ember);
         panel.Add($"Карта → 5 · Дерево Атласа · очки: {city.Points}", Tone.Teal);
         if (city.Complete)
             panel.Add($"Карта → 6 · Испытание {(city.TrialComplete ? "пройдено" : "открыто")}", Tone.Violet);
@@ -40,8 +48,12 @@ internal sealed partial class AtlasScreen(Session session)
         panel.Add($"Кругов пройдено: {city.Crowns} · Тактов в круге: {city.CircleTurns}");
         if (city.UsedShortcut) panel.Add("В этом круге был прямой путь.", Tone.Ember);
         Records(panel, city);
-        panel.Hint("Один или два отряда, затем хозяин. После каждого отряда можно вернуться с добычей. Поражение лишит только добычи этой вылазки.");
-        panel.Hint("В Сердце ждёт один бой с Именником. Победите трижды, чтобы покорить Изнанку.");
+        panel.Hint("Один или два отряда, затем хозяин. После каждого отряда можно вернуться с добычей.");
+        if (!oneLife)
+        {
+            panel.Hint("Поражение лишит только добычи этой вылазки.");
+            panel.Hint("В Сердце ждёт один бой с Именником. Победите трижды, чтобы покорить Изнанку.");
+        }
         return panel;
     }
 
@@ -90,7 +102,8 @@ internal sealed partial class AtlasScreen(Session session)
                     panel.Hint($"После победы над хозяином: жизнь +{Atlas.EnemyLifeBonus(City.Rank, City.Seals.Count + 1)}% · сила +{Atlas.EnemyPowerBonus(City.Rank, City.Seals.Count + 1)}%.");
             }
             panel.Space();
-            panel.Hint("Enter — сравнить ставки и осмотреть противников. До выбора ставки бой не начнётся.");
+            panel.Hint(Run.Rules.OneLife ? "Одна жизнь · только Пролом. Enter — осмотреть врагов."
+                : "Enter — сравнить ставки и осмотреть противников. До выбора ставки бой не начнётся.");
             return panel;
         }
         int selected = 0;
@@ -121,27 +134,35 @@ internal sealed partial class AtlasScreen(Session session)
     {
         bool away = City.Active != null;
         var route = City.CurrentRoute;
-        int selected = 0;
+        int selected = Run.Rules.OneLife ? 1 : 0;
         while (!Menu.Exiting)
         {
             AtlasRoute? plan = !away && route != default ? route : null;
             Decision.Venture[] orders = [new(district, false, plan), new(district, true, plan)];
-            var rooms = orders.Select(o => Run.Scout(o)!).ToArray();
-            var options = rooms.Select((room, i) => new Option(i == 0 ? "Дозор" : "Пролом",
-                $"угроз: {room.Hazards.Count}", i == 0 ? Tone.Teal : Tone.Ember)).ToList();
+            var rooms = orders.Select(Run.Scout).ToArray();
+            var options = rooms.Select((room, i) => room == null
+                ? new Option("Дозор", Blocked: "Одна жизнь · только Пролом.")
+                : new Option(i == 0 ? "Дозор" : "Пролом", $"угроз: {room.Hazards.Count}",
+                    i == 0 ? Tone.Teal : Tone.Ember)).ToList();
             if (away) AddRest(options);
             else if (district != District.Heart) AddRouteOptions(options, route);
-            var visit = rooms[0].Visit!;
+            var next = rooms[1]!;
+            var visit = next.Visit!;
             var header = ExpeditionHeader(visit);
             if (district != District.Heart)
                 header.Add(visit.Ruler ? $"Правитель · {Ruler(district)}"
-                    : away ? $"Второй отряд · {rooms[0].Enemies[0].Name}" : Itinerary(route, district), Tone.Copper);
-            var page = new Page($"{Labels.Encounter(rooms[0])} · Ставка", options, index =>
-                index < 2 ? Preview(rooms[index]) : away ? RestDetails(index - 2) : RouteDetails(route, index))
+                    : away ? $"Второй отряд · {next.Enemies[0].Name}" : Itinerary(route, district), Tone.Copper);
+            Panel Details(int i)
+            {
+                if (i >= 2) return away ? RestDetails(i - 2) : RouteDetails(route, i);
+                return rooms[i] is { } room ? Preview(room)
+                    : new Panel { "Поражение завершит поход. Выберите Пролом или вернитесь без боя." };
+            }
+            var page = new Page($"{Labels.Encounter(next)} · Ставка", options, Details)
             {
                 Tag = $"КРУГ  {City.Rank}",
                 Header = header,
-                Aside = i => i < 2 ? Illustrations.Target(rooms[i].Enemies[0]) : Illustrations.Camp(session.Hero)
+                Aside = i => i < 2 && rooms[i] is { } room ? Illustrations.Target(room.Enemies[0]) : Illustrations.Camp(session.Hero)
             };
             selected = Menu.Choose(page, selected);
             if (selected < 0) return false;
@@ -228,8 +249,11 @@ internal sealed partial class AtlasScreen(Session session)
         EssenceScreen.Drops(panel, prize);
         if (visit.Trial) TrialDetails(panel, visit);
         else if (visit.District != District.Heart) RouteRules(panel, visit.Route, visit.Stage);
-        if (visit.Final) panel.Add("Победа вернёт вас с добычей.", Tone.Teal);
-        panel.Add("Поражение: потеря всей добычи вылазки.", Tone.Red);
+        if (visit.Final)
+            panel.Add(Run.Rules.OneLife && visit.District == District.Heart ? "Победа принесёт корону и завершит поход."
+                : "Победа вернёт вас с добычей.", Tone.Teal);
+        panel.Add(Run.Rules.OneLife ? "Одна жизнь · поражение завершит поход."
+            : "Поражение: потеря всей добычи вылазки.", Tone.Red);
         panel.Space();
         CampScreen.AppendThreats(panel, session.Hero, room);
         foreach (var item in prize.Drops)
@@ -321,6 +345,7 @@ internal sealed partial class AtlasScreen(Session session)
 
     public void Returned(ReturnTrip trip)
     {
+        if (Run.State is CampaignState.Fallen or CampaignState.Victory) return;
         bool lost = trip.Kind == ReturnKind.Lost;
         string title = trip.Kind switch
         {
@@ -366,7 +391,7 @@ internal sealed partial class AtlasScreen(Session session)
             int selected = Menu.Choose(new Page(title, options, _ => panel) { Tag = Labels.Progress(Run) });
             if (selected <= 0) return;
             if (selected == 1) Chronicle.OpenCurrent(Run, Menu);
-            else if (lost) DefeatScreen.Open(new BattleReview(Run, Run.Depth), Menu);
+            else if (lost) DefeatScreen.Open(new BattleReview(Run, Run.Depth), Menu, Run);
             else Cargo(trip.Cargo);
         }
     }

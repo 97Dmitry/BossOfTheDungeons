@@ -4,14 +4,56 @@ internal enum EndAction { Close, Defeat, Review, Retry, EnterEcho, OpenAtlas }
 
 internal static class TitleScreen
 {
-    public static Page Start(Campaign? run, int? seed, bool save)
+    private static readonly RunRules[] Trials =
+    [
+        new(RunMode.Challenge, ChallengeId.NoFlask),
+        new(RunMode.Challenge, ChallengeId.SelfReliant)
+    ];
+
+    public static RunRules Challenge(int index) => Trials[index];
+
+    public static Page Challenges() =>
+        new("Испытания", Trials.Select(rule => new Option(rule.Name, Color: Tone.Teal)).ToArray(),
+            i => Conditions(Challenge(i)))
+        {
+            Tag = "ОДНО УСЛОВИЕ НА ВЕСЬ ПОХОД"
+        };
+
+    private static Panel Conditions(RunRules rules)
+    {
+        var panel = new Panel { { $"Цель · {rules.Goal}", Tone.Gold } };
+        if (rules.NoFlask)
+            panel.Add("Нельзя пить из фляги. Отдых, другие способы лечения и снятия состояний доступны.");
+        else if (rules.SelfReliant)
+            panel.Add("Реакции запрещены в обоих наборах. Остальные поддержки, ауры и свойства вещей работают.");
+        else if (rules.OneLife)
+        {
+            panel.Add("В Атласе только Пролом. Первое поражение завершает поход даже в Атласе.", Tone.Ember);
+            panel.Hint("Доступны оба пути, опасности карты и выход с добычей.");
+        }
+        if (!rules.OneLife) panel.Add("Поражение завершает поход.", Tone.Ember);
+        panel.Hint("После победы или гибели доступны разбор и новый старт с тем же сидом и правилами.");
+        return panel;
+    }
+
+    private static void Storage(Panel panel, string? chroniclePath)
+    {
+        if (chroniclePath == null) return;
+        panel.Add("Хроника сохранит имя и класс, сид, режим, итог, открытия и рекорды.", Tone.Violet);
+        panel.Add(Terminal.SafeText(chroniclePath), Tone.Dim);
+    }
+
+    public static Page Start(Campaign? run, int? seed, bool save, string? chroniclePath = null)
     {
         var choices = new List<Option>();
         if (run != null)
             choices.Add(new(run.DecisionsLeft == 0 ? "Просмотреть поход" :
-                run.State is CampaignState.Fallen or CampaignState.Completed ? "Итоги похода" : "Продолжить",
-                run.Atlas is { } atlas ? $"Атлас · {atlas.Rank}" : Labels.Floor(run.DisplayDepth), Tone.Teal));
-        choices.AddRange([new("Новый поход", Color: Tone.Gold), new("Полевой справочник"), new("Выйти")]);
+                run.State is CampaignState.Fallen or CampaignState.Completed or CampaignState.Victory ? "Итоги похода" : "Продолжить",
+                run.Rules.HasGoal ? run.Rules.Name : run.Atlas is { } atlas ? $"Атлас · {atlas.Rank}" : Labels.Floor(run.DisplayDepth), Tone.Teal));
+        choices.AddRange([new("Новый поход", Color: Tone.Gold), new("Полевой справочник"),
+            new("Испытания", Color: Tone.Teal), new("Одна жизнь", Color: Tone.Ember)]);
+        if (save) choices.Add(new("Хроника", Color: Tone.Violet));
+        choices.Add(new("Выйти"));
 
         Panel Intro(int index)
         {
@@ -27,33 +69,49 @@ internal static class TitleScreen
                     CampaignState.Camp => $"Лагерь перед этажом {run.Depth}",
                     CampaignState.Crowned => "Корона собора",
                     CampaignState.Fallen => "Герой пал",
+                    CampaignState.Victory => "Цель достигнута",
                     _ => "Эхо пройдено"
                 };
                 string region = run.Atlas == null ? Dungeon.Region(run.DisplayDepth)
                     : run.Atlas.InTrial ? $"Испытание · побед {run.Atlas.TrialWins.Length}/4"
                     : run.Atlas.Active is { } district ? Atlas.Describe(district).Name : "Атлас Изнанки";
                 panel.Add($"{region} · {state}");
-                panel.Add(Labels.Progress(run), Tone.Teal);
+                panel.Add(run.Rules.HasGoal ? $"{run.Rules.Name} · {run.Rules.Goal}" : Labels.Progress(run), Tone.Teal);
                 if (run.Atlas is { Active: not null } trip)
                 {
                     if (!trip.InTrial && trip.Active != District.Heart) panel.Add(Labels.AtlasRoute(trip.CurrentRoute));
                     panel.Title(AtlasScreen.AtRisk(trip));
                 }
                 panel.Hint($"{Labels.Seed(run.Seed)} · Убито {run.Kills} · Ходов {run.Turns}");
+                Storage(panel, chroniclePath);
             }
             else
             {
                 switch (index - (run == null ? 0 : 1))
                 {
                     case 0:
-                        panel.Add("С каждым ударом колокола с городских ворот исчезает одно имя.");
-                        panel.Add("Спуститесь в собор и отнимите корону у Звонаря.");
-                        panel.Hint($"Четыре хранителя · {Dungeon.CampaignDepth} этажей · Одна жизнь");
+                        panel.Add("Пройти кампанию и отнять корону у Звонаря. Дальше — Эхо и Атлас по желанию.");
+                        panel.Hint($"Четыре хранителя · {Dungeon.CampaignDepth} этажей. Смерть в кампании или Эхе завершает поход.");
+                        Storage(panel, chroniclePath);
                         if (seed is { } number) panel.Hint(Labels.Seed(number));
                         break;
                     case 1:
                         panel.Add("Как пережить удар, связать умения, собрать доспех и не погибнуть у врат.");
                         panel.Hint("Справочник доступен по ? в любой момент похода.");
+                        break;
+                    case 2:
+                        panel.Add("Без фляги · победить хранителя 16-го этажа.");
+                        panel.Add("Своими руками · пройти 24-й этаж без реакций.");
+                        panel.Hint("Выберите одно испытание. Поражение завершает поход.");
+                        Storage(panel, chroniclePath);
+                        break;
+                    case 3:
+                        panel.AddRange(Conditions(new RunRules(RunMode.OneLife)));
+                        Storage(panel, chroniclePath);
+                        break;
+                    case 4 when save:
+                        Storage(panel, chroniclePath);
+                        panel.Hint("Посмотреть результаты походов и открытия героев.");
                         break;
                     default:
                         panel.Add(save ? "Вернуться в терминал. Прогресс хранится в журнале похода."
@@ -66,13 +124,13 @@ internal static class TitleScreen
 
         return new Page("B O S S   O F   T H E   D U N G E O N S", choices, Intro)
         {
-            Tag = "АТЛАС v13 · " + (save ? "АВТОСОХРАНЕНИЕ" : "БЕЗ СОХРАНЕНИЯ"),
+            Tag = "v14 · " + (save ? "АВТОСОХРАНЕНИЕ" : "БЕЗ СОХРАНЕНИЯ"),
             Draw = Sanctuary.Title,
             Animated = true
         };
     }
 
-    public static Page Classes(int seed)
+    public static Page Classes(int seed, RunRules rules = default, string? chroniclePath = null)
     {
         var classes = Enum.GetValues<CharacterClassEnum>();
         var profiles = classes.Select(kind => Character.Create(Labels.Class(kind), kind).Stats()).ToArray();
@@ -81,6 +139,10 @@ internal static class TitleScreen
             var kind = classes[index];
             var stats = profiles[index];
             var panel = new Panel();
+            Storage(panel, chroniclePath);
+            if (rules.HasGoal)
+                panel.Add(rules.OneLife ? "В Атласе только Пролом. Первое поражение завершит поход."
+                    : rules.NoFlask ? "Пить из фляги нельзя." : "Реакции запрещены в обоих наборах.", Tone.Ember);
             var profile = Archetypes.For(kind);
             var rhythm = Rhythm.For(kind);
             panel.Title($"{profile.Name}  ·  {profile.Style}");
@@ -97,10 +159,11 @@ internal static class TitleScreen
             return panel;
         }
 
-        return new Page("Кто спустится к собору?", classes.Select(c => new Option(Labels.Class(c))).ToArray(),
+        return new Page(rules.HasGoal ? rules.Name : "Кто спустится к собору?", classes.Select(c => new Option(Labels.Class(c))).ToArray(),
             Describe)
         {
-            CompactTitle = "Выбор класса",
+            CompactTitle = rules.HasGoal ? rules.Name : "Выбор класса",
+            Header = new Panel { { $"Цель · {rules.Goal}", Tone.Teal } },
             Tag = Labels.Seed(seed, compact: true),
             Draw = layout => Sanctuary.Classes(layout, profiles),
             Horizontal = true
@@ -111,19 +174,24 @@ internal static class TitleScreen
     {
         bool fallen = run.State == CampaignState.Fallen;
         bool crowned = run.State == CampaignState.Crowned;
+        bool victory = run.State == CampaignState.Victory;
         var panel = new Panel();
         panel.Title(Labels.Identity(run.Hero));
         if (defeat != null) DefeatScreen.Summary(panel, defeat);
         else if (fallen) panel.Add("Герой пал до своего первого хода.", Tone.Red);
         panel.Space();
-        panel.Add(fallen
-            ? "На воротах стало на одно имя меньше."
-            : crowned
-                ? "Звонарь умолк. На медном ободе колокола проступает ваше имя. Теперь вы — хозяин подземелья."
-                : "Отзвук угас. Впервые за сотню лет горожане открывают ворота и читают все имена.");
+        panel.Add(run.State switch
+        {
+            CampaignState.Victory => "Цель достигнута. Поход завершён.",
+            CampaignState.Fallen => "На воротах стало на одно имя меньше.",
+            CampaignState.Crowned => "Звонарь умолк. На медном ободе колокола проступает ваше имя. Теперь вы — хозяин подземелья.",
+            _ => "Отзвук угас. Впервые за сотню лет горожане открывают ворота и читают все имена."
+        });
+        if (run.Atlas?.LastReturn is { Kind: ReturnKind.Lost } trip)
+            panel.Add($"Потеряно в вылазке: {trip.Cargo.Gold} з. · {trip.Cargo.Shards} оск. · вещей {trip.Cargo.Drops.Length}", Tone.Red);
         panel.Space();
         panel.Add($"{Labels.Progress(run)} · Убито: {run.Kills}");
-        panel.Add($"Ходов: {run.Turns} · Ковок: {run.Crafts}", Tone.Teal);
+        panel.Add($"Ходов: {run.Turns} · Тактов: {run.ElapsedTicks} · Ковок: {run.Crafts}", Tone.Teal);
         panel.Hint(Labels.Seed(run.Seed));
         panel.Space();
         if (fallen && run.LastTurn != null)
@@ -133,7 +201,8 @@ internal static class TitleScreen
         }
         if (crowned)
         {
-            panel.Hint("Кампания завершена. Можно остановиться здесь или войти в Эхо: ещё 8 этажей с дополнительной угрозой. Хранители вернутся парами. В случае гибели поход закончится.");
+            panel.Hint(run.Rules.HasGoal ? "Чтобы достичь цели, войдите в Эхо. В случае гибели поход закончится."
+                : "Кампания завершена. Можно остановиться здесь или войти в Эхо: ещё 8 этажей с дополнительной угрозой. Хранители вернутся парами. В случае гибели поход закончится.");
             panel.Add("[C] В лагере перед этажами 17 и 21 можно взять контракт на выбранную вещь.", Tone.Violet);
         }
         var actions = new List<(EndAction Id, Option Option)>();
@@ -143,15 +212,19 @@ internal static class TitleScreen
         if (run.State == CampaignState.Completed && !readOnly)
         {
             actions.Add((EndAction.OpenAtlas, new("Открыть Атлас", "Изнанка", Tone.Gold)));
-            panel.Insert(0, new Line("Изнанка · Три района и Сердце города. При поражении вы вернётесь в убежище без добычи вылазки. Герой и победа в Эхе сохранятся.", Tone.Teal));
+            panel.Insert(0, new Line(run.Rules.OneLife
+                ? "В Атласе только Пролом. При поражении поход завершится."
+                : "Изнанка · Три района и Сердце города. При поражении вы вернётесь в убежище без добычи вылазки. Герой и победа в Эхе сохранятся.", Tone.Teal));
         }
         actions.Add((EndAction.Review, new("Разбор боёв", Color: Tone.Teal)));
-        if (fallen && !readOnly) actions.Add((EndAction.Retry, new("Повторить поход")));
+        if ((fallen || victory) && !readOnly) actions.Add((EndAction.Retry, new("Повторить поход")));
         actions.Add((EndAction.Close, new(readOnly ? "Закрыть журнал" : "Главное меню")));
-        int selected = menu.Choose(new Page(fallen ? "Герой пал" : crowned ? "Корона собора" : "Тишина под городом",
-            actions.Select(a => a.Option).ToArray(), _ => panel)
+        string outcome = fallen ? "Герой пал" : victory ? "Победа" : crowned ? "Корона собора" : "Тишина под городом";
+        if (run.Rules.HasGoal) outcome += $" · {run.Rules.Name}";
+        int selected = menu.Choose(new Page(outcome, actions.Select(a => a.Option).ToArray(), _ => panel)
         {
-            Tag = readOnly ? "ТОЛЬКО ЧТЕНИЕ" : Labels.Floor(run.DisplayDepth),
+            Header = run.Rules.HasGoal ? new Panel { { $"Цель · {run.Rules.Goal}", Tone.Teal } } : [],
+            Tag = readOnly ? "ТОЛЬКО ЧТЕНИЕ" : run.Atlas == null ? Labels.Floor(run.DisplayDepth) : Labels.Progress(run),
             Aside = _ => Illustrations.Chronicle(run)
         });
         return selected < 0 ? EndAction.Close : actions[selected].Id;

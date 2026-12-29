@@ -140,7 +140,7 @@ internal sealed class Layout
             Screen.Fill(x, y, width, 1, Tone.Rust);
             Screen.Put(x + 1, y, '▸', Tone.Gold);
         }
-        string key = index < 9 ? $"{index + 1}" : "·";
+        string key = index < 99 ? $"{index + 1}" : "·";
         string? marker = option.Marker ?? (option.Blocked == null ? null : "×");
         string label = marker == null ? option.Label : $"{marker} {option.Label}";
         string value = option.Value;
@@ -148,7 +148,7 @@ internal sealed class Layout
         int size = width - (value.Length > 0 ? value.Length + 2 : 1) - 5;
         int offset = center && value.Length == 0 ? Math.Max(0, (size - label.Length - 2) / 2) : 0;
         var ink = active ? Tone.Gold : option.Blocked != null ? Tone.Dim : option.Color;
-        Screen.Put(x + 3 + offset, y, key[0], active ? Tone.Gold : Tone.Copper);
+        Screen.Text(x + 4 + offset - key.Length, y, key.Length, key, active ? Tone.Gold : Tone.Copper);
         Screen.Text(x + 5 + offset, y, size, label, ink);
         Screen.Text(x + width - value.Length - 1, y, value.Length, value, active ? Tone.Gold : Tone.Dim);
     }

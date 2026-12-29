@@ -1,3 +1,5 @@
+using BossOfTheDungeons.Dungeons;
+
 namespace BossOfTheDungeons.Units;
 
 public sealed class Character
@@ -5,6 +7,7 @@ public sealed class Character
     public const int LevelCap = 20;
     public const int MaxFlasks = 3;
     public bool Tactical { get; internal set; }
+    public RunRules Rules { get; }
     public string Name { get; }
     public CharacterClassEnum Class { get; }
     public Archetype Profile { get; private set; }
@@ -71,9 +74,10 @@ public sealed class Character
     public static bool IsNameCharacter(char c) =>
         c is ' ' or '-' or '_' or '\'' || c <= '\u052F' && char.IsLetterOrDigit(c);
 
-    private Character(string name, CharacterClassEnum heroClass, bool tactical)
+    private Character(string name, CharacterClassEnum heroClass, bool tactical, RunRules rules)
     {
         Tactical = tactical;
+        Rules = rules;
         Name = name;
         Class = heroClass;
         Learned = new ReadOnlySet<Talent>(_learned);
@@ -86,10 +90,10 @@ public sealed class Character
     public static Character Create(string name, CharacterClassEnum heroClass) =>
         Create(name, heroClass, tactical: true);
 
-    internal static Character Create(string name, CharacterClassEnum heroClass, bool tactical)
+    internal static Character Create(string name, CharacterClassEnum heroClass, bool tactical, RunRules rules = default)
     {
         if (!ValidName(name)) throw new ArgumentException("Недопустимое имя.", nameof(name));
-        return new Character(name.Trim(), heroClass, tactical);
+        return new Character(name.Trim(), heroClass, tactical, rules);
     }
 
     public bool Has(Talent talent) => Learned.Contains(talent);

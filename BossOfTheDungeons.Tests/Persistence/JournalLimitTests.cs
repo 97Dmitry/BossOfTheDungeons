@@ -95,7 +95,7 @@ public sealed class JournalLimitTests
         var directory = Directory.CreateTempSubdirectory("botd-long-");
         try
         {
-            var store = new SaveStore(Path.Combine(directory.FullName, "run.v13.json"));
+            var store = new SaveStore(Path.Combine(directory.FullName, "run.v14.json"));
             var run = AtlasCheckpoint.OpenTactical();
             Leave(run, 1);
             store.Write(run);

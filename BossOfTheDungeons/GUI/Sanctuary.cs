@@ -97,7 +97,8 @@ internal static class Sanctuary
             : "↑↓ ←→ герой  1–8 / Enter  [ ]  Esc";
         view.Columns = view.Wide ? 4 : 2;
         int rows = profiles.Length / view.Columns;
-        int available = (view.Bottom - 7) / rows;
+        int first = view.Header(1);
+        int available = Math.Max(1, (view.Bottom - first - 6) / rows);
         int height = available >= 8 ? Math.Min(12, available) : Math.Min(3, available);
         bool portraits = height >= 8;
         bool bars = height is 3 or >= 10;
@@ -110,7 +111,7 @@ internal static class Sanctuary
             int col = i % view.Columns;
             int x = col * view.Width / view.Columns;
             int w = (col + 1) * view.Width / view.Columns - x - 1;
-            int top = 1 + i / view.Columns * height;
+            int top = first + i / view.Columns * height;
             int label = top + height - 1;
             bool active = i == view.Choice;
             if (active) c.Fill(x, top, w, height, Tone.Slate);
@@ -130,7 +131,7 @@ internal static class Sanctuary
                 c.Rule(x, top, w, active ? Tone.Copper : Tone.Edge);
             view.ChoiceRow(i, x, label, w, center: true);
         }
-        int y = rows * height + 1;
+        int y = rows * height + first;
         if (view.Bottom - y > 7) c.Rule(1, y++, view.Width - 2, Tone.Edge);
         int margin = 0;
         if (!portraits && view.Width >= 64 && view.Bottom - y >= 7)

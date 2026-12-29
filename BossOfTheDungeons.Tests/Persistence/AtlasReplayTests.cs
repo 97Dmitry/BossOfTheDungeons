@@ -160,6 +160,10 @@ public sealed class AtlasReplayTests
             Assert.Equal(history, run.History.Count);
         }
         Assert.True(run.Atlas!.TrialComplete);
+        var book = RunBook.Empty.Record(run);
+        Assert.Contains(Achievement.FourRulers, book.Achievements);
+        Assert.Equal([1, 2, 3], book.Records.Select(r => r.Group.Rank));
+        Assert.Equal(run.Atlas.Circles.Select(c => c.Ticks), book.Records.Select(r => r.Ticks));
         Assert.Equal(gold + 370, run.Hero.Gold);
         var review = new BattleReview(run, run.Depth);
         Assert.Equal([District.Foundry, District.Gardens, District.Observatory], review.Opening.Room.Visit!.TrialOrder);

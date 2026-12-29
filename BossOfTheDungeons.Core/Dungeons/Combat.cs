@@ -18,6 +18,7 @@ public sealed class Combat(Character hero, Battle battle, int seed)
             case ActionKind.Guard:
                 return battle.Guarded ? "Нельзя защищаться два хода подряд." : null;
             case ActionKind.Flask:
+                if (hero.Rules.NoFlask) return "Испытание «Без фляги» запрещает пить из фляги.";
                 if (battle.Room.Hazards.Contains(Hazard.Drought)) return "Засуха: фляга запечатана.";
                 if (battle.Drank) return "Фляга уже использована на этом ходу.";
                 if (battle.Flasks == 0) return "Нет зарядов.";

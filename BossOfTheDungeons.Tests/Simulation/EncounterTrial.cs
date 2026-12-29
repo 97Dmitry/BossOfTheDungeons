@@ -4,7 +4,8 @@ namespace BossOfTheDungeons.Tests.Simulation;
 internal readonly record struct EncounterTrial(bool Won, int Rounds, int Flasks, double Life, int Wounds, int Damage,
     int Mana, int Barrier)
 {
-    public static EncounterTrial Play(Character hero, Dungeon room, int seed, int flaskPercent = 50)
+    public static EncounterTrial Play(Character hero, Dungeon room, int seed, int flaskPercent = 50,
+        Action<Battle, Command, Forecast>? observe = null)
     {
         var battle = Battle.Begin(hero, room);
         int flasks = 0, wounds = 0, damage = 0;
@@ -14,6 +15,7 @@ internal readonly record struct EncounterTrial(bool Won, int Rounds, int Flasks,
                 flaskPercent: flaskPercent);
             if (move.Kind == ActionKind.Flask) flasks++;
             var turn = new Combat(hero, battle, seed).Preview(move)!;
+            observe?.Invoke(battle, move, turn);
             foreach (var e in turn.Events)
                 if (e.Kind is EventKind.Ailment or EventKind.Harvest) wounds += e.Amount;
             for (int i = 0; i < battle.Enemies.Count; i++) damage += turn.DamageTo(i);

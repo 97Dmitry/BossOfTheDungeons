@@ -57,7 +57,7 @@ public sealed class TalentUseTests(ITestOutputHelper output)
         (b.Life, b.Mana, b.Barrier, b.Defense, b.Strength, b.Dexterity, b.Intelligence, b.Power,
             b.HitBonus, b.DotBonus, b.CriticalChance, b.CriticalMultiplier);
 
-    private static bool Changed(Battle? a, Battle? b)
+    internal static bool Changed(Battle? a, Battle? b)
     {
         if (a == null || b == null) return a != b;
         if ((a.Life, a.Mana, a.Barrier, a.Charge, a.BuffTurns) !=

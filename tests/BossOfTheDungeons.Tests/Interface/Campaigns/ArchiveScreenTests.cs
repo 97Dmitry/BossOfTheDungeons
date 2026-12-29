@@ -89,7 +89,9 @@ public sealed class ArchiveScreenTests : IDisposable
     public void CampAndReviewRevealOnlyPlayedEncountersAndReturnToTheSameTurn()
     {
         var start = Play(120, 36, "1", "1", "Ива", "r", "0", "e", "4", "q");
-        Assert.Contains(Store.ChroniclePath, start[0]);
+        // A long temporary directory can wrap the path across centred lines.
+        static string WithoutSpacing(string text) => string.Concat(text.Where(c => !char.IsWhiteSpace(c)));
+        Assert.Contains(WithoutSpacing(Store.ChroniclePath), WithoutSpacing(start[0]));
         Assert.Contains("Энциклопедия", start[4]);
         var run = Store.Read()!;
         var book = Store.ReadChronicle();

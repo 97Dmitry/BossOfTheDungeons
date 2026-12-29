@@ -28,12 +28,7 @@ public sealed class RelayBrokerTests
         {
             string key = Convert.ToHexStringLower(RandomNumberGenerator.GetBytes(32));
             var broker = new RelayBroker(key) { PairTimeout = timeout ?? TimeSpan.FromSeconds(10) };
-            using var ecdsa = ECDsa.Create();
-            var request = new CertificateRequest("CN=Loopback", ecdsa, HashAlgorithmName.SHA256);
-            var san = new SubjectAlternativeNameBuilder();
-            san.AddIpAddress(IPAddress.Loopback);
-            request.CertificateExtensions.Add(san.Build());
-            var cert = request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-1), DateTimeOffset.UtcNow.AddHours(1));
+            var cert = PartyCertificate.Create(IPAddress.Loopback);
             var builder = WebApplication.CreateEmptyBuilder(new WebApplicationOptions());
             builder.Logging.ClearProviders();
             builder.WebHost.UseKestrel(server =>

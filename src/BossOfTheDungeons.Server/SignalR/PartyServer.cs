@@ -41,19 +41,6 @@ public sealed class PartyServer : IAsyncDisposable
 
     public static bool IsLocalAddress(IPAddress address) => LanAddress.IsLocalAddress(address);
 
-    private static X509Certificate2 Certificate(IPAddress address)
-    {
-        using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        var request = new CertificateRequest("CN=BossOfTheDungeons", key, HashAlgorithmName.SHA256);
-        var names = new SubjectAlternativeNameBuilder();
-        names.AddIpAddress(address);
-        request.CertificateExtensions.Add(names.Build());
-        request.CertificateExtensions.Add(new X509BasicConstraintsExtension(false, false, 0, true));
-        request.CertificateExtensions.Add(new X509KeyUsageExtension(X509KeyUsageFlags.DigitalSignature, true));
-        var now = DateTimeOffset.UtcNow;
-        return request.CreateSelfSigned(now.AddMinutes(-5), now.AddDays(1));
-    }
-
     internal static void ConfigureJson(JsonHubProtocolOptions options)
     {
         var json = options.PayloadSerializerOptions;
@@ -80,7 +67,7 @@ public sealed class PartyServer : IAsyncDisposable
     {
         if (!IsLocalAddress(address)) throw new ArgumentException("Нужен локальный IP-адрес.", nameof(address));
         if (port is < 0 or > 65535) throw new ArgumentOutOfRangeException(nameof(port));
-        var certificate = Certificate(address);
+        var certificate = PartyCertificate.Create(address);
         WebApplication? app = null;
         try
         {

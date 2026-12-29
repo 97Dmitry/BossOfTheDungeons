@@ -274,6 +274,19 @@ public sealed class LayoutTests
     }
 
     [Fact]
+    public void SpriteWidthAndPlacementAreIndependentOfSourceLineEndings()
+    {
+        var unix = new Sprite("+.#\n.oo");
+        var windows = new Sprite("+.#\r\n.oo");
+        Assert.Equal(3, windows.Width);
+        var expected = new Canvas(3, 1, false);
+        var actual = new Canvas(3, 1, false);
+        unix.Paint(expected, 1, 0, Tone.Gold, Tone.Paper);
+        windows.Paint(actual, 1, 0, Tone.Gold, Tone.Paper);
+        Assert.Equal(expected.Encode(false, false, false), actual.Encode(false, false, false));
+    }
+
+    [Fact]
     public void TerminalDiagnosticsKeepFilenamesOnOneLineWithoutEscapeSequences()
     {
         string unsafeName = "архив/\u001b[2J\n\r\u009b\u202e\u2028\u2029.json";

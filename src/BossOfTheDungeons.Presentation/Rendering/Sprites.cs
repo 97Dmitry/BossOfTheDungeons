@@ -9,7 +9,7 @@ internal sealed class Sprite
 
     public Sprite(string art)
     {
-        _rows = art.Split('\n');
+        _rows = art.ReplaceLineEndings("\n").Split('\n');
         Width = _rows.Max(row => row.Length);
     }
 

@@ -3,8 +3,6 @@ using System.Net;
 using System.Net.WebSockets;
 using System.Threading.Channels;
 using BossOfTheDungeons.Network;
-using Microsoft.AspNetCore.Http.Connections;
-using Microsoft.AspNetCore.SignalR.Client;
 
 namespace BossOfTheDungeons.Tests.Network;
 
@@ -148,29 +146,6 @@ public sealed class PartyTransportTests
         Assert.False(endpoint.Requests.Reader.TryRead(out _));
     }
 
-    [Fact]
-    public async Task TheAgentsLoopbackOriginSupportsWebSocketAndIsNeverAValidGuestInvitation()
-    {
-        var endpoint = new Endpoint();
-        await using var origin = await PartyServer.StartTunnelOriginAsync(endpoint);
-        Assert.True(QuickTunnel.IsLocalOrigin(origin.Address));
-        Assert.False(PartyClient.IsValidAddress(origin.Address));
-        using var stop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
-        stop.CancelAfter(TimeSpan.FromSeconds(8));
-        await using var upstream = new HubConnectionBuilder().WithUrl(new Uri(origin.Address, PartyServer.Path), options =>
-        {
-            options.SkipNegotiation = true;
-            options.Transports = HttpTransportType.WebSockets;
-        }).Build();
-        var pong = new TaskCompletionSource<Guid>(TaskCreationOptions.RunContinuationsAsynchronously);
-        upstream.On<Guid>("Pong", id => { pong.TrySetResult(id); });
-        await upstream.StartAsync(stop.Token);
-        var nonce = Guid.NewGuid();
-        Assert.Equal(origin.Identity, await upstream.InvokeAsync<Guid>("Probe", nonce, stop.Token));
-        Assert.Equal(nonce, await pong.Task.WaitAsync(stop.Token));
-        Assert.Empty(endpoint.Names);
-    }
-
     [Theory]
     [InlineData("http://127.0.0.1:800/", false)]
     [InlineData("https://127.0.0.1:800/../", false)]
@@ -178,6 +153,7 @@ public sealed class PartyTransportTests
     [InlineData("https://127.0.0.1:800/#test", false)]
     [InlineData("https://127.0.0.1:800/\r\n", false)]
     [InlineData("https://username@127.0.0.1:800", false)]
+    [InlineData("https://@127.0.0.1:800", false)]
     [InlineData("https://0.0.0.0", false)]
     [InlineData("https://[::]:800", false)]
     [InlineData("https://example.com", false)]

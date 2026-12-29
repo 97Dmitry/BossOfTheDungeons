@@ -1,0 +1,38 @@
+[Unit]
+Description=Boss of the Dungeons WebSocket relay
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=exec
+EnvironmentFile=/etc/botd-relay.conf
+ExecStart=/opt/botd/BossOfTheDungeons --relay 0.0.0.0:7443 --public ${BOTD_PUBLIC_URL} --config /var/lib/botd-relay/identity --service
+Restart=on-failure
+RestartSec=5s
+RestartPreventExitStatus=2
+TimeoutStopSec=15s
+DynamicUser=yes
+StateDirectory=botd-relay
+StateDirectoryMode=0700
+CacheDirectory=botd-relay
+CacheDirectoryMode=0700
+WorkingDirectory=/var/lib/botd-relay
+Environment=DOTNET_BUNDLE_EXTRACT_BASE_DIR=/var/cache/botd-relay
+Environment=DOTNET_EnableDiagnostics=0
+UMask=0077
+LimitCORE=0
+LimitNOFILE=4096
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

@@ -20,7 +20,7 @@ public sealed class PartyConnectionTests(ITestOutputHelper output)
         public PartyClient Client { get; private set; } = null!;
         public RoomView? Current { get; private set; }
 
-        public async Task Connect(PartyServer server) =>
+        public async Task Connect(PartyHost server) =>
             Client = await PartyClient.ConnectAsync(server.Address, server.Fingerprint,
                 view => _incoming.Writer.TryWrite(view), () => _incoming.Writer.TryComplete());
 
@@ -45,8 +45,10 @@ public sealed class PartyConnectionTests(ITestOutputHelper output)
 
     private static JoinRequest Claim(int seat) => new(Roster[seat].Name, Roster[seat].Class);
 
-    [Fact]
-    public async Task ThreeWebSocketGuestsResumeAPurchaseAndReproduceTheLocalFirstBattle()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ThreeWebSocketGuestsResumeAPurchaseAndReproduceTheLocalFirstBattle(bool throughRelay)
     {
         var folder = Directory.CreateTempSubdirectory("botd-loopback-");
         try
@@ -54,7 +56,15 @@ public sealed class PartyConnectionTests(ITestOutputHelper output)
             var store = new SaveStore(Path.Combine(folder.FullName, "party.json"));
             using var session = store.OpenSession();
             var room = new PartyRoom(Roster[0], 4, 37, store.ReadNetwork, store.WriteNetwork);
-            await using var server = await PartyServer.StartAsync(room, IPAddress.Loopback, 0);
+            var token = TestContext.Current.CancellationToken;
+            var bind = new IPEndPoint(IPAddress.Loopback, 0);
+            string config = Path.Combine(folder.FullName, "relay");
+            await using var relay = throughRelay
+                ? await RelayServer.StartAsync(bind, new Uri("https://127.0.0.1"), config, token)
+                : null;
+            await using var server = relay == null ? await PartyHost.Open(bind, token)
+                : await PartyHost.OpenInternet(relay.Address, RelayIdentity.ReadToken(Path.Combine(config, "host.key")), token);
+            server.Start(room);
             await using var mage = new Guest();
             await using var shadow = new Guest();
             await using var ranger = new Guest();

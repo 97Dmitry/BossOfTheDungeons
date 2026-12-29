@@ -6,16 +6,10 @@ internal static partial class NetworkGame
 {
     private static async Task<int> Guest(PartyTerminal terminal, Uri address, string? recovery, CancellationToken token)
     {
-        string pin = "";
-        if (QuickTunnel.IsPublicAddress(address))
-        {
-            if (!Confirm(Privacy + " Подключиться?", token)) return 0;
-        }
-        else
-        {
-            pin = Ask("Введите отпечаток SHA-256 с экрана хоста, сверив его по доверенному каналу.", token) ?? "";
-            if (pin.Length != 64 || !pin.All(Uri.IsHexDigit)) return Error("Нужны 64 знака отпечатка SHA-256.");
-        }
+        if (RelayAddress.TryParse(address, true, out var relay))
+            Console.WriteLine($"{Privacy} Адрес оператора {relay.Origin}");
+        string pin = Ask("Введите отпечаток SHA-256 с экрана хоста, сверив его по доверенному каналу.", token) ?? "";
+        if (pin.Length != 64 || !pin.All(Uri.IsHexDigit)) return Error("Нужны 64 знака отпечатка SHA-256.");
 
         Console.WriteLine(Trust);
         var existing = recovery == null ? null : new SaveStore(recovery);

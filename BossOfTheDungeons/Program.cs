@@ -18,7 +18,11 @@ internal static class Program
           --ascii        простые символы вместо псевдографики, без анимации
           --still        отключить анимацию
           --host IP:ПОРТ создать или продолжить отряд, нужен отдельный --save
-          --host internet тестовый туннель Cloudflare, нужен отдельный --save
+          --host internet создать комнату на ретрансляторе, нужен отдельный --save
+          --relay IP:ПОРТ --public https://АДРЕС:ПОРТ --config КАТАЛОГ [--service]
+                         запустить ретранслятор, с --service без чтения терминала
+          --check-relay АДРЕС --key-file ПУТЬ
+                         проверить создание комнаты и связь без запуска похода
           --recover ПУТЬ повторить передачу с --adr по полученной копии
           --licenses     лицензии однофайловой поставки
           --players N    число героев в новом отряде, от 2 до 4
@@ -30,8 +34,19 @@ internal static class Program
     {
         Console.OutputEncoding = new UTF8Encoding(false);
         Console.InputEncoding = new UTF8Encoding(false);
-        if (args is ["--quick-tunnel-worker"]) return QuickTunnel.RunWorkerAsync().GetAwaiter().GetResult();
-        if (args is ["--licenses"]) { QuickTunnel.PrintNotices(Console.Out); return 0; }
+        if (args is ["--relay", ..]) return RelayServer.RunAsync(args).GetAwaiter().GetResult();
+        if (args is ["--check-relay", ..]) return NetworkGame.CheckRelay(args).GetAwaiter().GetResult();
+        if (args is ["--licenses"])
+        {
+            foreach (string resource in new[] { "Runtime.License", "Runtime.Notices" })
+            {
+                using var input = typeof(Program).Assembly.GetManifestResourceStream(resource);
+                if (input == null) continue;
+                using var reader = new StreamReader(input);
+                Console.WriteLine(reader.ReadToEnd());
+            }
+            return 0;
+        }
         string? recovery = null;
         int? seed = null;
         string? path = null, host = null, guest = null;

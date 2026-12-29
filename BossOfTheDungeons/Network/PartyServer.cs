@@ -29,13 +29,13 @@ internal sealed class PartyServer : IAsyncDisposable
     // Pipe buffer limits are backpressure thresholds, not message size caps.
     internal static bool Fits<T>(T value) => JsonSerializer.SerializeToUtf8Bytes(value, Payload).Length <= MaxPayload;
     private readonly WebApplication _app;
-    private readonly X509Certificate2? _certificate;
+    private readonly X509Certificate2 _certificate;
 
     public Uri Address { get; }
-    public string Fingerprint => _certificate?.GetCertHashString(HashAlgorithmName.SHA256) ?? "";
+    public string Fingerprint => _certificate.GetCertHashString(HashAlgorithmName.SHA256);
     public Guid Identity => _app.Services.GetRequiredService<ProbeIdentity>().Id;
 
-    private PartyServer(WebApplication app, X509Certificate2? certificate)
+    private PartyServer(WebApplication app, X509Certificate2 certificate)
     {
         _app = app;
         _certificate = certificate;
@@ -60,17 +60,11 @@ internal sealed class PartyServer : IAsyncDisposable
         return request.CreateSelfSigned(now.AddMinutes(-5), now.AddDays(1));
     }
 
-    public static Task<PartyServer> StartAsync(IPartyEndpoint endpoint, IPAddress address, int port) =>
-        Listen(endpoint, address, port, true);
-
-    public static Task<PartyServer> StartTunnelOriginAsync(IPartyEndpoint endpoint) =>
-        Listen(endpoint, IPAddress.Loopback, 0, false);
-
-    private static async Task<PartyServer> Listen(IPartyEndpoint endpoint, IPAddress address, int port, bool tls)
+    public static async Task<PartyServer> StartAsync(IPartyEndpoint endpoint, IPAddress address, int port)
     {
         if (!IsLocalAddress(address)) throw new ArgumentException("Нужен локальный IP-адрес.", nameof(address));
         if (port is < 0 or > 65535) throw new ArgumentOutOfRangeException(nameof(port));
-        var certificate = tls ? Certificate(address) : null;
+        var certificate = Certificate(address);
         WebApplication? app = null;
         try
         {
@@ -85,7 +79,7 @@ internal sealed class PartyServer : IAsyncDisposable
                 server.Listen(address, port, listener =>
                 {
                     listener.Protocols = HttpProtocols.Http1;
-                    if (certificate != null) listener.UseHttps(certificate);
+                    listener.UseHttps(certificate);
                 });
             });
             builder.Services.AddRouting();
@@ -129,7 +123,7 @@ internal sealed class PartyServer : IAsyncDisposable
         catch
         {
             if (app != null) await app.DisposeAsync();
-            certificate?.Dispose();
+            certificate.Dispose();
             throw;
         }
     }
@@ -140,7 +134,7 @@ internal sealed class PartyServer : IAsyncDisposable
         finally
         {
             await _app.DisposeAsync();
-            _certificate?.Dispose();
+            _certificate.Dispose();
         }
     }
 }

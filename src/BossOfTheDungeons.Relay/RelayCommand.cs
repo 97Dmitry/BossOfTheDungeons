@@ -2,8 +2,7 @@ using System.Net;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
-using BossOfTheDungeons.Transport;
-using BossOfTheDungeons.Transport.Relay;
+using BossOfTheDungeons.Relay.Transport;
 
 namespace BossOfTheDungeons.Relay;
 

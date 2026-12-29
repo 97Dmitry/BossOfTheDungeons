@@ -1,3 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <Import Project="Runtime/PGlite.targets" />
-</Project>

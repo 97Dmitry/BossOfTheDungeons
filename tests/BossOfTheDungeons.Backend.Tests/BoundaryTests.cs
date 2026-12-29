@@ -1,29 +1,50 @@
 using System.Net;
-using BossOfTheDungeons.Client.Watch;
-using BossOfTheDungeons.Postgres;
-using BossOfTheDungeons.Transport.Watch;
+using BossOfTheDungeons.Contracts.Watch;
+using BossOfTheDungeons.ExpeditionHost.Infrastructure.Postgres;
+using BossOfTheDungeons.Infrastructure.Watch;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using NetArchTest.Rules;
 using ServerProgram = BossOfTheDungeons.ExpeditionHost.Program;
 
 namespace BossOfTheDungeons.Backend.Tests;
 
 public sealed class BoundaryTests
 {
+    [Theory]
+    [InlineData("Api", "Infrastructure", "Operations", "Npgsql", "Dapper")]
+    [InlineData("Operations", "Infrastructure", "Api", "Npgsql", "Dapper")]
+    [InlineData("Infrastructure", "Api", "Operations", "Microsoft.AspNetCore", "FluentValidation")]
+    public void ServerAdaptersDependOnApplicationPorts(string module, string first, string second, params string[] forbidden)
+    {
+        const string root = "BossOfTheDungeons.ExpeditionHost.";
+        var types = Types.InAssembly(typeof(ServerProgram).Assembly).That().ResideInNamespaceStartingWith(root + module);
+        Assert.NotEmpty(types.GetTypes());
+        var result = types.ShouldNot().HaveDependencyOnAny([root + first, root + second, .. forbidden]).GetResult();
+        Assert.True(result.IsSuccessful, $"{module}: {string.Join(", ", result.FailingTypeNames ?? [])}");
+    }
+
     [Fact]
     public void TheDeployedApiHasNoDependencyOnTheGameExecutablePresentationOrLocalStorage()
     {
-        foreach (var assembly in new[] { typeof(WatchDatabase).Assembly, typeof(ServerProgram).Assembly })
+        var host = typeof(ServerProgram).Assembly;
+        Assert.Same(host, typeof(WatchDatabase).Assembly);
+        Assert.Equal(["Watch.schema.sql"], host.GetManifestResourceNames().Where(name => name.EndsWith(".sql", StringComparison.Ordinal)));
+        string[] allowed = ["BossOfTheDungeons.Domain", "BossOfTheDungeons.Application", "BossOfTheDungeons.Contracts"];
+        var modules = host.GetReferencedAssemblies().Select(a => a.Name!)
+            .Where(name => name.StartsWith("BossOfTheDungeons", StringComparison.Ordinal));
+        Assert.Equal(allowed.Order(), modules.Order());
+    }
+
+    [Fact]
+    public void TheGameClientAndSharedContractsDoNotPullInServerDependencies()
+    {
+        foreach (var assembly in new[] { typeof(WatchClient).Assembly, typeof(WatchProtocol).Assembly })
         {
-            string[] modules = assembly == typeof(WatchDatabase).Assembly ? ["Application", "Domain"]
-                : ["Application", "Domain", "Replays", "Transport", "Server", "Postgres"];
-            foreach (var reference in assembly.GetReferencedAssemblies())
-            {
-                if (reference.Name!.StartsWith("BossOfTheDungeons", StringComparison.Ordinal))
-                    Assert.Contains(reference.Name, modules.Select(module => "BossOfTheDungeons." + module));
-                if (assembly == typeof(WatchDatabase).Assembly)
-                    Assert.False(reference.Name.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal));
-            }
+            var dependencies = assembly.GetReferencedAssemblies().Select(a => a.Name);
+            Assert.DoesNotContain(dependencies, name => name is "BossOfTheDungeons.ExpeditionHost" or "Npgsql"
+                or "Dapper" or "FluentValidation" or "Microsoft.AspNetCore.OpenApi");
+            Assert.DoesNotContain("Watch.schema.sql", assembly.GetManifestResourceNames());
         }
     }
 

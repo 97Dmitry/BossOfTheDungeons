@@ -1,9 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="../BossOfTheDungeons.Domain/BossOfTheDungeons.Domain.csproj" />
-    <ProjectReference Include="../BossOfTheDungeons.Application/BossOfTheDungeons.Application.csproj" />
-    <PackageReference Include="Dapper" />
-    <PackageReference Include="Npgsql" />
-    <EmbeddedResource Include="schema.sql" LogicalName="Watch.schema.sql" />
-  </ItemGroup>
-</Project>

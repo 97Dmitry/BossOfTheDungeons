@@ -3,12 +3,12 @@ using System.Net;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using BossOfTheDungeons.Client.Watch;
+using BossOfTheDungeons.Application.Watch;
+using BossOfTheDungeons.Contracts.Replays;
+using BossOfTheDungeons.Contracts.Watch;
 using BossOfTheDungeons.Domain.Heroes;
-using BossOfTheDungeons.Domain.Watch;
+using BossOfTheDungeons.Infrastructure.Watch;
 using BossOfTheDungeons.Presentation.Watch;
-using BossOfTheDungeons.Replays;
-using BossOfTheDungeons.Transport.Watch;
 
 namespace BossOfTheDungeons.Cli;
 
@@ -53,16 +53,14 @@ internal static class WatchCommand
             using var client = new WatchClient(address, File.ReadAllText(file).Trim());
             var profile = await client.ProfileAsync(stop.Token);
             var plan = await client.TodayAsync(stop.Token);
-            var watch = new DailyWatch(plan.Day);
-            if (!Character.ValidName(profile.Player) || plan.Seed != watch.Seed || plan.HeroClass != watch.HeroClass.ToString() ||
-                plan.Limit != DailyWatch.Limit || plan.BossLife != DailyWatch.BossLife ||
-                plan.Order == null || !plan.Order.SequenceEqual(watch.Order.Select(route => route.ToString())))
-                throw new InvalidDataException("Условия сервера расходятся с правилами игры.");
-            path ??= DefaultSlot(address, profile.Player, plan.Day);
-            var run = WatchScreen.Play(new SaveStore(path), watch, profile.Player, plain);
+            var assignment = new WatchAssignment(profile.Player, plan.Day, plan.Seed, plan.HeroClass,
+                plan.Order, plan.Limit, plan.BossLife);
+            path ??= DefaultSlot(address, assignment.Player, assignment.Watch.Day);
+            var run = WatchScreen.Play(new SaveStore(path), assignment.Watch, assignment.Player, plain);
             if (run == null) return 0;
-            var receipt = await client.SubmitAsync(new EntryRequest(plan.Day, run.AttemptId,
-                DecisionCodec.Encode(run.History)), stop.Token);
+            var attempt = assignment.PrepareSubmission(run, stop.Token);
+            var receipt = await client.SubmitAsync(new EntryRequest(attempt.Day, attempt.AttemptId,
+                DecisionCodec.Encode(attempt.Decisions)), stop.Token);
             if (receipt.State == "Failed") throw new InvalidDataException("Сбой проверки на сервере. Обратитесь к оператору Дозора.");
             if (receipt.State == "Rejected") throw new InvalidDataException("Сервер отклонил журнал Дозора.");
             if (receipt.Result == null)
@@ -71,7 +69,7 @@ internal static class WatchCommand
                 return 0;
             }
             Console.WriteLine($"Проверено · очки {receipt.Result.Points} · урон {receipt.Result.Damage}");
-            Print(await client.LeadersAsync(plan.Day, stop.Token));
+            Print(await client.LeadersAsync(attempt.Day, stop.Token));
             return 0;
         }
         catch (HttpRequestException error)

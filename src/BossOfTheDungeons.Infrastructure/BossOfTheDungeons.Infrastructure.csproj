@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="Persistence/PGlite/Runtime/PGlite.targets" />
+  <ItemGroup>
+    <ProjectReference Include="../BossOfTheDungeons.Application/BossOfTheDungeons.Application.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.Contracts/BossOfTheDungeons.Contracts.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.Domain/BossOfTheDungeons.Domain.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.Relay/BossOfTheDungeons.Relay.csproj" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />
+    <PackageReference Include="Polly.Core" />
+    <EmbeddedResource Include="Persistence/Sql/*.sql" LogicalName="Save.%(Filename).sql" />
+    <InternalsVisibleTo Include="BossOfTheDungeons.Tests" />
+  </ItemGroup>
+</Project>

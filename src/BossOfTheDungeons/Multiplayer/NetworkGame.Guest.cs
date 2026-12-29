@@ -2,7 +2,7 @@ using BossOfTheDungeons.Application.Rooms.Contracts;
 using BossOfTheDungeons.Application.Sessions;
 using BossOfTheDungeons.Presentation.Campaigns;
 using BossOfTheDungeons.Presentation.Parties;
-using BossOfTheDungeons.Storage.Json;
+using BossOfTheDungeons.Infrastructure.Persistence.Serialization;
 
 namespace BossOfTheDungeons.Cli.Multiplayer;
 

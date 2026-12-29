@@ -7,8 +7,7 @@ using BossOfTheDungeons.Domain.Parties;
 using BossOfTheDungeons.Presentation.Parties;
 using BossOfTheDungeons.Presentation.Parties.Board;
 using BossOfTheDungeons.Relay;
-using BossOfTheDungeons.Storage.Json;
-using BossOfTheDungeons.Transport;
+using BossOfTheDungeons.Infrastructure.Persistence.Serialization;
 
 namespace BossOfTheDungeons.Cli.Multiplayer;
 

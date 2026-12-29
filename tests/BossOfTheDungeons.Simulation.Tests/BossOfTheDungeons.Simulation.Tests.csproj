@@ -7,7 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/BossOfTheDungeons.Domain/BossOfTheDungeons.Domain.csproj" />
-    <ProjectReference Include="../../src/BossOfTheDungeons.Replays/BossOfTheDungeons.Replays.csproj" />
+    <ProjectReference Include="../../src/BossOfTheDungeons.Contracts/BossOfTheDungeons.Contracts.csproj" />
     <ProjectReference Include="../BossOfTheDungeons.TestSupport/BossOfTheDungeons.TestSupport.csproj" />
     <PackageReference Include="xunit.v3" />
     <Using Include="Xunit" />

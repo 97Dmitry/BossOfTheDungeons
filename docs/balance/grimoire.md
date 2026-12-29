@@ -24,8 +24,8 @@
 Числа зависят от выбранных ситуаций. Они показывают, что отличия заметны в бою.
 Равную ценность, удобство и частоту побед нужно проверять на целых походах.
 
-[Исходный код испытания](../../BossOfTheDungeons.Tests/Simulation/GrimoireComparisonTests.cs):
+[Исходный код испытания](../../tests/BossOfTheDungeons.Simulation.Tests/Economy/GrimoireComparisonTests.cs):
 
 ```sh
-dotnet test -c Release --output Detailed --filter-class 'BossOfTheDungeons.Tests.Simulation.GrimoireComparisonTests'
+dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --output Detailed --filter-class 'BossOfTheDungeons.Tests.Simulation.GrimoireComparisonTests'
 ```

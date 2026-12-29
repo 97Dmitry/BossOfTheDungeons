@@ -67,13 +67,13 @@
 
 ## Как проверено
 
-- [Части, конверсия, крит, защита и основа яда](../../../../BossOfTheDungeons.Tests/Battles/MixedDamageTests.cs),
-  [конверсия в реакциях и запрет состояний](../../../../BossOfTheDungeons.Tests/Battles/SharedTalentTests.cs)
-  и [сверка примерки с ударом](../../../../BossOfTheDungeons.Tests/Interface/BuildTests.cs).
-- [Сроки и вытеснение доз](../../../../BossOfTheDungeons.Tests/Battles/EffectTests.cs),
-  [очередь смертей и перенос](../../../../BossOfTheDungeons.Tests/Battles/TrapperTests.cs),
-  [снятие защиты отряда](../../../../BossOfTheDungeons.Tests/Battles/CatalystTests.cs)
-  и [общие пределы восстановления](../../../../BossOfTheDungeons.Tests/Battles/RecoveryTests.cs).
-- [Три способа провести бой на 24-м этаже](../../../../BossOfTheDungeons.Tests/Simulation/EndgameTests.cs)
+- [Части, конверсия, крит, защита и основа яда](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Resolution/MixedDamageTests.cs),
+  [конверсия в реакциях и запрет состояний](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Builds/SharedTalentTests.cs)
+  и [сверка примерки с ударом](../../../../tests/BossOfTheDungeons.Tests/Interface/Heroes/BuildTests.cs).
+- [Сроки и вытеснение доз](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Resolution/EffectTests.cs),
+  [очередь смертей и перенос](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Builds/TrapperTests.cs),
+  [снятие защиты отряда](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Builds/CatalystTests.cs)
+  и [общие пределы восстановления](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Resolution/RecoveryTests.cs).
+- [Три способа провести бой на 24-м этаже](../../../../tests/BossOfTheDungeons.Simulation.Tests/Expeditions/EndgameTests.cs)
   и [влияние экипировки](../../../balance/README.md). Пример с флягой,
   реакцией и поджогом — в [руководстве](../../../player/combat/README.md).

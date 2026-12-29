@@ -10,34 +10,39 @@ Bash, GNU coreutils, tar, gzip и доступ к NuGet для восстано�
 
 ```sh
 scripts/publish.sh
-cd BossOfTheDungeons/bin/release-v16
+scripts/verify-release.sh
+cd artifacts/release-v16
 sha256sum --check SHA256SUMS
 tar -tzf botd-relay-linux-x64.tar.gz
 ./linux-x64/BossOfTheDungeons --licenses
+./relay-linux-x64/BossOfTheDungeons.RelayHost --licenses
 ```
 
-Первый аргумент скрипта задаёт каталог результата. Для новой поставки
+Первый аргумент каждого скрипта задаёт каталог результата. [Проверка поставки](../../scripts/verify-release.sh)
+запускает извлечённую службу на локальном динамическом порту и проверяет
+связь через `--check-relay` из опубликованной игры. Для новой поставки
 выберите пустой каталог. Публикуйте контрольные суммы по доверенному каналу.
 
 | Файл | Назначение |
 | --- | --- |
 | `win-x64/BossOfTheDungeons.exe` | Игра и режим `--relay` под Windows x64 |
 | `linux-x64/BossOfTheDungeons` | Игра и режим `--relay` под Linux x64 с glibc |
-| `botd-relay-linux-x64.tar.gz` | Та же программа для Linux, инструкция, [служба systemd](../../deploy/botd-relay.service) и [пример конфигурации](../../deploy/botd-relay.conf.example) |
-| `SHA256SUMS` | Контрольные суммы обоих файлов игры и архива |
+| `relay-linux-x64/BossOfTheDungeons.RelayHost` | Отдельный сервер оператора для Linux x64 без игровых сборок |
+| `botd-relay-linux-x64.tar.gz` | Сервер оператора, инструкция, [служба systemd](../../deploy/botd-relay.service) и [пример конфигурации](../../deploy/botd-relay.conf.example) |
+| `SHA256SUMS` | Контрольные суммы трёх программ и архива |
 
 В Windows выполните `Get-FileHash .\BossOfTheDungeons.exe -Algorithm SHA256`.
 В Linux при потере признака исполняемого файла выполните `chmod u+x ./BossOfTheDungeons`.
 [Однофайловая поставка .NET](https://learn.microsoft.com/dotnet/core/deploying/single-file/overview)
 включает .NET и ASP.NET Core. При старте среда может распаковать собственные
 библиотеки в закрытый каталог. Уведомления `LICENSE.txt` и `ThirdPartyNotices.txt`
-[включаются из установленного SDK](../../BossOfTheDungeons/BossOfTheDungeons.csproj).
+[включаются из установленного SDK](../../src/BossOfTheDungeons/BossOfTheDungeons.csproj).
 При обновлениях безопасности пересоберите приложение для обеих платформ,
 проверьте суммы, уведомления и повторите тесты.
 
 ## Работа через интернет
 
-Для постоянной игры оператор запускает свой экземпляр [ретранслятора](../../BossOfTheDungeons/Network/RelayServer.cs)
+Для постоянной игры оператор запускает свой экземпляр [ретранслятора](../../src/BossOfTheDungeons.Relay/RelayServer.cs)
 с ключами, созданными при первом запуске. Для локальной проверки достаточно
 `127.0.0.1`. Общедоступного сервера проекта нет. Хост и гости устанавливают
 исходящие соединения по WSS. Дополнительный TLS между игроками защищает
@@ -51,28 +56,28 @@ tar -tzf botd-relay-linux-x64.tar.gz
 ## Локальные проверки
 
 ```sh
-dotnet test -c Release --filter-namespace BossOfTheDungeons.Tests.Network --output Detailed
+dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-namespace BossOfTheDungeons.Tests.Network --output Detailed
 ```
 
-- [Адреса](../../BossOfTheDungeons.Tests/Network/RelayAddressTests.cs) и
-  [ключи](../../BossOfTheDungeons.Tests/Network/RelayIdentityTests.cs) проверяются
+- [Адреса](../../tests/BossOfTheDungeons.Tests/Network/Relay/RelayAddressTests.cs) и
+  [ключи](../../tests/BossOfTheDungeons.Tests/Network/Relay/RelayIdentityTests.cs) проверяются
   на ошибки формата, подмену обоих сертификатов, неправильный ключ, истёкший
   срок, смену имени, права файлов и сохранность после перезапуска.
-- [Проверки ретранслятора](../../BossOfTheDungeons.Tests/Network/RelayBrokerTests.cs)
+- [Проверки ретранслятора](../../tests/BossOfTheDungeons.Tests/Network/Relay/RelayBrokerTests.cs)
   используют реальные WebSocket поверх TLS. Проверяют разделение комнат,
   одноразовое связывание, двустороннюю передачу, лимиты и освобождение
   подключений при обрыве.
-- [Отряд из четырёх](../../BossOfTheDungeons.Tests/Network/PartyConnectionTests.cs)
+- [Отряд из четырёх](../../tests/BossOfTheDungeons.Tests/Network/SignalR/PartyConnectionTests.cs)
   играет один сценарий напрямую и через ретранслятор. После обрыва ответа
   на покупку герой возвращается и повторяет запрос без второго списания.
   Итог боя и журнал сверяются с локальным движком.
-- [Отдельные процессы](../../BossOfTheDungeons.Tests/Network/PartyProcessTests.Relay.cs)
+- [Отдельные процессы](../../tests/BossOfTheDungeons.Tests/Network/Processes/PartyProcessTests.Relay.cs)
   передают хост во время боя и восстанавливаются после аварийной остановки
   ретранслятора. В обоих случаях отряд продолжает бой до победы.
 
-На Linux x64 программу извлекли из архива, запустили
+На Linux x64 из архива извлекли `BossOfTheDungeons.RelayHost`, запустили
 ретранслятор с `--service` и четыре процесса игры с раздельными домашними
-каталогами и без SDK в `PATH`. Гости получили коды за 0,56–0,71 с.
+каталогами и без SDK в `PATH`. Гости получили коды за 0,64–0,69 с.
 После 32 с ожидания все подтвердили состав и вошли в бой. При выходе
 гостя оставшиеся три экрана показали паузу. Журнал сохранился без изменений.
 После завершения игроков ретранслятор принял повторную проверку и
@@ -80,7 +85,7 @@ dotnet test -c Release --filter-namespace BossOfTheDungeons.Tests.Network --outp
 `localhost` сохранился полный адрес. Занятый порт и неполная настройка
 хоста привели к отказу без вывода секретов.
 
-В отдельном прогоне локальный TCP-прокси передавал поток на другой порт
+В более раннем прогоне v16 с режимом `--relay` локальный TCP-прокси передавал поток на другой порт
 с задержкой 35 мс в каждом направлении каждого подключения. Три гостя
 получили коды за 1,83–1,97 с, четыре игрока вошли в бой. Через 159 мс
 после выхода гостя оставшиеся три увидели паузу. Оба прогона выполнены

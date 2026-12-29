@@ -9,7 +9,7 @@
 
 ## Три способа подготовиться
 
-[EndgameTests](../../BossOfTheDungeons.Tests/Simulation/EndgameTests.cs),
+[EndgameTests](../../tests/BossOfTheDungeons.Simulation.Tests/Expeditions/EndgameTests.cs),
 сиды 3000–3011. Каждый из 24 подклассов начинает по 12 походов в каждом
 варианте. Умения, поддержки, таланты подкласса и способ выбора хода заданы
 одинаково. В случайном варианте бот перемешивает 30 групп, берёт первые
@@ -28,7 +28,7 @@
 В Проломе доля осталась ниже заданных 80% от числа вошедших.
 
 Здесь и в [серии с находками](pages.md) для проверки
-[первой короны](../../BossOfTheDungeons.Tests/Simulation/AtlasCheckpoint.cs)
+[первой короны](../../tests/BossOfTheDungeons.TestSupport/Simulation/AtlasCheckpoint.cs)
 бот повторяет историю до победы в Эхе отдельно для каждой ставки. Он проходит
 Литейную, Солёные сады, Обсерваторию и Сердце города по порядку. У него
 до четырёх попыток на район. Досрочно поклажу он не вывозит, грани не выбирает,
@@ -52,7 +52,7 @@
 
 ## Какую разницу дают 12 очков общего дерева
 
-[ClassBalanceTests](../../BossOfTheDungeons.Tests/Simulation/ClassBalanceTests.cs),
+[ClassBalanceTests](../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/ClassBalanceTests.cs),
 сиды 4100–4131, 768 пар полных походов. Уникальные вещи разрешены. В каждой
 паре слева универсальное дерево, справа — дерево под конкретный подкласс.
 Восемь вложений совпадают по уровням, остальные двенадцать различаются.
@@ -112,7 +112,7 @@
 
 ## Отдельное дерево подкласса
 
-[PathComparisonTests](../../BossOfTheDungeons.Tests/Simulation/PathComparisonTests.cs),
+[PathComparisonTests](../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/PathComparisonTests.cs),
 сиды 800–811. На каждом достигнутом старте сравниваются герой со сброшенными
 талантами подкласса и тот же герой с каждым допустимым распределением очков.
 Сам подкласс в обоих случаях сохранён.
@@ -123,9 +123,9 @@
   3192 вместо 2772 из 3402 сравнений; приобретено 489, потеряно 69.
   Несколько сравнений одного старта используют одного героя и тех же врагов.
 
-[TalentUseTests](../../BossOfTheDungeons.Tests/Simulation/TalentUseTests.cs),
+[TalentUseTests](../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/TalentUseTests.cs),
 сиды 1500–1507: на копиях ходов по одному отключали общие таланты. Проверено
 480 сочетаний «подкласс и вложенное очко» (126 разных талантов). Каждое
 изменило хотя бы один показатель минимум в трёх походах из восьми, 441 —
 во всех восьми. Изменение показателя само по себе не гарантирует пользы.
-Для всех 180 талантов есть и [проверки отдельных эффектов](../../BossOfTheDungeons.Tests/Battles/SharedTalentTests.cs).
+Для всех 180 талантов есть и [проверки отдельных эффектов](../../tests/BossOfTheDungeons.Domain.Tests/Battles/Builds/SharedTalentTests.cs).

@@ -2,7 +2,7 @@
 
 [План развития](../../README.md) → Совместный поход · **В игре** · v15 · После [№ 24](party-combat.md)
 
-[Поход](../../../../BossOfTheDungeons.Core/Dungeons/PartyCampaign.cs) · [Состав](../../../../BossOfTheDungeons.Tests/Progression/PartyLobbyTests.cs) · [Голосование и добыча](../../../../BossOfTheDungeons.Tests/Progression/PartyCampaignTests.cs) · [Переход в Атлас](../../../../BossOfTheDungeons.Tests/Progression/PartyCampaignTests.Progress.cs)
+[Поход](../../../../src/BossOfTheDungeons.Domain/Parties/PartyCampaign.cs) · [Состав](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Campaigns/PartyLobbyTests.cs) · [Голосование и добыча](../../../../tests/BossOfTheDungeons.Tests/Progression/PartyCampaignTests.cs) · [Переход в Атлас](../../../../tests/BossOfTheDungeons.Tests/Progression/PartyCampaignTests.Progress.cs)
 
 [Контрольные походы до третьей короны и испытания](../../../balance/party-release-v15.md)
 
@@ -103,7 +103,7 @@
 ## Задачи и приёмка
 
 1. **Модель и применение.** Разделить общее продвижение и личную часть
-   [похода](../../../../BossOfTheDungeons.Core/Dungeons/Campaign.cs).
+   [похода](../../../../src/BossOfTheDungeons.Domain/Campaigns/Campaign.cs).
    Проверить 1/2/3/4/5 заявок, смену лидера, отмену, конфликт двух действий
    над одной вещью, недостающую плату, попытку передать купленную вещь,
    две ауры «Вызов» и смерть между предложением и общим решением. Для подарка
@@ -134,8 +134,8 @@
    со старым снаряжением. Если третья корона достаётся всем дожившим до
    первой, пересмотреть сложность. Указывать размер выборки и ограничения бота.
 
-Расширить [кампанию](../../../../BossOfTheDungeons.Tests/Progression/CampaignTests.cs),
-[вещи](../../../../BossOfTheDungeons.Tests/Progression/EquipmentTests.cs),
-[страницы](../../../../BossOfTheDungeons.Tests/Progression/GrimoireTests.cs),
-[Атлас](../../../../BossOfTheDungeons.Tests/Progression/AtlasTests.cs)
-и [сравнение кругов](../../../../BossOfTheDungeons.Tests/Simulation/AtlasComparisonTests.cs).
+Расширить [кампанию](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Campaigns/CampaignTests.cs),
+[вещи](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Equipment/EquipmentTests.cs),
+[страницы](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Campaigns/GrimoireTests.cs),
+[Атлас](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Expeditions/AtlasTests.cs)
+и [сравнение кругов](../../../../tests/BossOfTheDungeons.Simulation.Tests/Expeditions/AtlasComparisonTests.cs).

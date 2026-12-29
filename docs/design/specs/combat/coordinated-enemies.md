@@ -33,7 +33,7 @@
 ## Третья фаза
 
 У Горна и Звонаря взять наборы приёмов первых двух фаз из
-[бестиария](../../../../BossOfTheDungeons.Core/Units/Enemies/Bestiary.cs).
+[бестиария](../../../../src/BossOfTheDungeons.Domain/Enemies/Bestiary.cs).
 Порядок и повторы в таблице v11 не задают выбор. После своего хода живой
 хранитель при остатке не более половины здоровья входит во вторую фазу,
 не более четверти — из второй в третью. За одно действие возможен один
@@ -73,15 +73,15 @@
    по победам, выходам в третью фазу, флягам и причинам гибели. Проверить
    прохождение без новой ковки и сохранить требования к подготовке.
 
-Расширить [проверки хранителей](../../../../BossOfTheDungeons.Tests/Battles/BossTests.cs),
-[парных врат](../../../../BossOfTheDungeons.Tests/Battles/TwinGateTests.cs),
-[разбора](../../../../BossOfTheDungeons.Tests/Battles/BattleReviewTests.cs)
-и [экрана боя](../../../../BossOfTheDungeons.Tests/Interface/GuardianScreenTests.cs).
+Расширить [проверки хранителей](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Encounters/BossTests.cs),
+[парных врат](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Encounters/TwinGateTests.cs),
+[разбора](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Resolution/BattleReviewTests.cs)
+и [экрана боя](../../../../tests/BossOfTheDungeons.Tests/Interface/Battles/GuardianScreenTests.cs).
 
 ## Проверка v12
 
-[Проверки связей и фаз](../../../../BossOfTheDungeons.Tests/Battles/CoordinatedEnemyTests.cs)
-и [восстановления боя](../../../../BossOfTheDungeons.Tests/Persistence/TacticalReplayTests.cs).
+[Проверки связей и фаз](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Encounters/CoordinatedEnemyTests.cs)
+и [восстановления боя](../../../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/TacticalReplayTests.cs).
 В [разборе четырёх угроз](../../../balance/coordination.md) сравниваются
 действия на копиях одного поля. В [приёмке 48 сборок](../../../balance/tactical-release.md)
 учтены выходы в третью фазу, фляги и причины поражений.

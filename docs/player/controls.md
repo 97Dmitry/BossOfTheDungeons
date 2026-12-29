@@ -32,7 +32,7 @@
 а прогноз переедет под меню.
 
 ```sh
-dotnet run --project BossOfTheDungeons -c Release -- --seed 37 --no-save --still
+dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --no-save --still
 ```
 
 - `--still` отключает анимацию ударов, защиты, фляги, звёзд и огня. Если шрифт

@@ -33,7 +33,7 @@
 он погиб до первого ввода. Трижды это был Воин и один раз —
 Паладин. На сиде 40000 у Берсерка с «Зароком крови» это случилось
 в седьмой встрече Атласа против Терновника, Кровяной гадюки и Вестника голода.
-[Проверка загрузки](../../BossOfTheDungeons.Tests/Persistence/TacticalReplayTests.cs)
+[Проверка загрузки](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/TacticalReplayTests.cs)
 восстанавливает поражение, историю событий и возврат в убежище. В этой
 серии походов не было ни одного обвала за 30 тактов.
 
@@ -66,14 +66,17 @@
 Для воспроизведения версии 12 редакции 1 используйте коммит `89e21cb`.
 Из корня решения с [SDK проекта](../development/README.md) выполните
 
+Для текущего расположения проектов используйте команды ниже.
+В историческом коммите уберите `--project` вместе с путём проекта.
+
 ```sh
-dotnet test -c Release --output Detailed --filter-class BossOfTheDungeons.Tests.Simulation.InitiativeComparisonTests
+dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --output Detailed --filter-class BossOfTheDungeons.Tests.Simulation.InitiativeComparisonTests
 ```
 
-[Серия](../../BossOfTheDungeons.Tests/Simulation/InitiativeComparisonTests.cs)
-запускает [обе сборки](../../BossOfTheDungeons.Tests/Simulation/BuildPairs.cs)
+[Серия](../../tests/BossOfTheDungeons.Simulation.Tests/Combat/InitiativeComparisonTests.cs)
+запускает [обе сборки](../../tests/BossOfTheDungeons.TestSupport/Simulation/BuildPairs.cs)
 каждого из 24 подклассов на сидах 40000–40003. Каждый раз
-[бот](../../BossOfTheDungeons.Tests/Simulation/Expedition.cs) выбирает
+[бот](../../tests/BossOfTheDungeons.TestSupport/Simulation/Expedition.cs) выбирает
 Сокровищницу до этажа 14 и первый доступный зал затем, с обязательными
 боями у врат. Он применяет кузню эссенций, обходится без уникальных
 предметов и редких умений. В Атласе обновляет снаряжение перед каждой

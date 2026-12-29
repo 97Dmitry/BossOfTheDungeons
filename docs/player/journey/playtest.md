@@ -13,7 +13,7 @@
 на месте.
 
 ```sh
-dotnet run --project BossOfTheDungeons -c Release -- --seed 37 --save "$HOME/botd-test-37.json"
+dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --save "$HOME/botd-test-37.json"
 ```
 
 [Сид подземелья](../saves.md) `37` позволяет повторить эти встречи и награды.
@@ -45,7 +45,7 @@ dotnet run --project BossOfTheDungeons -c Release -- --seed 37 --save "$HOME/bot
 24 здоровья, у пса — 30. Закройте игру клавишей `Q` и откройте [разбор](../saves.md).
 
 ```sh
-dotnet run --project BossOfTheDungeons -c Release -- --review "$HOME/botd-test-37.json"
+dotnet run --project src/BossOfTheDungeons -c Release -- --review "$HOME/botd-test-37.json"
 ```
 
 Выберите второй бой (`2`), первый ход (`1`) и «Защиту» (`4`). Здесь сравниваются

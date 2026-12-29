@@ -2,7 +2,7 @@
 
 [План развития](../../README.md) → Сеть · **Реализовано** · v16 · После [№ 27](../progression/prayers.md)
 
-[Запуск хоста и гостя](../../../player/network.md) · [Команды и подтверждения](../../../../BossOfTheDungeons/Network/PartyRoom.Commands.cs) · [Два процесса](../../../../BossOfTheDungeons.Tests/Network/PartyProcessTests.cs) · [Три клиента](../../../../BossOfTheDungeons.Tests/Network/PartyConnectionTests.cs)
+[Запуск хоста и гостя](../../../player/network.md) · [Команды и подтверждения](../../../../src/BossOfTheDungeons.Application/Rooms/PartyRoom.Commands.cs) · [Два процесса](../../../../tests/BossOfTheDungeons.Tests/Network/Processes/PartyProcessTests.cs) · [Три клиента](../../../../tests/BossOfTheDungeons.Tests/Network/SignalR/PartyConnectionTests.cs)
 
 ## Задача игрока
 
@@ -85,7 +85,7 @@ Docker и облачный аккаунт игрока не нужны. В ин�
    игру на паузу. При неизвестном результате замены перечитать файл под
    блокировкой и проверить номер запроса. Если целостность установить нельзя,
    остановить приём команд и сохранить файл для диагностики. В v11 можно
-   продолжить с предупреждением [«Не сохранено»](../../../../BossOfTheDungeons/Game.cs);
+   продолжить с предупреждением [«Не сохранено»](../../../../src/BossOfTheDungeons.Presentation/Campaigns/Game.cs);
    это поведение непригодно для общего похода.
 
 **Пример.** У Мага 64 золотых на ревизии 41 → запрос 73 на покупку умения
@@ -142,7 +142,7 @@ Docker и облачный аккаунт игрока не нужны. В ин�
    должны совпасть. Измерить размер состояния и время от команды до показа
    результата отдельно от времени, которое игрок потратил на выбор.
 
-Расширить [сценарии терминала](../../../../BossOfTheDungeons.Tests/Interface/GameTests.cs),
-[файловые проверки](../../../../BossOfTheDungeons.Tests/Persistence/SaveStoreTests.cs)
-и [повтор решений](../../../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs).
+Расширить [сценарии терминала](../../../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/GameTests.cs),
+[файловые проверки](../../../../tests/BossOfTheDungeons.Tests/Persistence/SaveStoreTests.cs)
+и [повтор решений](../../../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs).
 Нужны отдельные проверки на реальном сетевом соединении между процессами.

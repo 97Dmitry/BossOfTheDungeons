@@ -120,15 +120,15 @@
 
 ## Проверка
 
-- [Страницы](../../../../BossOfTheDungeons.Tests/Progression/GrimoireTests.cs),
-  [интервалы вещей](../../../../BossOfTheDungeons.Tests/Progression/MonsterLootTests.cs)
-  и [загрузка на развилке](../../../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs).
-- [Обмен ран](../../../../BossOfTheDungeons.Tests/Battles/WoundExchangeTests.cs),
-  [украшения](../../../../BossOfTheDungeons.Tests/Battles/WoundJewelryTests.cs),
-  [прогноз](../../../../BossOfTheDungeons.Tests/Interface/BuildTests.cs) и
-  [разведка](../../../../BossOfTheDungeons.Tests/Interface/HuntScreenTests.cs)
+- [Страницы](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Campaigns/GrimoireTests.cs),
+  [интервалы вещей](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Campaigns/MonsterLootTests.cs)
+  и [загрузка на развилке](../../../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs).
+- [Обмен ран](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Resolution/WoundExchangeTests.cs),
+  [украшения](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Resolution/WoundJewelryTests.cs),
+  [прогноз](../../../../tests/BossOfTheDungeons.Tests/Interface/Heroes/BuildTests.cs) и
+  [разведка](../../../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/HuntScreenTests.cs)
   по [маршруту Воина](../../../player/journey/hunts.md).
-- [FoundBuildTests](../../../../BossOfTheDungeons.Tests/Simulation/FoundBuildTests.cs)
+- [FoundBuildTests](../../../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/FoundBuildTests.cs)
   сравнивает смену приёма и экипировки на двух классах для каждой находки.
   [Результаты](../../../balance/discoveries.md) включают частоты, пропуски,
   выигранные и потерянные бои, стоимость и короны.

@@ -99,7 +99,7 @@ git ls-files -co --exclude-standard -- '*.cs' '*.csproj' '*.props' '*.targets' '
 
 Для повторения одной серии замените фильтр пространства имён на
 `--filter-class 'BossOfTheDungeons.Tests.Simulation.ForgeHoldoutTests'`,
-подставив нужное имя [класса](../../BossOfTheDungeons.Tests/Simulation/BuildDiversityTests.cs).
+подставив нужное имя [класса](../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/BuildDiversityTests.cs).
 
 | Начальный сид | Без эссенций | С эссенциями |
 | ---: | --- | --- |
@@ -112,11 +112,11 @@ git ls-files -co --exclude-standard -- '*.cs' '*.csproj' '*.props' '*.targets' '
 в разном порядке. Сверяйте строки `Series` по подклассу и таланту внутри
 теста. Итоговая строка `Seeds` указывает сиды и доступность ковки эссенциями
 (`forge True` или `forge False`). Для параллельных прогонов серверная сборка
-мусора включена только в [тестовом проекте](../../BossOfTheDungeons.Tests/BossOfTheDungeons.Tests.csproj).
+мусора включена только в [тестовом проекте](../../tests/BossOfTheDungeons.Tests/BossOfTheDungeons.Tests.csproj).
 
-[Базовые сборки](../../BossOfTheDungeons.Tests/Simulation/ClassBuilds.cs)
-и [пары v10](../../BossOfTheDungeons.Tests/Simulation/BuildPairs.cs) задают выбор
-талантов, умений и поддержек. [Бот](../../BossOfTheDungeons.Tests/Simulation/Expedition.cs)
+[Базовые сборки](../../tests/BossOfTheDungeons.TestSupport/Simulation/ClassBuilds.cs)
+и [пары v10](../../tests/BossOfTheDungeons.TestSupport/Simulation/BuildPairs.cs) задают выбор
+талантов, умений и поддержек. [Бот](../../tests/BossOfTheDungeons.TestSupport/Simulation/Expedition.cs)
 при выборе зала до 14-го этажа идёт в Сокровищницу, затем в первый доступный
 зал. В обязательных боях выбора нет. В бою он сравнивает прогнозы на один
 ход и обычно пьёт флягу при половине жизни или меньше. Вещи он оценивает

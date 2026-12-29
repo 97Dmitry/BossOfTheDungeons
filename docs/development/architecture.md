@@ -1,13 +1,80 @@
-# Архитектура: от локального хода до общего похода
+# Архитектура игры и ретранслятора
 
-[Разработка](README.md) → Архитектура · [Контекст и контейнеры в README](../../README.md) · [План](../design/README.md)
+[Разработка](README.md) → Архитектура · [Контекст и контейнеры](../../README.md) · [Принятые решения](decisions.md) · [План](../design/README.md)
 
-В [модели C4](https://c4model.com/diagrams) контекст показывает людей и
-внешние системы. [Контейнер](https://c4model.com/abstractions/container)
-здесь — запускаемое приложение или хранилище. Компоненты объясняют,
-как они устроены внутри. Названия в разделе v15 ведут к существующему коду.
-В v16 работают локальная сеть, [связь через ретранслятор](publishing.md)
-и [передача хоста](handoff.md).
+## Как читать решение
+
+Игра — модульный монолит. В одиночном походе точка входа собирает интерфейс,
+сеанс и хранилище. При создании комнаты она дополнительно запускает Kestrel.
+Гость открывает исходящее соединение. В интернете доступен второй процесс —
+ретранслятор оператора. Его можно собрать независимо от игры.
+
+Стрелка показывает прямой `ProjectReference`. Верхние две вершины — исполняемые
+программы. Пространства имён и имена сборок начинаются с `BossOfTheDungeons`.
+
+```mermaid
+flowchart TD
+    Cli["Игра · CLI"] --> Presentation
+    Cli --> Storage
+    Cli --> Server
+    Cli --> Client
+    Cli --> Relay
+    Cli --> Transport
+    Cli --> Application
+    Cli --> Domain
+    RelayHost["Программа оператора · RelayHost"] --> Relay
+    Relay --> Transport
+    Server --> Transport
+    Client --> Transport
+    Server --> Application
+    Client --> Application
+    Presentation --> Application
+    Storage --> Application
+    Presentation --> Domain
+    Storage --> Domain
+    Application --> Domain
+```
+
+| Проект | Ответственность и точка входа |
+| --- | --- |
+| [Domain](../../src/BossOfTheDungeons.Domain) | Правила похода, боя, героев, торговли, кузни и Атласа. Зависит только от стандартной библиотеки |
+| [Application](../../src/BossOfTheDungeons.Application) | Сеансы, допуск в комнату, подтверждение хода, права хоста, хроника и [интерфейсы адаптеров](../../src/BossOfTheDungeons.Application/Ports) |
+| [Presentation](../../src/BossOfTheDungeons.Presentation) | Терминал, размеры экрана, текст, проекция похода в меню. `ConsoleGame` и `PartyBoard` |
+| [Storage](../../src/BossOfTheDungeons.Storage) | Блокировка файла, замена журнала, строгий JSON и контрольные суммы. `SaveStore` и `NetworkJournalJson` |
+| [Transport](../../src/BossOfTheDungeons.Transport) | Адреса, лимиты сообщений и обмен через WebSocket. Не требует игровых сборок |
+| [Server](../../src/BossOfTheDungeons.Server) | Адаптер игрового хоста на ASP.NET Core. `PartyHub` передаёт запросы в `IPartyEndpoint` |
+| [Client](../../src/BossOfTheDungeons.Client) | Клиент SignalR и исходящий туннель хоста. `PartyClient` реализует `IHandoffSource` |
+| [Relay](../../src/BossOfTheDungeons.Relay) | Служба ASP.NET Core. `RelayBroker` соединяет пару сокетов, `RelayIdentity` управляет ключами оператора |
+| [Игра](../../src/BossOfTheDungeons/Program.cs) | Разбор аргументов и сборка зависимостей для интерактивного режима, разбора, хоста, гостя и `--relay` |
+| [RelayHost](../../src/BossOfTheDungeons.RelayHost/Program.cs) | Самостоятельная точка входа оператора. В поставку входят только `RelayHost`, `Relay`, `Transport` и их среда выполнения |
+
+[Версии NuGet](../../Directory.Packages.props) общие для всего решения.
+[Параметры сборки](../../Directory.Build.props) отключают транзитивные ссылки
+между проектами. [Архитектурные тесты](../../tests/BossOfTheDungeons.Tests/Architecture/DependencyTests.cs)
+проверяют граф, пакеты, доступ к `internal` и метаданные скомпилированных сборок.
+Например, обращение к `File` из правила боя нарушит границу даже без новой
+ссылки в `csproj`. Внешние зависимости от ASP.NET Core объявлены в двух серверных
+библиотеках. Клиенту нужен только пакет SignalR Client с его зависимостями.
+
+## Кто отвечает за инварианты
+
+| Модель | Инвариант | Где искать проверку |
+| --- | --- | --- |
+| `Campaign` | Допустимость решения определяется текущей фазой. В историю попадает только принятое решение | [Одиночный поход](../../src/BossOfTheDungeons.Domain/Campaigns/Campaign.cs) |
+| `PartyLobby` и `PartyCampaign` | После старта места постоянны. Для общего решения нужны согласия требуемых участников | [Согласование](../../src/BossOfTheDungeons.Domain/Parties/PartyCampaign.Consensus.cs) |
+| `PartyContract` | Маршрут, срок и нарушение общие. Предмет закреплён за подписавшим героем. Гибель участника не приостанавливает условия | [Контракт](../../src/BossOfTheDungeons.Domain/Parties/PartyContract.cs) и [повтор на сиде 5](../../tests/BossOfTheDungeons.Tests/Progression/PartyCampaignTests.Contracts.cs) |
+| `NetworkJournal` | Один подтверждённый запрос занимает одну ревизию. Перенос прав меняет поколение с сохранением ревизии | [Переходы владения](../../src/BossOfTheDungeons.Application/Journals/NetworkJournal.Transfer.cs) |
+| `RunBook` | Одна попытка занимает одну строку. Передача обновляет владельца даже без нового хода. Рекорды учитывают редакцию и состав | [Проекция хроники](../../src/BossOfTheDungeons.Application/Chronicle/RunBook.cs) |
+
+`Campaign` и `PartyCampaign` выступают корнями агрегатов. Команды проходят
+через их методы `Play`. Внешние адаптеры запрашивают прогноз или предлагают
+решение. Цену, законность хода, согласия и выдачу наград определяют правила.
+Сетевое соединение, место в отряде, лидер отряда и владелец файла имеют разные
+сроки жизни. Восстановление соединения не передаёт право записи.
+
+В [модели C4](https://c4model.com/diagrams) контейнер здесь означает процесс
+или хранилище. Следующие схемы показывают вызовы во время игры. Вызов через
+интерфейс может идти в направлении, обратном ссылке между проектами.
 
 ## C3 · Терминальное приложение v15
 
@@ -15,14 +82,14 @@
 flowchart TB
     subgraph app ["Процесс BossOfTheDungeons · .NET 11"]
         ui["Menu, BattleScreen и Layout<br/>Ввод, выбор и отрисовка"]
-        session["Game и Session<br/>Цикл игры, резерв и сохранение"]
+        session["CampaignSession · Application<br/>Резерв и сохранение"]
         file["SaveStore и Replay<br/>Проверка версии, чтение и запись"]
         archive["RunArchive и RunBook<br/>Попытки и открытия"]
         session -->|После записи похода| archive
         archive -->|Читает и заменяет| book[("Хроника JSON")]
-        run["Campaign · Core<br/>Фаза, герой, решения и награды"]
-        combat["Combat и TurnResolver · Core<br/>Расчёт боя на копии"]
-        rng["RunRandom · Core<br/>Раздельные потоки по сиду"]
+        run["Campaign · Domain<br/>Фаза, герой, решения и награды"]
+        combat["Combat и TurnResolver · Domain<br/>Расчёт боя на копии"]
+        rng["RunRandom · Domain<br/>Раздельные потоки по сиду"]
         ui -->|Выбранное решение| session
         ui -->|Предпросмотр| combat
         session -->|Play| run
@@ -35,59 +102,59 @@ flowchart TB
     file -->|Читает и заменяет| journal[("Локальный файл JSON")]
 ```
 
-Стрелки обозначают обращения. Метка Core означает библиотеку
-`BossOfTheDungeons.Core`. Зависимости приложения направлены к ядру.
+Стрелки обозначают обращения. Метка Domain означает библиотеку
+`BossOfTheDungeons.Domain`. Зависимости приложения направлены к ядру.
 Код правил ничего не знает о терминале или файловой системе. Для проверки
-достаточно открыть [описание проекта ядра](../../BossOfTheDungeons.Core/BossOfTheDungeons.Core.csproj)
-и сравнить с [проектом приложения](../../BossOfTheDungeons/BossOfTheDungeons.csproj).
+достаточно открыть [описание проекта ядра](../../src/BossOfTheDungeons.Domain/BossOfTheDungeons.Domain.csproj)
+и сравнить с [проектом приложения](../../src/BossOfTheDungeons/BossOfTheDungeons.csproj).
 
 ### Что происходит при нажатии Enter
 
-1. [BattleScreen](../../BossOfTheDungeons/GUI/BattleScreen.cs) показывает
-   действие. При выборе другой цели [Combat.Preview](../../BossOfTheDungeons.Core/Dungeons/Combat.cs)
+1. [BattleScreen](../../src/BossOfTheDungeons.Presentation/Battles/BattleScreen.cs) показывает
+   действие. При выборе другой цели [Combat.Preview](../../src/BossOfTheDungeons.Domain/Battles/Combat.cs)
    считает результат на копии. Расчёт заканчивается на действии героя.
    Прогноз не добавляет запись в поход. Повторная отрисовка
-   [Layout](../../BossOfTheDungeons/GUI/Layout.cs) не выполняет действие.
-2. При подтверждении [Session.Play](../../BossOfTheDungeons/Game.cs)
+   [Layout](../../src/BossOfTheDungeons.Presentation/Rendering/Layout.cs) не выполняет действие.
+2. При подтверждении [CampaignSession.Play](../../src/BossOfTheDungeons.Application/Sessions/CampaignSession.cs)
    проверяет, осталось ли место для решения. Перед новым боем резервирует
-   место на весь бой, в Атласе ещё и на выход. [Campaign.Play](../../BossOfTheDungeons.Core/Dungeons/Campaign.cs)
+   место на весь бой, в Атласе ещё и на выход. [Campaign.Play](../../src/BossOfTheDungeons.Domain/Campaigns/Campaign.cs)
    проверяет фазу. Вход в бой вызывает `Combat.Open`. Для `Decision.Act`
    метод `Combat.Commit` повторяет расчёт действия и разрешает следующие
    события по инициативе до хода героя или конца боя. При победе поход
    обрабатывает награду. В историю
    попадают только принятые решения.
-3. `Game.Checkpoint` передаёт поход [SaveStore](../../BossOfTheDungeons/Persistence/SaveStore.cs).
+3. `CampaignSession.Checkpoint` передаёт поход [SaveStore](../../src/BossOfTheDungeons.Storage/Files/SaveStore.cs).
    Приложение удерживает блокировку пути, пишет временный файл в том же
    каталоге, проверяет размер и заменяет прежний файл. Сбой записи в v15
    оставляет более новое состояние в памяти с предупреждением «Не сохранено».
    `--no-save` обходится без хранилища.
-4. После записи журнала [RunArchive](../../BossOfTheDungeons/Persistence/RunArchive.cs)
-   обновляет [хронику](../../BossOfTheDungeons/Persistence/RunBook.cs) под той же
+4. После записи журнала [RunArchive](../../src/BossOfTheDungeons.Application/Chronicle/RunArchive.cs)
+   обновляет [хронику](../../src/BossOfTheDungeons.Application/Chronicle/RunBook.cs) под той же
    блокировкой. Ошибка второй записи не мешает загрузить героя. Хроника
    не участвует в расчёте боя.
-5. При открытии [Replay](../../BossOfTheDungeons/Persistence/Replay.cs)
+5. При открытии [Replay](../../src/BossOfTheDungeons.Storage/Json/Replay.cs)
    проверяет версию, редакцию, режим и идентификатор попытки до разбора
-   действий, создаёт героя по имени, классу, режиму и сиду и повторяет решения через `Campaign.Play`. [RunRandom](../../BossOfTheDungeons.Core/Dungeons/RunRandom.cs)
+   действий, создаёт героя по имени, классу, режиму и сиду и повторяет решения через `Campaign.Play`. [RunRandom](../../src/BossOfTheDungeons.Domain/Randomness/RunRandom.cs)
    отделяет случайность боёв, лавки и добычи. Восстановление зависит от
    версии правил и порядка генерации. [Совместимость и пределы v15](replays.md).
 
 **Как проверить.** [Поход Мага, сид 37](../player/journey/playtest.md)
-воспроизводится с клавиатуры. В [ReleaseReplayTests](../../BossOfTheDungeons.Tests/Persistence/ReleaseReplayTests.cs)
+воспроизводится с клавиатуры. В [ReleaseReplayTests](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReleaseReplayTests.cs)
 сценарий `HandbookMageCanReviewWithoutReplayingAnEnemyResponseAndContinueTheSameFile`
-проверяет прогноз, результат и разбор. Дополнительно сверить [сохранение](../../BossOfTheDungeons.Tests/Persistence/SaveStoreTests.cs),
-[границу истории](../../BossOfTheDungeons.Tests/Persistence/JournalLimitTests.cs)
-и [повтор боя](../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs).
+проверяет прогноз, результат и разбор. Дополнительно сверить [сохранение](../../tests/BossOfTheDungeons.Tests/Persistence/SaveStoreTests.cs),
+[границу истории](../../tests/BossOfTheDungeons.Tests/Persistence/JournalLimitTests.cs)
+и [повтор боя](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs).
 
 ## C3 · Правила отряда v15
 
 | Граница | Кто отвечает | Что проверяем |
 | --- | --- | --- |
-| Состав | [PartyLobby](../../BossOfTheDungeons.Core/Dungeons/PartyLobby.cs) | Подтверждение текущего состава, постоянные места и владелец сохранения |
-| Ход | [PartyBattle](../../BossOfTheDungeons.Core/Dungeons/PartyBattle.cs) | Одни часы, очередь, общая попытка срыва и отдельные ресурсы каждого героя |
-| Владение | [Effects](../../BossOfTheDungeons.Core/Units/Effects.cs) | Автор каждой дозы и добивания, в том числе после смерти источника |
-| Поход | [PartyCampaign](../../BossOfTheDungeons.Core/Dungeons/PartyCampaign.cs) | Согласие на маршрут, личную добычу, подарки и спасение |
-| Запись | [PartySession](../../BossOfTheDungeons/Persistence/PartySession.cs) | Запись перед подтверждением, идемпотентный повтор, разделение рекордов |
-| Разбор | [PartyReview](../../BossOfTheDungeons/GUI/PartyReview.cs) | Просмотр по номеру решения без голосования и записи |
+| Состав | [PartyLobby](../../src/BossOfTheDungeons.Domain/Parties/PartyLobby.cs) | Подтверждение текущего состава, постоянные места и владелец сохранения |
+| Ход | [PartyBattle](../../src/BossOfTheDungeons.Domain/Battles/PartyBattle.cs) | Одни часы, очередь, общая попытка срыва и отдельные ресурсы каждого героя |
+| Владение | [Effects](../../src/BossOfTheDungeons.Domain/Battles/Effects.cs) | Автор каждой дозы и добивания, в том числе после смерти источника |
+| Поход | [PartyCampaign](../../src/BossOfTheDungeons.Domain/Parties/PartyCampaign.cs) | Согласие на маршрут, личную добычу, подарки и спасение |
+| Запись | [PartySession](../../src/BossOfTheDungeons.Application/Sessions/PartySession.cs) | Запись перед подтверждением, идемпотентный повтор, разделение рекордов |
+| Разбор | [PartyReview](../../src/BossOfTheDungeons.Presentation/Parties/PartyReview.cs) | Просмотр по номеру решения без голосования и записи |
 
 Пределы журнала составляют 16 384 решения и 4 МиБ. Для четырёх героев
 резервируем до 336 решений за бой, отдельно учитываем вход и возможный выход.
@@ -96,37 +163,41 @@ flowchart TB
 
 ## C3 · Хост v16
 
-[NetworkGame](../../BossOfTheDungeons/Network/NetworkGame.cs) запускает
-[PartyServer](../../BossOfTheDungeons/Network/PartyServer.cs) при создании игры, `--host` или приёме хоста.
+[NetworkGame](../../src/BossOfTheDungeons/Multiplayer/NetworkGame.cs) запускает
+[PartyServer](../../src/BossOfTheDungeons.Server/SignalR/PartyServer.cs) при создании игры, `--host` или приёме хоста.
 В локальной сети хост слушает один выбранный IP и порт. Клиенты подключаются
-через [PartyClient](../../BossOfTheDungeons/Network/PartyClient.cs) по HTTPS
+через [PartyClient](../../src/BossOfTheDungeons.Client/SignalR/PartyClient.cs) по HTTPS
 с проверкой отпечатка и SignalR поверх WebSocket. До допуска каждый гость
 сверяет с хостом одноразовый код конкретной заявки. Секрет возврата
 действует в пределах запущенного процесса и меняется при переподключении.
 
-[PartyRoom](../../BossOfTheDungeons/Network/PartyRoom.cs) определяет место
+[PartyRoom](../../src/BossOfTheDungeons.Application/Rooms/PartyRoom.cs) определяет место
 по соединению. Локальный терминал хоста тоже проходит через `Send`.
-[PartyBoard](../../BossOfTheDungeons/Network/PartyBoard.cs) формирует
-каталог и личный вид. В [протоколе](../../BossOfTheDungeons/Network/Protocol.cs)
+[PartyBoard](../../src/BossOfTheDungeons.Presentation/Parties/Board/PartyBoard.cs) формирует
+каталог и личный вид. [Комната](../../src/BossOfTheDungeons.Application/Rooms/PartyRoom.Views.cs)
+решает, кому показать заявку, какие ключи разрешены для голосования и кто
+может принять передачу. [Форматирование и порядок кнопок](../../src/BossOfTheDungeons.Presentation/Parties/Board/RoomPresenter.cs)
+задаёт интерфейс. Через [границу представления](../../src/BossOfTheDungeons.Application/Ports/RoomSection.cs)
+не проходят билеты возврата, идентификаторы соединений или журнал.
+В [протоколе](../../src/BossOfTheDungeons.Application/Rooms/Contracts/Protocol.cs)
 есть строковый ключ действия, цена и адресат проверяются на сервере.
 Предельный размер входного сообщения 4 КиБ, исходного JSON 128 КиБ.
 У каждого гостя своя очередь отправки. Новое полное представление заменяет
-неотправленное. [PartyTerminal](../../BossOfTheDungeons/Network/PartyTerminal.cs)
+неотправленное. [PartyTerminal](../../src/BossOfTheDungeons.Presentation/Parties/PartyTerminal.cs)
 показывает новые экраны по порядку и отклоняет старые номера пунктов.
 У каждого места свой последний номер экрана. Просмотр сумки или кузни
-другим игроком не сбрасывает личный прогноз. [Полноэкранный режим](../../BossOfTheDungeons/Network/PartyTerminal.Screen.cs)
+другим игроком не сбрасывает личный прогноз. [Полноэкранный режим](../../src/BossOfTheDungeons.Presentation/Parties/PartyTerminal.Screen.cs)
 использует тот же `Layout`, что и одиночный поход. Изменение размера окна
 и поиск по названию выполняются локально.
 
-[Обработка запроса](../../BossOfTheDungeons/Network/PartyRoom.Commands.cs)
+[Обработка запроса](../../src/BossOfTheDungeons.Application/Rooms/PartyRoom.Commands.cs)
 проходит под одной блокировкой. Новое решение вычисляется на копии,
 восстановленной из [журнала](replays.md). Стоимость повтора истории растёт
-с длиной похода. В первой реализации эта схема позволяет проверить, что
-неудачная запись не изменяет опубликованную игру.
+с длиной похода. Новый ход становится виден другим участникам только после подтверждения записи.
 
 ### Что измерили
 
-В [проверке с тремя гостями](../../BossOfTheDungeons.Tests/Network/PartyConnectionTests.cs)
+В [проверке с тремя гостями](../../tests/BossOfTheDungeons.Tests/Network/SignalR/PartyConnectionTests.cs)
 Воин, Маг, Тень и Следопыт прошли Сокровищницу на сиде 37. Ответ на покупку
 «Прикрытия» отбросили, Маг восстановил соединение и повторил запрос.
 Сценарий проходит напрямую и через ретранслятор.
@@ -140,15 +211,15 @@ flowchart TB
 Время на выбор и отрисовку не измеряли. Для воспроизведения запустите
 
 ```sh
-dotnet test -c Release --filter-class BossOfTheDungeons.Tests.Network.PartyConnectionTests --output Detailed
+dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-class BossOfTheDungeons.Tests.Network.PartyConnectionTests --output Detailed
 ```
 
-[Отдельная проверка](../../BossOfTheDungeons.Tests/Network/PartyProcessTests.cs)
+[Отдельная проверка](../../tests/BossOfTheDungeons.Tests/Network/Processes/PartyProcessTests.cs)
 запускает два процесса игры, доводит отряд до победы в первом бою, отключает гостя
 и перезапускает хост с тем же файлом. Для проверки на разных компьютерах
-пока нет измерений. [Проверка смены ролей](../../BossOfTheDungeons.Tests/Network/PartyProcessTests.Handoff.cs)
+пока нет измерений. [Проверка смены ролей](../../tests/BossOfTheDungeons.Tests/Network/Processes/PartyProcessTests.Handoff.cs)
 останавливает процесс между разрешением и подтверждением. При перезапуске
-[комната](../../BossOfTheDungeons/Network/PartyRoom.Handoff.cs) проверяет
+[комната](../../src/BossOfTheDungeons.Application/Rooms/PartyRoom.Handoff.cs) проверяет
 получателя и повторяет выдачу разрешения без повторного хода.
 
 ### Путь команды
@@ -177,8 +248,7 @@ flowchart TB
 
 Стрелки показывают путь команды. Обратно через SignalR или локальный
 терминал каждый получает своё представление поля и общие события. Прогноз
-получает только запросивший его участник. Для первой реализации достаточно
-модулей внутри приложения и существующего ядра. Транспорт не хранит поход.
+получает только запросивший его участник. Игровой сервер передаёт команды через интерфейс комнаты. Транспорт не хранит поход.
 
 Допуск связывает соединение с местом игрока. `ConnectionId` может измениться
 при возврате. Группа рассылки не подтверждает личность. В очереди сеанса
@@ -198,12 +268,17 @@ flowchart TB
 | Хост записал запрос 73, связь оборвалась до ответа | Ревизия 42, умение изучено | 34 золотых и умение. Повтор 73 возвращает результат без второго списания |
 | После покупки другой герой сменил набор | Ревизия 43, запрос 73 уже принят | Актуальная ревизия 43 и подтверждение покупки на 42. Интерфейс не возвращается к старому экрану |
 
-Для первого прототипа допустимо собрать копию повтором принятого журнала
-и применить к ней одну команду. Это даёт простую проверку корректности,
-но цена растёт с длиной игры. Измерить наиболее длинный допустимый поход
-на четырёх участников. При необходимости оптимизировать создание копии
-в памяти, сверяя результат с полным повтором. Публикация принятого изменения
-всегда следует за проверенной записью.
+[RequestLedger](../../src/BossOfTheDungeons.Application/Rooms/RequestLedger.cs)
+при старте строит индекс по месту и идентификатору запроса. Для ответа на
+повтор он возвращает исходную ревизию вместе с актуальным экраном. Последние
+256 временных подтверждений хранятся отдельно в порядке поступления.
+Подтверждённое решение попадает в индекс только после успешной записи.
+
+[JournalWriter](../../src/BossOfTheDungeons.Application/Journals/JournalWriter.cs)
+различает три исхода. После подтверждения замены комната публикует новое
+состояние. Если файл остался прежним, отряд переходит на паузу. При
+неопределённом содержимом файла комната блокирует новые команды.
+Восстановление кандидата хода по-прежнему требует повтора истории.
 
 ## Размещение · Интернет v16
 
@@ -229,19 +304,19 @@ flowchart TB
 ```
 
 Стрелки показывают инициатора соединения. Данные идут в обе стороны.
-[Ретранслятор](../../BossOfTheDungeons/Network/RelayBroker.cs) проверяет
+[Ретранслятор](../../src/BossOfTheDungeons.Relay/RelayBroker.cs) проверяет
 ключ хоста, создаёт комнату со случайным номером и сообщает хосту
 одноразовые номера подключений. Он связывает два уже открытых WebSocket
 в одной комнате. При потере управляющего соединения все пары закрываются.
 
-[Хост](../../BossOfTheDungeons/Network/RelayTunnel.cs) пересылает байты
-только на свой игровой порт. [Гость](../../BossOfTheDungeons/Network/PartyClient.cs)
+[Хост](../../src/BossOfTheDungeons.Client/Relay/RelayTunnel.cs) пересылает байты
+только на свой игровой порт. [Гость](../../src/BossOfTheDungeons.Client/SignalR/PartyClient.cs)
 устанавливает внутреннее TLS-соединение с этим портом поверх внешнего WSS.
 Внешний сертификат сверяется с адресом оператора, внутренний — с отпечатком
 от хоста. SignalR работает внутри второго соединения. В локальной сети
 гость подключается к игровому порту напрямую.
 
-[PartyHost](../../BossOfTheDungeons/Network/PartyHost.cs) до выдачи приглашения
+[PartyHost](../../src/BossOfTheDungeons/Multiplayer/PartyHost.cs) до выдачи приглашения
 проходит тот же путь, проверяет идентификатор своего сервера и получение
 уведомления с одноразовым числом. До активации игровая комната недоступна.
 [Поставка и границы проверки](publishing.md) · [Инструкция оператору](../../deploy/README.md).

@@ -11,13 +11,13 @@
 
 ## Условия до прогона
 
-В основной серии 384 похода по [48 планам `BuildPairs.Tactical`](../../BossOfTheDungeons.Tests/Simulation/BuildPairs.cs)
+В основной серии 384 похода по [48 планам `BuildPairs.Tactical`](../../tests/BossOfTheDungeons.TestSupport/Simulation/BuildPairs.cs)
 на сидах 40000–40007. Герой использует кузню, обходится без уникальных
 вещей и идёт в Пролом с повышенной ставкой. Во время исходного похода
-[бот](../../BossOfTheDungeons.Tests/Simulation/Expedition.cs) защищается
+[бот](../../tests/BossOfTheDungeons.TestSupport/Simulation/Expedition.cs) защищается
 перед волной и ставит метку по ситуации.
 
-[Тест](../../BossOfTheDungeons.Tests/Simulation/InterruptComparisonTests.cs)
+[Тест](../../tests/BossOfTheDungeons.Simulation.Tests/Combat/InterruptComparisonTests.cs)
 берёт встречи на этажах 16, 20 и 24 и бои с правителями Пролома.
 Три копии начинают с одной позиции после действий врагов до первого
 ввода. Бот видит [прогноз своего приёма](initiative.md), энергию цели
@@ -122,7 +122,7 @@
 Из корня решения с [SDK проекта](../development/README.md) выполните
 
 ```sh
-dotnet test -c Release --filter-class BossOfTheDungeons.Tests.Simulation.InterruptComparisonTests --output Detailed
+dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --filter-class BossOfTheDungeons.Tests.Simulation.InterruptComparisonTests --output Detailed
 ```
 
 В отчёте на каждый состав противников приходятся три строки в порядке

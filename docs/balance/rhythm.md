@@ -26,5 +26,5 @@
 вероятность победы игрока в полном походе.
 
 ```sh
-dotnet test -c Release --output Detailed --filter-class 'BossOfTheDungeons.Tests.Simulation.RhythmComparisonTests'
+dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --output Detailed --filter-class 'BossOfTheDungeons.Tests.Simulation.RhythmComparisonTests'
 ```

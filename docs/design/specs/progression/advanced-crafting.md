@@ -57,7 +57,7 @@
 подтвердить закалку → останутся 0 эссенций и 2 осколка, у клинка
 будет `+15`, `+10` или `+3`. Если уйти с экрана, клинок и запас целы.
 Отказ от закалки сохраняет возможность позднее перенести другое свойство.
-Без риска остаётся и [обычный перенос](../../../../BossOfTheDungeons.Core/Items/TransferPlan.cs)
+Без риска остаётся и [обычный перенос](../../../../src/BossOfTheDungeons.Domain/Crafting/TransferPlan.cs)
 за 4 осколка с уничтожением донора.
 
 ## Границы реализации
@@ -144,13 +144,13 @@
 
 ## Проверки
 
-- [Источники и награды](../../../../BossOfTheDungeons.Tests/Progression/EssenceDropTests.cs)
-  и [операции над вещью](../../../../BossOfTheDungeons.Tests/Progression/EssenceForgeTests.cs):
+- [Источники и награды](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Equipment/EssenceDropTests.cs)
+  и [операции над вещью](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Equipment/EssenceForgeTests.cs):
   границы бросков, ранг, сохранность остальных свойств и запреты после закалки.
-- [Кузня в терминале](../../../../BossOfTheDungeons.Tests/Interface/EssenceScreenTests.cs)
-  и [повтор похода](../../../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs):
+- [Кузня в терминале](../../../../tests/BossOfTheDungeons.Tests/Interface/Heroes/EssenceScreenTests.cs)
+  и [повтор похода](../../../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs):
   оплата, отмена, оба набора, возврат с материалом и потеря добычи.
-- [Частоты](../../../../BossOfTheDungeons.Tests/Simulation/EssenceRateTests.cs),
-  [маршруты](../../../../BossOfTheDungeons.Tests/Simulation/EssenceRouteTests.cs),
-  [парные походы с закалкой](../../../../BossOfTheDungeons.Tests/Simulation/TemperingTests.cs)
-  и [все 48 сборок](../../../../BossOfTheDungeons.Tests/Simulation/BuildDiversityTests.cs).
+- [Частоты](../../../../tests/BossOfTheDungeons.Simulation.Tests/Economy/EssenceRateTests.cs),
+  [маршруты](../../../../tests/BossOfTheDungeons.Simulation.Tests/Economy/EssenceRouteTests.cs),
+  [парные походы с закалкой](../../../../tests/BossOfTheDungeons.Simulation.Tests/Economy/TemperingTests.cs)
+  и [все 48 сборок](../../../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/BuildDiversityTests.cs).

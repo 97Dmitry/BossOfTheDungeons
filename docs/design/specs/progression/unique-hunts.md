@@ -76,13 +76,13 @@
 
 ## Как проверено
 
-- [Расписание охот и выдача наград](../../../../BossOfTheDungeons.Tests/Progression/HuntTests.cs),
-  [повтор боя и разбор записи](../../../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs).
-- [Фиксированные свойства и ограничения мастерской](../../../../BossOfTheDungeons.Tests/Progression/EquipmentTests.cs),
-  [действие шести вещей и превращение огня в хаос](../../../../BossOfTheDungeons.Tests/Battles/UniqueCombatTests.cs).
-- [Разведка и бой](../../../../BossOfTheDungeons.Tests/Interface/HuntScreenTests.cs).
+- [Расписание охот и выдача наград](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Campaigns/HuntTests.cs),
+  [повтор боя и разбор записи](../../../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs).
+- [Фиксированные свойства и ограничения мастерской](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Equipment/EquipmentTests.cs),
+  [действие шести вещей и превращение огня в хаос](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Builds/UniqueCombatTests.cs).
+- [Разведка и бой](../../../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/HuntScreenTests.cs).
   [Маршрут на зерне 37](../../../player/journey/hunts.md) ведёт от создания
   Воина до победы над Роем и получения «Веретена охоты».
-- [Охота, Тихий ход и тот же отряд без ауры](../../../../BossOfTheDungeons.Tests/Simulation/HuntBalanceTests.cs):
+- [Охота, Тихий ход и тот же отряд без ауры](../../../../tests/BossOfTheDungeons.Simulation.Tests/Economy/HuntBalanceTests.cs):
   [цена выбора в версии 8](../../../balance/growth.md).
   [Походы версии 9 без уникальных вещей](../../../balance/crowns.md) проверены отдельно.

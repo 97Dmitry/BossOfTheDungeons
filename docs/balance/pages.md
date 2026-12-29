@@ -10,7 +10,7 @@
 
 ## Как часто выпадают страницы
 
-[ReleaseVerificationTests](../../BossOfTheDungeons.Tests/Simulation/ReleaseVerificationTests.cs),
+[ReleaseVerificationTests](../../tests/BossOfTheDungeons.Simulation.Tests/Balance/ReleaseVerificationTests.cs),
 сиды 20 000–29 999. Для каждой категории взят первый противник настоящего
 отряда с сохранением его позиции и пустой книгой героя. Остальные броски
 исключены. Тест сверяет заданный шанс, принадлежность страницы противнику
@@ -64,7 +64,7 @@
 затем первые короны со страницей в Дозоре и Проломе.
 
 **Последняя колонка — отдельная серия** на сидах 6000–6015, по 16 походов
-на подкласс. [SignatureBalanceTests](../../BossOfTheDungeons.Tests/Simulation/SignatureBalanceTests.cs)
+на подкласс. [SignatureBalanceTests](../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/SignatureBalanceTests.cs)
 исключают уникальные вещи и применение редких умений. Из 384 героев кампанию
 прошли 382. Приведены победы в Эхе и первые короны в Дозоре и Проломе.
 В обеих сериях ставки проверены на отдельных копиях победы в Эхе по
@@ -145,7 +145,7 @@
 
 ## Можно ли повысить шанс добычи разведкой
 
-[LootRouteTests](../../BossOfTheDungeons.Tests/Simulation/LootRouteTests.cs),
+[LootRouteTests](../../tests/BossOfTheDungeons.Simulation.Tests/Economy/LootRouteTests.cs),
 сиды 30 000–39 999. На этажах 4–24 бот выбирает зал с наибольшим видимым
 шансом на нужную вещь. При равенстве предпочтение у обычного маршрута.
 Для вещи Снайпера хотя бы одна находка была в 1635 случаях против 1240

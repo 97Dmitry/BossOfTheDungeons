@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/BossOfTheDungeons.Domain/BossOfTheDungeons.Domain.csproj" />
+    <InternalsVisibleTo Include="BossOfTheDungeons.Domain.Tests" />
+    <InternalsVisibleTo Include="BossOfTheDungeons.Simulation.Tests" />
+    <InternalsVisibleTo Include="BossOfTheDungeons.Tests" />
+    <PackageReference Include="xunit.v3.assert" />
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

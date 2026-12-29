@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../BossOfTheDungeons.Domain/BossOfTheDungeons.Domain.csproj" />
+    <InternalsVisibleTo Include="BossOfTheDungeons.Tests" />
+  </ItemGroup>
+</Project>

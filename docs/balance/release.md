@@ -10,7 +10,7 @@
 
 ## Как сравнивали
 
-Правила Атласа из `495b491`, журнал версии 7. На каждую из [девяти сборок](../../BossOfTheDungeons.Tests/Simulation/Build.cs)
+Правила Атласа из `495b491`, журнал версии 7. На каждую из [девяти сборок](../../tests/BossOfTheDungeons.TestSupport/Simulation/Build.cs)
 приходится 24 пары походов на зёрнах 1200–1223. Участники пары получают одно
 зерно и класс. Бот выбирает действие по прогнозу одного хода, может сорвать
 приём или применить усиление. На обычных этажах до 14-го он идёт в Сокровищницу,
@@ -77,10 +77,10 @@
 
 ## Воспроизведение
 
-Из корня решения запустите [контрольные тесты](../../BossOfTheDungeons.Tests/Simulation/ReleaseVerificationTests.cs):
+Из корня решения запустите [контрольные тесты](../../tests/BossOfTheDungeons.Simulation.Tests/Balance/ReleaseVerificationTests.cs):
 
 ```sh
-dotnet test -c Release --output Detailed --filter-class 'BossOfTheDungeons.Tests.Simulation.ReleaseVerificationTests'
+dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --output Detailed --filter-class 'BossOfTheDungeons.Tests.Simulation.ReleaseVerificationTests'
 ```
 
 Тесты сверяют общую историю пары, происхождение и уникальность страниц,

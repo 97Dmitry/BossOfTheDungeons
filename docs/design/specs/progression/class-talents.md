@@ -70,17 +70,17 @@
 
 ## Как проверено
 
-- [Классовые приёмы и шкалы](../../../../BossOfTheDungeons.Tests/Battles/ClassCombatTests.cs),
-  [специализации и обучение](../../../../BossOfTheDungeons.Tests/Battles/AdvancedPathTests.cs),
-  [доступность узлов](../../../../BossOfTheDungeons.Tests/Progression/ClassTreeTests.cs)
-  и [эффекты отдельных очков после переработки](../../../../BossOfTheDungeons.Tests/Battles/SharedTalentTests.cs).
-- [Выбор героя](../../../../BossOfTheDungeons.Tests/Interface/ClassSelectionTests.cs)
-  и [управление группами после переработки](../../../../BossOfTheDungeons.Tests/Interface/SharedTreeScreenTests.cs).
+- [Классовые приёмы и шкалы](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Builds/ClassCombatTests.cs),
+  [специализации и обучение](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Builds/AdvancedPathTests.cs),
+  [доступность узлов](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Heroes/ClassTreeTests.cs)
+  и [эффекты отдельных очков после переработки](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Builds/SharedTalentTests.cs).
+- [Выбор героя](../../../../tests/BossOfTheDungeons.Tests/Interface/Heroes/ClassSelectionTests.cs)
+  и [управление группами после переработки](../../../../tests/BossOfTheDungeons.Tests/Interface/Heroes/SharedTreeScreenTests.cs).
   В терминале проверены выбор, отмена, изучение и повторная загрузка при
   `42×16`, `75×24`, `76×16` и `120×36`. Пример с «Огненным шаром» есть
   в [руководстве по классам](../../../player/builds/classes.md).
-- [Проверка каждого личного таланта на записях](../../../../BossOfTheDungeons.Tests/Simulation/TalentUseTests.cs)
-  и [парные походы](../../../../BossOfTheDungeons.Tests/Simulation/ClassBalanceTests.cs):
+- [Проверка каждого личного таланта на записях](../../../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/TalentUseTests.cs)
+  и [парные походы](../../../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/ClassBalanceTests.cs):
   [результаты по 24 специализациям и ограничения](../../../balance/classes.md).
 - [Версии журнала](../../../development/replays.md) и
-  [воспроизведение старых и новых походов](../../../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs).
+  [воспроизведение старых и новых походов](../../../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs).

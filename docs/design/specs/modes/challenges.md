@@ -3,8 +3,8 @@
 [План развития](../../README.md) → Режимы · **В игре** · v14 · После [№ 21](../endgame/atlas-trials.md)
 
 В [игре](../../../player/modes.md) выбор фиксируется в [заголовке журнала](../../../development/replays.md).
-Реализацию проверяют [тесты ограничений](../../../../BossOfTheDungeons.Tests/Progression/ChallengeTests.cs),
-[ввод с клавиатуры](../../../../BossOfTheDungeons.Tests/Interface/RunModeScreenTests.cs)
+Реализацию проверяют [тесты ограничений](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Campaigns/ChallengeTests.cs),
+[ввод с клавиатуры](../../../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/RunModeScreenTests.cs)
 и [сравнение режимов](../../../balance/modes-v14.md).
 
 ## Задача игрока
@@ -74,7 +74,7 @@
    не использует запрещённое действие, отдельно проверить сборку, которая
    на него опирается.
 
-Расширить [проверки похода](../../../../BossOfTheDungeons.Tests/Progression/CampaignTests.cs),
-[сценарии клавиатуры](../../../../BossOfTheDungeons.Tests/Interface/GameTests.cs),
-[воспроизведение](../../../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs)
-и [симуляцию](../../../../BossOfTheDungeons.Tests/Simulation/Expedition.cs).
+Расширить [проверки похода](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Campaigns/CampaignTests.cs),
+[сценарии клавиатуры](../../../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/GameTests.cs),
+[воспроизведение](../../../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs)
+и [симуляцию](../../../../tests/BossOfTheDungeons.TestSupport/Simulation/Expedition.cs).

@@ -3,8 +3,8 @@
 [План развития](../../README.md) → Интерфейс · **В игре** · v14 · После [№ 22](../modes/challenges.md)
 
 В v14 реализована [одиночная хроника](../../../player/modes.md).
-[Проверки рекордов](../../../../BossOfTheDungeons.Tests/Persistence/RunBookTests.cs),
-[меню и отказов записи](../../../../BossOfTheDungeons.Tests/Interface/ArchiveScreenTests.cs)
+[Проверки рекордов](../../../../tests/BossOfTheDungeons.Tests/Persistence/RunBookTests.cs),
+[меню и отказов записи](../../../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/ArchiveScreenTests.cs)
 и [сравнение трёх походов](../../../balance/modes-v14.md) относятся к одиночной игре.
 Возврат по молитве и групповая игра предусмотрены в v15, передача хоста в v16.
 
@@ -92,7 +92,7 @@
    герой, враги, прогноз, результат и добыча. Влияние истории на силу героя
    или старт следующей попытки блокирует выпуск.
 
-Расширить [проверки хранилища](../../../../BossOfTheDungeons.Tests/Persistence/SaveStoreTests.cs),
-[загрузки](../../../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs),
-[меню](../../../../BossOfTheDungeons.Tests/Interface/GameTests.cs)
-и [отображения](../../../../BossOfTheDungeons.Tests/Interface/LayoutTests.cs).
+Расширить [проверки хранилища](../../../../tests/BossOfTheDungeons.Tests/Persistence/SaveStoreTests.cs),
+[загрузки](../../../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs),
+[меню](../../../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/GameTests.cs)
+и [отображения](../../../../tests/BossOfTheDungeons.Tests/Interface/LayoutTests.cs).

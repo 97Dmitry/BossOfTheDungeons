@@ -6,12 +6,14 @@
 
 [Пройдите два этажа за мага](docs/player/journey/playtest.md) и сравните свои действия в разборе боя.
 
+[Карта проектов](docs/development/architecture.md) · [Тесты](docs/development/README.md) · [Поставка](docs/development/publishing.md)
+
 ## Запуск
 
 Откройте корень репозитория с установленным **.NET SDK 11**:
 
 ```sh
-dotnet run --project BossOfTheDungeons -c Release
+dotnet run --project src/BossOfTheDungeons -c Release
 ```
 
 Для первого похода подойдёт окно **120×36** с моноширинным шрифтом и кириллицей.
@@ -26,13 +28,16 @@ dotnet run --project BossOfTheDungeons -c Release
 Чтобы потренироваться без сохранения, запустите
 
 ```sh
-dotnet run --project BossOfTheDungeons -c Release -- --seed 37 --no-save
+dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --no-save
 ```
 
 В **v15** игра записывает `run.v15.json` и отдельную локальную хронику.
 Начните новый поход. Журналы v14 и более ранних версий остаются на месте
 и открываются в исходной сборке. Для разбора используйте `--review ПУТЬ`.
 [Как устроены сохранения и разбор](docs/player/saves.md).
+
+**Совместимость журналов** — одиночная игра v15.1, отряд и сеть v15.2.
+После исправления общих контрактов отряду из v15.1 нужно начать новый поход.
 
 ## Игра по сети · v16
 
@@ -48,7 +53,7 @@ dotnet run --project BossOfTheDungeons -c Release -- --seed 37 --no-save
 Для проверки на одном компьютере создайте поход для двоих. Выберите имя и класс героя.
 
 ```sh
-dotnet run --project BossOfTheDungeons -c Release -- --host 127.0.0.1:0 --save ./party.local.json
+dotnet run --project src/BossOfTheDungeons -c Release -- --host 127.0.0.1:0 --save ./party.local.json
 ```
 
 Во втором терминале подключитесь через `--adr` по адресу, который показал
@@ -65,14 +70,14 @@ dotnet run --project BossOfTheDungeons -c Release -- --host 127.0.0.1:0 --save .
 жизни, чтобы поднять мага. Откройте запись и нажмите **R**, затем **Enter**.
 
 ```sh
-dotnet run --project BossOfTheDungeons -c Release -- --review docs/development/examples/revival.v15.json
+dotnet run --project src/BossOfTheDungeons -c Release -- --review docs/development/examples/revival.v15.json
 ```
 
 В [примере на двоих](docs/development/examples/party.v15.json) Лис и Ива
 выбирают Сокровищницу. Лис прикрывает Иву, пока она атакует гадюку.
 
 ```sh
-dotnet run --project BossOfTheDungeons -c Release -- --review docs/development/examples/party.v15.json
+dotnet run --project src/BossOfTheDungeons -c Release -- --review docs/development/examples/party.v15.json
 ```
 
 Выберите строку 7 и нажмите **F**, чтобы увидеть цену «Прикрытия» и прирост
@@ -120,6 +125,25 @@ dotnet run --project BossOfTheDungeons -c Release -- --review docs/development/e
 [Сборки](docs/player/builds/README.md) · [Управление](docs/player/controls.md) ·
 [Сохранения](docs/player/saves.md)
 
+## Устройство решения
+
+[Десять проектов игры и сервера](docs/development/architecture.md) собраны в
+[одном решении](BossOfTheDungeons.sln). Движок воспроизводит поход по сиду и
+принятым решениям. Тот же расчёт используется для прогноза, игры, разбора и
+[симуляций баланса](tests/BossOfTheDungeons.Simulation.Tests).
+
+| Задача | С чего начать |
+| --- | --- |
+| Изменить правила боя или отряда | [Domain](src/BossOfTheDungeons.Domain) |
+| Разобрать повтор запроса, запись хода или передачу хоста | [Application](src/BossOfTheDungeons.Application) и [Storage](src/BossOfTheDungeons.Storage) |
+| Изменить интерфейс и примерку | [Presentation](src/BossOfTheDungeons.Presentation) |
+| Проверить подключение | [Server](src/BossOfTheDungeons.Server), [Client](src/BossOfTheDungeons.Client) и [Transport](src/BossOfTheDungeons.Transport) |
+| Запустить службу оператора отдельно от игры | [RelayHost](src/BossOfTheDungeons.RelayHost) и [Relay](src/BossOfTheDungeons.Relay) |
+
+[Архитектурные решения](docs/development/decisions.md) ·
+[Тесты зависимостей](tests/BossOfTheDungeons.Tests/Architecture/DependencyTests.cs) ·
+[Сборка и проверки](docs/development/README.md)
+
 ## Архитектура C4
 
 **Одиночный поход v15.** Главное свойство движка — бой можно
@@ -155,14 +179,14 @@ flowchart LR
     end
 ```
 
-[Приложение](BossOfTheDungeons) и [ядро](BossOfTheDungeons.Core) работают
+[Приложение](src/BossOfTheDungeons) и [ядро](src/BossOfTheDungeons.Domain) работают
 в одном процессе. `Campaign.Play` принимает решение по правилам текущей
 фазы. `Combat.Preview` рассчитывает действие героя на копии боя. После
 подтверждения `Combat.Commit` доводит бой до следующего решения или исхода.
 При загрузке `Replay`
 заново применяет принятые решения. Файловый ввод и терминал остаются
-за пределами ядра. [Проверки журнала](BossOfTheDungeons.Tests/Persistence/ReleaseReplayTests.cs)
-и [клавиатурные сценарии](BossOfTheDungeons.Tests/Interface/TacticalScreenTests.cs)
+за пределами ядра. [Проверки журнала](tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReleaseReplayTests.cs)
+и [клавиатурные сценарии](tests/BossOfTheDungeons.Tests/Interface/Battles/TacticalScreenTests.cs)
 позволяют проверить этот путь от запуска до повторного открытия.
 
 ### C2 · Локальный хост v16
@@ -184,8 +208,8 @@ flowchart LR
 Клиент отправляет команды, хост рассылает обновления по тому же соединению.
 У каждого игрока один герой.
 Сервер запускает только хост, одновременно играющий в своём терминале.
-Поставка включает один исполняемый файл на платформу. Эту же программу
-оператор запускает на своём сервере с параметром `--relay`.
+Игра поставляется одним файлом на платформу. Оператор может установить
+[самостоятельный ретранслятор](deploy/README.md) или запустить игру с `--relay`.
 Адрес даёт возможность связаться с игрой. Занятие места подтверждает хост.
 
 **Проверка на сбой:** если хост записал покупку и связь оборвалась до ответа,

@@ -1,0 +1,80 @@
+name: Verify
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_PROCESSOR_COUNT: '3'
+  DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+  DOTNET_NOLOGO: '1'
+
+jobs:
+  verify:
+    name: ${{ matrix.suite }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            suite: Tests
+          - os: windows-latest
+            suite: Tests
+          - os: ubuntu-latest
+            suite: Simulations
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Check changed lines
+        if: runner.os == 'Linux' && matrix.suite == 'Tests'
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [[ "$BASE_SHA" =~ ^0+$ ]]; then
+            BASE_SHA=$(git hash-object -t tree /dev/null)
+          fi
+          git diff --check "$BASE_SHA" HEAD
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Build solution
+        run: dotnet build BossOfTheDungeons.sln -c Release
+
+      - name: Domain tests
+        if: matrix.suite == 'Tests'
+        run: dotnet test --project tests/BossOfTheDungeons.Domain.Tests -c Release --no-build
+
+      - name: Application, architecture and integration tests
+        if: matrix.suite == 'Tests'
+        run: dotnet test --project tests/BossOfTheDungeons.Tests -c Release --no-build
+
+      - name: Balance simulations
+        if: matrix.suite == 'Simulations'
+        run: dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --no-build
+
+      - name: Verify formatting
+        if: runner.os == 'Linux' && matrix.suite == 'Tests'
+        run: dotnet format BossOfTheDungeons.sln --no-restore --verify-no-changes
+
+      - name: Publish and test standalone distributions
+        if: runner.os == 'Linux' && matrix.suite == 'Tests'
+        run: |
+          scripts/publish.sh
+          scripts/verify-release.sh

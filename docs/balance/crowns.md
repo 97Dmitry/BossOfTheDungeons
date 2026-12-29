@@ -11,7 +11,7 @@
 
 ## Что сравнивали
 
-[AtlasComparisonTests](../../BossOfTheDungeons.Tests/Simulation/AtlasComparisonTests.cs),
+[AtlasComparisonTests](../../tests/BossOfTheDungeons.Simulation.Tests/Expeditions/AtlasComparisonTests.cs),
 сиды 900–915. Из 384 походов 333 завершились победой в Эхе. Одна и та же
 история до входа в Атлас даёт три продолжения: Дозор и Пролом с прежними
 вещами и Пролом с обновлениями. В каждом продолжении ставка постоянна.

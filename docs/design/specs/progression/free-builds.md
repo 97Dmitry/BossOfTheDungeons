@@ -60,15 +60,15 @@
 
 ## Как проверено
 
-- [Доступ к группам и развилкам](../../../../BossOfTheDungeons.Tests/Progression/ClassTreeTests.cs)
-  и [влияние всех 186 талантов](../../../../BossOfTheDungeons.Tests/Battles/SharedTalentTests.cs).
+- [Доступ к группам и развилкам](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Heroes/ClassTreeTests.cs)
+  и [влияние всех 186 талантов](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Builds/SharedTalentTests.cs).
   В частности, вложения в огонь продолжают работать при замене заклинания
   на физический приём с превращением урона в запасном наборе.
-- [Очки, зависимости и независимый сброс](../../../../BossOfTheDungeons.Tests/Progression/PathTalentTests.cs):
+- [Очки, зависимости и независимый сброс](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Heroes/PathTalentTests.cs):
   шесть допустимых распределений четырёх очков на каждом из 24 путей.
-  [Боевые эффекты](../../../../BossOfTheDungeons.Tests/Battles/AdvancedPathTests.cs),
-  [перенос и расход доз Зверолова](../../../../BossOfTheDungeons.Tests/Battles/TrapperTests.cs)
-  и [восстановление выбора](../../../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs).
-- Экраны [общего дерева](../../../../BossOfTheDungeons.Tests/Interface/SharedTreeScreenTests.cs)
-  и [подкласса](../../../../BossOfTheDungeons.Tests/Interface/PathScreenTests.cs).
+  [Боевые эффекты](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Builds/AdvancedPathTests.cs),
+  [перенос и расход доз Зверолова](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Builds/TrapperTests.cs)
+  и [восстановление выбора](../../../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs).
+- Экраны [общего дерева](../../../../tests/BossOfTheDungeons.Tests/Interface/Heroes/SharedTreeScreenTests.cs)
+  и [подкласса](../../../../tests/BossOfTheDungeons.Tests/Interface/Heroes/PathScreenTests.cs).
   [Разбор сборки](../../../player/builds/README.md) и [испытания всех путей](../../../balance/README.md).

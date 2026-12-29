@@ -10,7 +10,7 @@
 
 ## Что может дать один противник
 
-Правила `Hunts`, формат 8. [Проверка распределения](../../BossOfTheDungeons.Tests/Progression/MonsterLootTests.cs)
+Правила `Hunts`, формат 8. [Проверка распределения](../../tests/BossOfTheDungeons.Domain.Tests/Progression/Campaigns/MonsterLootTests.cs)
 перебирает все 1 000 значений броска для каждого источника. За врага можно
 получить одну дополнительную вещь. У обычного противника три возможные
 вещи, у хранителя или правителя шесть. За двух хранителей броски отдельные.
@@ -29,7 +29,7 @@
 
 ## Находки за весь маршрут
 
-[LootRouteTests](../../BossOfTheDungeons.Tests/Simulation/LootRouteTests.cs), ревизия
+[LootRouteTests](../../tests/BossOfTheDungeons.Simulation.Tests/Economy/LootRouteTests.cs), ревизия
 `85b7621`. Для каждого зерна `30000…39999` все специализации видят одних
 врагов. Обычный путь идёт в Сокровищницу до этажа 14, затем Тихим ходом,
 на каждом четвёртом этаже — к хранителям. Во втором варианте ищем вещь
@@ -81,7 +81,7 @@
 
 ## Сколько даёт особое свойство
 
-[SignatureBalanceTests](../../BossOfTheDungeons.Tests/Simulation/SignatureBalanceTests.cs),
+[SignatureBalanceTests](../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/SignatureBalanceTests.cs),
 ревизия `9378223`. На `6000…6015` бот прошёл 24 планами по 16 зёрен,
 не надевая и не продавая ни одну из 30 уникальных вещей. Остальная добыча,
 включая реликвии, доступна. Из 384 стартов: 382 победы в кампании, 324 в

@@ -2,7 +2,7 @@
 
 [План развития](../../README.md) → Совместный поход · **В игре** · v15 · После [№ 23](../interface/chronicle.md)
 
-[Бой](../../../../BossOfTheDungeons.Core/Dungeons/PartyBattle.cs) · [Очередь и помощь](../../../../BossOfTheDungeons.Tests/Battles/PartyBattleTests.cs) · [Авторство](../../../../BossOfTheDungeons.Tests/Battles/OwnershipTests.cs) · [Замеры](../../../balance/party-battle-v15.md)
+[Бой](../../../../src/BossOfTheDungeons.Domain/Battles/PartyBattle.cs) · [Очередь и помощь](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Encounters/PartyBattleTests.cs) · [Авторство](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Resolution/OwnershipTests.cs) · [Замеры](../../../balance/party-battle-v15.md)
 
 В старших кругах Атласа сила врагов зависит от исходного числа мест.
 За каждый круг после первого к базовой силе применяем −3 процентных пункта
@@ -94,8 +94,8 @@
 
 ## Задачи и приёмка
 
-1. **Модель и действие.** Разделить [состояние боя](../../../../BossOfTheDungeons.Core/Dungeons/Battle.cs)
-   на поле и участников. В [эффектах](../../../../BossOfTheDungeons.Core/Units/Effects.cs)
+1. **Модель и действие.** Разделить [состояние боя](../../../../src/BossOfTheDungeons.Domain/Battles/Battle.cs)
+   на поле и участников. В [эффектах](../../../../src/BossOfTheDungeons.Domain/Battles/Effects.cs)
    и событиях сохранить авторство. Отклонять действия вне очереди и за другого
    героя до затрат. Проверить два одинаковых класса, быстрых врагов, двух
    провокаторов с разных сторон, смену цели реакции, перенос чужого яда,
@@ -114,7 +114,7 @@
    долю атак по каждой цели, бесполезное лечение, срывы, волны и обвалы.
    Критерии полного похода — в [№ 25](expedition.md).
 
-Расширить [реакции](../../../../BossOfTheDungeons.Tests/Battles/ReactionTests.cs),
-[перенос яда](../../../../BossOfTheDungeons.Tests/Battles/TrapperTests.cs),
-[цепочки смертей](../../../../BossOfTheDungeons.Tests/Battles/TwinGateTests.cs)
-и [восстановление](../../../../BossOfTheDungeons.Tests/Battles/RecoveryTests.cs).
+Расширить [реакции](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Timing/ReactionTests.cs),
+[перенос яда](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Builds/TrapperTests.cs),
+[цепочки смертей](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Encounters/TwinGateTests.cs)
+и [восстановление](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Resolution/RecoveryTests.cs).

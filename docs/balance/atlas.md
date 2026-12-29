@@ -7,11 +7,11 @@
 
 ## Условия
 
-Правила журнала 7. [Эксперимент](../../BossOfTheDungeons.Tests/Simulation/AtlasComparisonTests.cs)
+Правила журнала 7. [Эксперимент](../../tests/BossOfTheDungeons.Simulation.Tests/Expeditions/AtlasComparisonTests.cs)
 запускается из корня решения:
 
 ```sh
-dotnet test -c Release --output Detailed --filter-class 'BossOfTheDungeons.Tests.Simulation.AtlasComparisonTests'
+dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --output Detailed --filter-class 'BossOfTheDungeons.Tests.Simulation.AtlasComparisonTests'
 ```
 
 Зёрна 900–915, по 16 походов тремя сборками. В Эхе доступны срывы; Плут и

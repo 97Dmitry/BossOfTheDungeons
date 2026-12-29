@@ -44,13 +44,13 @@
 
 ## Как проверено
 
-- [Старт, покупка и источники](../../../../BossOfTheDungeons.Tests/Progression/GrimoireTests.cs)
-  и [экран лавки](../../../../BossOfTheDungeons.Tests/Interface/GrimoireScreenTests.cs).
+- [Старт, покупка и источники](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Campaigns/GrimoireTests.cs)
+  и [экран лавки](../../../../tests/BossOfTheDungeons.Tests/Interface/Heroes/GrimoireScreenTests.cs).
   Воин с 32 золотыми покупает Огненный шар за 30. Оба набора видят новое
   умение, панели сохраняют прежние атаки. Повторная покупка отклоняется.
-- [Разведка охоты](../../../../BossOfTheDungeons.Tests/Interface/HuntScreenTests.cs),
-  [накопление, потеря и вывоз страниц](../../../../BossOfTheDungeons.Tests/Progression/AtlasTests.cs),
-  [повторное открытие журнала](../../../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs).
-- [Частоты выпадения и четвёртое место](../../../../BossOfTheDungeons.Tests/Simulation/ReleaseVerificationTests.cs):
+- [Разведка охоты](../../../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/HuntScreenTests.cs),
+  [накопление, потеря и вывоз страниц](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Expeditions/AtlasTests.cs),
+  [повторное открытие журнала](../../../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs).
+- [Частоты выпадения и четвёртое место](../../../../tests/BossOfTheDungeons.Simulation.Tests/Balance/ReleaseVerificationTests.cs):
   сравниваем пустое место и использование реальных находок после одной и той же
   истории. [Результаты](../../../balance/README.md) · [Лавка и книга](../../../player/builds/README.md).

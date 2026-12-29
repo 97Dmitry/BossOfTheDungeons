@@ -1,4 +1,4 @@
-{"Version": 15, "Revision": 1, "AttemptId": "e032dc4c-9905-49c3-85fe-0c1eaa8df5f6", "Seed": 7, "Roster": [{"Name": "Ива", "Class": "Warrior"}, {"Name": "Иней", "Class": "Warrior"}, {"Name": "Огонь", "Class": "Mage"}],
+{"Version": 15, "Revision": 2, "AttemptId": "e032dc4c-9905-49c3-85fe-0c1eaa8df5f6", "Seed": 7, "Roster": [{"Name": "Ива", "Class": "Warrior"}, {"Name": "Иней", "Class": "Warrior"}, {"Name": "Огонь", "Class": "Mage"}],
  "Actions": [
   {"party": "personal", "Action": {"action": "trade", "Index": 0, "Salvage": false}, "Seat": 0},
   {"party": "personal", "Action": {"action": "trade", "Index": 0, "Salvage": false}, "Seat": 1},

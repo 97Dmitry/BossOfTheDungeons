@@ -10,7 +10,7 @@
 Откройте [бой трёх героев](../development/examples/revival.v15.json) из корня проекта
 
 ```sh
-dotnet run -c Release --project BossOfTheDungeons -- --review docs/development/examples/revival.v15.json
+dotnet run -c Release --project src/BossOfTheDungeons -- --review docs/development/examples/revival.v15.json
 ```
 
 1. Нажмите **R**, затем **Enter**. Откроется предложение №128. Ива может

@@ -5,7 +5,7 @@
 Из корня решения запустите
 
 ```sh
-dotnet run --project BossOfTheDungeons -c Release -- --seed 37 --no-save
+dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --no-save
 ```
 
 Выберите **Новый поход → Маг**, введите «Искра» и войдите в Сокровищницу.

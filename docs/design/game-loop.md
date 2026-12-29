@@ -96,8 +96,8 @@
 15 золота, 73 опыта, 3 осколка и до 15% лечения. Округление происходит
 до отображения в разведке. Все три победы открывают второй этаж.
 
-Цифры берутся из [Rewards.Guaranteed](../../BossOfTheDungeons.Core/Dungeons/Rewards.cs).
-Связь прогноза с выдачей проверяют [FloorTests](../../BossOfTheDungeons.Tests/Interface/FloorTests.cs).
+Цифры берутся из [Rewards.Guaranteed](../../src/BossOfTheDungeons.Domain/Campaigns/Rewards.cs).
+Связь прогноза с выдачей проверяют [FloorTests](../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/FloorTests.cs).
 При изменении наград сверяйте также [сопоставимые походы](../balance/README.md):
 смена дохода может изменить доступность снаряжения через несколько этажей.
 

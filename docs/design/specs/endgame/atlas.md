@@ -85,9 +85,9 @@
 
 ## Проверка
 
-[Прогресс, награда и повторный вход](../../../../BossOfTheDungeons.Tests/Progression/AtlasTests.cs) ·
-[Хозяева и обереги](../../../../BossOfTheDungeons.Tests/Battles/AtlasBossTests.cs) ·
-[Волна](../../../../BossOfTheDungeons.Tests/Battles/BreachTests.cs) ·
-[Экраны и отмена](../../../../BossOfTheDungeons.Tests/Interface/AtlasScreenTests.cs) ·
-[Запись и загрузка](../../../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs) ·
+[Прогресс, награда и повторный вход](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Expeditions/AtlasTests.cs) ·
+[Хозяева и обереги](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Encounters/AtlasBossTests.cs) ·
+[Волна](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Encounters/BreachTests.cs) ·
+[Экраны и отмена](../../../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/AtlasScreenTests.cs) ·
+[Запись и загрузка](../../../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs) ·
 [Измерения](../../../balance/README.md) · [Руководство игроку](../../../player/atlas/README.md).

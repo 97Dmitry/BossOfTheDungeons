@@ -52,13 +52,13 @@
 
 ## Результат
 
-- [JournalLimitTests](../../../../BossOfTheDungeons.Tests/Persistence/JournalLimitTests.cs)
+- [JournalLimitTests](../../../../tests/BossOfTheDungeons.Tests/Persistence/JournalLimitTests.cs)
   проверяют последний ход, запас записей перед боем, вывоз поклажи, чтение старой
   истории и полный журнал в окнах шириной 42, 75, 76 и 120 столбцов.
-- [ReleaseVerificationTests](../../../../BossOfTheDungeons.Tests/Simulation/ReleaseVerificationTests.cs)
+- [ReleaseVerificationTests](../../../../tests/BossOfTheDungeons.Simulation.Tests/Balance/ReleaseVerificationTests.cs)
   воспроизводят [216 пар походов и распределение трофеев](../../../balance/release.md).
 - [Пробный поход](../../../player/journey/playtest.md) проверен с клавиатуры.
-  В [GameTests](../../../../BossOfTheDungeons.Tests/Interface/GameTests.cs) сценарий
+  В [GameTests](../../../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/GameTests.cs) сценарий
   `HandbookRunMatchesTheForecastAndCanBeReviewedWithoutChangingTheSave` сверяет
   цену в лавке, прогноз, сохранённый ход и альтернативу в разборе.
 - В терминале 75×21 загрузка вернула второй раунд на этаже 2. В 76×22 после

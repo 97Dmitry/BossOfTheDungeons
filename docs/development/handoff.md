@@ -4,10 +4,10 @@
 
 ## Что хранится на диске
 
-[Сетевой журнал](../../BossOfTheDungeons/Persistence/NetworkJournal.cs) — отдельный JSON-файл
+[Сетевой журнал](../../src/BossOfTheDungeons.Application/Journals/NetworkJournal.cs) — отдельный JSON-файл
 до 4 МиБ. Маркер `NetworkVersion = 2` отличает его от локального похода.
-Сетевые файлы версии 1 отклоняются. Поля `Version = 15` и `Revision = 1`
-задают правила воспроизведения v15.1.
+Сетевые файлы версии 1 отклоняются. Поля `Version = 15` и `Revision = 2`
+задают правила воспроизведения v15.2.
 
 `AttemptId`, `Seed` и `Roster` определяют исходное состояние.
 `CommittedRevision` равна длине `Commits`. Одна запись хранит место
@@ -25,7 +25,7 @@
 
 ## Откуда берётся право записи
 
-[Переходы](../../BossOfTheDungeons/Persistence/NetworkJournal.Transfer.cs)
+[Переходы](../../src/BossOfTheDungeons.Application/Journals/NetworkJournal.Transfer.cs)
 не добавляют игровых решений. В начале `HostSeat = 0`, `Generation = 1`,
 `Status = Active`. Пусть владелец A в поколении g передаёт поход игроку Б.
 Во всех строках сохраняется одна и та же игровая ревизия.
@@ -35,6 +35,25 @@
 | Записана проверенная копия | Active, g | Waiting, g | A после отмены передачи |
 | A записал отказ от прав | Transferred, g | Waiting, g | Никто до доставки разрешения |
 | Б получил разрешение и записал активацию | Transferred, g | Active, g + 1 | Б |
+
+```mermaid
+sequenceDiagram
+    participant A as Прежний хост
+    participant B as Получатель
+    A->>B: Копия журнала с отметкой Waiting
+    B->>B: Повторить решения и перечитать новый файл
+    B->>A: Ready с проверенным идентификатором передачи
+    A->>A: Записать Transferred и обновить хронику
+    A-->>B: Разрешение
+    B->>B: Записать Active, проверить и обновить хронику
+    B-->>A: Acknowledge
+```
+
+[Получатель](../../src/BossOfTheDungeons.Application/Sessions/ReceiveHandoff.cs)
+может прервать операцию до `Ready`. Полученное разрешение сохраняется даже при
+последующей отмене. У обоих владельцев хроника обновляется при подтверждении
+соответствующей записи на диске. Ожидающая копия не создаёт попытку.
+Временный отказ хроники оставляет права владельца без изменений.
 
 В работающей комнате A приостанавливает игру на время предложения.
 До отказа от прав отмена закрывает номер передачи. Подготовленный файл Б
@@ -61,7 +80,7 @@
   числе время, активное место, ресурсы, фляги, эффекты и события боя.
   Получатель должен быть жив именно на этой ревизии. Затем полное
   воспроизведение проверяет и последующие решения.
-- [Хранилище](../../BossOfTheDungeons/Persistence/SaveStore.cs) удерживает
+- [Хранилище](../../src/BossOfTheDungeons.Storage/Files/SaveStore.cs) удерживает
   блокировку пути на сеанс по вызову `OpenSession`. Готовый файл сначала
   сбрасывается на диск во временном файле в той же папке. Создание копии
   запрещает замену занятого пути. Обновление проверяет прежний статус,
@@ -79,13 +98,13 @@
 
 ## Тесты
 
-[Переходы и восстановление](../../BossOfTheDungeons.Tests/Persistence/NetworkJournalTransferTests.cs)
+[Переходы и восстановление](../../tests/BossOfTheDungeons.Tests/Persistence/Parties/NetworkJournalTransferTests.cs)
 проверяют, в частности, равную инициативу, две передачи после фляги,
 ход перед волной и вывоз добычи после возврата молитвой.
-[Комната](../../BossOfTheDungeons.Tests/Network/PartyRoomHandoffTests.cs)
+[Комната](../../tests/BossOfTheDungeons.Tests/Network/Rooms/PartyRoomHandoffTests.cs)
 проверяет допуск, одновременную отмену и отказ от прав, сбой записи
 и повторную доставку.
 
 ```sh
-dotnet test -c Release --filter-class BossOfTheDungeons.Tests.Persistence.NetworkJournalTransferTests BossOfTheDungeons.Tests.Network.PartyRoomHandoffTests
+dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-class BossOfTheDungeons.Tests.Persistence.NetworkJournalTransferTests BossOfTheDungeons.Tests.Network.PartyRoomHandoffTests
 ```

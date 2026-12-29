@@ -5,7 +5,7 @@
 ## Протокол сравнения
 
 До прогона выбрали сиды **78000–78007** и все 48 планов
-[BuildPairs.Tactical](../../BossOfTheDungeons.Tests/Simulation/BuildPairs.cs)
+[BuildPairs.Tactical](../../tests/BossOfTheDungeons.TestSupport/Simulation/BuildPairs.cs)
 из [серии № 15](tactical-release.md). По восемь стартов на сборку,
 384 пары для каждого ограничения. В каждой паре совпадают класс, сид,
 план развития и цель. В обоих походах доступны кузня и обереги.
@@ -117,7 +117,7 @@
 
 ## Проверка хроники по № 23
 
-[Тест хроники](../../BossOfTheDungeons.Tests/Persistence/ChronicleParityTests.cs)
+[Тест хроники](../../tests/BossOfTheDungeons.Tests/Persistence/ChronicleParityTests.cs)
 повторил обычный поход Берсерка с Зароком крови на сиде 78001 три раза.
 У первой попытки нет сохранения, вторая начинается с пустой хроникой,
 третья — с уже записанной победой на том же сиде, достижением и открытиями.
@@ -134,13 +134,16 @@
 
 ## Как повторить
 
-[Симуляция режимов](../../BossOfTheDungeons.Tests/Simulation/ModeComparisonTests.cs)
-использует [тактику бота](../../BossOfTheDungeons.Tests/Simulation/Expedition.cs).
+[Симуляция режимов](../../tests/BossOfTheDungeons.Simulation.Tests/Expeditions/ModeComparisonTests.cs)
+использует [тактику бота](../../tests/BossOfTheDungeons.TestSupport/Simulation/Expedition.cs).
 Для запуска из корня решения с восстановленными зависимостями нужен SDK .NET 11.
 
+Для текущего расположения проектов используйте команды ниже.
+В историческом коммите уберите `--project` вместе с путём проекта.
+
 ```sh
-dotnet test -c Release --no-restore --filter-class BossOfTheDungeons.Tests.Simulation.ModeComparisonTests --output Detailed
-dotnet test -c Release --no-restore --filter-class BossOfTheDungeons.Tests.Persistence.ChronicleParityTests --output Detailed
+dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --no-restore --filter-class BossOfTheDungeons.Tests.Simulation.ModeComparisonTests --output Detailed
+dotnet test --project tests/BossOfTheDungeons.Tests -c Release --no-restore --filter-class BossOfTheDungeons.Tests.Persistence.ChronicleParityTests --output Detailed
 ```
 
 Восемь сидов на сборку позволяют проверить наличие побед у каждого

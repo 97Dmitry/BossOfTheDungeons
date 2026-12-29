@@ -81,9 +81,9 @@
 
 ## Условия и проверка
 
-[Тест](../../BossOfTheDungeons.Tests/Simulation/TacticalChoiceTests.cs) ищет
+[Тест](../../tests/BossOfTheDungeons.Simulation.Tests/Combat/TacticalChoiceTests.cs) ищет
 примеры на сидах 40000–40031. Исходный поход проходит по плану A из
-[BuildPairs.Tactical](../../BossOfTheDungeons.Tests/Simulation/BuildPairs.cs)
+[BuildPairs.Tactical](../../tests/BossOfTheDungeons.TestSupport/Simulation/BuildPairs.cs)
 без уникальных вещей и ковки эссенций. Перед боем в Эхе делаем две копии
 истории. На обеих оплачиваем сброс общих талантов (3 × уровень + 5 золотых)
 и талантов подкласса (40 золотых). Если для плана B недостаёт умения,
@@ -91,7 +91,7 @@
 Герои расходуют все очки по своим планам и входят в один зал с одним
 составом врагов. У них одинаковые вещи, доля жизни, фляги и остаток золота.
 
-[Бот](../../BossOfTheDungeons.Tests/Simulation/Expedition.cs) выбирает
+[Бот](../../tests/BossOfTheDungeons.TestSupport/Simulation/Expedition.cs) выбирает
 команды по прогнозу своего действия до первого расхождения. Если первое
 различие касается фляги, эпизод пропускается. Альтернатива — команда другого
 плана. Если она недоступна, пробуем защиту или обычный удар. При провокации
@@ -113,7 +113,7 @@
 отдельно, его события идут в начале полной записи.
 
 ```sh
-dotnet test -c Release --no-restore --filter-class BossOfTheDungeons.Tests.Simulation.TacticalChoiceTests --output Detailed
+dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --no-restore --filter-class BossOfTheDungeons.Tests.Simulation.TacticalChoiceTests --output Detailed
 ```
 
 Строки `Tactical` относятся к v12, строки `Choice` — к

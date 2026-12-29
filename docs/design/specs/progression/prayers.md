@@ -2,7 +2,7 @@
 
 [План развития](../../README.md) → Прогрессия · **В игре** · v15 · После [№ 26](../coop/revival.md)
 
-[Как выбрать молитву](../../../player/prayers.md) · [Проверки возврата](../../../../BossOfTheDungeons.Tests/Persistence/PrayerReplayTests.cs) · [Сравнение расходов](../../../balance/party-release-v15.md)
+[Как выбрать молитву](../../../player/prayers.md) · [Проверки возврата](../../../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/PrayerReplayTests.cs) · [Сравнение расходов](../../../balance/party-release-v15.md)
 
 ## Задача игрока
 
@@ -17,7 +17,7 @@
   в лавке с пятого этажа открыть отдельный раздел. Начать с постоянных
   цен и одного экземпляра каждого вида на героя за обновление. Покупка
   личная. Сама по себе она не включает молитву. Для ясности переименовать
-  нынешний [талант «Молитва»](../../../../BossOfTheDungeons.Core/Units/Characters/Talents.cs)
+  нынешний [талант «Молитва»](../../../../src/BossOfTheDungeons.Domain/Heroes/Talents.cs)
   в «Скидка на святые умения», сохранив действие и идентификатор.
 - Перед **каждым** боем, включая развилку и финал Атласа, выбрать «Без
   молитвы» либо одну молитву одного живого владельца на весь отряд.
@@ -104,7 +104,7 @@
    короны без молитв. Если возврат позволяет извлекать прибыль из повторного
    поражения или становится обязательным для прохождения, пересмотреть правила.
 
-Расширить [поход](../../../../BossOfTheDungeons.Tests/Progression/CampaignTests.cs),
-[вывоз добычи](../../../../BossOfTheDungeons.Tests/Progression/AtlasTests.cs),
-[ограничения истории](../../../../BossOfTheDungeons.Tests/Persistence/JournalLimitTests.cs)
-и [повтор похода](../../../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs).
+Расширить [поход](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Campaigns/CampaignTests.cs),
+[вывоз добычи](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Expeditions/AtlasTests.cs),
+[ограничения истории](../../../../tests/BossOfTheDungeons.Tests/Persistence/JournalLimitTests.cs)
+и [повтор похода](../../../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs).

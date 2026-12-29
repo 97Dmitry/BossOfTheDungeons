@@ -67,13 +67,13 @@
 
 ## Как проверено
 
-- [Все исходы броска, порядок наград и поражение на паре](../../../../BossOfTheDungeons.Tests/Progression/MonsterLootTests.cs),
-  [разведка, фляга и повторная загрузка](../../../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs).
-- [Свойство каждого пути](../../../../BossOfTheDungeons.Tests/Battles/PathItemTests.cs),
-  [примерка и два кольца](../../../../BossOfTheDungeons.Tests/Interface/BuildTests.cs),
-  [источники в разведке](../../../../BossOfTheDungeons.Tests/Interface/HuntScreenTests.cs)
-  и [несколько предметов в ставке Атласа](../../../../BossOfTheDungeons.Tests/Interface/AtlasScreenTests.cs).
-- [Частоты и выбор зала на 10 000 зёрен](../../../../BossOfTheDungeons.Tests/Simulation/LootRouteTests.cs),
-  [прохождение без уникальных вещей и сравнение особых свойств](../../../../BossOfTheDungeons.Tests/Simulation/SignatureBalanceTests.cs).
+- [Все исходы броска, порядок наград и поражение на паре](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Campaigns/MonsterLootTests.cs),
+  [разведка, фляга и повторная загрузка](../../../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs).
+- [Свойство каждого пути](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Builds/PathItemTests.cs),
+  [примерка и два кольца](../../../../tests/BossOfTheDungeons.Tests/Interface/Heroes/BuildTests.cs),
+  [источники в разведке](../../../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/HuntScreenTests.cs)
+  и [несколько предметов в ставке Атласа](../../../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/AtlasScreenTests.cs).
+- [Частоты и выбор зала на 10 000 зёрен](../../../../tests/BossOfTheDungeons.Simulation.Tests/Economy/LootRouteTests.cs),
+  [прохождение без уникальных вещей и сравнение особых свойств](../../../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/SignatureBalanceTests.cs).
   [Первые замеры](../../../balance/loot.md), [серии версии 9](../../../balance/pages.md) и
   [таблицы источников для игрока](../../../player/journey/hunts.md).

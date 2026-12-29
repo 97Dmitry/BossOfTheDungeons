@@ -9,8 +9,8 @@
 сделать сам, и сужу об опасности по тому, что уже произошло. Противник
 должен заметить, если я вылечился, сменил защиту или убил его союзника.
 
-В v11 [бестиарий](../../../../BossOfTheDungeons.Core/Units/Enemies/Bestiary.cs)
-задаёт очереди приёмов, а [прогноз](../../../../BossOfTheDungeons.Core/Dungeons/Combat.cs)
+В v11 [бестиарий](../../../../src/BossOfTheDungeons.Domain/Enemies/Bestiary.cs)
+задаёт очереди приёмов, а [прогноз](../../../../src/BossOfTheDungeons.Domain/Battles/Combat.cs)
 вычисляет их ответы. С v12 у противника есть доступные приёмы и ограничения.
 До наступления его хода **выбранного действия и цели нет**. Простое скрытие
 строки намерения оставило бы прежнюю предсказуемую очередь.
@@ -90,7 +90,7 @@
   или правителя. За одну общую попытку за бой и 2 дополнительные единицы
   маны герой атакует и оставляет на цели метку. Доступность зависит от
   типа и доступности цели, заряда и цены. Убрать проверку будущего приёма
-  из [CanInterrupt](../../../../BossOfTheDungeons.Core/Dungeons/Battle.cs).
+  из [CanInterrupt](../../../../src/BossOfTheDungeons.Domain/Battles/Battle.cs).
   Враг выбирает приём без знания метки. После выбора тяжёлый приём
   отменяется, обычный выполняется. Метка исчезает в обоих случаях или
   при смерти цели, потраченное не возвращается. Волна отменяется только
@@ -130,15 +130,15 @@
    момента, и бой, где потраченных 2 маны не хватило на следующий приём.
    На копиях с тем же полем и броском наличие самой метки не меняет выбор ИИ.
 
-Расширить [проверки срыва](../../../../BossOfTheDungeons.Tests/Battles/InterruptTests.cs),
-[разбора поражения](../../../../BossOfTheDungeons.Tests/Battles/DefeatAnalysisTests.cs),
-[прогноза](../../../../BossOfTheDungeons.Tests/Interface/GuardianScreenTests.cs)
-и [тактики симулятора](../../../../BossOfTheDungeons.Tests/Simulation/Expedition.cs).
+Расширить [проверки срыва](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Timing/InterruptTests.cs),
+[разбора поражения](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Resolution/DefeatAnalysisTests.cs),
+[прогноза](../../../../tests/BossOfTheDungeons.Tests/Interface/Battles/GuardianScreenTests.cs)
+и [тактики симулятора](../../../../tests/BossOfTheDungeons.TestSupport/Simulation/Expedition.cs).
 
 ## Проверка v12
 
-[Проверки тактики](../../../../BossOfTheDungeons.Tests/Battles/TacticsTests.cs)
-и [экрана](../../../../BossOfTheDungeons.Tests/Interface/TacticalScreenTests.cs)
+[Проверки тактики](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Timing/TacticsTests.cs)
+и [экрана](../../../../tests/BossOfTheDungeons.Tests/Interface/Battles/TacticalScreenTests.cs)
 охватывают провокацию, метку и границы прогноза. Отдельно измерены
 [решения и полные бои с 22 видами врагов](../../../balance/tactics.md),
 [три способа тратить срыв](../../../balance/interrupts.md)

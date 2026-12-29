@@ -68,10 +68,10 @@
 
 ## Как повторить
 
-Из корня решения запустить [сравнение](../../BossOfTheDungeons.Tests/Simulation/PartyCampaignComparisonTests.cs).
+Из корня решения запустить [сравнение](../../tests/BossOfTheDungeons.Simulation.Tests/Parties/PartyCampaignComparisonTests.cs).
 
 ```sh
-dotnet test -c Release --filter-class BossOfTheDungeons.Tests.Simulation.PartyCampaignComparisonTests --output Detailed
+dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --filter-class BossOfTheDungeons.Tests.Simulation.PartyCampaignComparisonTests --output Detailed
 ```
 
 - Поход начинается с создания группы. Лидер предлагает переход, каждый
@@ -82,7 +82,7 @@ dotnet test -c Release --filter-class BossOfTheDungeons.Tests.Simulation.PartyCa
 - До 14-го этажа выбираем Сокровищницу, затем Тихий ход. На каждом четвёртом
   этаже идём к хранителям. В Атласе всегда выбираем Пролом, обычный путь
   без добавок, в порядке Литейная → Сады → Обсерватория → Сердце.
-- Используются [планы BuildPairs.Tactical](../../BossOfTheDungeons.Tests/Simulation/BuildPairs.cs).
+- Используются [планы BuildPairs.Tactical](../../tests/BossOfTheDungeons.TestSupport/Simulation/BuildPairs.cs).
   У Воина Берсерк, план `B`. У остальных план `A` — Стихийник, Снайпер,
   Плут, Взломщик, Храмовник, Поджигатель и Алхимик для соответствующих
   классов. Обе группы учат таланты, выбирают подкласс, покупают нужные

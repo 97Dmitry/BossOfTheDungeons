@@ -14,7 +14,7 @@
 120×36 и из корня проекта запустите:
 
 ```sh
-dotnet run --project BossOfTheDungeons -c Release -- --still --seed 37 --no-save
+dotnet run --project src/BossOfTheDungeons -c Release -- --still --seed 37 --no-save
 ```
 
 Нажмите `1` для нового похода. На первом снимке выделен Воин.

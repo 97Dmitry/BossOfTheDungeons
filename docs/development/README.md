@@ -9,9 +9,9 @@
 Команды запускайте из корня решения. Для сборки игры из исходников нужны
 .NET SDK 11 из [global.json](../../global.json), Node.js 24 и npm 11 в `PATH`.
 При первой сборке NuGet восстанавливает [зависимости решения](../../Directory.Packages.props).
-[Цель MSBuild](../../src/BossOfTheDungeons.PGlite/Runtime/PGlite.targets)
+[Цель MSBuild](../../src/BossOfTheDungeons.Infrastructure/Persistence/PGlite/Runtime/PGlite.targets)
 вызывает `npm ci` в каталоге промежуточных файлов `obj` и устанавливает PGlite
-по [зафиксированным версиям](../../src/BossOfTheDungeons.PGlite/Runtime/package-lock.json).
+по [зафиксированным версиям](../../src/BossOfTheDungeons.Infrastructure/Persistence/PGlite/Runtime/package-lock.json).
 Для запуска из исходников игра использует системный Node.js.
 [Однофайловая поставка](publishing.md) включает собственный исполняемый файл Node.js.
 
@@ -101,9 +101,11 @@ dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-class Bo
   [EssencePlan](../../src/BossOfTheDungeons.Domain/Crafting/EssencePlan.cs) задаёт
   общие для примерки и оплаты условия ковки, шансы и границы свойств.
 - [Приложение](../../src/BossOfTheDungeons) соединяет [терминальный интерфейс](../../src/BossOfTheDungeons.Presentation)
-  и [хранилище походов и хроники](../../src/BossOfTheDungeons.Storage).
-  [SaveStore](../../src/BossOfTheDungeons.Storage/PGlite/SaveStore.cs) работает
-  с данными игры через [отдельный проект PGlite](../../src/BossOfTheDungeons.PGlite).
+  и [хранилище походов и хроники](../../src/BossOfTheDungeons.Infrastructure/Persistence).
+  [SaveStore](../../src/BossOfTheDungeons.Infrastructure/Persistence/SaveStore.cs)
+  работает с [локальной базой PGlite](../../src/BossOfTheDungeons.Infrastructure/Persistence/PGlite)
+  внутри проекта `Infrastructure`. Сервер Дозора хранит рейтинг в
+  [собственной базе PostgreSQL](../../src/BossOfTheDungeons.ExpeditionHost/Infrastructure/Postgres).
   [Layout](../../src/BossOfTheDungeons.Presentation/Rendering/Layout.cs) размещает сцены и меню в сетке
   [Canvas](../../src/BossOfTheDungeons.Presentation/Rendering/Canvas.cs). Цвет добавляется после расчёта
   ширины строк. [Terminal](../../src/BossOfTheDungeons.Presentation/Rendering/Terminal.cs) выводит изменившиеся

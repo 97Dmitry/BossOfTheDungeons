@@ -11,12 +11,12 @@
 Новый профиль использует `run.pglite`. Каждый путь — отдельный каталог PostgreSQL.
 Журнал и хроника хранятся в одной базе.
 
-[SaveStore](../../src/BossOfTheDungeons.Storage/PGlite/SaveStore.cs) реализует
+[SaveStore](../../src/BossOfTheDungeons.Infrastructure/Persistence/SaveStore.cs) реализует
 порты одиночной игры, отряда и передачи хоста. Он удерживает именованную
 блокировку с момента открытия сеанса, даже пока каталога нет.
-[PreparedDatabase](../../src/BossOfTheDungeons.Storage/PGlite/PreparedDatabase.cs)
+[PreparedDatabase](../../src/BossOfTheDungeons.Infrastructure/Persistence/PreparedDatabase.cs)
 создаёт пустую базу рядом с выбранным путём, проверяет
-[схему](../../src/BossOfTheDungeons.Storage/PGlite/Sql/schema.sql) и закрывает PostgreSQL.
+[схему](../../src/BossOfTheDungeons.Infrastructure/Persistence/Sql/schema.sql) и закрывает PostgreSQL.
 Хост делает это до выдачи приглашения, чтобы последний участник при подтверждении
 состава не ждал инициализации PostgreSQL внутри сетевого запроса. При выходе
 из лобби до старта игры временная база удаляется. В одиночной игре подготовка
@@ -34,12 +34,14 @@
 | Порядок решений | `decision` | Одна позиция внутри ревизии или локальной истории |
 | Итоги | `chronicle`, `attempt`, `best_time`, `discovery` | Последние 50 попыток, рекорды по группам, уникальные открытия |
 
-[Функции журнала](../../src/BossOfTheDungeons.Storage/PGlite/Sql/journal.sql)
+[Функции журнала](../../src/BossOfTheDungeons.Infrastructure/Persistence/Sql/journal.sql)
 добавляют решения живого похода после проверки сохранённой длины истории.
 Замена попытки устанавливает заголовок, состав и историю в одной транзакции.
-В сетевой игре очередная запись сравнивает ожидаемую контрольную сумму под
-блокировкой строки и добавляет только новые ревизии. Передача прав может
-изменить владельца, сохранив число ходов.
+В сетевой игре [репозиторий](../../src/BossOfTheDungeons.Infrastructure/Persistence/JournalRepository.cs)
+читает сохранённый журнал и сверяет начало новой истории с уже принятой.
+Затем он передаёт в SQL всю новую историю. Под блокировкой строки PostgreSQL
+проверяет ожидаемую контрольную сумму и добавляет только новые ревизии.
+Передача прав может изменить владельца, сохранив число ходов.
 
 Типизированные столбцы хранят идентификаторы, номера, состояние и величины.
 Разные виды решения имеют разные параметры. В `decision.payload` используется
@@ -63,7 +65,7 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --check-save ./second.p
 похода или ошибке данных команда завершается с кодом 1. Она не исправляет
 записи. При открытии и закрытии PostgreSQL может обновлять служебные файлы.
 
-Для трассировки [операций хранения](../../src/BossOfTheDungeons.Storage/PGlite/StorageDiagnostics.cs)
+Для трассировки [операций хранения](../../src/BossOfTheDungeons.Infrastructure/Persistence/StorageDiagnostics.cs)
 доступны `ActivitySource` и `Meter` с именем `BossOfTheDungeons.Storage`.
 Гистограмма `botd.storage.duration` измеряет время в секундах, включая
 открытие базы при первом обращении. Для анализа используйте метки
@@ -97,7 +99,7 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --check-save ./second.p
 
 ## Отряд
 
-[PartyReplay](../../src/BossOfTheDungeons.Storage/Json/PartyReplay.cs) распознаётся по полю `Roster`. В [тестовом примере](../../tests/BossOfTheDungeons.Tests/Fixtures/party.json)
+[PartyReplay](../../src/BossOfTheDungeons.Infrastructure/Persistence/Serialization/PartyReplay.cs) распознаётся по полю `Roster`. В [тестовом примере](../../tests/BossOfTheDungeons.Tests/Fixtures/party.json)
 есть `Version`, `Revision`, `AttemptId`, `Seed`, `Roster` и `Actions`.
 Состав содержит 2–4 имени и класса в порядке мест. Подтверждения до
 начала похода в базу не попадают. Нумерация мест в журнале начинается с нуля.
@@ -138,7 +140,7 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --check-save ./second.p
 
 ## Одиночный поход · заголовок и восстановление
 
-В [Replay](../../src/BossOfTheDungeons.Storage/Json/Replay.cs) девять полей.
+В [Replay](../../src/BossOfTheDungeons.Infrastructure/Persistence/Serialization/Replay.cs) девять полей.
 
 | Поля | Что хранится |
 | --- | --- |
@@ -178,7 +180,7 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --check-save ./second.p
 
 ## Хроника в той же базе
 
-[Таблицы хроники](../../src/BossOfTheDungeons.Storage/PGlite/Sql/chronicle.sql)
+[Таблицы хроники](../../src/BossOfTheDungeons.Infrastructure/Persistence/Sql/chronicle.sql)
 относятся к выбранному профилю. При `--no-save` хранилища нет.
 При `--review` игра запрашивает только журнал, без изменений игровых данных.
 
@@ -188,9 +190,10 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --check-save ./second.p
 читает последнюю хронику, вызывает `RunBook.Record` и при изменении
 записывает результат. Для каждого шага используется своя транзакция.
 Сбой второй записи оставляет сохранённый поход доступным.
-`Retry` читает его заново. Повреждённая хроника не перезаписывается при
-обновлении. После подтверждения очистки `Clear` записывает пустую хронику,
-оставляя журнал похода в покое.
+`Retry` читает его заново. [Запрос чтения хроники](../../src/BossOfTheDungeons.Infrastructure/Persistence/Sql/read_chronicle.sql)
+отличает пустую базу от утраты заголовка при сохранившихся попытках, рекордах
+или открытиях. Во втором случае автоматическое обновление останавливается.
+После подтверждения очистки `Clear` записывает пустую хронику, сохраняя журнал похода.
 
 [RunBook](../../src/BossOfTheDungeons.Application/Chronicle/RunBook.cs) использует отдельную
 версию формата 1. В нём до 50 последних попыток, рекорды, достижения

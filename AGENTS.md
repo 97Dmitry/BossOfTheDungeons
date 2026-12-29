@@ -7,23 +7,28 @@
 - Работайте из корня решения: `global.json` задаёт SDK 11 и Microsoft.Testing.Platform.
   Для выбора класса укажите `dotnet test --project tests/ИМЯ_ПРОЕКТА -c Release --filter-class`.
   [Карта проектов](docs/development/architecture.md) и [решения](docs/development/decisions.md)
-  описывают границы. Прямые ссылки задаются в `csproj`, их проверяет `DependencyTests`.
-  Порты принадлежат `Application`, локальная схема — `Storage`, экраны — `Presentation`.
-  У службы оператора `RelayHost` из сборок проекта есть только `Relay` и `Transport`.
-  Дозор запускается через `ExpeditionHost`. Схема рейтинга принадлежит `Postgres`.
+  описывают границы. `DependencyTests` проверяет ссылки между проектами,
+  `AdapterTests` — зависимости внутри `Infrastructure`.
+  Порты принадлежат `Application`, экраны — `Presentation`. Адаптеры игры живут в
+  `Infrastructure`. Сохранения и локальная схема находятся в `Persistence`,
+  игровой хост и клиент SignalR — в `Multiplayer`, клиент Дозора — в `Watch`.
+  У службы оператора `RelayHost` из сборок проекта есть только `Relay`.
+  Сервер Дозора владеет HTTP API в `ExpeditionHost/Api`
+  и схемой рейтинга в `ExpeditionHost/Infrastructure/Postgres`.
+  Общий формат решений и сообщения HTTP принадлежат `Contracts`.
   Изменения API и обработки очереди проверяйте в `Backend.Tests` через Docker.
   Для ручных проверок запускайте с `--no-save` или отдельным `--save` вне репозитория.
 - В `src/BossOfTheDungeons.Domain` не добавляйте консольный ввод, файлы
   или зависимости от приложения. Игровые изменения проходят
   через `Campaign.Play(Decision)`, из интерфейса —
   через `CampaignSession.Play` с контрольным сохранением. Отказ не меняет состояние.
-- Проект `PGlite` не зависит от игровых сборок. Для сборки нужны Node.js 24 и npm.
-  MSBuild восстанавливает версии из `Runtime/package-lock.json` в `obj/`.
+- Для сборки игры нужны Node.js 24 и npm. MSBuild восстанавливает версии
+  из `Persistence/PGlite/Runtime/package-lock.json` в `obj/` проекта `Infrastructure`.
   Для поставки используйте `scripts/publish.sh` и `scripts/verify-release.sh`.
   Сохранение — каталог PostgreSQL. Не добавляйте импорт старых JSON-файлов.
   Проверяйте новые поля в SQL-схеме, проекциях и тестах холодного запуска.
 - Сохранение — воспроизведение решений. Новый вид `Decision` регистрируйте в
-  `src/BossOfTheDungeons.Replays/DecisionCodec.cs` и проверяйте загрузкой.
+  `src/BossOfTheDungeons.Contracts/Replays/DecisionCodec.cs` и проверяйте загрузкой.
   Изменения порядка генерации, перечислений, правил и формата требуют проверки
   `RulesEdition` и серверного повтора. При изменении общих условий отряда
   проверьте `PartyContract` и `PartyReplay`. Заголовок текущей редакции

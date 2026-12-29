@@ -11,7 +11,7 @@ public sealed class HuntScreenTests
         const string second = "3 d 1 1 0 1 1 3 2 2 1";
         const string third = "3 d 1 2 0 4 w e 0 1 1 3 2 2 1";
         const string keeper = "1 1 2 x 2 2 1 4 f 2 5 2 2 1";
-        const string hunt = "1 d d ] ] ] ] ] ] ] ] ] ] ] ] enter 4 2 d f 3 5 a 3 4 2 q";
+        const string hunt = "1 d d ] ] ] ] ] ] ] ] ] ] ] ] ] ] enter 4 2 d f 3 5 a 3 4 2 q";
         var keys = $"{start} {second} {third} {keeper} {hunt}".Split(' ');
         var terminal = new ScriptedTerminal(keys) { Width = 120, Height = 36 };
         Assert.Equal(0, new Game(new Menu(terminal), null, 37).Run());
@@ -21,7 +21,9 @@ public sealed class HuntScreenTests
         Assert.Contains(frames, f => f.Contains("Веретено охоты") && f.Contains("152/152")
             && f.Contains("Шанс на страницу 12%") && f.Contains("Ловчая сеть / Три иглы"));
         Assert.Contains("Добыча · Кровяная гадюка", frames[^12]);
-        Assert.Contains("по 0,6%, всего 1,8%", frames[^12]);
+        Assert.Contains("по 0,6%, всего 2,4%", frames[^12]);
+        Assert.Contains("Парные клыки", frames[^12]);
+        Assert.Contains("на ход меньше.", frames[^12]);
         Assert.Contains("Открыт этаж 6", frames[^1]);
         Assert.Contains("Веретено охоты", frames[^1]);
         Assert.Contains("139/168", frames[^1]);
@@ -43,7 +45,7 @@ public sealed class HuntScreenTests
             foreach (var kind in sources)
             {
                 var room = new Dungeon(12, Route.Treasury, [], []);
-                Assert.Contains(path, MonsterLoot.For(room, Battles.Arena.Foe(kind))!.Value.Paths);
+                Assert.Contains(Uniques.For(path), MonsterLoot.For(room, Battles.Arena.Foe(kind))!.Value.Items);
                 Assert.Contains(Bestiary.Get(kind).Name, report);
             }
         }
@@ -51,6 +53,8 @@ public sealed class HuntScreenTests
 
     [Theory]
     [InlineData(5, EnemyKind.Oracle, Trait.None, "0,6%", "1,8%")]
+    [InlineData(5, EnemyKind.Viper, Trait.None, "0,6%", "2,4%")]
+    [InlineData(9, EnemyKind.Chimera, Trait.Plated, "1,2%", "4,8%")]
     [InlineData(9, EnemyKind.Oracle, Trait.Plated, "1,2%", "3,6%")]
     [InlineData(4, EnemyKind.Keeper, Trait.None, "4%", "24%")]
     [InlineData(24, EnemyKind.Ringer, Trait.None, "6%", "36%")]
@@ -70,12 +74,12 @@ public sealed class HuntScreenTests
         Assert.Contains($"по {each}", scout);
         Assert.Contains($"всего {total}", scout);
         Assert.Contains($"Добыча · {enemy.Name}", scout);
-        var paths = MonsterLoot.For(room, enemy)!.Value.Paths;
-        foreach (var path in Enum.GetValues<Ascendancy>().Where(p => p != Ascendancy.None))
+        var items = MonsterLoot.For(room, enemy)!.Value.Items;
+        foreach (var id in Enum.GetValues<UniqueId>().Where(id => id != UniqueId.None))
         {
-            var item = Uniques.For(path);
-            Assert.Equal(paths.Contains(path), scout.Contains(item.Name));
-            if (paths.Contains(path)) Assert.Contains(item.Effect, scout);
+            var item = Uniques.Get(id);
+            Assert.Equal(items.Contains(item), scout.Contains(item.Name));
+            if (items.Contains(item)) Assert.Contains(item.Effect, scout);
         }
         Assert.DoesNotContain("Добыча ·", Report(room with { Depth = 3 }));
         Assert.Equal(scout, Report(room));

@@ -66,7 +66,8 @@ public class GrimoireTests
             Assert.NotEmpty(pages);
             Assert.Distinct(pages);
             Assert.All(pages, id => Assert.Contains(id, Grimoire.All));
-            if (Bestiary.Get(kind).Boss) Assert.Equal(3, pages.Length);
+            if (Bestiary.Get(kind).Boss)
+                Assert.Equal(kind is EnemyKind.Kiln or EnemyKind.Widow or EnemyKind.Smelter or EnemyKind.Gardener ? 4 : 3, pages.Length);
             var foe = Battles.Arena.Foe(kind);
             var room = new Dungeon(16, Route.Boss, [], [foe, foe]);
             var results = Enumerable.Range(0, 500).Select(s => Grimoire.Roll(new RunRandom(s), room, known)).ToArray();
@@ -76,7 +77,7 @@ public class GrimoireTests
             Assert.All(Enumerable.Range(0, 20), s =>
                 Assert.Empty(Grimoire.Roll(new RunRandom(s), room, pages.ToHashSet())));
         }
-        Assert.Equal(12, Grimoire.All.Length);
+        Assert.Equal(14, Grimoire.All.Length);
         Assert.All(Grimoire.All, id => Assert.Contains(Grimoire.Sources(id), k => !Bestiary.Get(k).Boss));
     }
 
@@ -105,5 +106,25 @@ public class GrimoireTests
         Assert.True(run.Play(new Decision.SwitchSkills()));
         Assert.True(run.Play(new Decision.Shape(id, Facet.None)));
         Assert.Equal(Facet.None, run.Hero.ActiveSet.FacetOf(id));
+    }
+
+    [Theory]
+    [InlineData(SkillId.EmberWard, EnemyKind.Chimera, EnemyKind.Kiln, EnemyKind.Smelter)]
+    [InlineData(SkillId.DistillVenom, EnemyKind.Viper, EnemyKind.Widow, EnemyKind.Gardener)]
+    public void LastMissingPageCanOnlyDropOnceAndOnlyFromItsThreeSources(SkillId id,
+        EnemyKind ordinary, EnemyKind keeper, EnemyKind ruler)
+    {
+        var known = Grimoire.All.Where(page => page != id).ToHashSet();
+        EnemyKind[] sources = [ordinary, keeper, ruler];
+        Assert.Equal(sources.Order(), Grimoire.Sources(id).Order());
+        foreach (var kind in sources)
+        {
+            Assert.Equal(id, Grimoire.Pages(kind)[^1]);
+            var foe = Battles.Arena.Foe(kind);
+            var pair = new Dungeon(16, Route.Boss, [], [foe, foe]);
+            var rolls = Enumerable.Range(0, 256).Select(seed => Grimoire.Roll(new(seed), pair, known)).ToArray();
+            Assert.Contains(rolls, roll => roll.Length == 1);
+            Assert.All(rolls.Where(roll => !roll.IsEmpty), roll => Assert.Equal(id, Assert.Single(roll)));
+        }
     }
 }

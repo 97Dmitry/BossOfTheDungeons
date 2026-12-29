@@ -137,7 +137,7 @@ public sealed class AtlasTests
                 {
                     // First-circle stats have already been rounded after hazard modifiers.
                     Assert.InRange(Math.Abs(after.Strength - before.Strength * (1 + .22 * (rank - 1))), 0, 1.25);
-                    Assert.InRange(Math.Abs(after.MaxHealth - before.MaxHealth * (1 + .32 * (rank - 1))), 0, 1.5);
+                    Assert.InRange(Math.Abs(after.MaxHealth - before.MaxHealth * (rank == 2 ? 1.32 : 1.70)), 0, 1.5);
                 }
             }
         }

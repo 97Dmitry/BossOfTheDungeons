@@ -5,13 +5,13 @@ namespace BossOfTheDungeons.Tests.Progression;
 public sealed class ClassTreeTests
 {
     [Fact]
-    public void AllHeroesCanStartInAnyOfThirtyGroupsWithUniqueTalentNames()
+    public void AllHeroesCanStartInAnyGroupWithUniqueTalentNames()
     {
-        Assert.Equal(30, Talents.Branches.Length);
+        Assert.Equal(31, Talents.Branches.Length);
         var nodes = Talents.Branches.SelectMany(branch => branch.Nodes).ToArray();
-        Assert.Equal(180, nodes.Length);
+        Assert.Equal(186, nodes.Length);
         Assert.Equal(Enum.GetValues<Talent>(), nodes.Order());
-        Assert.Equal(180, nodes.Select(t => Talents.Describe(t).Name).Distinct().Count());
+        Assert.Equal(nodes.Length, nodes.Select(t => Talents.Describe(t).Name).Distinct().Count());
         Assert.All(nodes, t => Assert.NotEmpty(Talents.Describe(t).Effect));
         foreach (var kind in Enum.GetValues<CharacterClassEnum>())
             foreach (var branch in Talents.Branches)

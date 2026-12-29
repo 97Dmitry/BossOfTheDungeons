@@ -5,7 +5,8 @@ public sealed class LootRouteTests(ITestOutputHelper output)
     private const int Count = 10_000;
     private static readonly Ascendancy[] Paths = Enum.GetValues<Ascendancy>().Where(p => p != Ascendancy.None).ToArray();
     private static readonly Rewards Empty = new(0, 0, 0, 0, []);
-    private readonly Dictionary<int, (int Rolls, int Items)> _frequencies = [];
+    // Keep 7×60 in the Echo separate from 6×70 in the Atlas.
+    private readonly Dictionary<(int Rate, int Size), (int Rolls, int Items)> _frequencies = [];
 
     [Fact]
     public void CompareVisibleSourcesBeforeRollingAndMeasureActualDrops()
@@ -53,14 +54,14 @@ public sealed class LootRouteTests(ITestOutputHelper output)
             targeted.Record(chosen);
             crown.Record(atlas);
         }
-        foreach (var (rate, (rolls, hits)) in _frequencies.OrderBy(p => p.Key))
+        foreach (var ((rate, size), (rolls, hits)) in _frequencies.OrderBy(p => p.Key))
         {
-            output.WriteLine($"pool {rate}: {hits}/{rolls}");
-            // One roll per monster, three or six mutually exclusive item intervals.
-            double p = rate / 1000.0;
+            output.WriteLine($"pool {size}×{rate}: {hits}/{rolls}");
+            // One roll per monster, including any unrestricted item at the end of the pool.
+            double p = rate * size / 1000.0;
             Assert.InRange(Math.Abs(hits - rolls * p), 0, 5 * Math.Sqrt(rolls * p * (1 - p)));
         }
-        Assert.Equal(5, _frequencies.Count);
+        Assert.Equal(10, _frequencies.Count);
         foreach (var path in Paths)
         {
             output.WriteLine($"{path}: {standard.Report(path)} | {targeted.Report(path)} | {crown.Report(path)}");
@@ -74,15 +75,16 @@ public sealed class LootRouteTests(ITestOutputHelper output)
         foreach (var enemy in room.Enemies)
         {
             if (MonsterLoot.For(room, enemy) is not { } pool) continue;
-            int rate = pool.PerThousand * pool.Paths.Length;
-            var (rolls, items) = _frequencies.GetValueOrDefault(rate);
-            foreach (var path in pool.Paths)
+            var key = (pool.PerThousand, pool.Items.Length);
+            var (rolls, items) = _frequencies.GetValueOrDefault(key);
+            foreach (var item in pool.Items)
             {
-                bool found = drops.Contains(Uniques.For(path));
+                bool found = drops.Contains(item);
                 if (found) items++;
-                yield return new(path, pool.PerThousand, found);
+                if (item.RequiredPath != Ascendancy.None)
+                    yield return new(item.RequiredPath, pool.PerThousand, found);
             }
-            _frequencies[rate] = (rolls + 1, items);
+            _frequencies[key] = (rolls + 1, items);
         }
     }
 

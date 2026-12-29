@@ -136,7 +136,7 @@ internal static class TitleScreen
         if (run.State == CampaignState.Completed && !readOnly)
         {
             actions.Add((EndAction.OpenAtlas, new("Открыть Атлас", "Изнанка", Tone.Gold)));
-            panel.Insert(0, new Line("Изнанка · Три района и Сердце города. При поражении вы вернётесь в убежище без поклажи. Герой и победа в Эхе сохранятся.", Tone.Teal));
+            panel.Insert(0, new Line("Изнанка · Три района и Сердце города. При поражении вы вернётесь в убежище без добычи вылазки. Герой и победа в Эхе сохранятся.", Tone.Teal));
         }
         actions.Add((EndAction.Review, new("Разбор боёв", Color: Tone.Teal)));
         if (fallen && !readOnly) actions.Add((EndAction.Retry, new("Повторить поход")));

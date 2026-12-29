@@ -39,6 +39,8 @@ public static class Facets
         SkillId.Sanctuary => (Facet.Resonator, Facet.LastStand),
         SkillId.Pin => (Facet.Ambush, Facet.Tenacity),
         SkillId.Volley => (Facet.Ferocity, Facet.Grace),
+        SkillId.EmberWard => (Facet.Shelter, Facet.Grace),
+        SkillId.DistillVenom => (Facet.Pursuit, Facet.Reprisal),
         _ => (Facet.None, Facet.None)
     };
 

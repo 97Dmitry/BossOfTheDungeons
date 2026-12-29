@@ -84,7 +84,7 @@ internal sealed class BattleView
                         blocked, blocked != null ? null : interrupt ? "!" : empower ? "◆" : null));
                     break;
                 case ActionKind.Guard:
-                    options.Add(new("Защита", Hero.GuardManaGain > 0 ? $"+{Hero.GuardManaGain} м." : "выпад", Tone.Blue, blocked));
+                    options.Add(new("Защита", Hero.Has(Talent.Riposte) ? "выпад" : $"+{Hero.GuardManaGain} м.", Tone.Blue, blocked));
                     break;
                 case ActionKind.Flask:
                     options.Add(new("Фляга", $"×{battle.Flasks}", Tone.Green, blocked));
@@ -156,6 +156,8 @@ internal sealed class BattleView
                 if (e.Kind == EventKind.WaveStopped) panel.Add("Волна погашена.", Tone.Teal);
                 if (e.Kind == EventKind.Purge) panel.Add($"Чистильщик снимет ран с отряда: {e.Amount}.", Tone.Red);
                 if (e.Kind == EventKind.Antidote) panel.Add($"Противоядие: расход доз яда — {e.Amount}.", Tone.Teal);
+                if (e.Kind is EventKind.WoundSpent or EventKind.CopiedPoison || e is { Kind: EventKind.Extend, Status: Status.Burn })
+                    panel.Add(BattleLog.Exchange(e, after.Enemies[e.Subject].Name), Tone.Teal);
                 if (e.Kind == EventKind.Reaction) panel.Add($"↳ {Skill.Get(e.Skill).Name} · −{e.Amount} м.", Tone.Teal);
                 if (e.Kind == EventKind.ReactionMissed)
                     panel.Add($"× Нет реакции: {Skill.Get(e.Skill).Name} · нужно {e.Amount} м.", Tone.Red,

@@ -35,7 +35,7 @@ internal sealed class AtlasScreen(Session session)
         panel.Space();
         panel.Add($"Кругов пройдено: {city.Crowns} · Ходов в круге: {city.CircleTurns}");
         if (city.BestThird is int best) panel.Add($"Рекорд третьего круга: {best} ходов", Tone.Gold);
-        panel.Hint("Два отряда, затем хозяин. После каждого отряда можно вернуться с добычей. Поражение лишит только поклажи.");
+        panel.Hint("Два отряда, затем хозяин. После каждого отряда можно вернуться с добычей. Поражение лишит только добычи этой вылазки.");
         panel.Hint("В Сердце ждёт один бой с Именником. Победите трижды, чтобы покорить Изнанку.");
         return panel;
     }
@@ -83,7 +83,7 @@ internal sealed class AtlasScreen(Session session)
 
     private static string Amounts(Rewards prize) => $"{prize.Gold} з. · {prize.Shards} оск.";
     public static string AtRisk(Atlas city) =>
-        $"Поклажа {Amounts(city.Cargo)} · вещи: {city.Cargo.Drops.Length}" +
+        $"Добыча вылазки: {Amounts(city.Cargo)} · вещи: {city.Cargo.Drops.Length}" +
         (city.Cargo.Trophies.IsEmpty ? "" : $" · страницы: {city.Cargo.Trophies.Length}");
 
     private bool Stakes(District district)
@@ -98,8 +98,8 @@ internal sealed class AtlasScreen(Session session)
                 $"угроз: {room.Hazards.Count}", i == 0 ? Tone.Teal : Tone.Ember)).ToList();
             if (away)
             {
-                options.Add(new("Забрать поклажу", Color: Tone.Gold));
-                options.Add(new("Осмотреть поклажу", $"{City.Cargo.Drops.Length + City.Cargo.Trophies.Length}"));
+                options.Add(new("Забрать добычу", Color: Tone.Gold));
+                options.Add(new("Осмотреть добычу", $"{City.Cargo.Drops.Length + City.Cargo.Trophies.Length}"));
                 options.Add(new("Разобрать бой"));
                 if (session.Hero.CanSwitchSkills) options.Add(new("Сменить набор", SkillSets.Name(session.Hero.ActiveSet)));
             }
@@ -155,9 +155,9 @@ internal sealed class AtlasScreen(Session session)
             panel.Hint("Лишняя угроза · 4 свойства");
         }
         foreach (var page in prize.Trophies) panel.Add($"Приём: {Skill.Get(page).Name}", Tone.Violet);
-        panel.Add(visit.Final ? "Победа вернёт вас с поклажей."
+        panel.Add(visit.Final ? "Победа вернёт вас с добычей."
             : $"После победы +{Atlas.Recovery}% жизни. Каждый ход сверх {Atlas.Pace} даст +{Atlas.AlarmPower}% к силе следующих врагов.", Tone.Teal);
-        panel.Add("Поражение: потеря всей поклажи.", Tone.Red);
+        panel.Add("Поражение: потеря всей добычи вылазки.", Tone.Red);
         panel.Space();
         CampScreen.AppendThreats(panel, session.Hero, room);
         foreach (var item in prize.Drops)
@@ -198,10 +198,10 @@ internal sealed class AtlasScreen(Session session)
             var panel = new Panel();
             var hero = session.Hero;
             SkillInfo.Append(panel, hero, SkillPlan.Preview(hero, hero.Stats(), id, [], Facet.None), []);
-            if (!hero.Knows(id)) panel.Hint("Умение откроется при возвращении с поклажей.");
+            if (!hero.Knows(id)) panel.Hint("Умение откроется при возвращении с добычей.");
             return panel;
         }
-        Menu.Choose(new Page($"Поклажа · {Amounts(cargo)}", options, Details)
+        Menu.Choose(new Page($"Добыча вылазки · {Amounts(cargo)}", options, Details)
         {
             Aside = i => i < items ? Illustrations.Gear(cargo.Drops[i]) : SkillScene.Portrait(cargo.Trophies[i - items])
         });
@@ -240,7 +240,7 @@ internal sealed class AtlasScreen(Session session)
             ReturnKind.Crowned when City.Complete => "Изнанка покорена",
             ReturnKind.Crowned => "Сердце замолчало",
             ReturnKind.Conquered => "Район пройден",
-            _ => "Поклажа доставлена"
+            _ => "Добыча доставлена"
         };
         var panel = new Panel
         {
@@ -259,7 +259,7 @@ internal sealed class AtlasScreen(Session session)
             panel.Add(City.Complete ? $"Рекорд на третьем круге: {City.BestThird} ходов. Улучшите время или соберите недостающие приёмы."
                 : $"Печати погасли. Открыт круг {City.Rank}. Враги станут сильнее.");
         }
-        if (lost) panel.Add("Герой и печати сохранены. Утрачена только поклажа.");
+        if (lost) panel.Add("Герой и печати сохранены. Утрачена только добыча вылазки.");
         panel.Hint("Жизнь и фляга восстановлены.");
         var options = new List<Option> { new("Убежище", Color: Tone.Teal), new("Разобрать бой") };
         if (lost) options.Add(new("Причина поражения", Color: Tone.Gold));

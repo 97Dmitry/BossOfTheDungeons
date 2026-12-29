@@ -155,10 +155,10 @@ internal sealed class Session(Campaign run, Menu menu, Action checkpoint)
         if (run.DecisionsLeft < needed)
         {
             var message = run.DecisionsLeft == 0 ? "Доступен только просмотр похода."
-                : decision is Decision.SwitchSkills ? "Последняя запись оставлена на выход с поклажей."
+                : decision is Decision.SwitchSkills ? "Последняя запись оставлена на выход с добычей."
                 : $"Для боя в журнале нужно свободных записей: {needed}.";
             var panel = new Panel { message };
-            if (run.State == CampaignState.Crossroads) panel.Add("Заберите поклажу в убежище.", Tone.Gold);
+            if (run.State == CampaignState.Crossroads) panel.Add("Заберите добычу в убежище.", Tone.Gold);
             menu.Show("Предел журнала", panel);
             return false;
         }

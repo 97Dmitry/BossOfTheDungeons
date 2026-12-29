@@ -33,10 +33,21 @@ public sealed class Effects
     internal void ConsumeDamage() => _active.RemoveAll(e => e.Damaging);
     internal void Remove(Status kind) => _active.RemoveAll(e => e.Kind == kind);
 
-    internal int ConsumeWeakestDoses(int limit)
+    internal int? ConsumeBurnTurn()
+    {
+        int index = _active.FindIndex(e => e.Kind == Status.Burn);
+        if (index < 0) return null;
+        var burn = _active[index];
+        if (burn.Turns == 1) _active.RemoveAt(index);
+        else _active[index] = burn with { Turns = burn.Turns - 1 };
+        return burn.Power;
+    }
+
+    internal int ConsumeWeakestDoses(int limit, bool requireAll = false)
     {
         var doses = _active.Where(e => e.Kind == Status.Poison)
             .OrderBy(e => e.Power * e.Turns).Take(limit).ToArray();
+        if (requireAll && doses.Length < limit) return 0;
         foreach (var dose in doses) _active.Remove(dose);
         return doses.Length;
     }
@@ -68,13 +79,13 @@ public sealed class Effects
     public int DamagePerTurn(Effect effect, Defense defense) =>
         DamageCalculation.Dealt(effect.Power, effect.Type, defense, this, periodic: true);
 
-    internal int ExtendDamage(int turns, int limit)
+    internal int ExtendDamage(int turns, int limit, Status? only = null)
     {
         int changed = 0;
         for (int i = 0; i < _active.Count; i++)
         {
             var effect = _active[i];
-            if (!effect.Damaging || effect.Turns >= limit) continue;
+            if (!effect.Damaging || effect.Turns >= limit || only != null && effect.Kind != only) continue;
             _active[i] = effect with { Turns = Math.Min(limit, effect.Turns + turns) };
             changed++;
         }

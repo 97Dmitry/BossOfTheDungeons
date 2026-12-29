@@ -4,8 +4,6 @@ namespace BossOfTheDungeons.Tests.Simulation;
 
 public sealed class BuildDiversityTests(ITestOutputHelper output)
 {
-    private const int Count = 32;
-
     [Fact]
     public void BothPlansCanSpendAllTwentyPointsInOrder()
     {
@@ -27,35 +25,70 @@ public sealed class BuildDiversityTests(ITestOutputHelper output)
             }
     }
 
+    [Fact]
+    public void BothPlansCanClearThreeBreachesWhilePreparationAndTacticsStillMatter() =>
+        new BuildSeries(output).Compare(40000, forge: false);
+}
+
+// Independent test classes let xUnit run the five seed ranges concurrently.
+public sealed class UnforgedHoldoutTests(ITestOutputHelper output)
+{
+    [Fact]
+    public void AllFortyEightPlansWithoutTheForgeOnTheOriginalHoldout() =>
+        new BuildSeries(output).Compare(46000, forge: false);
+}
+
+public sealed class ForgedBuildTests(ITestOutputHelper output)
+{
+    [Fact]
+    public void AllFortyEightPlansWithTheForge() =>
+        new BuildSeries(output).Compare(40000, forge: true);
+}
+
+public sealed class ForgeVerificationTests(ITestOutputHelper output)
+{
+    [Fact]
+    public void AllFortyEightPlansOnTheOriginalVerificationSeeds() =>
+        new BuildSeries(output).Compare(61000, forge: true);
+}
+
+public sealed class ForgeHoldoutTests(ITestOutputHelper output)
+{
+    [Fact]
+    public void AllFortyEightPlansWithOneRefinementPerItemOnIndependentSeeds() =>
+        new BuildSeries(output).Compare(63000, forge: true);
+}
+
+internal sealed class BuildSeries(ITestOutputHelper output)
+{
+    private const int Count = 32;
+
     private sealed record Result(Ascendancy Path, Discipline Key, int Echo, int Basic, int Alternating, int Safe,
         int Risk, int OldGear, int OldCrowns, int Random, int RandomCrowns, int FrozenThird, int RefitFirst, int RefitThird);
 
-    [Theory]
-    [InlineData(40000)]
-    [InlineData(46000)]
-    public void BothPlansCanClearThreeBreachesWhilePreparationAndTacticsStillMatter(int start)
+    internal void Compare(int start, bool forge)
     {
         var results = new List<Result>();
         foreach (var kind in Enum.GetValues<CharacterClassEnum>())
             foreach (var path in Talents.Paths(kind))
             {
                 var (a, b) = BuildPairs.For(kind, path);
-                var first = Measure(kind, a, start);
-                var second = Measure(kind, b, start);
+                var first = Measure(kind, a, start, forge);
+                var second = Measure(kind, b, start, forge);
                 results.Add(first);
                 results.Add(second);
                 if (Math.Max(first.RefitThird, second.RefitThird) == Count &&
                     Math.Min(first.RefitThird, second.RefitThird) < Count / 2)
                     foreach (var tactic in new[] { a, b })
                         CompareRefunds(output, kind, tactic.Plan, ClassBuilds.Shared(kind),
-                            start, Count, $"{path} {tactic.Key}");
+                            start, Count, $"{path} {tactic.Key}", forge);
             }
 
         int starts = Count * results.Count;
         int echo = results.Sum(r => r.Echo), risk = results.Sum(r => r.Risk);
         int firstUpgraded = results.Sum(r => r.RefitFirst), thirdUpgraded = results.Sum(r => r.RefitThird);
         output.WriteLine($"Seeds {start}–{start + Count - 1}: {starts} starts, {echo} Echo, {risk} first Breach, " +
-            $"refitted {thirdUpgraded}/{firstUpgraded} III/I");
+            $"refitted {thirdUpgraded}/{firstUpgraded} III/I, forge {forge}");
         Assert.Equal(48, results.Count);
         Assert.All(results, r => Assert.True(r.RefitThird >= 4, $"{r.Path}/{r.Key}: {r.RefitThird}/{Count}"));
         Assert.True(echo >= 2 * results.Sum(r => r.OldGear));
@@ -70,12 +103,13 @@ public sealed class BuildDiversityTests(ITestOutputHelper output)
         Assert.True(5 * thirdUpgraded < 4 * firstUpgraded);
     }
 
-    private Result Measure(CharacterClassEnum kind, Tactic tactic, int first)
+    private Result Measure(CharacterClassEnum kind, Tactic tactic, int first, bool forge)
     {
         var plan = tactic.Plan;
         Assert.Contains(tactic.Key, plan.PathOrder!);
         int campaign = 0, echo = 0, last = 0, basic = 0, alternating = 0, unbeaten = 0;
         int oldGear = 0, random = 0, oldCrowns = 0, randomCrowns = 0, safe = 0, risk = 0;
+        int smiths = 0, refines = 0, exceptional = 0, intact = 0, weakened = 0;
         var uses = new EffectCount(tactic.Key);
         var patrol = new Voyage();
         var breach = new Voyage();
@@ -87,6 +121,7 @@ public sealed class BuildDiversityTests(ITestOutputHelper output)
                 var control = new Expedition(kind, seed, Strategy.Tactical, build)
                 {
                     IgnoreUniques = true,
+                    Forge = forge ? new ForgeStrategy() : null,
                     LastGearFloor = gearFloor
                 }.Play(training: Training.Path);
                 if (control.State != CampaignState.Completed) return;
@@ -96,7 +131,8 @@ public sealed class BuildDiversityTests(ITestOutputHelper output)
 
             Control(plan, 9, ref oldGear, ref oldCrowns);
             Control(plan with { Priorities = EndgameTests.RandomGroups(seed) }, Dungeon.FinalDepth, ref random, ref randomCrowns);
-            var game = new Expedition(kind, seed, Strategy.Tactical, plan) { IgnoreUniques = true };
+            var smith = forge ? new ForgeStrategy() : null;
+            var game = new Expedition(kind, seed, Strategy.Tactical, plan) { IgnoreUniques = true, Forge = smith };
             var run = game.Play(training: Training.Path);
             Assert.DoesNotContain(run.History, d => d is Decision.SetSkill skill && Grimoire.All.Contains(skill.Skill));
             if (run.Cleared >= Dungeon.CampaignDepth) campaign++;
@@ -108,17 +144,29 @@ public sealed class BuildDiversityTests(ITestOutputHelper output)
                 if (EndgameTests.BasicWins(fight, alternate: false)) basic++;
                 if (EndgameTests.BasicWins(fight, alternate: true)) alternating++;
             }
-            if (run.State != CampaignState.Completed) continue;
-            Assert.Equal(0, run.Hero.Points);
-            Assert.Equal(0, run.Hero.PathPoints);
-            echo++;
-            if (AtlasCheckpoint.FirstCrown(run, false)) safe++;
-            if (AtlasCheckpoint.FirstCrown(run, true)) risk++;
-            Sail(replay, patrol, peril: false);
-            Sail(Copy(run), breach, peril: true);
-            int defeats = refit.Lost;
-            Sail(run, refit, peril: true, refit: game.Refit);
-            if (defeats == refit.Lost) unbeaten++;
+            if (run.State == CampaignState.Completed)
+            {
+                Assert.Equal(0, run.Hero.Points);
+                Assert.Equal(0, run.Hero.PathPoints);
+                echo++;
+                if (AtlasCheckpoint.FirstCrown(run, false)) safe++;
+                if (AtlasCheckpoint.FirstCrown(run, true)) risk++;
+                Sail(replay, patrol, peril: false);
+                Sail(Copy(run), breach, peril: true);
+                int defeats = refit.Lost;
+                Sail(run, refit, peril: true, refit: game.Refit);
+                if (defeats == refit.Lost) unbeaten++;
+            }
+            Assert.Equal(smith?.Orders.Count ?? 0, run.EssenceCrafts);
+            if (smith == null || smith.Orders.Count == 0) continue;
+            smiths++;
+            foreach (var order in smith.Orders)
+            {
+                if (!order.Plan.Temper) refines++;
+                else if (order.Tier == Modifier.ExceptionalTier) exceptional++;
+                else if (order.Tier == 1) intact++;
+                else weakened++;
+            }
         }
         Assert.Equal(refit.Lost, refit.Defeats.Sum());
         Assert.True(unbeaten <= refit.Finished[^1]);
@@ -127,6 +175,12 @@ public sealed class BuildDiversityTests(ITestOutputHelper output)
             $" losses {string.Join('/', refit.Defeats)} simple {basic}/{alternating}/{last}" +
             $" first {safe}/{risk} old {oldGear}/{oldCrowns} random {random}/{randomCrowns} unbeaten {unbeaten}");
         output.WriteLine($"Effect {plan.Path} {tactic.Key}: {uses.Changed}/{uses.Turns} turns in {uses.Runs}/{campaign} runs");
+        if (forge)
+        {
+            output.WriteLine($"Smiths {plan.Path} {tactic.Key}: {smiths} users, {refines} refines, " +
+                $"temper {exceptional}/{intact}/{weakened}");
+            Assert.True(smiths > 0);
+        }
         Assert.True(uses.Runs > 0, $"{plan.Path}: no effect of {tactic.Key} in the Echo");
         return new(plan.Path, tactic.Key, echo, basic, alternating, safe, risk, oldGear, oldCrowns, random,
             randomCrowns, breach.Finished[^1], refit.Finished[0], refit.Finished[^1]);

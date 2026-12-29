@@ -21,6 +21,15 @@ internal static class AtlasCheckpoint
         return run;
     }
 
+    public static Campaign OpenWithoutUniques(int seed)
+    {
+        var build = ClassBuilds.For(CharacterClassEnum.Warrior, Ascendancy.Berserker);
+        var game = new Expedition(CharacterClassEnum.Warrior, seed, Strategy.Tactical, build) { IgnoreUniques = true };
+        var run = game.Play(training: Training.Path);
+        Assert.True(run.Play(new Decision.OpenAtlas()));
+        return run;
+    }
+
     // Each stake gets the same hero at the same instant. Do not spend earnings between attempts.
     public static bool FirstCrown(Campaign source, bool peril)
     {

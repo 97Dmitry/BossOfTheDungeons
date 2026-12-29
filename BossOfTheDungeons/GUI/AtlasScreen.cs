@@ -25,8 +25,9 @@ internal sealed class AtlasScreen(Session session)
     {
         var panel = new Panel();
         panel.Title(city.Complete ? "Изнанка покорена" : city.HeartOpen ? "Сердце города открыто" : "Соберите три разные печати");
-        if (city.Rank > 1)
-            panel.Add($"Враги: жизнь +{Atlas.EnemyLifeBonus(city.Rank)}% · сила +{Atlas.EnemyPowerBonus(city.Rank)}%", Tone.Ember);
+        if (city.Rank > 1) panel.Add(EnemyBonuses(city), Tone.Ember);
+        if (city.Rank == Atlas.LastRank && !city.HeartOpen)
+            panel.Hint($"Следующая печать: ещё +{Atlas.SealStep * (1 + city.Seals.Count)} п. п. к жизни и силе врагов.");
         foreach (var district in Districts)
         {
             bool lit = district == District.Heart ? city.HeartOpen : city.Seals.Contains(district);
@@ -39,6 +40,9 @@ internal sealed class AtlasScreen(Session session)
         panel.Hint("В Сердце ждёт один бой с Именником. Победите трижды, чтобы покорить Изнанку.");
         return panel;
     }
+
+    private static string EnemyBonuses(Atlas city) =>
+        $"Враги: жизнь +{Atlas.EnemyLifeBonus(city.Rank, city.Seals.Count)}% · сила +{Atlas.EnemyPowerBonus(city.Rank, city.Seals.Count)}%";
 
     public void Map()
     {
@@ -62,6 +66,14 @@ internal sealed class AtlasScreen(Session session)
             panel.Space();
             panel.Add($"{(City.Unlocked.Contains(charm) ? "Открыт" : "Первый трофей")} · {node.Name}", Tone.Violet);
             panel.Add(node.Effect);
+            var materials = Essence.All.Where(e => e.District == id).Select(e => e.Name).ToArray();
+            if (materials.Length > 0) panel.Add("Эссенции: " + string.Join(" · ", materials), Tone.Copper);
+            if (City.Rank == Atlas.LastRank)
+            {
+                panel.Add(EnemyBonuses(City), Tone.Ember);
+                if (id != District.Heart && !City.Seals.Contains(id))
+                    panel.Hint($"После победы над хозяином: жизнь +{Atlas.EnemyLifeBonus(City.Rank, City.Seals.Count + 1)}% · сила +{Atlas.EnemyPowerBonus(City.Rank, City.Seals.Count + 1)}%.");
+            }
             panel.Space();
             panel.Hint("Enter — сравнить ставки и осмотреть противников. До выбора ставки бой не начнётся.");
             return panel;
@@ -84,7 +96,8 @@ internal sealed class AtlasScreen(Session session)
     private static string Amounts(Rewards prize) => $"{prize.Gold} з. · {prize.Shards} оск.";
     public static string AtRisk(Atlas city) =>
         $"Добыча вылазки: {Amounts(city.Cargo)} · вещи: {city.Cargo.Drops.Length}" +
-        (city.Cargo.Trophies.IsEmpty ? "" : $" · страницы: {city.Cargo.Trophies.Length}");
+        (city.Cargo.Trophies.IsEmpty ? "" : $" · страницы: {city.Cargo.Trophies.Length}") +
+        (city.Cargo.Essences.IsEmpty ? "" : $" · эссенции: {city.Cargo.Essences.Length}");
 
     private bool Stakes(District district)
     {
@@ -99,7 +112,7 @@ internal sealed class AtlasScreen(Session session)
             if (away)
             {
                 options.Add(new("Забрать добычу", Color: Tone.Gold));
-                options.Add(new("Осмотреть добычу", $"{City.Cargo.Drops.Length + City.Cargo.Trophies.Length}"));
+                options.Add(new("Осмотреть добычу", $"{City.Cargo.Drops.Length + City.Cargo.Trophies.Length + City.Cargo.Essences.Length}"));
                 options.Add(new("Разобрать бой"));
                 if (session.Hero.CanSwitchSkills) options.Add(new("Сменить набор", SkillSets.Name(session.Hero.ActiveSet)));
             }
@@ -155,6 +168,7 @@ internal sealed class AtlasScreen(Session session)
             panel.Hint("Лишняя угроза · 4 свойства");
         }
         foreach (var page in prize.Trophies) panel.Add($"Приём: {Skill.Get(page).Name}", Tone.Violet);
+        EssenceScreen.Drops(panel, prize);
         panel.Add(visit.Final ? "Победа вернёт вас с добычей."
             : $"После победы +{Atlas.Recovery}% жизни. Каждый ход сверх {Atlas.Pace} даст +{Atlas.AlarmPower}% к силе следующих врагов.", Tone.Teal);
         panel.Add("Поражение: потеря всей добычи вылазки.", Tone.Red);
@@ -182,6 +196,7 @@ internal sealed class AtlasScreen(Session session)
         panel.Title(index == 2 ? "Возвращение без новой печати" : "Добыча пока под риском");
         foreach (var item in City.Cargo.Drops) panel.Add(item.Name, GearInfo.Color(item));
         foreach (var id in City.Cargo.Trophies) panel.Add($"Страница: {Skill.Get(id).Name}", Tone.Violet);
+        EssenceScreen.Drops(panel, City.Cargo);
         panel.Hint("При возвращении вещи попадут в сумку, жизнь и фляга восстановятся полностью.");
         return panel;
     }
@@ -191,9 +206,22 @@ internal sealed class AtlasScreen(Session session)
         int items = cargo.Drops.Length;
         var options = cargo.Drops.Select(item => new Option(item.Name, Color: GearInfo.Color(item))).ToList();
         options.AddRange(cargo.Trophies.Select(id => new Option(Skill.Get(id).Name, "страница", Tone.Violet)));
+        int materials = options.Count;
+        var essences = cargo.Essences.Select(type => Essence.All.Single(e => e.Type == type)).ToArray();
+        options.AddRange(essences.Select(e => new Option(e.Name, "эссенция", Tone.Copper)));
         Panel Details(int i)
         {
             if (i < items) return GearInfo.Describe(cargo.Drops[i]);
+            if (i >= materials)
+            {
+                var material = essences[i - materials];
+                return new Panel
+                {
+                    { $"Эссенция «{material.Name}» · {Bestiary.Get(material.Source).Name}", Tone.Copper },
+                    "После возвращения доступна для перековки и закалки в кузне.",
+                    $"В убежище: {session.Hero.EssenceCount(material.Type)}"
+                };
+            }
             var id = cargo.Trophies[i - items];
             var panel = new Panel();
             var hero = session.Hero;
@@ -203,7 +231,8 @@ internal sealed class AtlasScreen(Session session)
         }
         Menu.Choose(new Page($"Добыча вылазки · {Amounts(cargo)}", options, Details)
         {
-            Aside = i => i < items ? Illustrations.Gear(cargo.Drops[i]) : SkillScene.Portrait(cargo.Trophies[i - items])
+            Aside = i => i < items ? Illustrations.Gear(cargo.Drops[i])
+                : i < materials ? SkillScene.Portrait(cargo.Trophies[i - items]) : null
         });
     }
 
@@ -250,6 +279,7 @@ internal sealed class AtlasScreen(Session session)
         foreach (var item in trip.Cargo.Drops) panel.Add(item.Name, lost ? Tone.Dim : GearInfo.Color(item));
         foreach (var skill in trip.Cargo.Trophies)
             panel.Add($"{(lost ? "Утрачена страница" : "Новый приём")}: {Skill.Get(skill).Name}", lost ? Tone.Dim : Tone.Violet);
+        EssenceScreen.Drops(panel, trip.Cargo, lost);
         if (trip.Unlocked != Keepsake.None) panel.Add($"Оберег: {Keepsakes.Describe(trip.Unlocked).Name}", Tone.Violet);
         if (trip.Kind == ReturnKind.Conquered)
             panel.Add(City.HeartOpen ? "Сердце города открыто." : $"Печати районов: {City.Seals.Count}/3", Tone.Teal);

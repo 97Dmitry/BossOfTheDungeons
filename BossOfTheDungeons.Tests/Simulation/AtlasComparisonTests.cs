@@ -11,6 +11,7 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
         public int Gold;
         public int Shards;
         public int LostGear;
+        public int LostEssences;
         public int[] Finished { get; } = new int[Atlas.LastRank];
         public int[] Defeats { get; } = new int[Enum.GetValues<District>().Length];
     }
@@ -77,8 +78,10 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
         return (breach, refitted);
     }
 
-    [Fact]
-    public void EveryPathCanClearThreeBreachesWithoutUniqueItemsOrRareSkills()
+    [Theory]
+    [InlineData(7100)]
+    [InlineData(62000)]
+    public void EveryPathCanClearThreeBreachesWithoutUniqueItemsOrRareSkills(int start)
     {
         var missing = new List<Ascendancy>();
         foreach (var kind in Enum.GetValues<CharacterClassEnum>())
@@ -86,7 +89,7 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
             {
                 var totals = new Voyage();
                 int entrants = 0;
-                foreach (int seed in Enumerable.Range(7100, 24))
+                foreach (int seed in Enumerable.Range(start, 24))
                 {
                     var game = new Expedition(kind, seed, Strategy.Tactical, ClassBuilds.For(kind, path))
                     {
@@ -98,7 +101,7 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
                     Sail(run, totals, peril: true, refit: game.Refit);
                     Assert.DoesNotContain(run.History, d => d is Decision.SetSkill skill && Grimoire.All.Contains(skill.Skill));
                 }
-                Report($"{path} without uniques or pages, {entrants}/24 entered", totals);
+                Report($"{start} {path} without uniques or pages, {entrants}/24 entered", totals);
                 if (totals.Finished[^1] == 0) missing.Add(path);
             }
         Assert.Empty(missing);
@@ -116,14 +119,18 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
     }
 
     internal static void CompareRefunds(ITestOutputHelper output, CharacterClassEnum kind, Build plan,
-        Talent[] general, int first, int count, string label)
+        Talent[] general, int first, int count, string label, bool forge = false)
     {
         var focused = new Voyage();
         var shared = new Voyage();
         int entrants = 0, gained = 0, lost = 0;
         foreach (int seed in Enumerable.Range(first, count))
         {
-            Expedition Start() => new(kind, seed, Strategy.Tactical, plan) { IgnoreUniques = true };
+            Expedition Start() => new(kind, seed, Strategy.Tactical, plan)
+            {
+                IgnoreUniques = true,
+                Forge = forge ? new ForgeStrategy() : null
+            };
             var original = Start().Play(training: Training.Path);
             if (original.State != CampaignState.Completed) continue;
             entrants++;
@@ -208,7 +215,7 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
 
     // Only refit at the refuge. Optional paired fights follow the frozen patrol branch.
     internal static void Sail(Campaign run, Voyage totals, bool peril, Pair[]? pairs = null,
-        Action? refit = null, Action<Campaign>? retrain = null)
+        Action? refit = null, Action<Campaign>? retrain = null, int circles = Atlas.LastRank)
     {
         Assert.True(run.Play(new Decision.OpenAtlas()));
         var city = run.Atlas!;
@@ -216,7 +223,7 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
         foreach (var skill in run.Hero.Skills)
             Assert.True(run.Play(new Decision.Shape(skill, Facets.For(skill).First)));
 
-        for (int rank = 0; rank < Atlas.LastRank; rank++)
+        for (int rank = 0; rank < circles; rank++)
         {
             foreach (var district in Enum.GetValues<District>())
             {
@@ -242,13 +249,14 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
                     totals.Lost++;
                     totals.Defeats[(int)district]++;
                     totals.LostGear += trip.Cargo.Drops.Length;
+                    totals.LostEssences += trip.Cargo.Essences.Length;
                     if (attempt == 4) return;
                 }
             }
             Assert.Equal(rank + 1, city.Crowns);
             totals.Finished[rank]++;
         }
-        Assert.True(city.Complete);
+        Assert.Equal(circles == Atlas.LastRank, city.Complete);
     }
 
     // The counterfactual starts before choosing a stake, with the same mana pool, flasks and prior alarm.

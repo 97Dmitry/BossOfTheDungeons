@@ -3,6 +3,14 @@ namespace BossOfTheDungeons.Dungeons;
 public sealed record Rewards(int Gold, int Experience, int Shards, int HealPercent, ImmutableArray<Item> Drops)
 {
     public ImmutableArray<SkillId> Trophies { get; init; } = [];
+    public ImmutableArray<DamageType> Essences { get; init; } = [];
+
+    internal Rewards WithEnemyDrops(RunRandom random, Dungeon room, IReadOnlySet<SkillId> known) =>
+        MonsterLoot.Include(random, room, this) with
+        {
+            Trophies = Grimoire.Roll(random, room, known),
+            Essences = Essence.Roll(random, room)
+        };
 
     // In the Atlas the entire stake is known before entry, including the exact item.
     public static (int Gold, int Experience, int Shards, int HealPercent) Guaranteed(Dungeon room)
@@ -43,6 +51,7 @@ public sealed record Rewards(int Gold, int Experience, int Shards, int HealPerce
     {
         hero.Gold += Gold;
         hero.Shards += Shards;
+        foreach (var type in Essences) hero.AddEssence(type, 1);
         hero.Inventory.Backpack.AddRange(Drops);
         foreach (var skill in Trophies) hero.Study(skill);
         hero.GainExperience(Experience);

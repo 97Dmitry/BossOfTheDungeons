@@ -29,6 +29,9 @@ public sealed class Character
     public int Gold { get; internal set; } = 32;
     public Keepsake Keepsake { get; internal set; }
     public int Shards { get; internal set; } = 3;
+    private readonly Dictionary<DamageType, int> _essences = [];
+    public int EssenceCount(DamageType type) => _essences.GetValueOrDefault(type);
+    internal void AddEssence(DamageType type, int count) => _essences[type] = EssenceCount(type) + count;
     public int Flasks { get; internal set; } = MaxFlasks;
     public int KillsToCharge { get; internal set; } = 3;
     public Infusion Infusion { get; private set; }

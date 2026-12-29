@@ -248,7 +248,7 @@ public sealed class PrayerReplayTests
         var folder = Directory.CreateTempSubdirectory("botd-party-save-");
         try
         {
-            string target = folder.CreateSubdirectory("party.json").FullName;
+            string target = folder.CreateSubdirectory("party.pglite").FullName;
             var store = new SaveStore(target);
             using var handle = store.OpenSession();
             var run = PartyCampaignTests.AtlasStart();
@@ -260,7 +260,7 @@ public sealed class PrayerReplayTests
             Assert.True(session.Unsaved);
             Assert.False(session.Play(0, position, purchase));
             Assert.False(session.Play(1, position + 1, new PartyDecision.Personal(1, new Decision.SwitchSkills())));
-            Assert.False(File.Exists(store.ChroniclePath));
+            Assert.Empty(Directory.GetFileSystemEntries(target));
             Directory.Delete(target);
             Assert.True(session.Play(1, position, purchase));
             Assert.False(session.Unsaved);

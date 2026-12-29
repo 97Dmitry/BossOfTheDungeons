@@ -24,7 +24,7 @@ public sealed partial class PartyRoom
                 _writeError = "Не удалось подтвердить состояние журнала. Новые команды заблокированы.";
                 return false;
             case WriteOutcome.Unchanged:
-                _writeError = "Запись не удалась. Действие отменено. Проверьте файл и свободное место.";
+                _writeError = "Запись не удалась. Действие отменено. Проверьте базу и свободное место.";
                 _paused = _run != null;
                 _vote = Guid.NewGuid();
                 ClearResumptions();

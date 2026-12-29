@@ -2,11 +2,9 @@ using BossOfTheDungeons.Tests.Simulation;
 
 namespace BossOfTheDungeons.Tests.Interface;
 
-public sealed class GameTests : IDisposable
+public sealed class GameTests
 {
-    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("botd-ui-");
-    private SaveStore Store => new(Path.Combine(_directory.FullName, "run.v14.json"));
-    public void Dispose() => _directory.Delete(recursive: true);
+    private MemoryCampaignStore Store { get; } = new();
 
     private List<string> Play(params string[] lines)
     {
@@ -31,7 +29,7 @@ public sealed class GameTests : IDisposable
         Assert.Contains("Заряд 0 → 3/6", frames[^2]);
         Assert.Contains("врагам −51", frames[^1]);
 
-        var bytes = File.ReadAllBytes(Store.FilePath);
+        var bytes = Assert.IsType<byte[]>(Store.Journal);
         var resumed = Play("1", "q");
         Assert.Contains("Итог: Огненный шар", resumed[^1]);
         var run = Store.Read()!;
@@ -46,7 +44,7 @@ public sealed class GameTests : IDisposable
         Chronicle.ReadOnly(run, new Menu(terminal));
         Assert.Contains("Вариант: Защита", terminal.Frames[^1]);
         Assert.Contains("Жизнь 60  ·  Барьер 3  ·  Мана 10", terminal.Frames[^1]);
-        Assert.Equal(bytes, File.ReadAllBytes(Store.FilePath));
+        Assert.Same(bytes, Store.Journal);
 
         var finish = Play("1", "2", "f", "2", "1", "q");
         Assert.Contains("Мана 4 → 1", finish[^4]);
@@ -257,13 +255,13 @@ public sealed class GameTests : IDisposable
         var dead = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic, tactical: true).Play();
         Assert.Equal(CampaignState.Fallen, dead.State);
         Store.Write(dead);
-        var original = File.ReadAllText(Store.FilePath);
+        var original = Assert.IsType<byte[]>(Store.Journal);
         var frames = Play("1", "2", "", "", "1", "0", "0", "0", "0", "q");
         Assert.Contains("Разбор боёв", frames[2]);
         Assert.Contains("Сид: 7", frames[2]);
         Assert.Contains("Сравнение", frames[5]);
         Assert.Contains("Герой пал", frames[^1]);
-        Assert.Equal(original, File.ReadAllText(Store.FilePath));
+        Assert.Same(original, Store.Journal);
     }
 
     [Fact]
@@ -271,7 +269,7 @@ public sealed class GameTests : IDisposable
     {
         var run = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic, tactical: true).Play();
         Store.Write(run);
-        var original = File.ReadAllBytes(Store.FilePath);
+        var original = Assert.IsType<byte[]>(Store.Journal);
         var frames = Play("1", "1", "1", "", "4", "q");
         Assert.Contains("Время 7,5 · Латник −3", frames[1]);
         Assert.Contains("Латник · Тиски", frames[2]);
@@ -280,7 +278,7 @@ public sealed class GameTests : IDisposable
         Assert.Contains("Вариант: Защита", frames[5]);
         Assert.Contains("Только свои действия", frames[5]);
         Assert.DoesNotContain("Тиски", frames[5]);
-        Assert.Equal(original, File.ReadAllBytes(Store.FilePath));
+        Assert.Same(original, Store.Journal);
         Assert.Equal(CampaignState.Fallen, Store.Read()!.State);
     }
 
@@ -403,7 +401,7 @@ public sealed class GameTests : IDisposable
             if (run.Cleared == 2) break;
         }
         Store.Write(run);
-        string original = File.ReadAllText(Store.FilePath);
+        var original = Assert.IsType<byte[]>(Store.Journal);
         var frames = Play("1", "8", "2", "d", "w", "d", "d", "s", "d", "", "a", "q");
         var first = new BattleReview(run, 1).Hero;
         var second = new BattleReview(run, 2).Hero;
@@ -418,7 +416,7 @@ public sealed class GameTests : IDisposable
         var firstSlot = gear.Keys.Min();
         Assert.Contains(gear[firstSlot].Name, frames[9]);
         Assert.Contains(gear[firstSlot].Name, frames[11]);
-        Assert.Equal(original, File.ReadAllText(Store.FilePath));
+        Assert.Same(original, Store.Journal);
     }
 
     [Fact]
@@ -536,12 +534,12 @@ public sealed class GameTests : IDisposable
     [Fact]
     public void DecliningReplacementProtectsEvenABrokenSave()
     {
-        const string broken = "{";
-        File.WriteAllText(Store.FilePath, broken);
+        var broken = "{"u8.ToArray();
+        Store.Journal = broken;
         var frames = Play("1", "1", "1", "q");
         Assert.Contains("Не удалось открыть", frames[0]);
         Assert.Contains("перезапишет", frames[2]);
-        Assert.Equal(broken, File.ReadAllText(Store.FilePath));
+        Assert.Same(broken, Store.Journal);
     }
 
     [Fact]
@@ -549,12 +547,13 @@ public sealed class GameTests : IDisposable
     {
         var terminal = new ScriptedTerminal("1", "1", "Грач", "q");
         var menu = new Menu(terminal);
-        File.WriteAllText(Store.FilePath, "Файл вместо каталога");
-        var invalid = new SaveStore(Path.Combine(Store.FilePath, "run.json"));
-        Assert.Equal(1, new Game(menu, invalid, 19).Run());
+        Store.FailJournalWrites = true;
+        Assert.Equal(1, new Game(menu, Store, 19).Run());
         Assert.Contains("Не сохранено", terminal.Frames[^1]);
         Assert.StartsWith("Не сохранено", menu.Warning);
-        Assert.Equal("Файл вместо каталога", File.ReadAllText(Store.FilePath));
+        Assert.Equal(2, Store.CheckpointAttempts);
+        Assert.Null(Store.Journal);
+        Assert.Null(Store.Chronicle);
     }
 
     [Fact]

@@ -14,10 +14,8 @@ public sealed record StartConditions(int Version, int Revision, RunMode Mode, Ch
     int Seed, CharacterClassEnum Class, int PartySize = 1)
 {
     public RunRules Rules => new(Mode, Challenge);
-    // Past results carry their edition in the grouping key. They never replay
-    // decisions, so a previous party result must not invalidate the entire book.
     public bool Valid => Version == RulesEdition.Version &&
-        (PartySize == 1 ? Revision == RulesEdition.Solo : Revision is 1 or RulesEdition.Party) &&
+        (PartySize == 1 ? Revision == RulesEdition.Solo : Revision == RulesEdition.Party) &&
         Enum.IsDefined(Class) && Rules.Valid && PartySize is >= 1 and <= 4 && (PartySize == 1 || !Rules.HasGoal);
 }
 

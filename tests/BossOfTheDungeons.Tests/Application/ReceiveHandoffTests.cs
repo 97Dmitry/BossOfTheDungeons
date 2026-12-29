@@ -35,8 +35,9 @@ public sealed class ReceiveHandoffTests
         public Action<NetworkJournal>? Replace { get; set; }
         public bool FailReview { get; set; }
         public bool FailChronicle { get; set; }
-        public string ChroniclePath => "chronicle";
+        public string Location => "chronicle";
         public RunBook Book { get; private set; } = RunBook.Empty;
+        public void PrepareNetwork() { }
         public NetworkJournal? ReadNetwork() => Disk;
         public void CreateNetwork(NetworkJournal journal) => Disk = Disk == null ? journal : throw new IOException();
         public void WriteNetwork(NetworkJournal journal)

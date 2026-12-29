@@ -95,7 +95,7 @@ internal sealed class PartyCampView
                 break;
             case PartyDecision.PassLead pass:
                 panel.Title($"Лидерство · Герой {pass.Seat + 1} → Герой {pass.To + 1}");
-                panel.Hint("Смена лидера сохраняет очередь боя и владельца файла.");
+                panel.Hint("Смена лидера сохраняет очередь боя и владельца базы.");
                 break;
             case PartyDecision.OfferGift gift:
                 var item = run.Gift(gift.Seat, gift.ItemId)!;

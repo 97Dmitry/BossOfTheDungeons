@@ -27,7 +27,7 @@ global using BossOfTheDungeons.Presentation.Parties;
 global using BossOfTheDungeons.Presentation.Parties.Board;
 global using BossOfTheDungeons.Presentation.Rendering;
 global using BossOfTheDungeons.Presentation.Workshop;
-global using BossOfTheDungeons.Storage.Files;
+global using BossOfTheDungeons.Storage.PGlite;
 global using BossOfTheDungeons.Storage.Json;
 global using BossOfTheDungeons.Transport;
 global using BossOfTheDungeons.Transport.Relay;

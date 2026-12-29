@@ -13,14 +13,15 @@ public sealed class DependencyTests
     {
         ["Domain"] = [],
         ["Application"] = ["Domain"],
-        ["Storage"] = ["Application", "Domain"],
+        ["PGlite"] = [],
+        ["Storage"] = ["Application", "Domain", "PGlite"],
         ["Presentation"] = ["Application", "Domain"],
         ["Transport"] = [],
         ["Relay"] = ["Transport"],
         ["RelayHost"] = ["Relay"],
         ["Server"] = ["Application", "Transport"],
         ["Client"] = ["Application", "Transport"],
-        ["Cli"] = ["Application", "Client", "Domain", "Presentation", "Relay", "Server", "Storage", "Transport"]
+        ["Cli"] = ["Application", "Client", "Domain", "PGlite", "Presentation", "Relay", "Server", "Storage", "Transport"]
     };
 
     private static string AssemblyName(string module) => module == "Cli" ? Game : $"{Game}.{module}";
@@ -59,6 +60,7 @@ public sealed class DependencyTests
     [Theory]
     [InlineData("Domain")]
     [InlineData("Application")]
+    [InlineData("PGlite")]
     [InlineData("Storage")]
     [InlineData("Transport")]
     [InlineData("Presentation")]
@@ -83,8 +85,10 @@ public sealed class DependencyTests
 
         Assert.DoesNotContain(assemblies, name => name.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal)
             || name.StartsWith("System.Net.", StringComparison.Ordinal));
-        if (module != "Storage") Assert.DoesNotContain("System.Text.Json", assemblies);
+        if (module is not ("Storage" or "PGlite")) Assert.DoesNotContain("System.Text.Json", assemblies);
         if (module != "Presentation") Assert.DoesNotContain("System.Console", assemblies);
+        if (module == "PGlite") return;
+        Assert.DoesNotContain("System.Diagnostics.Process", assemblies);
         if (module == "Storage") return;
 
         var types = metadata.TypeReferences.Select(h => metadata.GetTypeReference(h))

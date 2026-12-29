@@ -2,11 +2,9 @@ using BossOfTheDungeons.Tests.Simulation;
 
 namespace BossOfTheDungeons.Tests.Interface;
 
-public sealed class AtlasScreenTests : IDisposable
+public sealed class AtlasScreenTests
 {
-    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("botd-atlas-");
-    private SaveStore Store => new(Path.Combine(_directory.FullName, "run.json"));
-    public void Dispose() => _directory.Delete(recursive: true);
+    private MemoryCampaignStore Store { get; } = new();
 
     private List<string> Play(int width, int height, params string[] inputs)
     {

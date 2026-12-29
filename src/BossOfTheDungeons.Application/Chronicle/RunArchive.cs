@@ -5,7 +5,7 @@ public sealed class RunArchive(IChronicleStore store)
 {
     public RunBook Book { get; private set; } = RunBook.Empty;
     public string? Error { get; private set; }
-    public string Path => store.ChroniclePath;
+    public string Path => store.Location;
 
     public void Load() => Try(() => Book = store.ReadChronicle());
 

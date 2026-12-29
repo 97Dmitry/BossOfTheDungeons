@@ -4,6 +4,8 @@ namespace BossOfTheDungeons.Application.Ports;
 // so the room must be able to read back the durable state.
 public interface INetworkJournalStore
 {
+    // Prepare an empty lobby for its first commit, without publishing a save.
+    void PrepareNetwork();
     NetworkJournal? ReadNetwork();
     void WriteNetwork(NetworkJournal journal);
 }

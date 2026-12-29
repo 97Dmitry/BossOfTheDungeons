@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.Json.Serialization.Metadata;
+using BossOfTheDungeons.Application.Ports;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Expeditions;
 
@@ -144,6 +145,18 @@ internal sealed record Replay(int Version, int Revision, string Name, CharacterC
     }
 
     public static Campaign Read(Stream input) => ReadDocument(input, Restore);
+
+    internal static SavedRun ReadForReview(Stream input) => Replay.ReadDocument(input, root =>
+    {
+        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("NetworkVersion", out _))
+        {
+            var journal = NetworkJournalJson.Parse(root);
+            return new SavedRun(Party: journal.Restore(), Network: journal);
+        }
+        return root.ValueKind == JsonValueKind.Object && root.TryGetProperty(nameof(PartyReplay.Roster), out _)
+            ? new SavedRun(Party: PartyReplay.Restore(root))
+            : new SavedRun(Solo: Replay.Restore(root));
+    });
 
     internal static Campaign Restore(JsonElement root)
     {

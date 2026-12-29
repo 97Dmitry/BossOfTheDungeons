@@ -93,7 +93,7 @@ public sealed class JournalLimitTests
         var directory = Directory.CreateTempSubdirectory("botd-long-");
         try
         {
-            var store = new SaveStore(Path.Combine(directory.FullName, "run.v14.json"));
+            var store = new SaveStore(Path.Combine(directory.FullName, "run.v14.pglite"));
             var run = AtlasCheckpoint.OpenTactical();
             Leave(run, 1);
             store.Write(run);
@@ -101,14 +101,14 @@ public sealed class JournalLimitTests
             Assert.Equal(0, new Game(new Menu(last), store, null).Run());
             Assert.Contains("Осталось решений: 1", last.Frames[0]);
             Assert.Equal(16_384, store.Read()!.History.Count);
-            var bytes = File.ReadAllBytes(store.FilePath);
+            var bytes = store.Checkpoint();
 
             var review = new ScriptedTerminal("1", "0", "2", "0", "q") { Width = width, Height = 16 };
             Assert.Equal(0, new Game(new Menu(review), store, null).Run());
             Assert.Contains("Журнал заполнен", review.Frames[0]);
             Assert.Contains("Разбор боёв", review.Frames[1]);
             Assert.Contains("Заменить поход", review.Frames[3]);
-            Assert.Equal(bytes, File.ReadAllBytes(store.FilePath));
+            Assert.Equal(bytes, store.Checkpoint());
         }
         finally
         {

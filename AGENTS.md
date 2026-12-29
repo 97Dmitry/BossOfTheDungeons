@@ -8,13 +8,18 @@
   Для выбора класса укажите `dotnet test --project tests/ИМЯ_ПРОЕКТА -c Release --filter-class`.
   [Карта проектов](docs/development/architecture.md) и [решения](docs/development/decisions.md)
   описывают границы. Прямые ссылки задаются в `csproj`, их проверяет `DependencyTests`.
-  Порты принадлежат `Application`, реализация файлов — `Storage`, экраны — `Presentation`.
+  Порты принадлежат `Application`, репозитории и схема — `Storage`, экраны — `Presentation`.
   У службы оператора `RelayHost` из сборок проекта есть только `Relay` и `Transport`.
   Для ручных проверок запускайте с `--no-save` или отдельным `--save` вне репозитория.
 - В `src/BossOfTheDungeons.Domain` не добавляйте консольный ввод, файлы
   или зависимости от приложения. Игровые изменения проходят
   через `Campaign.Play(Decision)`, из интерфейса —
   через `CampaignSession.Play` с контрольным сохранением. Отказ не меняет состояние.
+- Проект `PGlite` не зависит от игровых сборок. Для сборки нужны Node.js 24 и npm.
+  MSBuild восстанавливает версии из `Runtime/package-lock.json` в `obj/`.
+  Для поставки используйте `scripts/publish.sh` и `scripts/verify-release.sh`.
+  Сохранение — каталог PostgreSQL. Не добавляйте импорт старых JSON-файлов.
+  Проверяйте новые поля в SQL-схеме, проекциях и тестах холодного запуска.
 - Сохранение — воспроизведение решений. Новый вид `Decision` регистрируйте в
   `Replay.ConfigureDecisions` из `src/BossOfTheDungeons.Storage/Json/Replay.cs`
   и проверяйте загрузкой. Изменения порядка генерации, значений перечислений,

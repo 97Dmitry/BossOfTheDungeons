@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <ProjectReference Include="../BossOfTheDungeons.PGlite/BossOfTheDungeons.PGlite.csproj" />
+    <EmbeddedResource Include="PGlite/Sql/*.sql" LogicalName="Save.%(Filename).sql" />
     <ProjectReference Include="../BossOfTheDungeons.Domain/BossOfTheDungeons.Domain.csproj" />
     <ProjectReference Include="../BossOfTheDungeons.Application/BossOfTheDungeons.Application.csproj" />
     <InternalsVisibleTo Include="BossOfTheDungeons.Tests" />

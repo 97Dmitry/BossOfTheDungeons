@@ -27,7 +27,7 @@ public sealed class PartyReviewTests
     public void ThePublishedExampleShowsTheVoteOrdersAndOutcomeWithoutChangingTheRecording(int width, int height)
     {
         var store = ExampleSave.Open("party.v15.json");
-        var before = File.ReadAllBytes(store.FilePath);
+        var before = Assert.IsType<byte[]>(store.Journal);
         var saved = store.ReadForReview()!;
         Assert.Null(saved.Solo);
         var run = Assert.IsType<PartyCampaign>(saved.Party);
@@ -50,7 +50,7 @@ public sealed class PartyReviewTests
         Assert.Contains("Прикрытие", terminal.Frames[11]);
         Assert.Contains("Цель · Герой 2", terminal.Frames[11]);
         Assert.Equal(history, run.History);
-        Assert.Equal(before, File.ReadAllBytes(store.FilePath));
-        Assert.False(File.Exists(store.ChroniclePath));
+        Assert.Same(before, store.Journal);
+        Assert.Null(store.Chronicle);
     }
 }

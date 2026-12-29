@@ -4,7 +4,7 @@ public sealed record SavedRun(Campaign? Solo = null, PartyCampaign? Party = null
 
 public interface IChronicleStore
 {
-    string ChroniclePath { get; }
+    string Location { get; }
     RunBook ReadChronicle();
     void WriteChronicle(RunBook book);
     SavedRun? ReadForReview();
@@ -12,7 +12,6 @@ public interface IChronicleStore
 
 public interface ICampaignStore : IChronicleStore
 {
-    string FilePath { get; }
     IDisposable OpenSession();
     Campaign? Read();
     void Write(Campaign run);

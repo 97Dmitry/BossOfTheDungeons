@@ -15,9 +15,10 @@ namespace BossOfTheDungeons.Cli.Multiplayer;
 internal static partial class NetworkGame
 {
     private const string Internet = "internet";
-    private const string ArchiveWarning = "Ошибка хроники. Журнал сохранён. Откройте «Хроника → Обновить из сохранения» с этим файлом.";
+    private const string ArchiveWarning = "Ошибка хроники. Журнал сохранён. Откройте «Хроника → Обновить из сохранения» с этой базой.";
     private const string Privacy = "Связь через ретранслятор. Оператор видит адреса и объём трафика. Игровые данные зашифрованы между игроками и хостом.";
-    private const string Trust = "Хост хранит единственный действующий файл. При передаче другой игрок получит имена, сид и всю историю решений, включая покупки и награды. При потере файла продолжить нельзя.";
+    private const string Trust = "Хост хранит единственную действующую базу отряда. При передаче другой игрок получит имена, сид и всю историю решений, включая покупки и награды. При потере базы продолжить нельзя.";
+    private const string PartyPath = "party.pglite";
 
     private static string? Ask(string label, CancellationToken token = default)
     {
@@ -53,15 +54,15 @@ internal static partial class NetworkGame
         {
             string? url = Ask("Вставьте HTTPS-адрес из приглашения или оставьте строку пустой для выхода.");
             if (string.IsNullOrEmpty(url)) return Task.FromResult(0);
-            string? recovery = Ask("Для повторной доставки разрешения укажите файл получателя. Для обычной игры нажмите Enter.");
+            string? recovery = Ask("Для повторной доставки разрешения укажите каталог базы получателя. Для обычной игры нажмите Enter.");
             return RunAsync(null, url, null, null, null, ascii, plain, string.IsNullOrEmpty(recovery) ? null : recovery);
         }
         if (SelectHost() is not { } address) return Task.FromResult(0);
-        string? path = Ask("Отдельный файл отряда для создания или продолжения. Enter · party.v16.json");
+        string? path = Ask($"Отдельный каталог PGlite для создания или продолжения похода отряда. Enter · {PartyPath}");
         if (path == null) return Task.FromResult(0);
-        if (path.Length == 0) path = "party.v16.json";
+        if (path.Length == 0) path = PartyPath;
         int? players = null;
-        if (!File.Exists(path))
+        if (!Path.Exists(path))
         {
             if (!int.TryParse(Ask("Число героев от 2 до 4"), out int size) || size is < 2 or > 4)
                 return Task.FromResult(Error("Нужны от 2 до 4 героев."));
@@ -90,7 +91,7 @@ internal static partial class NetworkGame
                 using var session = store.OpenSession();
                 var saved = store.ReadNetwork();
                 if (saved?.Status == HostStatus.Waiting)
-                    return Error("Ожидание передачи. Подключитесь к прежнему хосту с --adr АДРЕС --recover ФАЙЛ.");
+                    return Error("Ожидание передачи. Подключитесь к прежнему хосту с --adr АДРЕС --recover КАТАЛОГ.");
                 if (saved != null && (seed != null || players != null))
                     return Error("Поход уже существует. При продолжении уберите --players и --seed.");
                 if (saved?.Status == HostStatus.Transferred)
@@ -101,6 +102,7 @@ internal static partial class NetworkGame
                 if (saved == null && member == null) return Error("Проверьте имя и номер класса.");
                 await using var server = await Open(host, stop.Token);
                 if (server == null) return 0;
+                if (saved == null) Console.WriteLine("Готовим базу отряда. Первый поход сохранится после подтверждения состава.");
                 return await Serve(terminal, server, store, member, seed, players, stop.Token);
             }
             if (!Uri.TryCreate(guest, UriKind.Absolute, out var uri) || !PartyClient.IsValidAddress(uri))
@@ -110,13 +112,13 @@ internal static partial class NetworkGame
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { return 0; }
         catch (Exception error) when (error is InvalidDataException or UnauthorizedAccessException or ArgumentException)
         {
-            return Error("Проверьте адрес и отдельный файл отряда. Одиночный поход и записи для разбора не подходят.");
+            return Error("Проверьте адрес и отдельный каталог PGlite отряда. Одиночный поход и записи для разбора не подходят.");
         }
         catch (Exception error) when (PartyClient.ConnectionError(error))
         {
             return Error(host != null
-                ? "Не удалось открыть хост. Проверьте адрес, свободный порт, доступность файла и блокировку другим процессом."
-                : "Не удалось подключиться. Сверьте адрес, отпечаток и доступность сервера. Для передачи проверьте состояние файла.");
+                ? "Не удалось открыть хост. Проверьте адрес, свободный порт, доступность базы и блокировку другим процессом."
+                : "Не удалось подключиться. Сверьте адрес, отпечаток и доступность сервера. Для передачи проверьте состояние базы.");
         }
         finally { Console.CancelKeyPress -= Cancel; }
     }
@@ -140,9 +142,15 @@ internal static partial class NetworkGame
 
     private static void CheckPath(SaveStore store)
     {
-        if (string.Equals(store.FilePath, Path.GetFullPath(SaveStore.DefaultPath), StringComparison.OrdinalIgnoreCase) ||
-            Directory.Exists(store.FilePath)) throw new InvalidDataException("Выберите отдельный файл для отряда.");
-        string directory = Path.GetDirectoryName(store.FilePath)!;
+        string path = Path.TrimEndingDirectorySeparator(store.Location);
+        if (string.Equals(path, Path.GetFullPath(SaveStore.DefaultPath), StringComparison.OrdinalIgnoreCase) ||
+            File.Exists(path))
+            throw new InvalidDataException("Выберите отдельный каталог для отряда.");
+        // Existing databases have already been opened and validated by ReadNetwork.
+        // Probe only the parent of a new slot so a cancelled lobby leaves no database.
+        if (Directory.Exists(path)) return;
+        string directory = Path.GetDirectoryName(path)
+            ?? throw new InvalidDataException("Неверный путь к базе отряда.");
         Directory.CreateDirectory(directory);
         using var probe = new FileStream(Path.Combine(directory, Path.GetRandomFileName()), FileMode.CreateNew,
             FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
@@ -298,7 +306,7 @@ internal static partial class NetworkGame
         Console.WriteLine($"Приглашение для гостя\n{terminal.Invitation}");
         if (server.Fingerprint.Length > 0)
             Console.WriteLine($"Передайте отпечаток другу отдельно\nSHA-256 {server.Fingerprint}");
-        if (room.HostView().Transferred) Console.WriteLine("Получателю нужно добавить --recover ФАЙЛ его копии.");
+        if (room.HostView().Transferred) Console.WriteLine("Получателю нужно добавить --recover КАТАЛОГ его копии.");
         if (terminal.Interactive)
         {
             Console.WriteLine("Скопируйте приглашение. Enter · открыть отряд");

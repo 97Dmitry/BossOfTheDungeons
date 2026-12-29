@@ -23,7 +23,7 @@ public sealed class RulesEditionTests
     }
 
     [Fact]
-    public void EarlierPartyResultsStayReadableWithoutCompetingAgainstUpdatedRules()
+    public void TheChronicleRequiresTheCurrentPartyEdition()
     {
         var party = PartyCampaign.Start([new("Лис", CharacterClassEnum.Mage), new("Кот", CharacterClassEnum.Warrior)], 5);
         var current = Assert.Single(RunBook.Empty.Record(party).Attempts);
@@ -33,8 +33,8 @@ public sealed class RulesEditionTests
         using var data = new MemoryStream();
         book.Record(party).Write(data);
         data.Position = 0;
-        var attempts = RunBookJson.Read(data).Attempts;
-        Assert.Equal([current, old], attempts);
-        Assert.NotEqual(current.Start, old.Start);
+        Assert.True(current.Valid);
+        Assert.False(old.Valid);
+        Assert.Throws<InvalidDataException>(() => RunBookJson.Read(data));
     }
 }

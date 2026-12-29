@@ -46,12 +46,12 @@ public sealed class PartyScreenTests
         var folder = Directory.CreateTempSubdirectory("botd-title-");
         try
         {
-            var store = new SaveStore(Path.Combine(folder.FullName, "solo.json"));
+            var store = new SaveStore(Path.Combine(folder.FullName, "solo.pglite"));
             var game = new Game(new Menu(new ScriptedTerminal(input) { Width = 42, Height = 16 }), store, null);
             Assert.Equal(0, game.Run());
             Assert.Equal(host, game.NetworkHost);
             using var session = store.OpenSession();
-            Assert.False(File.Exists(store.FilePath));
+            Assert.False(Path.Exists(store.Location));
             Assert.DoesNotContain(TitleScreen.Start(null, null, false).Options,
                 option => option.Label is "Создать игру" or "Подключиться");
         }

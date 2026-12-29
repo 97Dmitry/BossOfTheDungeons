@@ -14,14 +14,14 @@ internal sealed class Game(Menu menu, ICampaignStore? store, int? seed)
             menu.Show("Не удалось открыть поход", new Panel
             {
                 { Terminal.SafeText(error), Tone.Red },
-                "Журнал сохранён без изменений. Скопируйте его перед началом новой игры.",
-                { Terminal.SafeText(store!.FilePath), Tone.Dim }
+                "Перед новым походом выйдите из игры и скопируйте весь каталог базы.",
+                { Terminal.SafeText(store!.Location), Tone.Dim }
             });
         }
         UpdateNotice(campaign);
         while (!menu.Exiting)
         {
-            int choice = menu.Choose(TitleScreen.Start(campaign.Current, seed, store != null, store?.ChroniclePath));
+            int choice = menu.Choose(TitleScreen.Start(campaign.Current, seed, store != null, store?.Location));
             if (choice < 0) break;
             if (campaign.Current == null) choice++;
             switch (choice)
@@ -81,7 +81,7 @@ internal sealed class Game(Menu menu, ICampaignStore? store, int? seed)
             if (!menu.Confirm("Новый поход", warning, "Заменить поход")) return false;
         }
         int number = forcedSeed ?? Random.Shared.Next();
-        int index = menu.Choose(TitleScreen.Classes(number, rules, store?.ChroniclePath), (int)(initial ?? default));
+        int index = menu.Choose(TitleScreen.Classes(number, rules, store?.Location), (int)(initial ?? default));
         if (index < 0) return false;
         var heroClass = (CharacterClassEnum)index;
         string? name = menu.Name(Labels.Class(heroClass));

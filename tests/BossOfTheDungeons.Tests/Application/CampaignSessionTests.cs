@@ -4,8 +4,7 @@ public sealed class CampaignSessionTests
 {
     private sealed class Store(Campaign? existing = null) : ICampaignStore, IDisposable
     {
-        public string FilePath => "campaign";
-        public string ChroniclePath => "chronicle";
+        public string Location => "campaign";
         public bool Locked { get; private set; }
         public bool Unreadable { get; init; }
         public bool FailCheckpoint { get; set; }

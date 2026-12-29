@@ -6,7 +6,7 @@ namespace BossOfTheDungeons.Tests.Persistence;
 public sealed class PartyReplayTests : IDisposable
 {
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("botd-party-");
-    private SaveStore Store => new(Path.Combine(_folder.FullName, "party.json"));
+    private SaveStore Store => new(Path.Combine(_folder.FullName, "party.pglite"));
     public void Dispose() => _folder.Delete(true);
 
     private static PartyCampaign Camp(int size) => PartyCampaign.Start(
@@ -97,18 +97,19 @@ public sealed class PartyReplayTests : IDisposable
         var run = Camp(3);
         Assert.True(run.Play(0, new PartyDecision.Propose(0, new Decision.Enter(Route.Shelter))));
         Assert.True(run.Play(1, new PartyDecision.Confirm(1, 1)));
-        using var session = Store.OpenSession();
-        Store.WriteParty(run);
-        var before = File.ReadAllBytes(Store.FilePath);
-        var inspected = Store.ReadForReview()!;
+        var store = Store;
+        using var session = store.OpenSession();
+        store.WriteParty(run);
+        var before = Save(store.ReadForReview()!.Party!);
+        var inspected = store.ReadForReview()!;
         Assert.Null(inspected.Solo);
         Assert.Equal(run.History, inspected.Party!.History);
         Assert.Equal([1], inspected.Party.Pending!.Confirmed);
-        var copy = Store.ReadParty()!;
+        var copy = store.ReadParty()!;
         Assert.Null(copy.Pending);
         Assert.False(copy.Play(0, new PartyDecision.Confirm(0, 1)));
         Assert.Null(copy.Battle);
-        Assert.Equal(before, File.ReadAllBytes(Store.FilePath));
+        Assert.Equal(before, Save(store.ReadForReview()!.Party!));
         Assert.Equal(copy.History, Reload(copy).History);
         Assert.True(copy.Play(0, new PartyDecision.Propose(0, new Decision.Enter(Route.Treasury))));
         Assert.True(copy.Pending!.Number > 1);

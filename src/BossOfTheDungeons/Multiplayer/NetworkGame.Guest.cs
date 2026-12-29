@@ -79,14 +79,14 @@ internal static partial class NetworkGame
             var store = existing;
             if (store == null)
             {
-                var path = Ask("Новый файл отряда. Укажите свободный путь или Enter для отказа.", token);
+                var path = Ask("Новая база отряда. Укажите путь к ещё не созданному каталогу или Enter для отказа.", token);
                 if (string.IsNullOrEmpty(path)) return null;
                 store = new SaveStore(path);
             }
             using var session = existing == null ? store.OpenSession() : null;
-            if (existing == null && File.Exists(store.FilePath))
+            if (existing == null && Path.Exists(store.Location))
             {
-                Console.WriteLine("Файл занят. Отказ от передачи.");
+                Console.WriteLine("Путь занят. Отказ от передачи.");
                 return null;
             }
             CheckPath(store);
@@ -100,12 +100,12 @@ internal static partial class NetworkGame
             if (!await handoff.ActivateAsync(copy, token))
                 return Error("Нет разрешения. Проверьте статус у прежнего хоста. Ожидающая копия не даёт права играть.");
             if (handoff.ArchiveFailed) Console.WriteLine(ArchiveWarning);
-            Console.WriteLine($"Хост принят · поколение {stamp.Generation}. Сохраните этот файл для продолжения.");
+            Console.WriteLine($"Хост принят · поколение {stamp.Generation}. Сохраните этот каталог для продолжения.");
             bool acknowledged;
             try { acknowledged = await handoff.AcknowledgeAsync(); }
             catch (Exception error) when (PartyClient.ConnectionError(error)) { acknowledged = false; }
             if (!acknowledged)
-                Console.WriteLine("Подтверждение могло потеряться. Старый файл уже закрыт для игры.");
+                Console.WriteLine("Подтверждение могло потеряться. Прежняя база уже закрыта для игры.");
             await client.DisposeAsync();
             if (next.Disconnected?.IsCompleted == true) throw new IOException();
             return await Serve(terminal.ForHost(), next, store, null, null, null, token);
@@ -113,7 +113,7 @@ internal static partial class NetworkGame
         catch (Exception error) when (PartyClient.ConnectionError(error) || error is UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {
             if (handoff?.Activated == true) return Error("Запустите новый журнал через --host. Права уже переданы.");
-            if (handoff?.PermissionRequested == true) return Error("Проверьте статус файла через --host. Если он ожидает передачи, повторите --adr АДРЕС --recover ФАЙЛ с прежним хостом.");
+            if (handoff?.PermissionRequested == true) return Error("Проверьте статус базы через --host. Если она ожидает передачи, повторите --adr АДРЕС --recover КАТАЛОГ с прежним хостом.");
             Console.WriteLine("Передача прервана до разрешения. Проверьте свободное место, адрес и целостность копии.");
             return null;
         }

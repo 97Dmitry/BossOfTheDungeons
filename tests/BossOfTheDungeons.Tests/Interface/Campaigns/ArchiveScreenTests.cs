@@ -2,11 +2,9 @@ using BossOfTheDungeons.Tests.Persistence;
 
 namespace BossOfTheDungeons.Tests.Interface;
 
-public sealed class ArchiveScreenTests : IDisposable
+public sealed class ArchiveScreenTests
 {
-    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("botd-archive-");
-    private SaveStore Store => new(Path.Combine(_folder.FullName, "run.json"));
-    public void Dispose() => _folder.Delete(true);
+    private MemoryCampaignStore Store { get; } = new("/home/player/very-long-folder-name-for-checking-line-wrapping/profile/slot-01/run.pglite");
 
     private List<string> Play(int width, int height, params string[] keys)
     {
@@ -33,15 +31,16 @@ public sealed class ArchiveScreenTests : IDisposable
         Assert.Contains("Записей пока нет", frames[2]);
         Assert.Contains("Записей пока нет", frames[4]);
         Assert.Contains("Энциклопедия", frames[6]);
-        Assert.Empty(_folder.EnumerateFiles());
+        Assert.Null(Store.Journal);
+        Assert.Null(Store.Chronicle);
         var first = Campaign.Start(new string('Ж', Character.NameLimit), CharacterClassEnum.ShadowMage, int.MinValue);
         var second = Campaign.Start("Лис", CharacterClassEnum.Ranger, 6);
         Store.WriteChronicle(RunBook.Empty.Record(first).Record(second));
-        var before = File.ReadAllBytes(Store.ChroniclePath);
+        var before = Assert.IsType<byte[]>(Store.Chronicle);
         var list = Play(width, height, "5", "1", "s", "", "1", "0", "6", "1", "q");
         Assert.Equal(list[3], list[5]);
-        Assert.Equal(before, File.ReadAllBytes(Store.ChroniclePath));
-        Assert.False(File.Exists(Store.FilePath));
+        Assert.Same(before, Store.Chronicle);
+        Assert.Null(Store.Journal);
     }
 
     [Theory]
@@ -89,39 +88,39 @@ public sealed class ArchiveScreenTests : IDisposable
     public void CampAndReviewRevealOnlyPlayedEncountersAndReturnToTheSameTurn()
     {
         var start = Play(120, 36, "1", "1", "Ива", "r", "0", "e", "4", "q");
-        // A long temporary directory can wrap the path across centred lines.
+        // Long storage paths can wrap across centred lines.
         static string WithoutSpacing(string text) => string.Concat(text.Where(c => !char.IsWhiteSpace(c)));
-        Assert.Contains(WithoutSpacing(Store.ChroniclePath), WithoutSpacing(start[0]));
+        Assert.Contains(WithoutSpacing(Store.Location), WithoutSpacing(start[0]));
         Assert.Contains("Энциклопедия", start[4]);
         var run = Store.Read()!;
         var book = Store.ReadChronicle();
-        var before = File.ReadAllBytes(Store.ChroniclePath);
-        var old = File.ReadAllBytes(Store.FilePath);
+        var before = Assert.IsType<byte[]>(Store.Chronicle);
+        var old = Assert.IsType<byte[]>(Store.Journal);
         Assert.Equal(run.History.Count, Assert.Single(book.Attempts).Decisions);
         var terminal = new ScriptedTerminal("1", "r", "1", "0", "0", "q") { Width = 120, Height = 36 };
         Chronicle.ReadOnly(run, new Menu(terminal));
         Assert.Contains("Энциклопедия", terminal.Frames[2]);
         Assert.Contains(run.Battle!.Enemies[0].Name, terminal.Frames[3]);
         Assert.Equal(terminal.Frames[1], terminal.Frames[^1]);
-        Assert.Equal(before, File.ReadAllBytes(Store.ChroniclePath));
-        Assert.Equal(old, File.ReadAllBytes(Store.FilePath));
+        Assert.Same(before, Store.Chronicle);
+        Assert.Same(old, Store.Journal);
     }
 
     [Fact]
     public void ResetRequiresConsentAndReopeningTheJournalDoesNotUndoIt()
     {
         Play(100, 25, "1", "1", "Ива", "e", "q");
-        var old = File.ReadAllBytes(Store.FilePath);
-        var saved = File.ReadAllBytes(Store.ChroniclePath);
+        var old = Assert.IsType<byte[]>(Store.Journal);
+        var saved = Assert.IsType<byte[]>(Store.Chronicle);
         Play(100, 25, "6", "6", "1", "q");
-        Assert.Equal(saved, File.ReadAllBytes(Store.ChroniclePath));
+        Assert.Same(saved, Store.Chronicle);
         Play(100, 25, "6", "6", "2", "q");
         Play(100, 25, "1", "q");
         Assert.Empty(Store.ReadChronicle().Attempts);
-        Assert.Equal(old, File.ReadAllBytes(Store.FilePath));
+        Assert.Same(old, Store.Journal);
         Play(100, 25, "6", "5", "0", "q");
         Assert.Equal(Store.Read()!.AttemptId, Assert.Single(Store.ReadChronicle().Attempts).Id);
-        Assert.Equal(old, File.ReadAllBytes(Store.FilePath));
+        Assert.Same(old, Store.Journal);
     }
 
     [Theory]
@@ -130,40 +129,44 @@ public sealed class ArchiveScreenTests : IDisposable
     [InlineData("""{"Version":99,"Attempts":[],"Records":[],"Achievements":[],"Knowledge":null}""")]
     public void DamagedChronicleDoesNotBlockTheJournalOrGetOverwritten(string content)
     {
-        File.WriteAllText(Store.ChroniclePath, content);
+        var broken = System.Text.Encoding.UTF8.GetBytes(content);
+        Store.Chronicle = broken;
         var frames = Play(100, 25, "1", "1", "Ива", "e", "q");
         Assert.Contains("Ошибка хроники", frames[^1]);
         Assert.Equal(CampaignState.Fighting, Store.Read()!.State);
         Play(100, 25, "6", "5", "0", "6", "1", "q");
-        Assert.Equal(content, File.ReadAllText(Store.ChroniclePath));
+        Assert.Same(broken, Store.Chronicle);
         Play(100, 25, "6", "6", "2", "5", "0", "q");
         Assert.Single(Store.ReadChronicle().Attempts);
     }
 
     [Fact]
-    public void FailureBetweenWritesCanBeRetriedFromDiskWithoutReplayingATurn()
+    public void FailureBetweenWritesCanBeRetriedFromTheCheckpointWithoutReplayingATurn()
     {
-        var destination = Directory.CreateDirectory(Store.ChroniclePath);
+        Store.FailChronicleWrites = true;
         var frames = Play(100, 25, "1", "1", "Ива", "e", "4", "q");
         Assert.Contains("Ошибка хроники", frames[^1]);
-        var journal = File.ReadAllBytes(Store.FilePath);
-        destination.Delete();
+        var journal = Assert.IsType<byte[]>(Store.Journal);
+        Assert.Null(Store.Chronicle);
+        Store.FailChronicleWrites = false;
         Play(100, 25, "6", "5", "0", "q");
         Assert.Equal(2, Assert.Single(Store.ReadChronicle().Attempts).Decisions);
-        Assert.Equal(journal, File.ReadAllBytes(Store.FilePath));
-        Assert.Empty(new SaveStore(Path.Combine(_folder.FullName, "other.json")).ReadChronicle().Attempts);
+        Assert.Same(journal, Store.Journal);
+        Assert.Empty(new MemoryCampaignStore().ReadChronicle().Attempts);
     }
 
     [Fact]
     public void AFailedJournalWriteLeavesTheWholeChronicleUntouched()
     {
         Store.WriteChronicle(RunBook.Empty);
-        var before = File.ReadAllBytes(Store.ChroniclePath);
-        Directory.CreateDirectory(Store.FilePath);
+        var before = Assert.IsType<byte[]>(Store.Chronicle);
+        var broken = "{"u8.ToArray();
+        Store.Journal = broken;
+        Store.FailJournalWrites = true;
         var terminal = new ScriptedTerminal("1", "1", "2", "1", "Ива", "q");
         Assert.Equal(1, new Game(new Menu(terminal), Store, 37).Run());
         Assert.Contains("Не сохранено", terminal.Frames[^1]);
-        Assert.Equal(before, File.ReadAllBytes(Store.ChroniclePath));
-        Assert.Single(_folder.EnumerateFiles());
+        Assert.Same(before, Store.Chronicle);
+        Assert.Same(broken, Store.Journal);
     }
 }

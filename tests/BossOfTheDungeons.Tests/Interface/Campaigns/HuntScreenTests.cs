@@ -97,7 +97,7 @@ public sealed class HuntScreenTests
         var art = new HashSet<Sprite>();
         foreach (int depth in new[] { 5, 9, 13 })
         {
-            var run = EchoCheckpoint.BeforeTactical(depth);
+            var run = EchoCheckpoint.Before(depth);
             var history = run.History.ToArray();
             var room = run.Scout(Route.Altar);
             var hunter = room.Enemies[0];

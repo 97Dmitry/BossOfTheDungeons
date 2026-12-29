@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 root=$(cd "$(dirname "$0")/.." && pwd)
-cd "${1:-$root/artifacts/release-v16}"
+cd "${1:-$root/artifacts/release}"
 sha256sum --check SHA256SUMS
 game="$PWD/linux-x64/BossOfTheDungeons"
 relay="$PWD/relay-linux-x64/BossOfTheDungeons.RelayHost"
@@ -35,7 +35,7 @@ unset BOTD_RELAY_ADDRESS BOTD_RELAY_KEY_FILE
 test -s "$work/notices"
 "$game" --licenses > "$work/game-notices"
 cmp -n "$(wc -c < "$work/notices")" "$work/game-notices" "$work/notices"
-for component in PGlite PostgreSQL Node.js; do
+for component in PGlite PostgreSQL Node.js Polly.Core FluentValidation; do
     grep -Fxq "$component" "$work/game-notices"
 done
 
@@ -64,6 +64,10 @@ for ((i = 0; i < 200; i++)); do
 done
 address=$(sed -n 's/^Адрес ретранслятора //p' "$work/relay.log")
 [[ "$address" =~ ^https://127\.0\.0\.1:[0-9]+/relay/[0-9A-F]{64}$ ]]
+./BossOfTheDungeons.RelayHost --status --config "$work/identity" --json > "$work/status"
+test -s "$work/status"
+./BossOfTheDungeons.RelayHost --metrics --config "$work/identity" > "$work/relay.prom"
+grep -Fxq 'botd_relay_ready 1' "$work/relay.prom"
 timeout 30 "$game" --check-relay "$address" --key-file "$work/identity/host.key"
 kill -TERM "$pid"
 wait "$pid"

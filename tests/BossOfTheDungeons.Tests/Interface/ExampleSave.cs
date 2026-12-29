@@ -8,7 +8,7 @@ internal static class ExampleSave
         while (root != null && !File.Exists(Path.Combine(root, "BossOfTheDungeons.sln")))
             root = Path.GetDirectoryName(root);
         Assert.NotNull(root);
-        var path = Path.Combine(root, "docs", "development", "examples", file);
+        var path = Path.Combine(root, "tests", "BossOfTheDungeons.Tests", "Fixtures", file);
         return new MemoryCampaignStore { Journal = File.ReadAllBytes(path) };
     }
 }

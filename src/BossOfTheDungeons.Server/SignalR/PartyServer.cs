@@ -25,6 +25,8 @@ public sealed class PartyServer : IAsyncDisposable
 
     // Pipe buffer limits are backpressure thresholds, not message size caps.
     internal static bool Fits<T>(T value) => JsonSerializer.SerializeToUtf8Bytes(value, Payload).Length <= PartyWire.MaxPayload;
+    private readonly Lock _gate = new();
+    private Task? _shutdown;
     private readonly WebApplication _app;
     private readonly X509Certificate2 _certificate;
 
@@ -123,13 +125,18 @@ public sealed class PartyServer : IAsyncDisposable
         }
     }
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
+    {
+        lock (_gate) return new ValueTask(_shutdown ??= StopAsync());
+    }
+
+    private async Task StopAsync()
     {
         try { await _app.StopAsync(TimeSpan.FromSeconds(3)); }
         finally
         {
-            await _app.DisposeAsync();
-            _certificate.Dispose();
+            try { await _app.DisposeAsync(); }
+            finally { _certificate.Dispose(); }
         }
     }
 }

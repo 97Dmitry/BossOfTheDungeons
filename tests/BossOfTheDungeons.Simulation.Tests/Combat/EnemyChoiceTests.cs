@@ -36,7 +36,6 @@ public sealed class EnemyChoiceTests(ITestOutputHelper output)
     public void CompareOneDecisionPerSpeciesOnIdenticalPositions()
     {
         var hero = Hero();
-        hero.Tactical = true;
         Summary queue = new(), random = new(), tactics = new();
         var stopwatch = new Stopwatch();
         int measured = 0;

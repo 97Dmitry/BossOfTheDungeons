@@ -139,7 +139,7 @@ internal static class TitleScreen
 
         return new Page("B O S S   O F   T H E   D U N G E O N S", choices, Intro)
         {
-            Tag = "v16 · " + (save ? "АВТОСОХРАНЕНИЕ" : "БЕЗ СОХРАНЕНИЯ"),
+            Tag = save ? "АВТОСОХРАНЕНИЕ" : "БЕЗ СОХРАНЕНИЯ",
             Draw = Sanctuary.Title,
             Animated = true
         };

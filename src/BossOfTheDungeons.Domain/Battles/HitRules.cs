@@ -7,7 +7,7 @@ internal static class HitRules
     public static Hit Calculate(Character hero, HeroStats stats, SkillPlan skill, Enemy enemy, Battle state,
         double actionMultiplier, Dice dice, bool forceCritical, bool bypassBlock, bool pierce, bool bulwark)
     {
-        bool blocking = state.IsBlocking(enemy);
+        bool blocking = enemy.Blocking;
         bool afflicted = enemy.Effects.Active.Count > 0;
         bool shock = enemy.Effects.Has(Status.Shock);
         bool rage = hero.Path == Ascendancy.Berserker && state.Life * 2 <= stats.Life;
@@ -109,7 +109,7 @@ internal static class HitRules
             if (enemy.Resonance == type && skill.Id != SkillId.Overtone)
             {
                 int reduced = DamageCalculation.Round(amount * .5);
-                if (state.Tactical && reduced < amount) enemy.Resonated = true;
+                if (reduced < amount) enemy.Resonated = true;
                 amount = reduced;
             }
             dealt += amount;

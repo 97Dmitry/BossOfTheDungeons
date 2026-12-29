@@ -149,7 +149,7 @@ public sealed class ModeComparisonTests(ITestOutputHelper output)
     [Fact]
     public void OnlyTheFlaskSavesTheHeroFromTheSamePosition()
     {
-        var plan = BuildPairs.Tactical(CharacterClassEnum.Warrior, Ascendancy.Berserker).B;
+        var plan = BuildPairs.For(CharacterClassEnum.Warrior, Ascendancy.Berserker).B;
         var sample = new AtlasSample(CharacterClassEnum.Warrior, Ascendancy.Berserker, plan, 78000);
         var fallen = Challenge(sample, NoFlask);
         Assert.Equal(CampaignState.Fallen, fallen.State);

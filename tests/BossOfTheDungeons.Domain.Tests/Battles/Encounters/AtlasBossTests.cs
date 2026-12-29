@@ -5,24 +5,24 @@ namespace BossOfTheDungeons.Tests.Battles;
 public sealed class AtlasBossTests
 {
     [Theory]
-    [InlineData(EnemyKind.Smelter, 1, Move.Cast)]
-    [InlineData(EnemyKind.Gardener, 2, Move.Bloom)]
-    [InlineData(EnemyKind.Astronomer, 1, Move.Eclipse)]
-    [InlineData(EnemyKind.Namesake, 2, Move.Oblivion)]
-    public void InterruptingAHostDoesNotLeakItsSecondaryEffect(EnemyKind boss, int step, Move move)
+    [InlineData(EnemyKind.Smelter, Move.Cast)]
+    [InlineData(EnemyKind.Gardener, Move.Bloom)]
+    [InlineData(EnemyKind.Astronomer, Move.Eclipse)]
+    [InlineData(EnemyKind.Namesake, Move.Oblivion)]
+    public void InterruptingAHostDoesNotLeakItsSecondaryEffect(EnemyKind boss, Move move)
     {
         var hero = Hero();
-        var state = Fight(hero, Foe(boss, step: step));
+        var state = Fight(hero, Foe(boss));
         state.Charge = 2;
         state.Wounds.Apply(Status.Poison, 1, 3);
         Assert.True(state.CanInterrupt(0));
-        var turn = Play(hero, state, Command.Interrupt(SkillId.Basic));
+        var turn = Face(hero, state, Command.Interrupt(SkillId.Basic), move);
         Assert.Equal(move, Assert.Single(turn.Events, e => e.Kind == EventKind.Interrupted).InterruptedMove);
         Assert.DoesNotContain(turn.Events, e => e.Kind is EventKind.DrainMana or EventKind.Forget
             or EventKind.EnemyStrike or EventKind.EnemyHeal);
         Assert.True(turn.Next.InterruptSpent);
         Assert.False(state.InterruptSpent);
-        Assert.Equal(step + 1, turn.Next.Enemies[0].Step);
+        Assert.Equal(1, turn.Next.Enemies[0].TurnsTaken);
         Assert.Equal(3, turn.Next.Charge);
     }
 
@@ -30,8 +30,8 @@ public sealed class AtlasBossTests
     public void AGuardedCastTurnsTheFireOnTheSmelterAndBellowsRewardTheFollowup()
     {
         var hero = Hero();
-        var state = Fight(hero, Foe(EnemyKind.Smelter, step: 1));
-        var guard = Play(hero, state, Command.Guard);
+        var state = Fight(hero, Foe(EnemyKind.Smelter));
+        var guard = Face(hero, state, Command.Guard, Move.Cast);
         Assert.True(guard.Next.Enemies[0].Effects.Has(Status.Burn));
         var attack = Command.Attack(SkillId.Basic);
         var normal = Play(hero, guard.Next, attack);
@@ -46,21 +46,21 @@ public sealed class AtlasBossTests
     public void EachDoseFeedsTheGardenerButTheFlaskCanCutTheSupply()
     {
         var hero = Hero();
-        var foe = Foe(EnemyKind.Gardener, step: 2);
+        var foe = Foe(EnemyKind.Gardener);
         var battle = Fight(hero, foe);
         foe.Hurt(100);
-        var initial = Intent.Read(foe, battle.Wounds);
+        var initial = Intent.Read(foe, battle.Wounds, Move.Bloom);
         battle.Wounds.Apply(Status.Poison, 2, 3);
-        var one = Intent.Read(foe, battle.Wounds);
+        var one = Intent.Read(foe, battle.Wounds, Move.Bloom);
         battle.Wounds.Apply(Status.Poison, 2, 3);
         Assert.True(one.Power > initial.Power);
-        Assert.True(Intent.Read(foe, battle.Wounds).Power > one.Power);
+        Assert.True(Intent.Read(foe, battle.Wounds, Move.Bloom).Power > one.Power);
         var hit = Command.Attack(SkillId.Basic);
-        var turn = Play(hero, battle, hit);
+        var turn = Face(hero, battle, hit, Move.Bloom);
         int lost = Assert.Single(turn.Events, e => e.Kind == EventKind.EnemyStrike).Amount;
         Assert.Equal(lost / 2, Assert.Single(turn.Events, e => e.Kind == EventKind.EnemyHeal).Amount);
         var clean = Play(hero, battle, Command.Flask).Next;
-        Assert.DoesNotContain(Play(hero, clean, hit).Events, e => e.Kind == EventKind.EnemyHeal);
+        Assert.DoesNotContain(Face(hero, clean, hit, Move.Bloom).Events, e => e.Kind == EventKind.EnemyHeal);
     }
 
     [Fact]
@@ -68,20 +68,20 @@ public sealed class AtlasBossTests
     {
         var hero = Hero();
         var hit = Command.Attack(SkillId.Basic);
-        var eclipse = Fight(hero, Foe(EnemyKind.Astronomer, step: 1));
-        Assert.Equal(eclipse.Mana - 3, Play(hero, eclipse, hit).Next.Mana);
-        Assert.Equal(eclipse.Mana, Play(hero, eclipse, Command.Guard).Next.Mana);
-        var foe = Foe(EnemyKind.Namesake, step: 2);
+        var eclipse = Fight(hero, Foe(EnemyKind.Astronomer));
+        Assert.Equal(eclipse.Mana - 3, Face(hero, eclipse, hit, Move.Eclipse).Next.Mana);
+        Assert.Equal(eclipse.Mana, Face(hero, eclipse, Command.Guard, Move.Eclipse).Next.Mana);
+        var foe = Foe(EnemyKind.Namesake);
         var state = Fight(hero, foe);
         state.Charge = 3;
         state.Wounds.Apply(Status.Poison, 1, 3);
-        var one = Intent.Read(foe, state.Wounds);
+        var one = Intent.Read(foe, state.Wounds, Move.Oblivion);
         state.Wounds.Apply(Status.Poison, 1, 3);
-        Assert.Equal(one, Intent.Read(foe, state.Wounds));
+        Assert.Equal(one, Intent.Read(foe, state.Wounds, Move.Oblivion));
         state.Wounds.Apply(Status.Burn, 1, 3);
-        Assert.True(Intent.Read(foe, state.Wounds).Power > one.Power);
-        Assert.Equal(0, Play(hero, state, hit).Next.Charge);
-        Assert.Equal(3, Play(hero, state, Command.Guard).Next.Charge);
+        Assert.True(Intent.Read(foe, state.Wounds, Move.Oblivion).Power > one.Power);
+        Assert.Equal(0, Face(hero, state, hit, Move.Oblivion).Next.Charge);
+        Assert.Equal(3, Face(hero, state, Command.Guard, Move.Oblivion).Next.Charge);
     }
 
     [Fact]

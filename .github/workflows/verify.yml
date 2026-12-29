@@ -32,6 +32,8 @@ jobs:
             suite: Tests
           - os: ubuntu-latest
             suite: Simulations
+          - os: ubuntu-latest
+            suite: Campaigns
 
     steps:
       - uses: actions/checkout@v4
@@ -69,9 +71,22 @@ jobs:
         if: matrix.suite == 'Tests'
         run: dotnet test --project tests/BossOfTheDungeons.Tests -c Release --no-build
 
+      - name: PostgreSQL integration and HTTP contract tests
+        if: runner.os == 'Linux' && matrix.suite == 'Tests'
+        run: dotnet test --project tests/BossOfTheDungeons.Backend.Tests -c Release --no-build
+
       - name: Balance simulations
-        if: matrix.suite == 'Simulations'
-        run: dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --no-build
+        if: matrix.suite == 'Simulations' || matrix.suite == 'Campaigns'
+        shell: bash
+        run: |
+          # Keep the exhaustive solo and party campaigns on a separate runner.
+          # The complement automatically includes new test classes.
+          filter=--filter-not-class
+          if [[ '${{ matrix.suite }}' == Campaigns ]]; then filter=--filter-class; fi
+          dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --no-build "$filter" \
+            BossOfTheDungeons.Tests.Simulation.TacticalReleaseTests \
+            BossOfTheDungeons.Tests.Simulation.TacticalForgeReleaseTests \
+            BossOfTheDungeons.Tests.Simulation.PartyReleaseTests
 
       - name: Verify formatting
         if: runner.os == 'Linux' && matrix.suite == 'Tests'
@@ -82,6 +97,8 @@ jobs:
         run: |
           scripts/publish.sh
           scripts/verify-release.sh
+          scripts/publish-expeditions.sh
+          scripts/verify-expeditions.sh
 
       - name: Reopen a PGlite save in the standalone Windows game
         if: runner.os == 'Windows' && matrix.suite == 'Tests'

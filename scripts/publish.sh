@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 root=$(cd "$(dirname "$0")/.." && pwd)
-out=$(realpath -m "${1:-$root/artifacts/release-v16}")
+out=$(realpath -m "${1:-$root/artifacts/release}")
 cache="$root/artifacts/publish"
 mkdir -p "$cache" "$out"
 cd "$root"

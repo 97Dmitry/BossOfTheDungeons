@@ -7,14 +7,14 @@ internal readonly record struct EncounterTrial(bool Won, int Rounds, int Flasks,
     public static EncounterTrial Play(Character hero, Dungeon room, int seed, int flaskPercent = 50,
         Action<Battle, Command, Forecast>? observe = null)
     {
-        var battle = Battle.Begin(hero, room);
+        var battle = Combat.Open(hero, Battle.Begin(hero, room), seed);
         int flasks = 0, wounds = 0, damage = 0;
         while (!battle.Over)
         {
             var move = Expedition.Move(hero, battle, seed, Strategy.Tactical, interrupt: true, empower: true,
                 flaskPercent: flaskPercent);
             if (move.Kind == ActionKind.Flask) flasks++;
-            var turn = new Combat(hero, battle, seed).Preview(move)!;
+            var turn = new Combat(hero, battle, seed).Commit(move)!;
             observe?.Invoke(battle, move, turn);
             foreach (var e in turn.Events)
                 if (e.Kind is EventKind.Ailment or EventKind.Harvest) wounds += e.Amount;

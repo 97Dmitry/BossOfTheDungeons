@@ -12,6 +12,14 @@ internal sealed class SaveDatabase : IDisposable
     internal JournalRepository Journal { get; }
     internal ChronicleRepository Chronicle { get; }
 
+    internal static string Script(string name)
+    {
+        using var stream = typeof(SaveDatabase).Assembly.GetManifestResourceStream($"Save.{name}.sql")
+            ?? throw new IOException("Не найдена схема сохранений.");
+        using var reader = new StreamReader(stream);
+        return reader.ReadToEnd();
+    }
+
     internal static void ValidateDirectory(string path)
     {
         string marker = Path.Combine(path, Marker);

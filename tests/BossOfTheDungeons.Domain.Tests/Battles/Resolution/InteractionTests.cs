@@ -58,7 +58,7 @@ public sealed class InteractionTests
     {
         var hero = Hero(CharacterClassEnum.Shadow);
         Assert.True(hero.Specialize(Ascendancy.Trickster, 4));
-        var enemy = Foe(step: 1);
+        var enemy = Foe(blocking: true);
         enemy.Effects.Apply(Status.Poison, 9, 3);
         enemy.Effects.Apply(Status.Poison, 5, 1);
         enemy.Effects.Apply(Status.Fracture, 0, 2);
@@ -105,7 +105,7 @@ public sealed class InteractionTests
         var mage = Hero(CharacterClassEnum.Mage);
         mage.GainExperience(50);
         Assert.True(mage.Link(Support.BloodPrice, SkillId.FireBall));
-        var battle = Fight(mage, Foe(step: 1));
+        var battle = Fight(mage, Foe(blocking: true));
         battle.Mana = 0;
         int cost = SkillPlan.Build(mage, mage.Stats(), SkillId.FireBall).LifeCost;
         battle.Life = cost;
@@ -122,7 +122,7 @@ public sealed class InteractionTests
     {
         var hero = Hero(CharacterClassEnum.Mage);
         var viper = Foe(EnemyKind.Viper, trait: Trait.Vampiric) with { Health = 250 };
-        var turn = Play(hero, Fight(hero, viper), Attack(SkillId.Basic));
+        var turn = Face(hero, Fight(hero, viper), Attack(SkillId.Basic), Move.Poison);
         Assert.True(turn.Next.Wounds.Has(Status.Poison));
         Assert.Equal(hero.Health, turn.Next.Life);
         Assert.True(turn.Next.Barrier < hero.Stats().Barrier);

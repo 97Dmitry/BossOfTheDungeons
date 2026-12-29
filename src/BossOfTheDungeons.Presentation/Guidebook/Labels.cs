@@ -32,7 +32,7 @@ internal static class Labels
         _ => throw new ArgumentOutOfRangeException(nameof(status))
     };
 
-    public static string Effects(Effects effects, int? time = null) => string.Join(" · ",
+    public static string Effects(Effects effects, int time) => string.Join(" · ",
         effects.Active.GroupBy(e => e.Kind).Select(group =>
             StatusName(group.Key) + (group.Count() > 1 ? $" ×{group.Count()}" : $" {TacticalInfo.Duration(group.First(), time)}")));
 
@@ -50,26 +50,7 @@ internal static class Labels
         _ => throw new ArgumentOutOfRangeException(nameof(type))
     };
 
-    public static string MoveText(Battle battle, int slot, Defense defense, int width, Battle? after = null)
-    {
-        var enemy = battle.Enemies[slot];
-        if (battle.Tactical) return TacticalInfo.Readiness(enemy.Initiative, enemy.Readiness);
-        var intent = Intent.Read(enemy, battle.Wounds);
-        if (intent.Power == 0) return intent.Name;
-        int damage = intent.Damage(defense, battle.Wounds);
-        string amount = damage.ToString();
-        // A flask keeps this move pending. An infusion can change the attacker too.
-        if (after is { Drank: true })
-        {
-            int next = Intent.Read(after.Enemies[slot], after.Wounds).Damage(defense, after.Wounds);
-            if (next != damage) amount += $"→{next}";
-        }
-        string effect = intent.Effect is { } status ? StatusName(status) : "";
-        string full = $"{intent.Name} {amount}" + (effect.Length > 0 ? $" · {effect}" : "");
-        if (full.Length <= width) return full;
-        string shortName = effect.Length > 0 ? effect : enemy.Intent == Move.Siphon ? "Сглаз−2" : intent.Name;
-        return $"{shortName} {amount}";
-    }
+    public static string Readiness(Enemy enemy) => TacticalInfo.Readiness(enemy.Initiative, enemy.Readiness);
 
     public static string ActionName(Command action) => action.Kind switch
     {

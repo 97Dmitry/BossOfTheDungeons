@@ -14,7 +14,7 @@ namespace BossOfTheDungeons.Tests.Network;
 public sealed class RelayBrokerTests
 {
     // Test the production broker with a real, pinned loopback TLS listener.
-    private sealed class Server(WebApplication app, X509Certificate2 certificate, string key) : IAsyncDisposable
+    private sealed class Server(WebApplication app, X509Certificate2 certificate, string key, RelayBroker broker) : IAsyncDisposable
     {
         private readonly HttpMessageInvoker _transport =
             new(RelayWire.Pinned(certificate.GetCertHashString(HashAlgorithmName.SHA256)));
@@ -22,6 +22,7 @@ public sealed class RelayBrokerTests
             CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
 
         public CancellationToken Token => _stop.Token;
+        public RelayStatistics Statistics => broker.Snapshot();
         public string Bearer => "Bearer " + key;
 
         public static async Task<Server> Open(TimeSpan? timeout = null)
@@ -44,7 +45,7 @@ public sealed class RelayBrokerTests
             app.UseWebSockets();
             app.Run(broker.HandleAsync);
             await app.StartAsync(TestContext.Current.CancellationToken);
-            var result = new Server(app, cert, key);
+            var result = new Server(app, cert, key, broker);
             result._stop.CancelAfter(TimeSpan.FromSeconds(30));
             return result;
         }
@@ -89,6 +90,7 @@ public sealed class RelayBrokerTests
             await app.StopAsync(TimeSpan.FromSeconds(3));
             await app.DisposeAsync();
             certificate.Dispose();
+            broker.Dispose();
         }
     }
 
@@ -198,6 +200,7 @@ public sealed class RelayBrokerTests
         using var guest = await server.Connect(RelayWire.Join + room);
         string id = await server.Id(control);
         await server.Closed(guest);
+        Assert.Equal(1, server.Statistics.Expired);
         await server.Connect(RelayWire.Link + room + "/" + id, server.Bearer, reject: HttpStatusCode.NotFound);
         using var another = await server.Connect(RelayWire.Join + room);
         Assert.NotEqual(id, await server.Id(control));
@@ -248,7 +251,7 @@ public sealed class RelayBrokerTests
     [Fact]
     public async Task ASourceCannotExhaustTheWholeRequestBudget()
     {
-        var broker = new RelayBroker(Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
+        using var broker = new RelayBroker(Convert.ToHexString(RandomNumberGenerator.GetBytes(32)));
         async Task<int> Attempt(IPAddress address)
         {
             var http = new DefaultHttpContext();
@@ -260,5 +263,7 @@ public sealed class RelayBrokerTests
             Assert.Equal(400, await Attempt(IPAddress.Loopback));
         Assert.Equal(429, await Attempt(IPAddress.Loopback));
         Assert.Equal(400, await Attempt(IPAddress.IPv6Loopback));
+        Assert.Equal(65, broker.Snapshot().Invalid);
+        Assert.Equal(1, broker.Snapshot().Limited);
     }
 }

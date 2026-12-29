@@ -8,10 +8,11 @@ public sealed class RhythmTests
     public void WarriorEarnsAtMostOneRageForIncomingHitsAndCanSaveTheCharge()
     {
         var hero = Hero();
-        var state = Fight(hero, Foe(), Foe(), Foe());
+        var state = Fight(hero, Foe(EnemyKind.Revenant), Foe(EnemyKind.Revenant), Foe(EnemyKind.Revenant));
         state.Barrier = 40;
-        var first = Play(hero, state, Command.Guard).Next;
-        Assert.Equal(2, first.Charge);
+        var first = Face(hero, state, Command.Guard, Move.Strike, Move.Strike, Move.Strike).Next;
+        Assert.Equal(1, first.Charge);
+        Assert.Equal(3, first.SinceLastAction.Count(e => e.Kind == EventKind.EnemyStrike));
         Assert.Equal(0, state.Charge);
         Assert.Null(new Combat(hero, first, 17).Preview(Command.Empower(SkillId.Basic)));
         var full = Play(hero, first, Command.Attack(SkillId.Basic)).Next;

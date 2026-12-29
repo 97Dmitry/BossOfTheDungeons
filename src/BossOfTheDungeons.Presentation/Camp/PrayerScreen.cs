@@ -5,7 +5,7 @@ namespace BossOfTheDungeons.Presentation.Camp;
 internal static class PrayerScreen
 {
     internal static bool Unlocked(Campaign run) =>
-        run.Tactical && !run.Rules.HasGoal && run.Depth >= Prayers.UnlockDepth;
+        !run.Rules.HasGoal && run.Depth >= Prayers.UnlockDepth;
 
     internal static void Stock(Panel panel, Character hero)
     {

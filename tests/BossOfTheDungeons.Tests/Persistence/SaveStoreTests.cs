@@ -183,7 +183,7 @@ public sealed class SaveStoreTests : IDisposable
     [Fact]
     public void ExistingJsonIsNeitherReadNorConverted()
     {
-        var store = new SaveStore(Path.Combine(_directory.FullName, "run.v15.json"));
+        var store = new SaveStore(Path.Combine(_directory.FullName, "unrelated.json"));
         var run = Campaign.Start("Лис", CharacterClassEnum.Mage, 7);
         using (var file = File.Create(store.Location)) Replay.Write(file, run);
         var original = File.ReadAllBytes(store.Location);

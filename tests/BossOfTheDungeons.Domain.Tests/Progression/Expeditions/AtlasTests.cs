@@ -59,7 +59,7 @@ public sealed class AtlasTests
             pending.AddRange(pages);
             Assert.Distinct(pending);
             atlas.Depart(room.Visit);
-            var battle = Battle.Begin(hero, room);
+            var battle = Battle.Begin(hero, room) with { HeroReadiness = Initiative.Threshold };
             foreach (var foe in battle.Enemies) foe.Health = 0;
             atlas.Finish(battle, hero);
             Assert.Equal(pending, atlas.Cargo.Trophies);
@@ -138,8 +138,8 @@ public sealed class AtlasTests
         Assert.True(run.Play(venture));
         Assert.Equal(25, run.Depth);
         Assert.Equal(24, run.Cleared);
-        static (EnemyKind, int, int, Defense, Trait, Move, int) Opening(Enemy e) =>
-            (e.Kind, e.Health, e.Strength, e.Defense, e.Trait, e.Intent, e.Step);
+        static (EnemyKind, int, int, Defense, Trait, float) Opening(Enemy e) =>
+            (e.Kind, e.Health, e.Strength, e.Defense, e.Trait, e.Initiative);
         Assert.Equal(normal.Enemies.Select(Opening), run.Battle!.Enemies.Select(Opening));
         Assert.Equal(normal.Hazards, run.Battle.Room.Hazards);
         Assert.Equal(a.Affixes.ToArray(), run.Battle.Room.Visit!.Prize.Drops[0].Affixes.ToArray());
@@ -168,7 +168,7 @@ public sealed class AtlasTests
                         {
                             // Each displayed stat has already been rounded once, including the baseline.
                             int bonus = seals switch { 0 => 0, 1 => 5, 2 => 15, _ => 30 };
-                            int power = rank == 3 ? 144 + bonus : rank == 2 ? 122 : 100;
+                            int power = rank == 3 ? 134 + bonus : rank == 2 ? 117 : 100;
                             int life = rank == 3 ? 170 + bonus : rank == 2 ? 132 : 100;
                             Assert.InRange(Math.Abs(100 * after.Strength - before.Strength * power), 0, (100 + power) / 2);
                             Assert.InRange(Math.Abs(100 * after.MaxHealth - before.MaxHealth * life), 0, (100 + life) / 2);
@@ -189,11 +189,11 @@ public sealed class AtlasTests
         var random = new RunRandom(run.Seed);
         var ordinary = AtlasRooms.Generate(random, 256, order, 1, 1, 0, run.Hero.Trophies);
         var danger = AtlasRooms.Generate(random, 256, order, 1, 1, 4, run.Hero.Trophies);
-        Assert.Equal(167, danger.Enemies[0].Strength);
-        Assert.Equal(139, ordinary.Enemies[0].Strength);
+        Assert.Equal(127, danger.Enemies[0].Strength);
+        Assert.Equal(106, ordinary.Enemies[0].Strength);
         Assert.Equal(ordinary.Visit!.Prize.Drops[0].Affixes.ToArray(),
             danger.Visit!.Prize.Drops[0].Affixes.ToArray());
-        var battle = Battle.Begin(run.Hero, danger with { Hazards = [Hazard.Miasma] });
+        var battle = Battle.Begin(run.Hero, danger with { Hazards = [Hazard.Miasma] }) with { HeroReadiness = Initiative.Threshold };
         Assert.Equal(15, Assert.Single(battle.Wounds.Active).Power);
         var combat = new Combat(run.Hero, battle, run.Seed);
         var before = combat.Preview(Command.Flask)!.Next;
@@ -272,21 +272,16 @@ public sealed class AtlasTests
     public void ThreeDifferentSealsOpenTheHeartWhichResetsOnlyTheCircle()
     {
         var build = ClassBuilds.For(CharacterClassEnum.Warrior, Ascendancy.Berserker);
-        var game = new Expedition(CharacterClassEnum.Warrior, 100, Strategy.Tactical, build);
-        var run = game.Replay(AtlasCheckpoint.Open().History);
+        var game = new Expedition(CharacterClassEnum.Warrior, 108, Strategy.Tactical, build);
+        var run = game.Play(training: Training.Path);
+        Assert.True(run.Play(new Decision.OpenAtlas()));
         var atlas = run.Atlas!;
-        int turns = run.Turns;
+        int ticks = run.ElapsedTicks;
         for (int circle = 1; circle <= 4; circle++)
         {
             Assert.Equal(Math.Min(circle, 3), atlas.Rank);
             Assert.False(atlas.HeartOpen);
-            if (circle == Atlas.LastRank)
-            {
-                // Refit with rewards from the first two circles, keeping the chosen keepsake.
-                var chosen = run.Hero.Keepsake;
-                game.Refit();
-                if (chosen != run.Hero.Keepsake) Assert.True(run.Play(new Decision.Carry(chosen)));
-            }
+            if (circle > 1) game.Refit();
             foreach (var district in new[] { District.Gardens, District.Observatory, District.Foundry })
             {
                 var order = new Decision.Venture(district, false);
@@ -297,7 +292,7 @@ public sealed class AtlasTests
                 AtlasCheckpoint.Conquer(run, district);
             }
             Assert.True(atlas.HeartOpen);
-            Assert.Equal(run.Turns - turns, atlas.CircleTurns);
+            Assert.Equal(run.ElapsedTicks - ticks, atlas.CircleTurns);
             var heart = run.Scout(new Decision.Venture(District.Heart, false))!;
             Assert.True(heart.Visit!.Final);
             Assert.False(heart.TwinGate);
@@ -308,13 +303,15 @@ public sealed class AtlasTests
             Assert.Equal(circle, atlas.Crowns);
             Assert.Equal(0, atlas.CircleTurns);
             Assert.Equal(circle >= 3, atlas.Complete);
-            if (circle >= 3) Assert.Equal(Math.Min(previous ?? int.MaxValue, run.Turns - turns), atlas.BestThird);
+            if (circle >= 3) Assert.Equal(Math.Min(previous ?? int.MaxValue, run.ElapsedTicks - ticks), atlas.BestThird);
             else Assert.Null(atlas.BestThird);
             Assert.Empty(atlas.Seals);
             Assert.Equal(4, atlas.Unlocked.Count);
             Assert.All(run.Hero.Trophies, id => Assert.Contains(id, Grimoire.All));
-            Assert.True(run.Play(new Decision.Carry(circle % 2 == 1 ? Keepsake.Lens : Keepsake.Coin)));
-            turns = run.Turns;
+            var selected = run.Hero.Keepsake == Keepsake.Lens ? Keepsake.Coin : Keepsake.Lens;
+            Assert.True(run.Play(new Decision.Carry(selected)));
+            Assert.Equal(selected, run.Hero.Keepsake);
+            ticks = run.ElapsedTicks;
         }
     }
 

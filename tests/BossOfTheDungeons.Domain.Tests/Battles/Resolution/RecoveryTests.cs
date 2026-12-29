@@ -38,7 +38,7 @@ public sealed class RecoveryTests
         Assert.True(hero.Train(Discipline.Shelter));
         Assert.True(hero.Train(Discipline.Mirror));
         var start = Fight(hero, Foe(strength: 40), Foe(strength: 40), Foe(strength: 40));
-        var turn = Play(hero, start, Command.Guard);
+        var turn = Face(hero, start, Command.Guard, Move.Strike, Move.Strike, Move.Strike);
         Assert.Equal(3, turn.Events.Count(e => e.Kind == EventKind.Reflection));
         Assert.Equal(hero.Stats().Life * 20 / 100, Gained(turn, EventKind.Barrier));
         Assert.True(turn.Next.Barrier < Gained(turn, EventKind.Barrier));

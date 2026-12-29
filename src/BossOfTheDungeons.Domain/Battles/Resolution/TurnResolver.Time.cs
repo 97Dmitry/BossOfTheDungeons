@@ -88,8 +88,8 @@ internal sealed partial class TurnResolver
             HurtHero(state.Wounds.DueDamage(stats.Defense), EventKind.WoundDamage);
             CheckContract();
         }
-        foreach (var enemy in state.Enemies) enemy.Effects.Elapse(timed: true);
-        state.Wounds.Elapse(timed: true);
+        foreach (var enemy in state.Enemies) enemy.Effects.Elapse();
+        state.Wounds.Elapse();
     }
 
     private void Gather(RunRandom random)

@@ -14,7 +14,7 @@ public sealed class SpeedComparisonTests(ITestOutputHelper output)
         foreach (var kind in Enum.GetValues<CharacterClassEnum>())
             foreach (var path in Talents.Paths(kind))
             {
-                var (a, b) = BuildPairs.Tactical(kind, path);
+                var (a, b) = BuildPairs.For(kind, path);
                 var crowns = new AtlasVoyages.Voyage();
                 int echo = 0;
                 foreach (var plan in new[] { a.Plan, b.Plan })
@@ -22,7 +22,7 @@ public sealed class SpeedComparisonTests(ITestOutputHelper output)
                     Assert.DoesNotContain(plan.Priorities, t => Talents.Initiative.Nodes.Contains(t));
                     foreach (int seed in Enumerable.Range(40000, Seeds))
                     {
-                        var game = new Expedition(kind, seed, Strategy.Tactical, plan, tactical: true)
+                        var game = new Expedition(kind, seed, Strategy.Tactical, plan)
                         {
                             IgnoreUniques = true,
                             SkipSpeedBoots = true
@@ -55,7 +55,7 @@ public sealed class SpeedComparisonTests(ITestOutputHelper output)
             var wins = variants.ToDictionary(v => v, _ => 0);
             foreach (var path in Talents.Paths(kind))
             {
-                var (a, b) = BuildPairs.Tactical(kind, path);
+                var (a, b) = BuildPairs.For(kind, path);
                 foreach (var plan in new[] { a.Plan, b.Plan })
                 {
                     var heroes = variants.Where(v => v != Variant.Equal).ToDictionary(v => v, v => Prepare(kind, plan, v));
@@ -117,7 +117,7 @@ public sealed class SpeedComparisonTests(ITestOutputHelper output)
             if (group)
             {
                 var room = AtlasRooms.Generate(new RunRandom(seed), 1, new Decision.Venture(District.Foundry, true),
-                    rank: 1, stage: 1, alarm: 0, known: new HashSet<SkillId>(), tactical: true);
+                    rank: 1, stage: 1, alarm: 0, known: new HashSet<SkillId>());
                 Assert.Equal(2, room.Enemies.Count);
                 Assert.Equal(10f, room.Enemies[0].Initiative);
                 yield return (seed, room);
@@ -129,7 +129,7 @@ public sealed class SpeedComparisonTests(ITestOutputHelper output)
                 bool heart = district == District.Heart;
                 var room = AtlasRooms.Generate(new RunRandom(seed), heart ? 10 : 3,
                     new Decision.Venture(district, !heart), rank: 1, stage: heart ? 1 : 3, alarm: 0,
-                    known: new HashSet<SkillId>(), seals: heart ? 3 : 0, tactical: true);
+                    known: new HashSet<SkillId>(), seals: heart ? 3 : 0);
                 Assert.Equal(10f, Assert.Single(room.Enemies).Initiative);
                 yield return (seed, room);
             }
@@ -146,14 +146,12 @@ public sealed class SpeedComparisonTests(ITestOutputHelper output)
     private static Character Prepare(CharacterClassEnum kind, Build plan, Variant variant)
     {
         var hero = TrainingExamples.Veteran(kind);
-        hero.Tactical = true;
         hero.GuardiansDefeated = 4;
         hero.ResistancePenalty = 3 * Dungeon.SealPenalty;
         Assert.True(hero.Specialize(plan.Path, Dungeon.CampaignDepth));
         foreach (var talent in plan.PathOrder!) Assert.True(hero.Train(talent));
         Talent[] talents = variant is Variant.Haste or Variant.Lingering
-            ? [.. plan.Priorities[..16], Talent.Fleet, Talent.SteadyStride, Talent.LightStep,
-                variant == Variant.Haste ? Talent.Haste : Talent.LingeringChill]
+            ? BuildPairs.WithInitiative(plan, haste: variant == Variant.Haste)
             : plan.Priorities;
         foreach (var talent in talents) Assert.True(hero.Learn(talent));
         Assert.Equal(0, hero.Points);

@@ -43,7 +43,7 @@ public sealed class AtlasReplayTests
     [Fact]
     public void DecisionsRoundTripAcrossRefundShortcutDefeatAndNextCircle()
     {
-        var run = AtlasCheckpoint.OpenTactical();
+        var run = AtlasCheckpoint.Open();
         AtlasCheckpoint.Conquer(run, District.Gardens);
         var learned = run.Hero.Learned.ToArray();
         int gold = run.Hero.Gold;
@@ -77,7 +77,7 @@ public sealed class AtlasReplayTests
     [Fact]
     public void RouteInTheJournalContainsExactlyTheThreeFlags()
     {
-        var run = AtlasCheckpoint.OpenTactical();
+        var run = AtlasCheckpoint.Open();
         Assert.True(run.Play(new Decision.Venture(District.Gardens, true, new AtlasRoute(Direct: true))));
         using var stream = new MemoryStream();
         Replay.Write(stream, run);
@@ -126,8 +126,8 @@ public sealed class AtlasReplayTests
     [Fact]
     public void TrialReplaysEachForkTheFinalFightAndTheNextAttempt()
     {
-        var plan = BuildPairs.Tactical(CharacterClassEnum.Warrior, Ascendancy.Inquisitor).B.Plan;
-        var game = new Expedition(CharacterClassEnum.Warrior, 40000, Strategy.Tactical, plan, tactical: true)
+        var plan = BuildPairs.For(CharacterClassEnum.Warrior, Ascendancy.Inquisitor).B.Plan;
+        var game = new Expedition(CharacterClassEnum.Warrior, 40000, Strategy.Tactical, plan)
         {
             IgnoreUniques = true,
             Forge = new ForgeStrategy()

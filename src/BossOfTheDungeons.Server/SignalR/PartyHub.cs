@@ -23,7 +23,7 @@ internal sealed class PartyHub(IPartyEndpoint endpoint, IHubContext<PartyHub> hu
 
     public override async Task OnDisconnectedAsync(Exception? error)
     {
-        if (Context.Items[Key] is not Mailbox client) return;
+        if (!Context.Items.Remove(Key, out var item) || item is not Mailbox client) return;
         endpoint.Updated -= client.Post;
         try { endpoint.Leave(Context.ConnectionId); }
         finally { await client.DisposeAsync(); }
@@ -56,6 +56,7 @@ internal sealed class PartyHub(IPartyEndpoint endpoint, IHubContext<PartyHub> hu
         if (PartyServer.Fits(reply)) return reply;
         // Never tell a player a durable command was refused merely because
         // delivery failed. Rejoining will expose its real status.
+        PartyMetrics.TooLarge.Add(1);
         Context.Abort();
         throw new HubException("Ответ хоста слишком велик.");
     }

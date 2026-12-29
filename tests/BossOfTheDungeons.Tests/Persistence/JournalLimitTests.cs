@@ -17,7 +17,7 @@ public sealed class JournalLimitTests
     [Fact]
     public void FirstUnwritableActionIsRefusedBeforeAnyStateChange()
     {
-        var run = AtlasCheckpoint.OpenTactical();
+        var run = AtlasCheckpoint.Open();
         Leave(run, 0);
         var active = run.Hero.ActiveSet;
         Assert.False(run.Play(new Decision.SwitchSkills()));
@@ -40,7 +40,7 @@ public sealed class JournalLimitTests
     [InlineData(true, 86, true)]
     public void StartingAFightRequiresEnoughSpaceToFinishIt(bool city, int left, bool allowed)
     {
-        var run = city ? AtlasCheckpoint.OpenTactical() : EchoCheckpoint.BeforeTactical(9);
+        var run = city ? AtlasCheckpoint.Open() : EchoCheckpoint.Before(9);
         Leave(run, left);
         var terminal = new ScriptedTerminal("0") { Width = 42, Height = 16 };
         int saves = 0;
@@ -64,7 +64,7 @@ public sealed class JournalLimitTests
     [Fact]
     public void LastDecisionOnTheRoadIsReservedForBankingCargo()
     {
-        var run = AtlasCheckpoint.OpenTactical();
+        var run = AtlasCheckpoint.Open();
         Assert.True(run.Play(new Decision.Venture(District.Foundry, false)));
         AtlasCheckpoint.Finish(run);
         Assert.Equal(CampaignState.Crossroads, run.State);
@@ -93,8 +93,8 @@ public sealed class JournalLimitTests
         var directory = Directory.CreateTempSubdirectory("botd-long-");
         try
         {
-            var store = new SaveStore(Path.Combine(directory.FullName, "run.v14.pglite"));
-            var run = AtlasCheckpoint.OpenTactical();
+            var store = new SaveStore(Path.Combine(directory.FullName, "unrelated.pglite"));
+            var run = AtlasCheckpoint.Open();
             Leave(run, 1);
             store.Write(run);
             var last = new ScriptedTerminal("1", "f", "", "q") { Width = width, Height = 16 };

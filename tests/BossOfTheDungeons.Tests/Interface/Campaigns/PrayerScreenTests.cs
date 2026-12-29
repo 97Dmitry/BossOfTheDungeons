@@ -7,9 +7,9 @@ namespace BossOfTheDungeons.Tests.Interface;
 public sealed class PrayerScreenTests
 {
     [Theory]
-    [InlineData("cleansing.v15.json", 1, "Молитва об очищении", 337, 3)]
-    [InlineData("respite.v15.json", 6, "Молитва о передышке", 383, 2)]
-    public void PublishedExamplesShowTheEffectInTheRecordedTurn(string file, int index, string label, int life, int flasks)
+    [InlineData("cleansing.json", 1, "Молитва об очищении", 337, 3)]
+    [InlineData("respite.json", 6, "Молитва о передышке", 383, 2)]
+    public void RecordedPrayersShowTheirEffectsOnTheCorrectTurn(string file, int index, string label, int life, int flasks)
     {
         var run = ExampleSave.Open(file).ReadForReview()!.Solo!;
         Assert.Equal(life, run.Hero.Health);
@@ -31,7 +31,7 @@ public sealed class PrayerScreenTests
     [InlineData(120, 36, "у")]
     public void ShopStockIsPersonalAndBothEntrancesAllowCancellation(int width, int height, string key)
     {
-        var run = EchoCheckpoint.BeforeTactical(5);
+        var run = EchoCheckpoint.Before(5);
         var hero = run.Hero;
         hero.Gold = 1200;
         int writes = 0;
@@ -63,7 +63,7 @@ public sealed class PrayerScreenTests
     [Fact]
     public void DecliningPrayerAtTheAtlasForkPreservesLootAndDoesNotAffectExtraction()
     {
-        var run = AtlasCheckpoint.OpenTactical();
+        var run = AtlasCheckpoint.Open();
         run.Hero.Gold = 1000;
         Assert.True(run.Play(new Decision.BuyPrayer(Prayer.Cleansing)));
         var menu = new Menu(new ScriptedTerminal("2", "1", "1"));

@@ -2,7 +2,6 @@
 
 // Private duplex pipe, one request at a time. Only the .NET adapter supplies
 // SQL. User data is bound separately; JS never parses game documents.
-const { createInterface } = require('node:readline');
 const fs = require('node:fs');
 const { once } = require('node:events');
 const { createServer } = require('node:net');
@@ -24,6 +23,53 @@ async function claim(directory) {
 
 function asset(name) {
   return fs.readFileSync(join(__dirname, name));
+}
+
+// A pipe read can split either the header or a multibyte character. Bound the
+// allocation before reading the frame. Only EOF between frames is a clean close.
+const maxFrame = 16 * 1024 * 1024;
+async function* requests() {
+  const decoder = new TextDecoder('utf-8', { fatal: true });
+  const header = Buffer.alloc(4);
+  let frame = header;
+  let received = 0;
+  let sequence = 0;
+  for await (const chunk of process.stdin) {
+    let offset = 0;
+    while (offset < chunk.length) {
+      const length = Math.min(chunk.length - offset, frame.length - received);
+      chunk.copy(frame, received, offset, offset + length);
+      offset += length;
+      received += length;
+      if (received !== frame.length) continue;
+      received = 0;
+      if (frame === header) {
+        const size = header.readUInt32LE();
+        if (size < 1 || size > maxFrame) throw new RangeError();
+        frame = Buffer.allocUnsafe(size);
+        continue;
+      }
+      const request = JSON.parse(decoder.decode(frame));
+      frame = header;
+      if (request.Id !== ++sequence || typeof request.Sql !== 'string' ||
+          typeof request.Script !== 'boolean' || !Array.isArray(request.Parameters) ||
+          request.Parameters.some(p => p !== null && typeof p !== 'string') ||
+          (request.Script && request.Parameters.length)) throw new TypeError();
+      yield request;
+    }
+  }
+  if (received || frame !== header) throw new RangeError();
+}
+
+async function reply(response) {
+  // Reject an oversized result using SQLSTATE program_limit_exceeded.
+  let encoded = response.Value?.length > maxFrame ? null : JSON.stringify(response);
+  if (!encoded || Buffer.byteLength(encoded) > maxFrame)
+    encoded = JSON.stringify({ ...response, Value: null, Error: '54000' });
+  const prefix = Buffer.alloc(4);
+  prefix.writeUInt32LE(Buffer.byteLength(encoded));
+  process.stdout.write(prefix);
+  if (!process.stdout.write(encoded)) await once(process.stdout, 'drain');
 }
 
 async function serve(directory) {
@@ -50,32 +96,29 @@ async function serve(directory) {
     return 0;
   });
 
-  const commands = createInterface({ input: process.stdin, crlfDelay: Infinity });
   // The host may have died after sending a request. Finish the transaction
   // and let the finally block close PostgreSQL even if the reply pipe broke.
   process.stdout.on('error', () => {
     process.exitCode = 1;
-    commands.close();
+    process.stdin.destroy();
   });
   try {
-    for await (const line of commands) {
-      let response;
+    for await (const { Id, Sql, Parameters, Script } of requests()) {
+      const response = { Id, Value: null, Error: null, WalFlushes: 0 };
       try {
-        const { Sql, Parameters, Script } = JSON.parse(line);
         if (Script) {
           await database.exec(Sql);
-          response = { Value: null };
         } else {
           const result = await database.query(Sql, Parameters, { rowMode: 'array' });
           const value = result.rows[0]?.[0];
-          response = { Value: value == null ? null : String(value) };
+          response.Value = value == null ? null : String(value);
         }
       } catch (error) {
         // Do not leak player data, SQL, file paths or environment in diagnostics.
-        response = { Error: /^[A-Z0-9]{5}$/.test(error.code) ? error.code : 'ERROR' };
+        response.Error = /^[A-Z0-9]{5}$/.test(error?.code) ? error.code : 'ERROR';
       }
       response.WalFlushes = walFlushes;
-      process.stdout.write(JSON.stringify(response) + '\n');
+      await reply(response);
     }
   } finally {
     await database.close();

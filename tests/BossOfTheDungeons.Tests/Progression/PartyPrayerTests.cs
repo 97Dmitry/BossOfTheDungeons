@@ -98,7 +98,7 @@ public sealed class PartyPrayerTests
     [Fact]
     public void RecordsSeparatePartySizesAndReturnsWhilePreservingEarlierCleanCrowns()
     {
-        var run = AtlasCheckpoint.OpenTactical();
+        var run = AtlasCheckpoint.Open();
         foreach (var district in Enum.GetValues<District>()) AtlasCheckpoint.Conquer(run, district);
         var first = Assert.Single(RunBook.Empty.Record(run).Records);
         Assert.False(first.Group.Returned);

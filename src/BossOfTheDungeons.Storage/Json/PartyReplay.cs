@@ -1,5 +1,4 @@
 using System.Text.Json;
-using System.Text.Json.Serialization.Metadata;
 
 namespace BossOfTheDungeons.Storage.Json;
 
@@ -9,26 +8,6 @@ internal sealed record PartyReplay(int Version, int Revision, Guid AttemptId, in
 {
     internal const int CurrentVersion = RulesEdition.Version;
     internal const int CurrentRevision = RulesEdition.Party;
-
-    internal static void ConfigureDecisions(JsonTypeInfo contract)
-    {
-        if (contract.Type != typeof(PartyDecision)) return;
-        contract.PolymorphismOptions = new JsonPolymorphismOptions
-        {
-            TypeDiscriminatorPropertyName = "party",
-            DerivedTypes =
-            {
-                new(typeof(PartyDecision.Personal), "personal"),
-                new(typeof(PartyDecision.Act), "act"),
-                new(typeof(PartyDecision.Propose), "propose"),
-                new(typeof(PartyDecision.Confirm), "confirm"),
-                new(typeof(PartyDecision.Decline), "decline"),
-                new(typeof(PartyDecision.PassLead), "lead"),
-                new(typeof(PartyDecision.OfferGift), "gift"),
-                new(typeof(PartyDecision.Revive), "revive")
-            }
-        };
-    }
 
     public static void Write(Stream output, PartyCampaign run)
     {

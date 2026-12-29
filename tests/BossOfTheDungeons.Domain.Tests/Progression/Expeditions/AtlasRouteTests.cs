@@ -7,7 +7,7 @@ public sealed class AtlasRouteTests
     [Fact]
     public void TheFirstDepartureLocksTheRouteButNotTheStake()
     {
-        var run = AtlasCheckpoint.OpenTactical();
+        var run = AtlasCheckpoint.Open();
         var city = run.Atlas!;
         var route = new AtlasRoute(Direct: true, RaisedAlarm: true);
         var order = new Decision.Venture(District.Foundry, false, route);
@@ -159,7 +159,7 @@ public sealed class AtlasRouteTests
     [Fact]
     public void RecoveryWaitsForConfirmedEntryAndNeverStacksDuringScouting()
     {
-        var run = AtlasCheckpoint.OpenTactical();
+        var run = AtlasCheckpoint.Open();
         AtlasCheckpoint.Conquer(run, District.Gardens);
         Assert.True(run.Play(new Decision.LearnAtlas(AtlasTalent.Guides)));
         Assert.True(run.Play(new Decision.LearnAtlas(AtlasTalent.Recovery)));
@@ -187,7 +187,7 @@ public sealed class AtlasRouteTests
         Assert.True(trip.City.Learn(AtlasTalent.Essences));
         var order = new Decision.Venture(District.Foundry, false);
         Rewards Raw(RunRandom random, int stage) => AtlasRooms.Generate(random, 3 + stage, order,
-            1, stage, 0, trip.Hero.Trophies, 1, tactical: true).Visit!.Prize;
+            1, stage, 0, trip.Hero.Trophies, 1).Visit!.Prize;
         trip.Random = Enumerable.Range(0, 10000).Select(seed => new RunRandom(seed)).First(random =>
             Raw(random, 1).Essences.Length == (early ? 1 : 0) && Raw(random, 2).Essences.Length == 2);
         var rolls = Raw(trip.Random, 1).Essences.Concat(Raw(trip.Random, 2).Essences).ToArray();
@@ -213,7 +213,7 @@ public sealed class AtlasRouteTests
             var random = new RunRandom(seed);
             Dungeon Room(bool peril, bool direct) => AtlasRooms.Generate(random, 11,
                 new Decision.Venture(District.Foundry, peril, new AtlasRoute(direct)), 3, direct ? 2 : 3, 4,
-                known, 2, tactical: true);
+                known, 2);
             var standard = Room(false, false);
             var prize = standard.Visit!.Prize;
             page |= !prize.Trophies.IsEmpty;

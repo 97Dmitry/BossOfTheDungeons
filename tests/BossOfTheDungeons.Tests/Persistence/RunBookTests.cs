@@ -76,7 +76,7 @@ public sealed class RunBookTests
     [Fact]
     public void AnEvacuationAndALossCountTowardsExactlyOneCircle()
     {
-        var run = AtlasCheckpoint.OpenTactical();
+        var run = AtlasCheckpoint.Open();
         int start = run.ElapsedTicks;
         Assert.True(run.Play(new Decision.LearnAtlas(AtlasTalent.Guides)));
         Assert.True(run.Play(new Decision.Venture(District.Foundry, true, new AtlasRoute(Direct: true))));
@@ -105,7 +105,7 @@ public sealed class RunBookTests
     [InlineData(45081, District.Gardens, SkillId.DistillVenom)]
     public void CargoPagesAreDiscoveredOnlyOnReturn(int seed, District district, SkillId page)
     {
-        var run = AtlasCheckpoint.OpenWithoutUniquesTactical(seed);
+        var run = AtlasCheckpoint.OpenWithoutUniques(seed);
         Assert.True(run.Play(new Decision.Venture(district, false)));
         AtlasCheckpoint.Finish(run);
         Assert.Contains(page, run.Atlas!.Cargo.Trophies);

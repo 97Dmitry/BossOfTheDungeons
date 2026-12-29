@@ -21,7 +21,7 @@ internal sealed class PreparedDatabase : IDisposable
         try
         {
             using var db = new PGliteConnection(_staging);
-            db.ExecuteScript($"BEGIN;\n{Script("schema")}\n{Script("journal")}\n{Script("chronicle")}\nCOMMIT;");
+            db.ExecuteScript($"BEGIN;\n{SaveDatabase.Script("schema")}\n{SaveDatabase.Script("journal")}\n{SaveDatabase.Script("chronicle")}\nCOMMIT;");
             if (db.Scalar("SELECT edition FROM storage_format") != SaveDatabase.Edition)
                 throw new InvalidDataException("Не удалось создать схему базы PGlite.");
             db.Close();
@@ -43,13 +43,5 @@ internal sealed class PreparedDatabase : IDisposable
     public void Dispose()
     {
         if (!_published && Directory.Exists(_staging)) Directory.Delete(_staging, recursive: true);
-    }
-
-    private static string Script(string name)
-    {
-        using var stream = typeof(SaveDatabase).Assembly.GetManifestResourceStream($"Save.{name}.sql")
-            ?? throw new IOException("Не найдена схема сохранений.");
-        using var reader = new StreamReader(stream);
-        return reader.ReadToEnd();
     }
 }

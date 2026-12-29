@@ -19,7 +19,7 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
             view.Controls = $"↑↓{targetKey} {toggle}{cancel} Enter [ ] ?";
         }
         string title = view.Choice == commands ? "ЦЕЛЬ" : view.Choice > commands ? "ЖУРНАЛ" : "ПРОГНОЗ";
-        if (battle.Tactical && view.Choice < commands) title = "ПРОГНОЗ · ВАШ ХОД";
+        if (view.Choice < commands) title = "ПРОГНОЗ · ВАШ ХОД";
         if (hero.Rules.NoFlask && view.Choice == commands - 1) title = "ФЛЯГА НЕДОСТУПНА";
         var tone = Tone.Copper;
         if (after is { Over: true })
@@ -60,7 +60,7 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
     private string? Result(int width)
     {
         if (previous != null) return Outcome(previous, width);
-        if (!battle.Tactical || battle.HeroActions != 0 || battle.Drank || battle.OpeningEvents.Count == 0) return null;
+        if (battle.HeroActions != 0 || battle.Drank || battle.OpeningEvents.Count == 0) return null;
         var hit = battle.OpeningEvents.FirstOrDefault(e => e.Kind == EventKind.EnemyStrike);
         return hit.Kind == EventKind.EnemyStrike
             ? Layout.Clip($"До хода: {battle.Enemies[hit.Subject].Name} −{hit.Amount}", width)
@@ -104,53 +104,29 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         return deltas.Length <= width ? deltas : deltas.Replace("  ", " ");
     }
 
-    private string Danger(Forecast? turn, int width)
+    private string Danger()
     {
         bool collapse = battle.Round >= Battle.RoundLimit - 2;
         var hazards = battle.Room.Hazards.Select(h => Dungeon.Describe(h).Name);
-        if (battle.Tactical)
+        string Until(int tick) => TacticalInfo.Time(tick * Initiative.Tick - battle.Time);
+        if (battle.NextWave is int tick)
         {
-            string Until(int tick) => TacticalInfo.Time(tick * Initiative.Tick - battle.Time);
-            if (battle.NextWave is int tick)
-            {
-                string waveTime = $"До волны {Until(tick)} т.";
-                if (collapse) return $"{waveTime} · обвал {Until(Battle.RoundLimit)} т.";
-                return $"{waveTime} · −{Crossing.WaveDamage(stats.Life)}";
-            }
-            return collapse ? $"До обвала {Until(Battle.RoundLimit)} т." : string.Join(" · ", hazards);
+            string waveTime = $"До волны {Until(tick)} т.";
+            if (collapse) return $"{waveTime} · обвал {Until(Battle.RoundLimit)} т.";
+            return $"{waveTime} · −{Crossing.WaveDamage(stats.Life)}";
         }
-        if (battle.NextWave is not int round)
-            return collapse ? $"Ходов до обвала: {Battle.RoundLimit - battle.Round + 1}" : string.Join(" · ", hazards);
-
-        int damage = Crossing.WaveDamage(stats.Life);
-        bool now = round == battle.Round;
-        bool stopped = now && turn?.Events.Any(e => e.Kind == EventKind.WaveStopped) == true;
-        string wave = !now ? $"Волна: ход {round} · −{damage}"
-            : turn?.Next.Won == true ? "Победа гасит волну"
-            : stopped ? "Волна погашена"
-            : $"Волна сейчас: −{damage}";
-        // A guard now can leave the hero exposed on the next paid turn.
-        bool exposed = now ? battle.Guarded && !stopped && turn?.Next.Won != true
-            : turn?.Next is { Over: false, Guarded: true } next && next.Round == round;
-        if (exposed) wave += " · без защиты";
-        string info = collapse ? $"Обвал: {Battle.RoundLimit - battle.Round + 1} х." : string.Join(", ", hazards);
-        if (wave.Length + info.Length + 3 <= width && info.Length > 0) return $"{wave} · {info}";
-        if (collapse) return $"{wave} !{Battle.RoundLimit - battle.Round + 1}";
-        return wave;
+        return collapse ? $"До обвала {Until(Battle.RoundLimit)} т." : string.Join(" · ", hazards);
     }
 
     private string Condition(Enemy enemy)
     {
         var parts = new List<string>();
-        if (battle.Tactical)
-        {
-            if (enemy.Marked) parts.Add("Метка срыва");
-            if (enemy.Blocking) parts.Add("Блок");
-            if (enemy.BoostUntil > battle.Time) parts.Add(enemy.Kind == EnemyKind.Kiln ? "Жар" : "Набат ×1,25");
-            if (enemy.AllySource is int ally)
-                parts.Add(battle.Enemies[ally].Kind == EnemyKind.Oracle ? "Оракул +25%" : "Вестник −2 м.");
-            if (enemy.Slows.Percent > 0) parts.Add($"И −{enemy.Slows.Percent}%");
-        }
+        if (enemy.Marked) parts.Add("Метка срыва");
+        if (enemy.Blocking) parts.Add("Блок");
+        if (enemy.BoostUntil > battle.Time) parts.Add(enemy.Kind == EnemyKind.Kiln ? "Жар" : "Набат ×1,25");
+        if (enemy.AllySource is int ally)
+            parts.Add(battle.Enemies[ally].Kind == EnemyKind.Oracle ? "Оракул +25%" : "Вестник −2 м.");
+        if (enemy.Slows.Percent > 0) parts.Add($"И −{enemy.Slows.Percent}%");
         if (enemy.Catalyst != Catalyst.None) parts.Add($"◆ {Bestiary.Aura(enemy.Catalyst).Name}");
         if (enemy.Inherited is { } inherited) parts.Add($"Наследие: {Labels.StatusName(inherited)}");
         if (enemy.Resonance is { } type) parts.Add($"−50% {Labels.Damage(type)}");
@@ -175,7 +151,7 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         var c = view.Screen;
         bool gate = battle.Enemies[target].Boss;
         int left = alive.Length switch { 1 => c.Width / 2, 2 => c.Width / 3, _ => c.Width * 27 / 100 };
-        string danger = Danger(turn, c.Width - 6);
+        string danger = Danger();
         if (danger.Length > 0) c.Text(0, 1, c.Width, $"◆  {danger}  ◆", Tone.Red, true);
         // Reserve the whole command list. Use spare lines for the scene only if a full sprite fits.
         int limit = view.Bottom - view.Page.Options.Count - 1;
@@ -195,20 +171,18 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
             c.Text(left - 2, baseline, 5, "╱ ╲", Tone.Copper, true);
             Sprites.Hero(hero.Class).Paint(c, left / 2, baseline, Sprites.Accent(hero.Class), Tone.Gold, scale);
         }
-        string label = Labels.Identity(hero);
         string power = Power();
         bool wounds = battle.Wounds.Active.Count > 0;
-        bool showPowerInTitle = wounds || hero.ActiveSet.Aura != Aura.None;
-        if (showPowerInTitle) label = $"{hero.Name} · {power}";
-        if (battle.Tactical) label = TacticalInfo.Readiness(battle.HeroInitiative, battle.HeroReadiness);
-        c.Text(1, top, left - 2, label.Length <= left - 2 ? label : showPowerInTitle ? power : hero.Name,
-            showPowerInTitle ? Tone.Gold : Tone.Teal, true);
+        bool showPowerInTitle = wounds || hero.ActiveSet.Aura != Aura.None || battle.Provoker != null || battle.Slows.Percent > 0;
+        string label = TacticalInfo.Readiness(battle.HeroInitiative, battle.HeroReadiness);
+        if (showPowerInTitle && label.Length + power.Length + 3 <= left - 2) label += $" · {power}";
+        c.Text(1, top, left - 2, label, Tone.Teal, true);
         Health(c, 1, top + 1, left - 2, battle.Life, stats.Life, after?.Life, Tone.Teal);
         string mana = $"Мана {battle.Mana}/{stats.Mana}  Барьер {battle.Barrier}";
         if (mana.Length > left - 2) mana = $"М {battle.Mana}/{stats.Mana}  Б {battle.Barrier}";
         c.Text(1, top + 2, left - 2, mana, Tone.Blue, true);
         string status = wounds ? Labels.ShortEffects(battle.Wounds) :
-            showPowerInTitle ? Auras.Describe(hero.ActiveSet.Aura).Name : power;
+            hero.ActiveSet.Aura != Aura.None ? Auras.Describe(hero.ActiveSet.Aura).Name : power;
         if (battle.Provoker != null) status = "Провокация";
         else if (battle.Slows.Percent > 0) status = $"Замедление −{stats.EffectiveSlow(battle.Slows.Percent)}%";
         c.Text(1, top + 3, left - 2, status, wounds ? Tone.Red : showPowerInTitle ? Tone.Violet : Tone.Gold, true);
@@ -224,9 +198,8 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
             if (active) c.Fill(x, top, w, 1, Tone.Rust);
             c.Text(x, top, w, (active ? "▸ " : "") + enemy.Name + phase, active ? Tone.Gold : Tone.Paper, true);
             Health(c, x + 1, top + 1, w - 2, enemy.Health, enemy.MaxHealth, after?.Enemies[slot].Health, Tone.Red);
-            bool stopped = interrupt && active && GuardianMoves.Stopped(turn, slot);
-            string intent = stopped ? "Срыв · урон 0" : Labels.MoveText(battle, slot, stats.Defense, w, after);
-            c.Text(x, top + 2, w, intent, battle.Tactical || stopped ? Tone.Teal : Tone.Red, true);
+            string intent = Labels.Readiness(battle.Enemies[slot]);
+            c.Text(x, top + 2, w, intent, Tone.Teal, true);
             c.Text(x, top + 3, w, Condition(enemy), Tone.Violet, true);
             if (illustrate)
             {
@@ -234,8 +207,7 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
                     enemy.Boss ? Tone.Gold : Tone.Red, scale);
                 if (active && !gate) c.Rule(x + 2, baseline + 1, w - 4, Tone.Copper, '━');
             }
-            if (gate && !battle.Tactical) GuardianMoves.Order(c, x, y - 1, w, enemy, slot, turn, active);
-            else if (gate && active)
+            if (gate && active)
                 c.Text(x, y - 1, w, interrupt ? "Метка на одно действие" : $"Фаза {TacticalInfo.Phase(enemy)}", Tone.Gold, true);
         }
         if (illustrate && view.Page.PlayImpact && view.Phase > 0 && previous != null)
@@ -301,9 +273,9 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         string aura = hero.ActiveSet.Aura == Aura.None ? "" : " · " + Auras.Describe(hero.ActiveSet.Aura).Name;
         string resource = battle.Provoker != null ? "Провокация"
             : battle.Slows.Percent > 0 ? $"Замедление −{stats.EffectiveSlow(battle.Slows.Percent)}%" : Power() + aura;
-        if (battle.Tactical) resource = $"{TacticalInfo.Readiness(battle.HeroInitiative, battle.HeroReadiness)} · {resource}";
+        resource = $"{TacticalInfo.Readiness(battle.HeroInitiative, battle.HeroReadiness)} · {resource}";
         c.Text(1, y++, c.Width - 2, resource, Tone.Gold);
-        if (Danger(turn, c.Width - 4) is { Length: > 0 } danger) c.Text(1, y++, c.Width - 2, $"◆ {danger}", Tone.Red);
+        if (Danger() is { Length: > 0 } danger) c.Text(1, y++, c.Width - 2, $"◆ {danger}", Tone.Red);
         if (battle.Wounds.Active.Count > 0)
             c.Text(1, y++, c.Width - 2, $"Раны: {Labels.ShortEffects(battle.Wounds)}", Tone.Red);
         // Keep the outcome, two choices, forecast heading and two forecast rows visible.
@@ -313,9 +285,7 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         {
             var e = battle.Enemies[slot];
             string phase = e.Boss ? " " + TacticalInfo.Phase(e) : "";
-            string action = Labels.MoveText(battle, slot, stats.Defense, c.Width - 27, after);
-            if (!battle.Tactical && e.Boss && Intent.IsHeavy(e.Intent))
-                action = GuardianMoves.Stopped(turn, slot) ? "×" + Intent.NameOf(e.Intent) : "!" + action;
+            string action = Labels.Readiness(battle.Enemies[slot]);
             string name = e.Catalyst == Catalyst.None ? e.Name : $"◆{e.Name}";
             string label = Layout.Clip(name, c.Width - action.Length - phase.Length - 12) + phase;
             if (slot == target) c.Fill(0, y, c.Width, 1, Tone.Rust);
@@ -329,9 +299,7 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         {
             const int charge = 13;
             GuardianMoves.Charge(view, y, charge, battle.InterruptSpent, interrupt);
-            if (battle.Tactical)
-                c.Text(charge, y++, c.Width - charge, interrupt ? "Метка на одно действие" : "Ставка на тяжёлый приём", Tone.Gold, true);
-            else GuardianMoves.Order(c, charge, y++, c.Width - charge, battle.Enemies[target], target, turn, true);
+            c.Text(charge, y++, c.Width - charge, interrupt ? "Метка на одно действие" : "Ставка на тяжёлый приём", Tone.Gold, true);
         }
         if (result != null)
         {

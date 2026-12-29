@@ -38,11 +38,11 @@ public sealed class InterruptComparisonTests(ITestOutputHelper output)
         foreach (var kind in Enum.GetValues<CharacterClassEnum>())
             foreach (var path in Talents.Paths(kind))
             {
-                var (a, b) = BuildPairs.Tactical(kind, path);
+                var (a, b) = BuildPairs.For(kind, path);
                 foreach (var tactic in new[] { a, b })
                     foreach (int seed in Enumerable.Range(40000, 8).Concat(extra))
                     {
-                        var game = new Expedition(kind, seed, Strategy.Tactical, tactic.Plan, tactical: true)
+                        var game = new Expedition(kind, seed, Strategy.Tactical, tactic.Plan)
                         {
                             IgnoreUniques = true,
                             Forge = new ForgeStrategy()

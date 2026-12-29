@@ -124,18 +124,20 @@ internal sealed class Game(Menu menu, ICampaignStore? store, int? seed)
     }
 }
 
-internal sealed class Session(CampaignSession campaign, Menu menu, Action refresh)
+internal sealed class Session(CampaignSession campaign, Menu menu, Action refresh, Func<bool>? finished = null)
 {
     public Session(Campaign run, Menu menu, Action checkpoint) : this(CampaignSession.InMemory(run), menu, checkpoint) { }
 
     public Campaign Run => campaign.Current ?? throw new InvalidOperationException("Поход ещё не начат.");
     public Menu Menu => menu;
+    public bool Finished => finished?.Invoke() == true;
     public Character Hero => Run.Hero;
 
     public void Encyclopedia() => menu.OpenEncyclopedia(Run);
 
     public bool Play(Decision decision)
     {
+        if (Finished) return false;
         var result = campaign.Play(decision);
         if (result.Status == DecisionStatus.Accepted)
         {

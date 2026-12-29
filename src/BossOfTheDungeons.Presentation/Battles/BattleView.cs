@@ -71,8 +71,6 @@ internal sealed class BattleView
                 case ActionKind.Interrupt:
                 case ActionKind.Empower:
                     var plan = SkillPlan.Build(Hero, combat.Stats, action.Skill);
-                    if (interrupt && !battle.Tactical && !battle.CanInterrupt(Target))
-                        blocked = "←→ Выберите хранителя с тяжёлым приёмом (!).";
                     string price = action.Skill == SkillId.Basic ? $"+{Hero.ManaGain} м." : Labels.Cost(plan);
                     if (interrupt)
                     {
@@ -121,7 +119,7 @@ internal sealed class BattleView
         string location = battle.Room.Visit is { } visit
             ? $"Круг {visit.Rank} · {(visit.Peril ? "Пролом" : "Дозор")} · Тревога {visit.Alarm}"
             : $"{Dungeon.Region(depth)} · {Dungeon.Describe(battle.Room.Route, depth).Name}";
-        string clock = battle.Tactical ? $"Такт {battle.Round}" : $"Ход {battle.Round}";
+        string clock = $"Такт {battle.Round}";
         string heading = $"{prefix}{floor} · {clock}/{Battle.RoundLimit}";
         string? status = battle.Contract is { } contract ? ContractScreen.Status(contract) : null;
         return new Page(status == null ? heading : $"{heading} · {status}", options, i => Details(i, Preview(i)))
@@ -162,8 +160,6 @@ internal sealed class BattleView
                 after.Life < battle.Life ? Tone.Red : Tone.Teal, $"{life}  Б {after.Barrier}  М {after.Mana}");
             foreach (var e in turn.Events)
             {
-                if (e.Kind == EventKind.Wave) panel.Add($"Волна Пролома: −{e.Amount} после ответа врагов", Tone.Red);
-                if (e.Kind == EventKind.WaveStopped) panel.Add("Волна погашена.", Tone.Teal);
                 if (e.Kind == EventKind.Purge) panel.Add($"Чистильщик снимет ран с отряда: {e.Amount}.", Tone.Red);
                 if (e.Kind == EventKind.Antidote) panel.Add($"Противоядие: расход доз яда — {e.Amount}.", Tone.Teal);
                 if (e.Kind is EventKind.WoundSpent or EventKind.CopiedPoison || e is { Kind: EventKind.Extend, Status: Status.Burn })
@@ -175,19 +171,10 @@ internal sealed class BattleView
                 if (e.Kind == EventKind.Inherit && e.Status is { } legacy)
                     panel.Add($"↳ {after.Enemies[e.Subject].Name} наследует эффект: {Labels.StatusName(legacy)}", Tone.Red);
             }
-            if (action.Kind == ActionKind.Interrupt && battle.Tactical)
+            if (action.Kind == ActionKind.Interrupt)
                 panel.Add(after.Enemies[action.Target].Alive
                     ? "Метка срыва до действия цели. Остановит только тяжёлый приём."
                     : "Цель погибнет. Срыв будет потрачен.", Tone.Gold);
-            else if (action.Kind == ActionKind.Interrupt)
-            {
-                string move = Intent.NameOf(battle.Enemies[action.Target].Intent);
-                if (GuardianMoves.Stopped(turn, action.Target))
-                    panel.Add($"Вы сорвёте приём «{move}».", Tone.Teal);
-                else if (!after.Enemies[action.Target].Alive)
-                    panel.Add("Цель погибнет до ответа. Срыв будет потрачен.", Tone.Gold,
-                        "Цель погибнет. Срыв будет потрачен.");
-            }
             var rhythm = Rhythm.For(Hero.Class);
             if (action.Kind == ActionKind.Empower || battle.BuffTurns > 0)
                 panel.Add($"{rhythm.Name}: {rhythm.Effect} После хода: {after.BuffTurns} х.", Tone.Gold);
@@ -200,41 +187,32 @@ internal sealed class BattleView
                 var next = after.Enemies[i];
                 if (!enemy.Alive) continue;
                 if (i != Target && next.Health == enemy.Health && next.Effects.Active.Count == 0 &&
-                    (!battle.Tactical || next.Initiative == enemy.Initiative && next.AllySource == enemy.AllySource)) continue;
-                if (battle.Tactical && next.Alive && enemy.AllySource != next.AllySource)
+                    (next.Initiative == enemy.Initiative && next.AllySource == enemy.AllySource)) continue;
+                if (next.Alive && enemy.AllySource != next.AllySource)
                     panel.Add($"{enemy.Name}: связь разорвётся.", Tone.Teal);
                 string delta = next.Alive ? $"{enemy.Health} → {next.Health}" : $"повержен (−{enemy.Health})";
                 panel.Add($"{enemy.Name}: {delta}", next.Alive ? Tone.Paper : Tone.Green);
-                if (battle.Tactical && next.Alive && next.Initiative != enemy.Initiative)
+                if (next.Alive && next.Initiative != enemy.Initiative)
                     panel.Add($"  Инициатива {TacticalInfo.Speed(enemy.Initiative)} → {TacticalInfo.Speed(next.Initiative)}", Tone.Teal);
                 if (next.Alive && next.Effects.Active.Count > 0)
-                    panel.Add($"  {Labels.Effects(next.Effects, battle.Tactical ? battle.Time : null)}", Tone.Violet);
+                    panel.Add($"  {Labels.Effects(next.Effects, battle.Time)}", Tone.Violet);
                 if (!next.Alive && enemy.Catalyst != Catalyst.None)
                     panel.Add($"  Аура «{Bestiary.Aura(enemy.Catalyst).Name}» спадёт.", Tone.Teal);
             }
-            if (after.Wounds.Active.Count > 0 && !after.Over) panel.Add($"На вас: {Labels.Effects(after.Wounds, battle.Tactical ? battle.Time : null)}", Tone.Red);
+            if (after.Wounds.Active.Count > 0 && !after.Over) panel.Add($"На вас: {Labels.Effects(after.Wounds, battle.Time)}", Tone.Red);
             if (turn.Events.Any(e => e.Kind == EventKind.Enrage))
                 panel.Add("Смена фазы · сила атак +25%", Tone.Red);
-            if (!battle.Tactical && !after.Over && after.Enemies[Target].Alive)
-            {
-                var next = Intent.Read(after.Enemies[Target], after.Wounds);
-                var damage = next.Damage(combat.Stats.Defense, after.Wounds);
-                panel.Hint($"Цель на следующем ходу: {next.Name}" + (damage > 0 ? $" ({damage})" : ""));
-            }
             if (after.Contract is { Active: true, Kind: ContractKind.Abstinence })
-                panel.Add($"Без фляги · минимум {EchoContract.MinimumLife(combat.Stats.Life)} жизни {(battle.Tactical ? "после каждого действия или раны" : "в конце хода")}", Tone.Violet);
+                panel.Add($"Без фляги · минимум {EchoContract.MinimumLife(combat.Stats.Life)} жизни после каждого действия или раны", Tone.Violet);
             panel.Space();
         }
         PrayerScreen.Status(panel, battle.Prayer, battle.PrayerTriggered, battle.Over);
-        if (battle.Tactical)
-        {
-            if (battle.Provoker is int source)
-                panel.Add(action.Kind == ActionKind.Flask && turn is { Next.Provoker: null }
-                    ? "Фляга снимет провокацию." : $"Провокация · основная цель — {battle.Enemies[source].Name}.", Tone.Red);
-            if (turn != null && turn.Next.HeroInitiative != battle.HeroInitiative)
-                panel.Add($"Ваша инициатива {TacticalInfo.Speed(battle.HeroInitiative)} → {TacticalInfo.Speed(turn.Next.HeroInitiative)}", Tone.Teal);
-            panel.Hint($"Время {TacticalInfo.Time(battle.Time)} т. · Только ваше действие");
-        }
+        if (battle.Provoker is int source)
+            panel.Add(action.Kind == ActionKind.Flask && turn is { Next.Provoker: null }
+                ? "Фляга снимет провокацию." : $"Провокация · основная цель — {battle.Enemies[source].Name}.", Tone.Red);
+        if (turn != null && turn.Next.HeroInitiative != battle.HeroInitiative)
+            panel.Add($"Ваша инициатива {TacticalInfo.Speed(battle.HeroInitiative)} → {TacticalInfo.Speed(turn.Next.HeroInitiative)}", Tone.Teal);
+        panel.Hint($"Время {TacticalInfo.Time(battle.Time)} т. · Только ваше действие");
         if (battle.Enemies.FirstOrDefault(e => e.Alive && e.Catalyst != Catalyst.None) is { } host)
         {
             var aura = Bestiary.Aura(host.Catalyst);
@@ -244,7 +222,7 @@ internal sealed class BattleView
         {
             case ActionKind.Guard:
                 panel.Title("Защита  ·  −75% от ударов");
-                if (battle.Tactical) panel.Add("До следующего личного хода. Нельзя защищаться дважды подряд.");
+                panel.Add("До следующего личного хода. Нельзя защищаться дважды подряд.");
                 panel.Add("Предотвращает новые состояния и кражу маны. Уже полученные раны продолжают действовать.");
                 if (Hero.Has(Talent.Riposte)) panel.Add(Talents.Describe(Talent.Riposte).Effect, Tone.Violet);
                 if (Hero.Path == Ascendancy.Guardian) panel.Add(Talents.Describe(Hero.Path).Effect, Tone.Violet);
@@ -284,7 +262,7 @@ internal sealed class BattleView
         if (turn != null)
         {
             panel.Space();
-            panel.Title(battle.Tactical ? "Только ваше действие" : "Прогноз по событиям");
+            panel.Title("Только ваше действие");
             BattleLog.Append(panel, turn);
         }
     }
@@ -300,7 +278,7 @@ internal sealed class BattleView
                 ? "Провокация не позволяет выбрать эту цель." : "Enter — выбрать целью");
             return panel;
         })
-        { Aside = i => Illustrations.Target(battle.Enemies[_alive[i]], battle.Tactical ? battle.Time : null) }, Array.IndexOf(_alive, Target));
+        { Aside = i => Illustrations.Target(battle.Enemies[_alive[i]], battle.Time) }, Array.IndexOf(_alive, Target));
         if (index >= 0) Target = battle.Provoker ?? _alive[index];
     }
 }

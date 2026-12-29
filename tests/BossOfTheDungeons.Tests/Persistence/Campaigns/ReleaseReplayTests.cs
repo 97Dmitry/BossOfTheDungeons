@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.Json;
 using BossOfTheDungeons.Tests.Interface;
 
@@ -6,7 +5,7 @@ namespace BossOfTheDungeons.Tests.Persistence;
 
 public sealed class ReleaseReplayTests : IDisposable
 {
-    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("botd-v15-");
+    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("botd-campaign-");
     private SaveStore Store => new(Path.Combine(_directory.FullName, Path.GetFileName(SaveStore.DefaultPath)));
     public void Dispose() => _directory.Delete(recursive: true);
 
@@ -14,21 +13,19 @@ public sealed class ReleaseReplayTests : IDisposable
     public void DefaultGameCampaignAndReplayUseTheSameTacticalRules()
     {
         Assert.Equal("run.pglite", Path.GetFileName(SaveStore.DefaultPath));
-        var old = Path.Combine(_directory.FullName, "run.v14.pglite");
+        var old = Path.Combine(_directory.FullName, "unrelated.pglite");
         File.WriteAllText(old, "старый поход");
         var terminal = new ScriptedTerminal("1", "1", "Тур", "1", "1", "4", "q");
         Assert.Equal(0, new Game(new Menu(terminal), Store, 37).Run());
         Assert.Equal(0, terminal.Remaining);
         Assert.Contains("Такт", terminal.Frames[^1]);
         using var json = JsonDocument.Parse(Store.Checkpoint());
-        Assert.Equal(15, json.RootElement.GetProperty("Version").GetInt32());
-        Assert.Equal(1, json.RootElement.GetProperty("Revision").GetInt32());
+        Assert.Equal(Replay.CurrentVersion, json.RootElement.GetProperty("Version").GetInt32());
+        Assert.Equal(Replay.CurrentRevision, json.RootElement.GetProperty("Revision").GetInt32());
         var expected = Campaign.Start("Тур", CharacterClassEnum.Warrior, 37);
-        Assert.True(expected.Tactical);
         Assert.True(expected.Play(new Decision.Enter(Route.Shelter)));
         Assert.True(expected.Play(new Decision.Act(Command.Guard)));
         var loaded = Store.Read()!;
-        Assert.True(loaded.Tactical);
         Assert.Equal(expected.History, loaded.History);
         Assert.Equal(expected.Battle!.Time, loaded.Battle!.Time);
         Assert.Equal(expected.LastTurn!.Events, loaded.LastTurn!.Events);
@@ -46,16 +43,6 @@ public sealed class ReleaseReplayTests : IDisposable
         Assert.Contains("БЕЗ СОХРАНЕНИЯ", terminal.Frames[0]);
         Assert.Contains("Такт", terminal.Frames[^1]);
         Assert.Contains("Только ваше действие", terminal.Frames[^1]);
-    }
-
-    [Fact]
-    public void HistoricalRunCannotReplaceACurrentSave()
-    {
-        Store.Write(Campaign.Start("Тур", CharacterClassEnum.Warrior, 37));
-        var file = Store.Checkpoint();
-        var historical = Campaign.Start("Лис", CharacterClassEnum.Warrior, 9, tactical: false);
-        Assert.Throws<InvalidDataException>(() => Store.Write(historical));
-        Assert.Equal(file, Store.Checkpoint());
     }
 
     [Fact]
@@ -85,13 +72,13 @@ public sealed class ReleaseReplayTests : IDisposable
     [Theory]
     [InlineData(0)]
     [InlineData(2)]
-    public void WrongEditionIsRejectedBeforeObsoleteActionsAndOnlyReplacedAfterConsent(int revision)
+    public void WrongEditionIsRejectedBeforeInvalidActionsAndOnlyReplacedAfterConsent(int revision)
     {
         var run = Campaign.Start("Лис", CharacterClassEnum.Warrior, 9);
         Assert.True(run.Play(new Decision.Enter(Route.Treasury)));
         Store.Write(run);
         Store.Sql("UPDATE campaign SET revision=$1", revision.ToString());
-        Store.Sql("UPDATE decision SET payload=$1", """{"action":"obsolete"}""");
+        Store.Sql("UPDATE decision SET payload=$1", """{"action":"unknown"}""");
         string before = Store.Checkpoint();
         var error = Assert.Throws<InvalidDataException>(() => Store.Read());
         Assert.Contains("редакц", error.Message, StringComparison.OrdinalIgnoreCase);
@@ -102,18 +89,5 @@ public sealed class ReleaseReplayTests : IDisposable
         var accept = new ScriptedTerminal("1", "1", "2", "1", "Тур", "q");
         Assert.Equal(0, new Game(new Menu(accept), Store, 37).Run());
         Assert.Equal("Тур", Store.Read()!.Hero.Name);
-    }
-
-    [Theory]
-    [InlineData(11)]
-    [InlineData(12)]
-    [InlineData(13)]
-    [InlineData(14)]
-    public void PreviousCampaignsAreRejectedBeforeReadingActions(int version)
-    {
-        string old = $$"""{"Version":{{version}},"Revision":1,"Actions":[{"action":"obsolete"}]}""";
-        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(old));
-        var error = Assert.Throws<InvalidDataException>(() => Replay.Read(stream));
-        Assert.Contains($"Версия журнала {version}", error.Message);
     }
 }

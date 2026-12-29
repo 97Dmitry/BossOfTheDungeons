@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using BossOfTheDungeons.Application.Chronicle;
 using BossOfTheDungeons.Application.Ports;
+using BossOfTheDungeons.Application.Sessions;
 using BossOfTheDungeons.Storage.Json;
 
 namespace BossOfTheDungeons.Storage.PGlite;
@@ -142,6 +143,32 @@ public sealed class SaveStore(string path) : ICampaignStore, IPartyStore, IHando
     public NetworkJournal? ReadNetwork() => Load(db => db.Journal.Read(NetworkJournalJson.Read), null);
     public SavedRun? ReadForReview() => Load(db => db.Journal.Read(Replay.ReadForReview), null);
     public RunBook ReadChronicle() => Load(db => db.Chronicle.Read(), RunBook.Empty);
+
+    /// <summary>Inspect the SQL store and both replays under a single exclusive lease.</summary>
+    public SaveInspection CheckIntegrity()
+    {
+        using var session = OpenSession();
+        string? failure = Load(db =>
+        {
+            // This lease owns a dedicated worker. Keep the aggregate views and
+            // codec reads read-only too, until the worker exits with the lease.
+            db.Connection.ExecuteScript("SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY");
+            return db.Connection.Scalar(SaveDatabase.Script("inspect"));
+        }, "campaign");
+        if (failure != "ok")
+            throw new InvalidDataException(failure switch
+            {
+                "durability" => "Нарушены настройки надёжной записи PostgreSQL и WAL.",
+                "campaign" => "Нет сохранённого похода.",
+                "roster" => "Повреждён состав отряда.",
+                "journal" => "Тип похода, владелец или длина журнала не совпадают.",
+                "decisions" => "Нарушен порядок или тип решений похода.",
+                "commits" => "Нарушены ревизии или связи сетевых решений.",
+                "chronicle" => "Нарушена структура хроники.",
+                _ => "Не удалось проверить целостность базы PGlite."
+            });
+        return SaveInspection.InspectOpenSession(this);
+    }
 
     public void Write(Campaign run) => Save(db => db.Journal.Write(run));
     public void WriteParty(PartyCampaign run) => Save(db => db.Journal.Write(run));

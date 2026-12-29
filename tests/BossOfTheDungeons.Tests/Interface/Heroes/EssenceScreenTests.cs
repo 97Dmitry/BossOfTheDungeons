@@ -50,19 +50,23 @@ public sealed class EssenceScreenTests
     [InlineData(120, 36)]
     public void TheTwoPaymentsAndTheIrreversibleWarningMatchTheActualAmulet(int width, int height)
     {
-        var run = AtlasCheckpoint.OpenWithoutUniques(47134);
+        var run = Campaign.Start("Дозор", CharacterClassEnum.Warrior, 47134);
         var hero = run.Hero;
-        foreach (var slot in hero.Inventory.Equipped.Keys.ToArray()) Assert.True(run.Play(new Decision.Unequip(slot)));
+        hero.Shards = 27;
+        hero.AddEssence(MagicalDamage, 3);
+        int index = hero.Inventory.Bag.Count;
+        hero.Inventory.Backpack.Add(new Item(ItemTypeEnum.Amulet, null, 24, ItemRate.Rare,
+            [new(ItemPropertyType.HolyDamage, 46, 1), new(ItemPropertyType.Armor, 14, 3), new(ItemPropertyType.Mana, 1, 4)]));
         int history = run.History.Count, shards = hero.Shards, stock = hero.EssenceCount(MagicalDamage);
         int saves = 0;
         var terminal = new ScriptedTerminal("w enter 1 2 4 5 1 5 2 enter enter 1 6 3 4 1 4 2 enter".Split(' '))
         { Width = width, Height = height };
-        new ForgeScreen(new Session(run, new Menu(terminal), () => saves++)).Open(4, Slot.Amulet);
+        new ForgeScreen(new Session(run, new Menu(terminal), () => saves++)).Open(index, Slot.Amulet);
         Assert.Equal(0, terminal.Remaining);
         Assert.Equal(2, saves);
         Assert.Collection(run.History.Skip(history),
-            first => Assert.Equal(new Decision.Refine(4, 0, MagicalDamage), first),
-            last => Assert.Equal(new Decision.Temper(4, 0), last));
+            first => Assert.Equal(new Decision.Refine(index, 0, MagicalDamage), first),
+            last => Assert.Equal(new Decision.Temper(index, 0), last));
         Assert.Equal(shards - 16, hero.Shards);
         Assert.Equal(stock - 3, hero.EssenceCount(MagicalDamage));
         Assert.Contains("T2: 75%", terminal.Frames[6]);
@@ -71,7 +75,7 @@ public sealed class EssenceScreenTests
         Assert.Contains("навсегда", terminal.Frames[^2]);
         Assert.Contains("20%: +47% → +16%", terminal.Frames[^2]);
         Assert.Contains("«Магия» ×2 · 12 оск.", terminal.Frames[^2]);
-        var item = hero.Inventory.Bag[4];
+        var item = hero.Inventory.Bag[index];
         Assert.True(item.Refined);
         Assert.Equal(0, item.TemperedAffix);
         Assert.Equal(new Modifier(ItemPropertyType.MagicDamage, 70, Modifier.ExceptionalTier), item.Affixes[0]);
@@ -116,7 +120,7 @@ public sealed class EssenceScreenTests
                             Assert.Contains(lines, l => l.Text.StartsWith("Огненный шар:", StringComparison.Ordinal)
                                 && l.Text.Contains($"{before.Hit} → {after.Hit}") && l.Text.Contains(SkillInfo.Heat(after)));
                         if (before.Power(Status.Burn) != after.Power(Status.Burn))
-                            Assert.Contains(lines, l => l.Text.Contains($"поджог {before.Power(Status.Burn)} → {after.Power(Status.Burn)}/ход"));
+                            Assert.Contains(lines, l => l.Text.Contains($"поджог {before.Power(Status.Burn)} → {after.Power(Status.Burn)}/такт"));
                         Assert.DoesNotContain(lines, l => l.Text.Contains("сила умений"));
                     }
                 }

@@ -38,7 +38,7 @@ public sealed partial class PartyBattle
     public int? ProvokerOf(int enemy) => _provokers[enemy];
 
     public static bool CanBegin(IReadOnlyList<Character> heroes) =>
-        heroes.Count is >= 2 and <= 4 && heroes.All(h => h is { Tactical: true, Rules.HasGoal: false }) &&
+        heroes.Count is >= 2 and <= 4 && heroes.All(h => h is { Rules.HasGoal: false }) &&
         heroes.Distinct().Count() == heroes.Count && heroes.Any(h => h.Alive) &&
         heroes.Count(h => h.Alive && h.ActiveSet.Aura == Aura.Challenge) <= 1;
 

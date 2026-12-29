@@ -98,7 +98,7 @@ public sealed partial class PartyBattle
             var resolver = Resolver(seat);
             resolver.HurtHero(wounds.DueDamage(_stats[seat].Defense), EventKind.WoundDamage);
             Report(seat, resolver.Events);
-            wounds.Elapse(timed: true);
+            wounds.Elapse();
         }
         if (Enemies.Any(e => e.Alive && e.Effects.NextEvent == Time)) TurnResolver.TickPartyEnemies(this);
     }

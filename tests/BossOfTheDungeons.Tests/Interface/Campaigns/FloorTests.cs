@@ -13,7 +13,7 @@ public sealed class FloorTests
     [InlineData(120, 36)]
     public void ComparingHallsKeepsOneDestinationAndDoesNotAdvanceTheCampaign(int width, int height)
     {
-        var run = EchoCheckpoint.BeforeTactical(3);
+        var run = EchoCheckpoint.Before(3);
         var history = run.History.ToArray();
         var terminal = new ScriptedTerminal("d", "d", "1", "0", "q") { Width = width, Height = height };
         int checkpoints = 0;
@@ -76,7 +76,7 @@ public sealed class FloorTests
     [InlineData(120, 36)]
     public void WideScoutingAlignsTheThreeRewardsForComparison(int width, int height)
     {
-        var run = EchoCheckpoint.BeforeTactical(1);
+        var run = EchoCheckpoint.Before(1);
         var terminal = new ScriptedTerminal("1", "q") { Width = width, Height = height };
         new CampScreen(new Session(run, new Menu(terminal), () => { })).Open();
         string[] rows = terminal.Frames[^1].Split('\n');
@@ -95,10 +95,10 @@ public sealed class FloorTests
     [InlineData(120, 36)]
     public void EchoWarnsAboutARepeatedHallBeforeEnteringOrScrolling(int width, int height)
     {
-        var run = EchoCheckpoint.BeforeTactical(17);
+        var run = EchoCheckpoint.Before(17);
         int start = run.History.Count;
         Assert.True(run.Play(new Decision.Sign(ContractKind.Pilgrimage, Slot.Belt)));
-        foreach (var decision in EchoCheckpoint.ThroughTactical(18).Skip(start)) Assert.True(run.Play(decision));
+        foreach (var decision in EchoCheckpoint.Through(18).Skip(start)) Assert.True(run.Play(decision));
 
         var terminal = new ScriptedTerminal("1", "d", "q") { Width = width, Height = height };
         new CampScreen(new Session(run, new Menu(terminal), () => { })).Open();
@@ -126,7 +126,7 @@ public sealed class FloorTests
     [InlineData(120)]
     public void EchoShowsTheFloorAndContractAlongsideALargeTurnResult(int width)
     {
-        var run = EchoCheckpoint.BeforeTactical();
+        var run = EchoCheckpoint.Before();
         Assert.True(run.Play(new Decision.Sign(ContractKind.Haste, Slot.Belt)));
         var enemy = Arena.Foe(life: 3000, strength: 150);
         var initial = Battle.Begin(run.Hero, new Dungeon(17, Route.Shelter, [], [enemy]), run.Contract);
@@ -160,7 +160,7 @@ public sealed class FloorTests
     [InlineData(24, "Победа завершит Эхо.")]
     public void AGuardianHasOneMandatoryFightWithAnExplicitOutcome(int floor, string outcome)
     {
-        var run = EchoCheckpoint.BeforeTactical(floor);
+        var run = EchoCheckpoint.Before(floor);
         bool echo = floor > 16;
         var terminal = new ScriptedTerminal("d", "1", "1") { Width = 42, Height = 16 };
         var camp = new CampScreen(new Session(run, new Menu(terminal), () => { }));
@@ -187,7 +187,7 @@ public sealed class FloorTests
     [InlineData(120, 36)]
     public void TheMapMarksBothTheFloorAndItsGuardianEvenWithoutColor(int width, int height)
     {
-        var run = EchoCheckpoint.BeforeTactical(12);
+        var run = EchoCheckpoint.Before(12);
         var page = new CampScreen(new Session(run, new Menu(new ScriptedTerminal()), () => { })).Build();
         string map = Layout.Render(page, 0, 0, width, height, false).Text;
         Assert.Contains("✓ пройдено", map);

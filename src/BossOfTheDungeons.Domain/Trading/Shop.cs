@@ -8,13 +8,13 @@ public sealed partial class Shop
 
     internal Shop() => Products = _products.AsReadOnly();
 
-    internal void Refresh(Dice random, int level, bool tactical = false, Dice? rescue = null)
+    internal void Refresh(Dice random, int level, Dice? rescue = null)
     {
         RescueOffer = rescue == null ? null : Rescues.ShopOffer(rescue);
         _products.Clear();
-        _products.Add(ItemGenerator.Generate(random, level, ItemRate.Magical, ItemTypeEnum.Weapon, tactical));
-        _products.Add(ItemGenerator.Generate(random, level, ItemRate.Magical, ItemTypeEnum.Armor, tactical));
-        for (int i = 0; i < 4; i++) _products.Add(ItemGenerator.Generate(random, level, tactical: tactical));
+        _products.Add(ItemGenerator.Generate(random, level, ItemRate.Magical, ItemTypeEnum.Weapon));
+        _products.Add(ItemGenerator.Generate(random, level, ItemRate.Magical, ItemTypeEnum.Armor));
+        for (int i = 0; i < 4; i++) _products.Add(ItemGenerator.Generate(random, level));
     }
 
     internal bool Buy(Character hero, int index)

@@ -5,7 +5,7 @@ internal sealed partial class TurnResolver
     private void TickEnemies()
     {
         int purifier = -1;
-        bool ticked = !state.Tactical;
+        bool ticked = false;
         for (int i = 0; i < state.Enemies.Count; i++)
         {
             var enemy = state.Enemies[i];
@@ -13,13 +13,12 @@ internal sealed partial class TurnResolver
             if (enemy.Catalyst == Catalyst.Purifier && !enemy.Effects.Has(Status.Shock)) purifier = i;
             ticked |= enemy.Effects.Active.Any(e => e.Damaging && e.NextAt == state.Time);
             PeriodicDamage(i, enemy, harvest: false);
-            if (!state.Tactical) enemy.Effects.Elapse();
         }
         // Settle all damage at this instant before deaths spread wounds. Compare
         // new doses against unpaid ticks only. Shock and fracture still apply to blasts.
-        if (state.Tactical && _deaths.Count > 0)
+        if (_deaths.Count > 0)
             foreach (var enemy in state.Enemies)
-                if (enemy.Alive) enemy.Effects.Elapse(timed: true, damageOnly: true);
+                if (enemy.Alive) enemy.Effects.Elapse(damageOnly: true);
         ResolveDeaths();
         Purge(purifier, ticked);
     }
@@ -40,7 +39,7 @@ internal sealed partial class TurnResolver
 
     private void PeriodicDamage(int index, Enemy enemy, bool harvest, Effect? bleed = null)
     {
-        int power = state.Tactical && !harvest ? enemy.Effects.DueDamage(enemy.Defense)
+        int power = !harvest ? enemy.Effects.DueDamage(enemy.Defense)
             : bleed == null ? enemy.Effects.Damage(enemy.Defense, remaining: harvest)
             : enemy.Effects.DamagePerTurn(bleed, enemy.Defense) * bleed.Turns;
         if (power == 0) return;

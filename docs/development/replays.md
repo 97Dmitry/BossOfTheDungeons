@@ -2,18 +2,14 @@
 
 [Разработка](README.md) → Сохранение · [Инструкция игроку](../player/saves.md)
 
-Для одиночной игры действует **v15.1**, для отряда и сети — **v15.2**.
-Редакцию определяет [RulesEdition](../../src/BossOfTheDungeons.Application/Journals/RulesEdition.cs).
-После воскрешения ошибочная награда за сорванный контракт могла менять индексы
-вещей. Поэтому проверка заголовка отвергает групповые журналы v15.1 до чтения
-решений. Версию схемы базы проверяем отдельно от редакции игровых правил.
+[RulesEdition](../../src/BossOfTheDungeons.Application/Journals/RulesEdition.cs)
+задаёт редакции игровых правил для одиночных и групповых журналов.
+Версию схемы базы проверяем отдельно от редакции правил.
 
 ## Как устроен каталог сохранения
 
 Новый профиль использует `run.pglite`. Каждый путь — отдельный каталог PostgreSQL.
-Ни журнал, ни хроника из JSON-файлов не загружаются. В `docs/development/examples`
-хранятся входные данные тестов кодека. Передать их игре через `--save` или
-`--review` нельзя.
+Журнал и хроника хранятся в одной базе.
 
 [SaveStore](../../src/BossOfTheDungeons.Storage/PGlite/SaveStore.cs) реализует
 порты одиночной игры, отряда и передачи хоста. Он удерживает именованную
@@ -75,15 +71,15 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --check-save ./second.p
 Пути, команды SQL, идентификаторы попыток и имена игроков в метки не входят.
 Экспорт по сети в игре не настроен.
 
-## Сетевой журнал хоста · v16
+## Сетевой журнал хоста
 
 [NetworkJournal](../../src/BossOfTheDungeons.Application/Journals/NetworkJournal.cs)
-использует собственный формат `NetworkVersion=2` и правила v15, редакция 2.
+содержит поле `NetworkVersion` и использует правила группового похода.
 Версия сетевого протокола проверяется при входе и меняется независимо.
 `--host` требует отдельный `--save`. Для [разбора](../player/network.md)
 подходит `--review`. Обычный `--adr` не открывает базу гостя.
 Для [повторной доставки разрешения](handoff.md) получатель указывает свою
-сетевую копию в `--recover`. Сетевые журналы первой версии несовместимы.
+сетевую копию в `--recover`.
 
 Одна ревизия соответствует одной записи `Commits`. Указаны место, уникальный
 номер запроса, ключ действия и принятые решения. У общего решения предложение
@@ -101,7 +97,7 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --check-save ./second.p
 
 ## Отряд
 
-[PartyReplay](../../src/BossOfTheDungeons.Storage/Json/PartyReplay.cs) распознаётся по полю `Roster`. В [тестовом примере](examples/party.v15.json)
+[PartyReplay](../../src/BossOfTheDungeons.Storage/Json/PartyReplay.cs) распознаётся по полю `Roster`. В [тестовом примере](../../tests/BossOfTheDungeons.Tests/Fixtures/party.json)
 есть `Version`, `Revision`, `AttemptId`, `Seed`, `Roster` и `Actions`.
 Состав содержит 2–4 имени и класса в порядке мест. Подтверждения до
 начала похода в базу не попадают. Нумерация мест в журнале начинается с нуля.
@@ -153,8 +149,7 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --check-save ./second.p
 | `Actions` | Массив принятых решений в порядке применения |
 
 До десериализации решений проверяем версию и редакцию, имена режима
-и испытания, их сочетание и идентификатор. Так несовместимость видна
-даже при удалённом имени таланта внутри действий. Допустимые сочетания
+и испытания, их сочетание и идентификатор. Допустимые сочетания
 задаёт [RunRules](../../src/BossOfTheDungeons.Domain/Campaigns/RunRules.cs).
 
 | `Mode` | `Challenge` | Итог победы |
@@ -180,8 +175,6 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --check-save ./second.p
 проверяют заголовок, отказы и итог.
 [Тесты выпуска](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReleaseReplayTests.cs)
 охватывают продолжение похода, отказ от замены и разбор без записи.
-В архивных замерах баланса старые бои воспроизводятся в памяти по решениям.
-Сохранить их в журнал текущей игры нельзя.
 
 ## Хроника в той же базе
 
@@ -223,7 +216,6 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --check-save ./second.p
 Проверки [RunBookTests](../../tests/BossOfTheDungeons.Tests/Persistence/RunBookTests.cs)
 и [ChronicleParityTests](../../tests/BossOfTheDungeons.Tests/Persistence/ChronicleParityTests.cs)
 охватывают счёт, открытия и совпадение игры при разных историях.
-См. [замер режимов и хроники](../balance/modes-v14.md).
 
 ## Часы боя
 
@@ -293,7 +285,6 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --check-save ./second.p
 использует этаж и маршрут, `AtlasMonsterLoot` — район и номер встречи.
 В обоих случаях важны порядок позиций врагов и порядок вещей в пуле.
 Кольцо углей и Парные клыки занимают последние интервалы у своих источников.
-Старые интервалы сохраняются. Часть пустых бросков теперь даёт украшение.
 В Атласе бросок уже учтён в `Crossing.Prize` при разведке обеих ставок.
 Повторная разведка, прогноз, фляга и загрузка не дают нового броска.
 См. [ReplayTests](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs)
@@ -314,7 +305,7 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --check-save ./second.p
 Для `refine` и `temper` используется один поток `EssenceForge` с номером
 принятой операции, начиная с нуля. Перековка свойства между двумя закалками
 изменит номер второй закалки. Изучение границ, отказ в оплате и обычная ковка
-его не изменят. Старый `Forge` сохраняет собственный счётчик. Общая статистика
+его не изменят. Обычная ковка использует счётчик `Forge`. Общая статистика
 `Crafts` не подходит для выбора следующего броска. Это проверяют
 [EssenceForgeTests](../../tests/BossOfTheDungeons.Domain.Tests/Progression/Equipment/EssenceForgeTests.cs).
 

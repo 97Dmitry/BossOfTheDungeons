@@ -233,7 +233,7 @@ public sealed class PrayerReplayTests
     [Fact]
     public void InsufficientJournalSpaceRefusesThePrayerBeforeChargingIt()
     {
-        var run = AtlasCheckpoint.OpenTactical();
+        var run = AtlasCheckpoint.Open();
         Buy(run, Prayer.Respite);
         while (run.DecisionsLeft > 85) Assert.True(run.Play(new Decision.SwitchSkills()));
         Assert.False(run.Play(new Decision.Venture(District.Foundry, false) { Prayer = Prayer.Respite }));

@@ -37,9 +37,9 @@ public sealed class TwinGateTests
     public void KillingOneBeforeTheResponseImmediatelyEnhancesItsPartner(EnemyKind kind, Status inherited)
     {
         var hero = Hero();
-        var partner = kind == EnemyKind.Ringer ? Foe(EnemyKind.Keeper, step: 2) : Foe(EnemyKind.Ringer, step: 2);
-        var battle = Battle.Begin(hero, new Dungeon(24, Route.Boss, [], [Foe(kind, 1), partner]));
-        var turn = Play(hero, battle, Attack(SkillId.Basic));
+        var partner = kind == EnemyKind.Ringer ? Foe(EnemyKind.Keeper) : Foe(EnemyKind.Ringer);
+        var battle = Battle.Begin(hero, new Dungeon(24, Route.Boss, [], [Foe(kind, 1), partner])) with { HeroReadiness = Initiative.Threshold };
+        var turn = Face(hero, battle, Attack(SkillId.Basic), Move.Strike, Move.Strike);
         Assert.Null(partner.Inherited);
         Assert.Empty(battle.Wounds.Active);
         Assert.Equal(inherited, turn.Next.Enemies[1].Inherited);
@@ -59,8 +59,10 @@ public sealed class TwinGateTests
         var hero = Hero();
         var widow = Foe(EnemyKind.Widow, 1);
         widow.Effects.Apply(Status.Poison, 2, 2);
-        var battle = Battle.Begin(hero, new Dungeon(20, Route.Boss, [], [Foe(EnemyKind.Keeper), widow]));
-        var turn = Play(hero, battle, Attack(SkillId.Basic));
+        var battle = Battle.Begin(hero, new Dungeon(20, Route.Boss, [], [Foe(EnemyKind.Keeper), widow])) with { HeroReadiness = Initiative.Threshold };
+        battle.Enemies[0].Readiness = 150_000;
+        var turn = Enumerable.Range(0, 100).Select(seed => Play(hero, battle, Attack(SkillId.Basic), seed))
+            .First(f => f.Events.Any(e => e.ExecutedMove == Move.Fracture));
         Assert.True(turn.Next.Wounds.Has(Status.Fracture));
         Assert.True(turn.Next.Wounds.Has(Status.Poison));
         Assert.Single(turn.Events, e => e.Kind == EventKind.Inherit);
@@ -70,7 +72,7 @@ public sealed class TwinGateTests
     public void SimultaneousDeathsLeaveNobodyToInherit()
     {
         var hero = Hero(CharacterClassEnum.Mage);
-        var battle = Battle.Begin(hero, new Dungeon(20, Route.Boss, [], [Foe(EnemyKind.Keeper, 1), Foe(EnemyKind.Kiln, 1)]));
+        var battle = Battle.Begin(hero, new Dungeon(20, Route.Boss, [], [Foe(EnemyKind.Keeper, 1), Foe(EnemyKind.Kiln, 1)])) with { HeroReadiness = Initiative.Threshold };
         var turn = Play(hero, battle, Attack(SkillId.FireBall));
         Assert.True(turn.Next.Won);
         Assert.Equal(2, turn.Events.Count(e => e.Kind == EventKind.Death));

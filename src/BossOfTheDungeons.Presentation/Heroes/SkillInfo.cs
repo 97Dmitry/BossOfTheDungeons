@@ -70,8 +70,8 @@ internal static class SkillInfo
 
     private static void Effects(Panel panel, Character hero, SkillPlan plan, int criticalChance)
     {
-        string unit = hero.Tactical ? "такт" : "ход";
-        string abbreviation = hero.Tactical ? "т." : "х.";
+        string unit = "такт";
+        string abbreviation = "т.";
         foreach (var group in Conditions(hero, plan, criticalChance).GroupBy(x => x.Condition))
         {
             string Describe(Status status)

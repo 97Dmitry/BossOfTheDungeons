@@ -47,7 +47,7 @@ public sealed class TalentUseTests(ITestOutputHelper output)
     {
         var without = review.Hero.PreviewTalents(review.Hero.Learned.Where(t => t != point));
         return Changed(stats, without.Stats()) || review.Turns.Any(turn =>
-            Changed(turn.Result.Next, new Combat(without, turn.Before, review.Seed).Preview(turn.Command)?.Next));
+            Changed(turn.Result.Next, new Combat(without, turn.Before, review.Seed).Commit(turn.Command)?.Next));
     }
 
     // Ignore marker fields (e.g. an explosive burn must actually detonate).

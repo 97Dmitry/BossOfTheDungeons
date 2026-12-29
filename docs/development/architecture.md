@@ -1,4 +1,4 @@
-# Архитектура игры и ретранслятора
+# Архитектура игры, Дозора и ретранслятора
 
 [Разработка](README.md) → Архитектура · [Контекст и контейнеры](../../README.md) · [Принятые решения](decisions.md) · [План](../design/README.md)
 
@@ -9,13 +9,24 @@
 Гость открывает исходящее соединение. Для сохранения игра запускает локальный процесс PGlite.
 Для связи через интернет оператор разворачивает независимый ретранслятор.
 
-Стрелка показывает прямой `ProjectReference`. Верхние две вершины — исполняемые
-программы. Пространства имён и имена сборок начинаются с `BossOfTheDungeons`.
+Стрелка показывает прямой `ProjectReference`. Точки входа в систему — CLI, RelayHost и ExpeditionHost. Пространства имён и имена сборок начинаются с `BossOfTheDungeons`.
 
 ```mermaid
 flowchart TD
     Cli["Игра · CLI"] --> Presentation
     Cli --> Storage
+    Cli --> Replays
+    Storage --> Replays
+    Replays --> Domain
+    ExpeditionHost --> Server
+    ExpeditionHost --> Application
+    ExpeditionHost --> Domain
+    ExpeditionHost --> Transport
+    ExpeditionHost --> Replays
+    ExpeditionHost --> Postgres
+    Postgres --> Domain
+    Postgres --> Application
+    Server --> Domain
     Cli -->|Лицензии| PGlite
     Storage --> PGlite
     Cli --> Server
@@ -43,6 +54,9 @@ flowchart TD
 | [Application](../../src/BossOfTheDungeons.Application) | Сеансы, допуск в комнату, подтверждение хода, права хоста, хроника и [интерфейсы адаптеров](../../src/BossOfTheDungeons.Application/Ports) |
 | [Presentation](../../src/BossOfTheDungeons.Presentation) | Терминал, размеры экрана, текст, проекция похода в меню. `ConsoleGame` и `PartyBoard` |
 | [Storage](../../src/BossOfTheDungeons.Storage) | Блокировка сеанса, SQL-схема, запись и восстановление решений, хроника и контрольные суммы |
+| [Replays](../../src/BossOfTheDungeons.Replays) | Строгий контракт решений для восстановления похода и проверки результатов на сервере |
+| [Postgres](../../src/BossOfTheDungeons.Postgres) | Пул Npgsql, запросы Dapper, очередь проверки и проекция лучших результатов |
+| [ExpeditionHost](../../src/BossOfTheDungeons.ExpeditionHost) | Kestrel, выпуск и отзыв ключей, фоновые проверки, OpenAPI и OpenTelemetry |
 | [PGlite](../../src/BossOfTheDungeons.PGlite) | Запуск PostgreSQL в WebAssembly, обмен с дочерним процессом через каналы ввода-вывода. У проекта нет ссылок на игровые сборки |
 | [Transport](../../src/BossOfTheDungeons.Transport) | Адреса, лимиты сообщений и обмен через WebSocket. Не требует игровых сборок |
 | [Server](../../src/BossOfTheDungeons.Server) | Адаптер игрового хоста на ASP.NET Core. `PartyHub` передаёт запросы в `IPartyEndpoint` |
@@ -57,12 +71,17 @@ flowchart TD
 проверяют граф, пакеты, доступ к `internal` и метаданные скомпилированных сборок.
 Например, обращение к `File` из правила боя нарушит границу даже без новой
 ссылки в `csproj`. Внешние зависимости от ASP.NET Core объявлены в двух серверных
-библиотеках. Клиенту нужен только пакет SignalR Client с его зависимостями.
+библиотеках и в веб-проекте Дозора. Server принимает команды SignalR и
+отдельно регистрирует HTTP API Дозора с FluentValidation. Клиент
+использует SignalR для комнаты и HTTP с Polly для Дозора.
+[Работа с очередью и разбор отказов](expeditions.md) описывают
+границу между однопользовательской базой PGlite и серверным PostgreSQL.
 
 ## Кто отвечает за инварианты
 
 | Модель | Инвариант | Где искать проверку |
 | --- | --- | --- |
+| `DailyWatch` | Дата определяет условия для всех игроков. Только завершённая попытка получает очки | [Повтор решений](../../src/BossOfTheDungeons.Domain/Watch/DailyWatch.cs) |
 | `Campaign` | Допустимость решения определяется текущей фазой. В историю попадает только принятое решение | [Одиночный поход](../../src/BossOfTheDungeons.Domain/Campaigns/Campaign.cs) |
 | `PartyLobby` и `PartyCampaign` | После старта места постоянны. Для общего решения нужны согласия требуемых участников | [Согласование](../../src/BossOfTheDungeons.Domain/Parties/PartyCampaign.Consensus.cs) |
 | `PartyContract` | Маршрут, срок и нарушение общие. Предмет закреплён за подписавшим героем. Гибель участника не приостанавливает условия | [Контракт](../../src/BossOfTheDungeons.Domain/Parties/PartyContract.cs) и [повтор на сиде 5](../../tests/BossOfTheDungeons.Tests/Progression/PartyCampaignTests.Contracts.cs) |
@@ -79,7 +98,7 @@ flowchart TD
 или хранилище. Следующие схемы показывают вызовы во время игры. Вызов через
 интерфейс может идти в направлении, обратном ссылке между проектами.
 
-## C3 · Терминальное приложение v15
+## C3 · Терминальное приложение
 
 ```mermaid
 flowchart TB
@@ -141,7 +160,7 @@ flowchart TB
    проверяет версию, редакцию, режим и идентификатор попытки до разбора
    действий, создаёт героя по имени, классу, режиму и сиду и повторяет решения через `Campaign.Play`. [RunRandom](../../src/BossOfTheDungeons.Domain/Randomness/RunRandom.cs)
    отделяет случайность боёв, лавки и добычи. Восстановление зависит от
-   версии правил и порядка генерации. [Совместимость и пределы v15](replays.md).
+   версии правил и порядка генерации. [Формат и пределы](replays.md).
 
 **Как проверить.** [Поход Мага, сид 37](../player/journey/playtest.md)
 воспроизводится с клавиатуры. В [ReleaseReplayTests](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReleaseReplayTests.cs)
@@ -150,7 +169,7 @@ flowchart TB
 [границу истории](../../tests/BossOfTheDungeons.Tests/Persistence/JournalLimitTests.cs)
 и [повтор боя](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs).
 
-## C3 · Правила отряда v15
+## C3 · Правила отряда
 
 | Граница | Кто отвечает | Что проверяем |
 | --- | --- | --- |
@@ -166,7 +185,7 @@ flowchart TB
 Во время боя проверяем остаток перед каждой заявкой на подъём. Позиция
 журнала растёт даже при [возврате](replays.md) в ту же встречу.
 
-## C3 · Хост v16
+## C3 · Хост
 
 [NetworkGame](../../src/BossOfTheDungeons/Multiplayer/NetworkGame.cs) запускает
 [PartyServer](../../src/BossOfTheDungeons.Server/SignalR/PartyServer.cs) при создании игры, `--host` или приёме хоста.
@@ -285,7 +304,7 @@ flowchart TB
 неизвестном результате транзакции комната блокирует новые команды.
 Восстановление кандидата хода по-прежнему требует повтора истории.
 
-## Размещение · Интернет v16
+## Размещение · Интернет
 
 ```mermaid
 flowchart TB

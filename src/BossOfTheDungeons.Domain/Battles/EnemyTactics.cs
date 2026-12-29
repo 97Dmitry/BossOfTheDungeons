@@ -16,7 +16,7 @@ internal readonly record struct EnemyAction(Move Kind, int Target = -1)
     {
         var actor = battle.Enemies[index];
         if (!actor.Alive || battle.Over) yield break;
-        // The v11 tables supply abilities, not their order or frequency.
+        // The pattern lists abilities available in the current phase.
         ImmutableArray<Move> moves = actor.ThirdPhase ? actor.Kind == EnemyKind.Kiln
             ? [Move.Burn, Move.Flare, Move.Block] : [Move.Siphon, Move.Toll, Move.Shock] : actor.Pattern;
         foreach (var move in moves.Append(Move.Strike).Distinct().Order())

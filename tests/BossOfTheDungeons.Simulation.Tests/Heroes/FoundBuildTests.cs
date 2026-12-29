@@ -6,7 +6,6 @@ namespace BossOfTheDungeons.Tests.Simulation;
 // A drop may come from any defeated enemy. Never select seeds by looking at prospective loot.
 public sealed class FoundBuildTests(ITestOutputHelper output)
 {
-    private const int Starts = 256;
     private enum Bar { Empty, Sanctuary, Filch, Hook, Page, Linked, Rebuilt, Bulwark }
     private sealed class RouteResult
     {
@@ -96,6 +95,10 @@ public sealed class FoundBuildTests(ITestOutputHelper output)
     public void CompareEarnedPagesAndJewelryAgainstTheActualLoadout(CharacterClassEnum kind, Ascendancy path)
     {
         bool fire = kind is CharacterClassEnum.Mage or CharacterClassEnum.Thief;
+        // Distill Venom must be found, selected by the bot and used on a
+        // target with two poison doses. Keep a wider contiguous cohort for
+        // both poison builds, including all runs without the drop.
+        int starts = fire ? 256 : 1024;
         var page = fire ? EmberWard : DistillVenom;
         var item = Uniques.Get(fire ? UniqueId.EmberRing : UniqueId.TwinFangs);
         Bar[] purchases = fire ? [Bar.Sanctuary] : [Bar.Filch, Bar.Hook];
@@ -130,7 +133,7 @@ public sealed class FoundBuildTests(ITestOutputHelper output)
                 .. build.Priorities[12..]]
         };
         Build Plan(Bar bar) => bar switch { Bar.Rebuilt => rebuilt, Bar.Linked => linked, _ => build };
-        foreach (int seed in Enumerable.Range(43000, Starts))
+        foreach (int seed in Enumerable.Range(43000, starts))
         {
             var source = new Expedition(kind, seed, Strategy.Tactical, build) { IgnoreUniques = true }
                 .Play(training: Training.Path);
@@ -214,7 +217,7 @@ public sealed class FoundBuildTests(ITestOutputHelper output)
                 if (fire && camp.Hero.Knows(Bulwark)) bulwark.Record(camp, Matched(Bar.Bulwark), fights[Bar.Page]);
             }
         }
-        static string Timing(List<int> depths) => $"{depths.Count}/{Starts} on {depths.Sum()} floor total";
+        string Timing(List<int> depths) => $"{depths.Count}/{starts} on {depths.Sum()} floor total";
         output.WriteLine($"Finds {path}: {page} {Timing(pages)}, {item.Unique} {Timing(jewels)}; skipped {skipped} rooms");
         foreach (var (bar, result) in routes)
             output.WriteLine($"{path} {bar}: {stats[bar]}; {result}");
@@ -226,7 +229,8 @@ public sealed class FoundBuildTests(ITestOutputHelper output)
         output.WriteLine($"{path} {item.Unique}: {jewel}; Breach {oldCrowns}→{newCrowns}/{carried}; property: {special}");
         output.WriteLine($"{path} equipped {item.Unique}: {equipped}");
         Assert.True(stats[Bar.Rebuilt].Exchanges > 0);
-        Assert.True(stats[Bar.Page].Exchanges > 0 && stats[Bar.Page].Decisions > 0);
+        Assert.True(stats[Bar.Page].Exchanges > 0 && stats[Bar.Page].Decisions > 0,
+            $"{path}, {page}, {starts} starts: {stats[Bar.Page]}");
         Assert.Contains(afterRefund.Values, c => c.Example != null && c.Price != null);
         Assert.True(jewel.Example != null && jewel.Price != null);
         Assert.True(special.Exchanges > 0 && special.Decisions > 0);

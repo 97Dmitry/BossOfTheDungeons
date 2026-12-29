@@ -6,9 +6,9 @@ namespace BossOfTheDungeons.Tests.Battles;
 public sealed class TurnTests
 {
     [Fact]
-    public void PreviewIsPureAndIdenticalToCommitEvenAfterExploringOtherOptions()
+    public void PreviewIsPureAndMatchesTheFirstEventsOfACommit()
     {
-        var run = Campaign.Start("Тень", CharacterClassEnum.Shadow, -18, tactical: false);
+        var run = Campaign.Start("Тень", CharacterClassEnum.Shadow, -18);
         Assert.True(run.Play(new Decision.Enter(Route.Altar)));
         var battle = run.Battle!;
         var enemy = battle.Enemies[0];
@@ -20,15 +20,17 @@ public sealed class TurnTests
         Assert.Single(run.History);
         Assert.Equal(enemy.MaxHealth, enemy.Health);
         Assert.Empty(enemy.Effects.Active);
-        Assert.Equal(1, battle.Round);
+        Assert.True(battle.HeroReadiness >= Initiative.Threshold);
         Assert.True(run.Play(new Decision.Act(command)));
         var actual = run.LastTurn!;
         Assert.NotSame(first.Next, actual.Next);
-        Assert.Equal(first.Events, actual.Events);
-        Assert.Equal(first.Next.Life, actual.Next.Life);
-        Assert.Equal(first.Next.Mana, actual.Next.Mana);
-        Assert.Equal(first.Next.Enemies[0].Health, actual.Next.Enemies[0].Health);
-        Assert.Equal(first.Next.Enemies[0].Effects.Active, actual.Next.Enemies[0].Effects.Active);
+        Assert.Equal(first.Events, actual.Events.Take(first.Events.Count));
+        var committed = combat.Commit(command)!;
+        Assert.Equal(committed.Events, actual.Events);
+        Assert.Equal(committed.Next.Life, actual.Next.Life);
+        Assert.Equal(committed.Next.Mana, actual.Next.Mana);
+        Assert.Equal(committed.Next.Enemies[0].Health, actual.Next.Enemies[0].Health);
+        Assert.Equal(committed.Next.Enemies[0].Effects.Active, actual.Next.Enemies[0].Effects.Active);
     }
 
     [Fact]
@@ -39,11 +41,11 @@ public sealed class TurnTests
         var battle = Fight(hero, enemy);
         battle.Mana = 0;
         battle.Wounds.Apply(Status.Bleed, 5, 2);
-        var turn = Play(hero, battle, Guard);
-        int expected = Intent.Read(enemy, battle.Wounds).Damage(hero.Stats().Defense, battle.Wounds, true);
+        var turn = Face(hero, battle, Guard, Move.Poison);
+        int expected = Intent.Read(enemy, battle.Wounds, Move.Poison).Damage(hero.Stats().Defense, battle.Wounds, true);
         Assert.Equal(battle.Life - expected - 5, turn.Next.Life);
         Assert.Equal(hero.ManaGain, turn.Next.Mana);
-        Assert.Equal(new Effect(Status.Bleed, 5, 1), Assert.Single(turn.Next.Wounds.Active));
+        Assert.Equal(new Effect(Status.Bleed, 5, 1) { NextAt = 2 * Initiative.Tick }, Assert.Single(turn.Next.Wounds.Active));
         Assert.Null(new Combat(hero, turn.Next, 17).Preview(Guard));
     }
 
@@ -57,7 +59,7 @@ public sealed class TurnTests
         var next = Play(hero, battle, Flask).Next;
         Assert.Equal(50, next.Life);
         Assert.Equal(1, next.Round);
-        Assert.Equal(0, next.Enemies[0].Step);
+        Assert.Equal(0, next.Enemies[0].TurnsTaken);
         Assert.Empty(next.Wounds.Active);
         Assert.Equal(Character.MaxFlasks - 1, next.Flasks);
         Assert.Null(new Combat(hero, next, 1).Preview(Flask));
@@ -100,9 +102,9 @@ public sealed class TurnTests
     public void PoisonKillsBeforeTheLivingEnemiesAnswer()
     {
         var hero = Hero();
-        var doomed = Foe(life: 10, strength: 500);
+        var doomed = Foe(life: 10, strength: 500) with { Readiness = 150_000 };
         doomed.Effects.Apply(Status.Poison, 10, 1);
-        var turn = Play(hero, Fight(hero, doomed, Foe()), Guard);
+        var turn = Play(hero, Fight(hero, doomed, Foe(EnemyKind.Viper)), Guard);
         Assert.False(turn.Next.Enemies[0].Alive);
         Assert.Equal(1, Assert.Single(turn.Events, e => e.Kind == EventKind.EnemyStrike).Subject);
     }
@@ -119,7 +121,7 @@ public sealed class TurnTests
         Assert.All(invalid, command => Assert.Null(combat.Preview(command)));
         Assert.Equal(0, battle.Mana);
         Assert.Equal(1, battle.Round);
-        Assert.Equal(0, battle.Enemies[0].Step);
+        Assert.Equal(0, battle.Enemies[0].TurnsTaken);
     }
 
     [Fact]
@@ -128,6 +130,8 @@ public sealed class TurnTests
         var hero = Hero();
         var battle = Fight(hero, Foe(life: 1));
         battle.Round = Battle.RoundLimit;
+        battle.TicksFinished = Battle.RoundLimit - 1;
+        battle.Time = Battle.RoundLimit * Initiative.Tick - 1;
         battle.Life = 50;
         var last = Play(hero, battle, Flask).Next;
         Assert.True(Play(hero, last, Attack(SkillId.Basic)).Next.Won);

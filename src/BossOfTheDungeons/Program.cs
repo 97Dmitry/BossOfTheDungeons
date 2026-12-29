@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text;
-using BossOfTheDungeons.Application.Sessions;
 using BossOfTheDungeons.Cli.Multiplayer;
 using BossOfTheDungeons.Presentation.Campaigns;
 using BossOfTheDungeons.Relay;
@@ -10,7 +9,7 @@ namespace BossOfTheDungeons.Cli;
 internal static class Program
 {
     private const string Usage = """
-        Boss of the Dungeons v16 · тактическое подземелье
+        Boss of the Dungeons · тактическое подземелье
         dotnet run --project src/BossOfTheDungeons -- [параметры]
           --seed N       сид подземелья для новых походов (целое 32-битное число)
           --save ПУТЬ    каталог базы PGlite для автосохранения
@@ -24,6 +23,9 @@ internal static class Program
           --host internet создать комнату на ретрансляторе, нужен отдельный --save
           --relay IP:ПОРТ --public https://АДРЕС:ПОРТ --config КАТАЛОГ [--service]
                          запустить ретранслятор, с --service без чтения терминала
+          --expedition АДРЕС --key-file ПУТЬ [--save КАТАЛОГ] [--plain]
+                         ежедневный Дозор, четыре этажа и общий хранитель
+          --standings АДРЕС [ГГГГ-ММ-ДД]  рейтинг Дозора за день по UTC
           --check-relay АДРЕС --key-file ПУТЬ
                          проверить создание комнаты и связь без запуска похода
           --recover ПУТЬ повторить передачу с --adr по базе получателя
@@ -37,11 +39,12 @@ internal static class Program
     {
         Console.OutputEncoding = new UTF8Encoding(false);
         Console.InputEncoding = new UTF8Encoding(false);
+        if (args is ["--expedition" or "--standings", ..]) return WatchCommand.RunAsync(args).GetAwaiter().GetResult();
         if (args is ["--relay", ..]) return RelayCommand.RunAsync(args).GetAwaiter().GetResult();
         if (args is ["--check-relay", ..]) return NetworkGame.CheckRelay(args).GetAwaiter().GetResult();
         if (args is ["--licenses"])
         {
-            foreach (string resource in new[] { "Runtime.License", "Runtime.Notices" })
+            foreach (string resource in new[] { "Runtime.License", "Runtime.Notices", "Client.Licenses" })
             {
                 using var input = typeof(Program).Assembly.GetManifestResourceStream(resource);
                 if (input == null) continue;
@@ -118,7 +121,7 @@ internal static class Program
             var store = save ? new SaveStore(path ?? SaveStore.DefaultPath) : null;
             if (inspect)
             {
-                var report = SaveInspection.Check(store!);
+                var report = store!.CheckIntegrity();
                 Console.WriteLine($"Проверка пройдена. Героев {report.PartySize}, решений {report.Decisions}, попыток {report.Attempts}, рекордов {report.Records}.");
                 if (report.NetworkRevision is { } revision) Console.WriteLine($"Сетевая ревизия {revision}.");
                 return 0;

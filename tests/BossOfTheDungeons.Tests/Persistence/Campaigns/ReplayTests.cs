@@ -87,7 +87,7 @@ public sealed class ReplayTests
     [Fact]
     public void FirstGuardianDropSurvivesScoutingPreviewsAFlaskAndReload()
     {
-        var source = new Expedition(CharacterClassEnum.Warrior, 11, Strategy.Tactical, tactical: true).Play();
+        var source = new Expedition(CharacterClassEnum.Warrior, 11, Strategy.Tactical).Play();
         var baseline = source.Restart();
         foreach (var decision in source.History)
         {
@@ -131,7 +131,7 @@ public sealed class ReplayTests
     [Fact]
     public void EnteringAnAltarReplaysTheAnnouncedHunterPrizeAndTurnForecast()
     {
-        var played = new Expedition(CharacterClassEnum.Warrior, 100, Strategy.Tactical, tactical: true).Play();
+        var played = new Expedition(CharacterClassEnum.Warrior, 100, Strategy.Tactical).Play();
         var run = played.Restart();
         foreach (var decision in played.History)
         {
@@ -158,22 +158,12 @@ public sealed class ReplayTests
     }
 
     [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(3)]
-    [InlineData(4)]
-    [InlineData(5)]
-    [InlineData(6)]
-    [InlineData(7)]
-    [InlineData(8)]
-    [InlineData(9)]
-    [InlineData(10)]
-    [InlineData(11)]
-    [InlineData(12)]
-    public void IncompatibleVersionIsExplainedBeforeReadingObsoleteActions(int version)
+    [InlineData(-1)]
+    [InlineData(0)]
+    [InlineData(999)]
+    public void InvalidHeaderIsRejectedBeforeReadingActions(int version)
     {
-        string field = version == 8 ? "\"Encounters\":\"Hunts\"," : "";
-        var json = $$"""{"Version":{{version}},{{field}}"Name":"Ива","Class":"Mage","Seed":1,"Actions":[{"action":"obsolete"}]}""";
+        var json = $$"""{"Version":{{version}},"Name":"Ива","Class":"Mage","Seed":1,"Actions":[{"action":"unknown"}]}""";
         var error = Assert.Throws<InvalidDataException>(() => Load(json));
         Assert.Contains($"Версия журнала {version}", error.Message);
         Assert.Contains("несовместима", error.Message);
@@ -182,7 +172,7 @@ public sealed class ReplayTests
     [Fact]
     public void AtlasCheckpointsPreserveTheStakeAndNeverDepositItTwice()
     {
-        var run = AtlasCheckpoint.CompletedTactical();
+        var run = AtlasCheckpoint.Completed();
         Assert.Contains($"\"Version\":{Replay.CurrentVersion}", Save(run));
         Assert.True(run.Play(new Decision.OpenAtlas()));
         var order = new Decision.Venture(District.Foundry, false);
@@ -219,7 +209,7 @@ public sealed class ReplayTests
     [InlineData(45186, District.Gardens, SkillId.Basic, UniqueId.TwinFangs)]
     public void NewFindsSurviveASaveAtTheForkButRequireExtraction(int seed, District district, SkillId page, UniqueId unique)
     {
-        var run = AtlasCheckpoint.OpenWithoutUniquesTactical(seed);
+        var run = AtlasCheckpoint.OpenWithoutUniques(seed);
         var order = new Decision.Venture(district, false);
         var ordinary = run.Scout(order)!.Visit!.Prize;
         var breach = Reload(run).Scout(order with { Peril = true })!.Visit!.Prize;
@@ -260,7 +250,7 @@ public sealed class ReplayTests
     [Fact]
     public void AScoutedEssenceIsBankedOnceOnExtractionOrLostWithoutTouchingEarlierStock()
     {
-        var run = AtlasCheckpoint.OpenWithoutUniquesTactical(47001);
+        var run = AtlasCheckpoint.OpenWithoutUniques(47001);
         var order = new Decision.Venture(District.Foundry, false);
         var type = Assert.Single(run.Scout(order)!.Visit!.Prize.Essences);
         Assert.Equal(DamageType.PhysicalDamage, type);
@@ -293,7 +283,7 @@ public sealed class ReplayTests
     public void BothCraftsReplayFromActualRewardsBeforeAndAfterEachPayment(
         int seed, int index, int affix, DamageType type, int finalTier)
     {
-        var run = AtlasCheckpoint.OpenWithoutUniquesTactical(seed);
+        var run = AtlasCheckpoint.OpenWithoutUniques(seed);
         foreach (var slot in run.Hero.Inventory.Equipped.Keys.ToArray())
             Assert.True(run.Play(new Decision.Unequip(slot)));
         var before = Reload(run);
@@ -338,7 +328,7 @@ public sealed class ReplayTests
     [Fact]
     public void FallenExpeditionAndEarlierSealsSurviveTheNextLoadAndAttempt()
     {
-        var run = AtlasCheckpoint.OpenTactical();
+        var run = AtlasCheckpoint.Open();
         AtlasCheckpoint.Conquer(run, District.Observatory);
         Assert.True(run.Play(new Decision.Carry(Keepsake.Lens)));
         // A geared Berserker can clear this district with basic attacks alone.
@@ -365,7 +355,7 @@ public sealed class ReplayTests
     [InlineData(false)]
     public void PathTalentsAndEngravingRebuildTheHistoricalLoadout(bool trainFirst)
     {
-        var run = EchoCheckpoint.BeforeTactical(13);
+        var run = EchoCheckpoint.Before(13);
         var hero = run.Hero;
         var root = new Decision.Train(Discipline.Rend);
         if (trainFirst) Assert.True(run.Play(root));
@@ -393,7 +383,7 @@ public sealed class ReplayTests
     [InlineData(Talent.BurnToPoison)]
     public void FireAndPoisonSurviveSwitchingLoadoutsAndReviewingTheResult(Talent final)
     {
-        var run = EchoCheckpoint.BeforeTactical(17);
+        var run = EchoCheckpoint.Before(17);
         var fresh = Reload(run);
         Assert.True(fresh.Play(new Decision.Refund()));
         var reset = Reload(fresh);
@@ -415,7 +405,7 @@ public sealed class ReplayTests
     [Fact]
     public void ARefundAndNewBranchAreReplayedBeforeTheNextFight()
     {
-        var run = EchoCheckpoint.BeforeTactical(17);
+        var run = EchoCheckpoint.Before(17);
         var gold = run.Hero.Gold;
         Assert.True(run.Play(new Decision.Train(Discipline.BloodOath)));
         Assert.True(run.Play(new Decision.Train(Discipline.LastWall)));
@@ -436,7 +426,7 @@ public sealed class ReplayTests
     [InlineData(true)]
     public void ChargeAndFreeDrinksRemainDeterministicWithBothSkillSets(bool attune)
     {
-        var run = EchoCheckpoint.BeforeTactical(4);
+        var run = EchoCheckpoint.Before(4);
         if (attune)
         {
             Assert.True(run.Play(new Decision.Attune(Aura.Ward)));
@@ -469,7 +459,7 @@ public sealed class ReplayTests
     [Fact]
     public void TrophySlotAndFacetSurviveCombatReplay()
     {
-        var run = EchoCheckpoint.BeforeTactical(17);
+        var run = EchoCheckpoint.Before(17);
         var older = Save(run);
         Assert.True(run.Hero.Trophies.SetEquals(Load(older).Hero.Trophies));
         var id = run.Hero.Trophies.First();
@@ -492,7 +482,7 @@ public sealed class ReplayTests
     [InlineData(true, EventKind.MissedInterrupt)]
     public void AnInterruptIsSpentEvenIfTheGuardianChoosesALightMove(bool guard, EventKind outcome)
     {
-        var run = EchoCheckpoint.BeforeTactical(4);
+        var run = EchoCheckpoint.Before(4);
         Assert.True(run.Play(new Decision.Enter(Route.Boss)));
         Assert.True(run.Play(new Decision.Act(guard ? Command.Guard : Command.Attack(SkillId.Basic))));
         var command = Command.Interrupt(SkillId.Basic);
@@ -520,7 +510,7 @@ public sealed class ReplayTests
     [InlineData(false)]
     public void SwitchingAndSigningInEitherOrderKeepBothLoadouts(bool signFirst)
     {
-        var run = EchoCheckpoint.BeforeTactical();
+        var run = EchoCheckpoint.Before();
         var order = new Decision.Sign(ContractKind.Haste, Slot.Belt);
         if (signFirst) Assert.True(run.Play(order));
         Assert.True(run.Play(new Decision.SwitchSkills()));
@@ -546,7 +536,7 @@ public sealed class ReplayTests
     [Fact]
     public void SigningRestoresTheMidBattlePromiseWithoutChangingTheOriginal()
     {
-        var campaign = EchoCheckpoint.BeforeTactical();
+        var campaign = EchoCheckpoint.Before();
         string unsigned = Save(campaign);
         var run = Load(unsigned);
         var order = new Decision.Sign(ContractKind.Pilgrimage, Slot.Weapon2, WeaponItemTypeEnum.Shield);
@@ -574,12 +564,12 @@ public sealed class ReplayTests
     [Fact]
     public void WonContractGrantsThePreviewedItemOnceAndItsCraftSurvivesReplay()
     {
-        var run = EchoCheckpoint.BeforeTactical();
+        var run = EchoCheckpoint.Before();
         var choice = new Decision.Sign(ContractKind.Abstinence, Slot.Ring1);
         int start = run.History.Count;
         var preview = run.Offer(choice)!.Reward;
         Assert.True(run.Play(choice));
-        foreach (var decision in EchoCheckpoint.ThroughTactical(20).Skip(start))
+        foreach (var decision in EchoCheckpoint.Through(20).Skip(start))
         {
             Assert.True(run.Play(decision));
             if (run.Cleared == 19) break;
@@ -694,7 +684,7 @@ public sealed class ReplayTests
         // The original three seeds now end in defeat. Also replay three victories
         // with paid training, including the final guardian pair in the Echo.
         var build = plan == Ascendancy.None ? null : ClassBuilds.For(heroClass, plan);
-        var game = new Expedition(heroClass, seed, Strategy.Tactical, build, tactical: true);
+        var game = new Expedition(heroClass, seed, Strategy.Tactical, build);
         var original = game.Play(training: build == null ? Training.Standard : Training.Path);
         Assert.Equal(build == null ? CampaignState.Fallen : CampaignState.Completed, original.State);
         Assert.NotEqual(Ascendancy.None, original.Hero.Path);

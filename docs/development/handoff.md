@@ -12,9 +12,8 @@
 При передаче хоста игра отправляет [закодированный журнал](../../src/BossOfTheDungeons.Storage/Json/NetworkJournalJson.cs).
 [Предел 4 МиБ](../../src/BossOfTheDungeons.Application/Rooms/Contracts/Protocol.cs)
 относится к передаваемым данным. Локальная база занимает больше места.
-Маркер `NetworkVersion = 2` отличает сетевой журнал от локального.
-Поля `Version = 15` и `Revision = 2` задают правила воспроизведения v15.2.
-Игра не импортирует старые JSON-файлы.
+Поле `NetworkVersion` задаёт формат сетевого журнала.
+Поля `Version` и `Revision` задают [правила воспроизведения](replays.md).
 
 `AttemptId`, `Seed` и `Roster` определяют исходное состояние.
 `CommittedRevision` равна длине `Commits`. Одна запись хранит место

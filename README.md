@@ -8,10 +8,23 @@
 
 [Карта проектов](docs/development/architecture.md) · [Тесты](docs/development/README.md) · [Поставка](docs/development/publishing.md)
 
+## Дозор · ежедневная экспедиция
+
+За сутки все игроки получают один класс и сид. Победите первого хранителя
+и соберите печати за прохождение предложенных путей. Лучшие попытки всех
+игроков наносят общему боссу урон. Каждую попытку сервер воспроизводит
+по решениям игрока. Рейтинг и остаток здоровья доступны без регистрации.
+
+[Развернуть сервер и сыграть](docs/development/expeditions.md) ·
+[Правила](src/BossOfTheDungeons.Domain/Watch/DailyWatch.cs) ·
+[HTTP API](src/BossOfTheDungeons.Server/Watch/WatchApi.cs) ·
+[Транзакции рейтинга](src/BossOfTheDungeons.Postgres/WatchDatabase.Worker.cs)
+
 ## Как проверить архитектуру
 
 | Сценарий | Механизм | Как проверить |
 | --- | --- | --- |
+| Сервер перезапустился после приёма заявки | PostgreSQL хранит очередь и квитанции. Проверяющие процессы разбирают задания через `SKIP LOCKED` | [Kestrel и PostgreSQL в Testcontainers](tests/BossOfTheDungeons.Backend.Tests/WatchTests.cs) |
 | Прогноз хода совпадает с результатом атаки | [Правила боя](src/BossOfTheDungeons.Domain) применяются к копии состояния и к реальному бою | [Смена вариантов перед подтверждением](tests/BossOfTheDungeons.Domain.Tests/Battles/Timing/TurnTests.cs) |
 | Ошибка записи при замене похода сохраняет прежний состав и историю | [Транзакция PostgreSQL](src/BossOfTheDungeons.Storage/PGlite/Sql/journal.sql) и [границы хранения](docs/development/decisions.md#adr-005--локальный-postgresql-и-журнал-решений) | [Тест с принудительной ошибкой вставки](tests/BossOfTheDungeons.Tests/Persistence/SaveStoreTests.cs) |
 | Хост аварийно завершился во время передачи прав | [Протокол передачи](docs/development/handoff.md) фиксирует смену владельца независимо от сетевого ответа | [Запуск двух процессов и восстановление](tests/BossOfTheDungeons.Tests/Network/Processes/PartyProcessTests.Handoff.cs) |
@@ -53,7 +66,7 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --no-save
 [разбор](docs/player/saves.md) командой с `--review ./second.pglite`.
 Ключ `--check-save ./second.pglite` проверяет весь поход и хронику без запуска игры.
 
-## Игра по сети · v16
+## Игра по сети
 
 Скачайте один файл под Windows x64 или Linux x64 либо
 [соберите его](docs/development/publishing.md). В главном меню выберите
@@ -73,7 +86,7 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --host 127.0.0.1:0 --sa
 хост. [Запуск двух терминалов, сверка кода и продолжение похода](docs/player/network.md).
 Проверено на одном компьютере. Для одиночной игры порт не открывается.
 
-## Молитвы и помощь союзникам · v15
+## Молитвы и помощь союзникам
 
 В обычном походе с пятого этажа в лавке доступны [четыре молитвы](docs/player/prayers.md).
 Выберите одну перед входом в бой. «О возврате» вернёт к выбору встречи при
@@ -86,7 +99,7 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --host 127.0.0.1:0 --sa
 
 ## Поход
 
-[Режимы v14](docs/player/modes.md) позволяют проверить сборку без фляги,
+[Режимы](docs/player/modes.md) позволяют проверить сборку без фляги,
 пройти Эхо без реакций или взять первую корону Атласа за одну жизнь.
 В **Хронике** можно повторить условия попытки и сравнить время.
 В лагере и разборе нажмите **R** для просмотра энциклопедии.
@@ -127,7 +140,7 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --host 127.0.0.1:0 --sa
 
 ## Устройство решения
 
-[Одиннадцать проектов игры и сервера](docs/development/architecture.md) собраны в
+[Четырнадцать проектов игры и серверов](docs/development/architecture.md) собраны в
 [одном решении](BossOfTheDungeons.sln). Движок воспроизводит поход по сиду и
 принятым решениям. Тот же расчёт используется для прогноза, игры, разбора и
 [симуляций баланса](tests/BossOfTheDungeons.Simulation.Tests).
@@ -139,6 +152,8 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --host 127.0.0.1:0 --sa
 | Проверить хранение похода и хроники | [SaveStore](src/BossOfTheDungeons.Storage/PGlite/SaveStore.cs) и [PGlite](src/BossOfTheDungeons.PGlite) |
 | Изменить интерфейс и примерку | [Presentation](src/BossOfTheDungeons.Presentation) |
 | Проверить подключение | [Server](src/BossOfTheDungeons.Server), [Client](src/BossOfTheDungeons.Client) и [Transport](src/BossOfTheDungeons.Transport) |
+| Изменить правила проверки результатов | [WatchService](src/BossOfTheDungeons.Application/Watch/WatchService.cs) и [Replays](src/BossOfTheDungeons.Replays) |
+| Поднять сервер Дозора | [ExpeditionHost](src/BossOfTheDungeons.ExpeditionHost), [Postgres](src/BossOfTheDungeons.Postgres) и [Docker Compose](deploy/expeditions/compose.yaml) |
 | Запустить службу оператора отдельно от игры | [RelayHost](src/BossOfTheDungeons.RelayHost) и [Relay](src/BossOfTheDungeons.Relay) |
 
 [Архитектурные решения](docs/development/decisions.md) ·
@@ -147,9 +162,9 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --host 127.0.0.1:0 --sa
 
 ## Архитектура C4
 
-**Одиночный поход v15.** Главное свойство движка — бой можно
+**Одиночный поход.** Главное свойство движка — бой можно
 воспроизвести по сиду и решениям игрока. Этим пользуются прогноз, разбор
-поражения и [сравнение 48 сборок с кузней и без неё](docs/balance/tactical-release.md).
+поражения и [сравнение 48 сборок с кузней и без неё](docs/balance/README.md).
 Локальный хост запускается через `--host`. Гость подключается через `--adr`.
 
 ### C1 · Контекст системы
@@ -157,7 +172,9 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --host 127.0.0.1:0 --sa
 ```mermaid
 flowchart LR
     solo["Игрок"] -->|Играет в терминале| game["Boss of the Dungeons<br/>Пошаговая RPG"]
-    group["Хост и 1–3 друга<br/>локальный хост v16"] -->|Играют отрядом| game
+    group["Хост и 1–3 друга<br/>локальный хост"] -->|Играют отрядом| game
+    game -.->|HTTPS · решения и рейтинг| host["Дозор · ASP.NET Core"]
+    host -->|Проверка и зачёт| pg[("PostgreSQL")]
     game -.->|Исходящие WebSocket| relay["Собственный ретранслятор<br/>Сервер оператора"]
 ```
 
@@ -194,7 +211,7 @@ flowchart LR
 и [клавиатурные сценарии](tests/BossOfTheDungeons.Tests/Interface/Battles/TacticalScreenTests.cs)
 позволяют проверить этот путь от запуска до повторного открытия.
 
-### C2 · Локальный хост v16
+### C2 · Локальный хост
 
 ```mermaid
 flowchart LR
@@ -226,9 +243,9 @@ flowchart LR
 
 В бою действуют [инициатива и время](docs/design/specs/combat/initiative.md)
 и [решения ИИ](docs/design/specs/combat/enemy-ai.md).
-В v15 [отряды из 2–4 героев](docs/design/specs/coop/party-combat.md) проходят игру
-по журналу решений. [Проверены три круга и финал](docs/balance/party-release-v15.md).
-В v16 реализованы [Listen Server](docs/design/specs/network/listen-server.md),
+[Отряды из 2–4 героев](docs/design/specs/coop/party-combat.md) проходят игру
+по журналу решений. [Проверка трёх кругов и финала](docs/balance/README.md).
+В игре есть [Listen Server](docs/design/specs/network/listen-server.md),
 [однофайловая поставка](docs/design/specs/network/connection.md) и
 [передача хоста](docs/design/specs/network/handoff.md).
 

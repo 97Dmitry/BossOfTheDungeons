@@ -78,7 +78,7 @@ public sealed class AtlasTrialTests
             var boss = Assert.Single(room.Enemies);
             Assert.Equal(Atlas.Ruler(order[i]), boss.Kind);
             var ordinary = AtlasRooms.Generate(trip.Random, city.Encounters + 1, new Decision.Venture(order[i], true),
-                3, 3, i, hero.Trophies, seals: i, tactical: true);
+                3, 3, i, hero.Trophies, seals: i);
             var normal = Assert.Single(ordinary.Enemies);
             Assert.Equal(ordinary.Hazards, room.Hazards);
             Assert.InRange(Math.Abs(100 * boss.MaxHealth - 105 * normal.MaxHealth), 0, 102);

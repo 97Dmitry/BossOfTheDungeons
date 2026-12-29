@@ -58,7 +58,7 @@ public sealed class GameTests
     [Fact]
     public void ContractCanBePreviewedFromScoutingAndSignedOnlyAfterConfirmation()
     {
-        var run = EchoCheckpoint.BeforeTactical();
+        var run = EchoCheckpoint.Before();
         Store.Write(run);
         var preview = Play("1", "1", "с", "a", "1", "1", "0", "q");
         Assert.Contains(preview, f => f.Contains("Контракты Эха"));
@@ -80,7 +80,7 @@ public sealed class GameTests
     [InlineData(76)]
     public void ContractPromptShowsTheCostAndRiskWithoutScrolling(int width)
     {
-        var run = EchoCheckpoint.BeforeTactical();
+        var run = EchoCheckpoint.Before();
         Store.Write(run);
         var terminal = new ScriptedTerminal("1", "c", "a", "2", "q") { Width = width, Height = 16 };
         Assert.Equal(0, new Game(new Menu(terminal), Store, 37).Run());
@@ -96,10 +96,10 @@ public sealed class GameTests
     [Fact]
     public void RepeatingAPassageNeedsConfirmationAndCancelLeavesTheSignatureIntact()
     {
-        var run = EchoCheckpoint.BeforeTactical();
+        var run = EchoCheckpoint.Before();
         int start = run.History.Count;
         Assert.True(run.Play(new Decision.Sign(ContractKind.Pilgrimage, Slot.Belt)));
-        foreach (var decision in EchoCheckpoint.ThroughTactical(18).Skip(start)) Assert.True(run.Play(decision));
+        foreach (var decision in EchoCheckpoint.Through(18).Skip(start)) Assert.True(run.Play(decision));
         Store.Write(run);
         var canceled = Play("1", "e", "1", "q");
         Assert.Contains("Повтор зала", canceled[^2]);
@@ -112,7 +112,7 @@ public sealed class GameTests
     [Fact]
     public void DrinkingDuringAbstinenceWarnsBeforeTheFreeAction()
     {
-        var run = EchoCheckpoint.BeforeTactical();
+        var run = EchoCheckpoint.Before();
         Assert.True(run.Play(new Decision.Sign(ContractKind.Abstinence, Slot.Gloves)));
         Assert.True(run.Play(new Decision.Infuse(Infusion.Rust)));
         var route = Dungeon.Routes(17).First(r => !run.Scout(r).Hazards.Contains(Hazard.Drought));
@@ -131,7 +131,7 @@ public sealed class GameTests
     [Fact]
     public void ForecastWarnsBeforeFallingBelowTheLifeThresholdAndDecliningDoesNotSpendATurn()
     {
-        var run = EchoCheckpoint.BeforeTactical();
+        var run = EchoCheckpoint.Before();
         // A blood payment can break the oath immediately, without forecasting enemy moves.
         Assert.True(run.Play(new Decision.Refund()));
         foreach (var slot in run.Hero.Inventory.Equipped.Keys.Where(s => s is not (Slot.Gloves or Slot.Boots)).ToArray())
@@ -168,7 +168,7 @@ public sealed class GameTests
     [InlineData(false)]
     public void ReviewingARecordedFlaskSeparatesItFromTheFollowingAction(bool completed)
     {
-        var run = EchoCheckpoint.BeforeTactical();
+        var run = EchoCheckpoint.Before();
         Assert.True(run.Play(new Decision.Sign(ContractKind.Abstinence, Slot.Gloves)));
         Assert.True(run.Play(new Decision.Infuse(Infusion.Rust)));
         var route = Dungeon.Routes(17).First(r => !run.Scout(r).Hazards.Contains(Hazard.Drought));
@@ -236,7 +236,7 @@ public sealed class GameTests
     [Fact]
     public void RetryStartsWithTheFallenHerosSeedAndAllowsChoosingAnotherClass()
     {
-        var dead = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic, tactical: true).Play();
+        var dead = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic).Play();
         Store.Write(dead);
         var frames = Play("1", "3", "2", "3", "Тарра", "q");
         Assert.Contains("Сид подземелья: 7", frames[0]);
@@ -252,7 +252,7 @@ public sealed class GameTests
     [Fact]
     public void PostmortemReviewCannotChangeTheSavedOutcome()
     {
-        var dead = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic, tactical: true).Play();
+        var dead = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic).Play();
         Assert.Equal(CampaignState.Fallen, dead.State);
         Store.Write(dead);
         var original = Assert.IsType<byte[]>(Store.Journal);
@@ -267,7 +267,7 @@ public sealed class GameTests
     [Fact]
     public void DefeatReviewShowsTheFatalHitButDoesNotInventAnEscape()
     {
-        var run = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic, tactical: true).Play();
+        var run = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic).Play();
         Store.Write(run);
         var original = Assert.IsType<byte[]>(Store.Journal);
         var frames = Play("1", "1", "1", "", "4", "q");
@@ -290,7 +290,7 @@ public sealed class GameTests
     public void ComparingRecordedStepsUsesTheActualStartingStateOfEachAction(int width, int height)
     {
         var run = new Expedition(CharacterClassEnum.Mage, 195, Strategy.Tactical,
-            Build.For(Ascendancy.Elementalist), tactical: true).Play();
+            Build.For(Ascendancy.Elementalist)).Play();
         var history = run.History.ToArray();
         var terminal = new ScriptedTerminal("2", "", "w", "", "1", "0", "0", "s", "", "5", "q") { Width = width, Height = height };
         Chronicle.ReadOnly(run, new Menu(terminal));
@@ -322,7 +322,7 @@ public sealed class GameTests
     public void ReviewingAnInterruptShowsTheMarkThenTheSpentChargeWithoutRevealingIntent(int width, int height)
     {
         var expedition = new Expedition(CharacterClassEnum.Mage, 185, Strategy.Tactical,
-            Build.For(Ascendancy.Elementalist), tactical: true).Play();
+            Build.For(Ascendancy.Elementalist)).Play();
         var run = expedition.Restart();
         foreach (var action in expedition.History)
         {
@@ -356,7 +356,7 @@ public sealed class GameTests
     [Fact]
     public void ReadOnlyReviewHasNoRetryAndDrinkingDoesNotAdvanceTime()
     {
-        var run = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic, tactical: true).Play();
+        var run = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic).Play();
         var terminal = new ScriptedTerminal("2", "", "", "5", "q");
         var history = run.History.ToArray();
         Chronicle.ReadOnly(run, new Menu(terminal));
@@ -379,7 +379,7 @@ public sealed class GameTests
     [InlineData(120)]
     public void LastActionAndActualCauseOfDeathRemainVisible(int width)
     {
-        var dead = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic, tactical: true).Play();
+        var dead = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic).Play();
         var page = DefeatScreen.Build(new BattleReview(dead, dead.Depth));
         var frame = Layout.Render(page, 0, 0, width, 16, false);
         Assert.Contains("Время 7,5 · Латник −3", frame.Text);
@@ -393,7 +393,7 @@ public sealed class GameTests
     [Fact]
     public void ComparingDepthsShowsTheLoadoutBeforeEachFightAndPreservesTheSave()
     {
-        var played = new Expedition(CharacterClassEnum.Warrior, 0, Strategy.Tactical, tactical: true).Play();
+        var played = new Expedition(CharacterClassEnum.Warrior, 0, Strategy.Tactical).Play();
         var run = played.Restart();
         foreach (var action in played.History)
         {
@@ -422,8 +422,8 @@ public sealed class GameTests
     [Fact]
     public void TheSixteenthVictoryEndsTheCampaignUntilThePlayerEntersEcho()
     {
-        var run = EchoCheckpoint.BeforeTactical(16);
-        var fight = EchoCheckpoint.ThroughTactical(17).Skip(run.History.Count)
+        var run = EchoCheckpoint.Before(16);
+        var fight = EchoCheckpoint.Through(17).Skip(run.History.Count)
             .TakeWhile(d => d is Decision.Enter or Decision.Act).ToArray();
         foreach (var action in fight[..^1]) Assert.True(run.Play(action));
         Store.Write(run);
@@ -451,7 +451,7 @@ public sealed class GameTests
     [Fact]
     public void FinalPairCanBeDefeatedFromAResumedSaveThroughTheTerminal()
     {
-        var completed = AtlasCheckpoint.CompletedTactical();
+        var completed = AtlasCheckpoint.Completed();
         Assert.Equal(CampaignState.Completed, completed.State);
         var run = completed.Restart();
         foreach (var action in completed.History)
@@ -691,7 +691,7 @@ public sealed class GameTests
     [Fact]
     public void KeeperGiftsUnlockInOrderAndReplayBeforeTheNextFight()
     {
-        var played = new Expedition(CharacterClassEnum.Warrior, 0, Strategy.Tactical, tactical: true).Play();
+        var played = new Expedition(CharacterClassEnum.Warrior, 0, Strategy.Tactical).Play();
         var run = played.Restart();
         foreach (var decision in played.History)
         {

@@ -23,8 +23,8 @@ public sealed partial class PartyCampaign
         var known = Heroes[seat].Trophies;
         var room = order switch
         {
-            Decision.Venture venture => Atlas.Scout(random, venture, known, true, Cargo[seat], loot),
-            Decision.Trial trial => Atlas.Scout(random, trial, known, true, Cargo[seat], loot),
+            Decision.Venture venture => Atlas.Scout(random, venture, known, Cargo[seat], loot),
+            Decision.Trial trial => Atlas.Scout(random, trial, known, Cargo[seat], loot),
             _ => null
         };
         if (room?.Visit is not { } visit) return null;

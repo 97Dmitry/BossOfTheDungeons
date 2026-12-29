@@ -1,3 +1,5 @@
+using BossOfTheDungeons.Domain.Watch;
+
 namespace BossOfTheDungeons.Tests.Simulation;
 
 internal enum Strategy { Basic, Equipped, Tactical }
@@ -6,18 +8,14 @@ internal enum Training { Standard, Path, Trophies }
 // A reproducible playtest using only player-visible information and legal decisions.
 // Basic: no camp decisions. Equipped: same build as Tactical, but just swings the weapon.
 internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strategy strategy, Build? build = null,
-    bool tactical = false, RunRules? rules = null)
+    RunRules rules = default)
 {
-    private readonly Campaign _run = rules is { } mode
-        ? Campaign.Start("Дозор", heroClass, seed, mode)
-        : Campaign.Start("Дозор", heroClass, seed, tactical);
+    private readonly Campaign _run = Campaign.Start("Дозор", heroClass, seed, rules);
     private Character Hero => _run.Hero;
     private Inventory Inventory => Hero.Inventory;
-    private readonly List<int> _rounds = [];
-    public IReadOnlyList<int> Rounds => _rounds;
-    private readonly List<SkillId> _triggered = [];
-    public IReadOnlyList<SkillId> Triggered => _triggered;
-    public int Reactions => _triggered.Count;
+    private readonly List<int> _times = [];
+    public IReadOnlyList<int> BattleTimes => _times;
+    public int Reactions { get; private set; }
     public int RewardsEarned { get; private set; }
     public int RewardsEquipped { get; private set; }
     public int RewardsForged { get; private set; }
@@ -27,6 +25,25 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
     public ForgeStrategy? Forge { get; init; }
     // A drop experiment can keep one earned jewel for the rest of the run.
     public UniqueId KeptJewel { get; init; }
+
+    public Campaign PlayWatch(DailyWatch watch, bool prepare, bool repeatFirstRoute)
+    {
+        if (!watch.Matches(_run)) throw new ArgumentException("Wrong daily assignment.", nameof(watch));
+        var target = build ?? (heroClass >= CharacterClassEnum.ShadowMage
+            ? ClassBuilds.For(heroClass, Talents.Paths(heroClass)[0]) : null);
+        while (!DailyWatch.Finished(_run))
+        {
+            if (_run.Battle is { } battle)
+            {
+                Choose(new Decision.Act(Move(Hero, battle, seed, strategy)));
+                continue;
+            }
+            if (prepare) Prepare(target, craft: false);
+            var route = repeatFirstRoute && _run.Cleared == 1 ? watch.Order[0] : watch.Order[_run.Cleared];
+            Choose(new Decision.Enter(route));
+        }
+        return _run;
+    }
 
     public Campaign Play(EchoPlan? echo = null, Training training = Training.Standard)
     {
@@ -65,15 +82,15 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             }
             if (strategy != Strategy.Basic) Prepare(current, _run.EnteredEcho && echo is { Craft: true });
             if (training != Training.Standard) Train(training, target);
-            Choose(new Decision.Enter(Passage(_run.EnteredEcho && echo is { Scout: true })));
+            Choose(new Decision.Enter(Passage()));
             while (_run.Battle is { } battle)
             {
                 Choose(new Decision.Act(Move(Hero, battle, _run.Seed, strategy,
                     interrupt: training != Training.Standard || _run.EnteredEcho && echo is { Interrupt: true },
                     empower: training != Training.Standard)));
                 foreach (var effect in _run.LastTurn!.Events)
-                    if (effect.Kind == EventKind.Reaction) _triggered.Add(effect.Skill);
-                if (_run.Battle == null) _rounds.Add(battle.Round);
+                    if (effect.Kind == EventKind.Reaction) Reactions++;
+                if (_run.Battle == null) _times.Add(_run.LastTurn.Next.Time);
             }
         }
         return _run;
@@ -94,30 +111,14 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
         }
     }
 
-    private Route Passage(bool scout)
+    private Route Passage()
     {
         var routes = Dungeon.Routes(_run.Depth);
         if (_run.Contract is { Kind: ContractKind.Pilgrimage } oath)
             routes = routes.Where(r => !oath.BreaksOn(r)).ToArray();
         if (routes.Length == 1 || strategy == Strategy.Basic) return routes[0];
-        if (!scout || _run.Tactical)
-        {
-            var usual = _run.Depth < 14 ? Route.Treasury : routes[0];
-            return Forge?.Passage(_run, routes, usual) ?? usual;
-        }
-
-        // Only information visible in camp: opening intentions, enemy life, hazards and loot.
-        var stats = Hero.Stats();
-        return routes.MinBy(route =>
-        {
-            var room = _run.Scout(route);
-            var wounds = Battle.Begin(Hero, room).Wounds;
-            int incoming = room.Enemies.Sum(e => Intent.Read(e, wounds).Damage(stats.Defense, wounds));
-            int cost = room.Hazards.Contains(Hazard.Drought) ? 80 : 0;
-            if (room.Hazards.Contains(Hazard.Silence)) cost += 35;
-            int loot = route switch { Route.Altar => 45, Route.Treasury => 35, _ => 0 };
-            return incoming + cost + room.Enemies.Sum(e => e.Health) / 10 - loot;
-        });
+        var usual = _run.Depth < 14 ? Route.Treasury : routes[0];
+        return Forge?.Passage(_run, routes, usual) ?? usual;
     }
 
     private void Choose(Decision decision)
@@ -352,7 +353,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
     {
         var combat = new Combat(hero, battle, seed);
         bool abstaining = battle.Contract is { Active: true, Kind: ContractKind.Abstinence };
-        if (battle.Tactical && strategy == Strategy.Tactical && flaskPercent == 50) flaskPercent = 62;
+        if (strategy == Strategy.Tactical && flaskPercent == 50) flaskPercent = 62;
         if (!abstaining && strategy != Strategy.Basic && battle.Life * 100 <= combat.Stats.Life * flaskPercent &&
             combat.Blocked(Command.Flask) == null)
             return Command.Flask;
@@ -362,14 +363,11 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             .Where(i => battle.Enemies[i].Alive && (priority == null || priority == i || !battle.Enemies[priority.Value].Alive));
         var attacks = hero.Skills.Append(SkillId.Basic).SelectMany(id => targets.Select(i => Command.Attack(id, i)));
         var commands = attacks.Append(Command.Guard);
-        if (interrupt && !battle.Tactical && !battle.InterruptSpent && battle.Room.Route == Route.Boss)
-            commands = commands.Concat(attacks.Where(a => battle.CanInterrupt(a.Target))
-                .Select(a => Command.Interrupt(a.Skill, a.Target)));
         if (empower && battle.CanEmpower(hero))
             commands = commands.Concat(attacks.Select(a => Command.Empower(a.Skill, a.Target)));
         var choice = commands.MaxBy(command => combat.Preview(command) is { } turn
             ? Score(turn.Next, combat.Stats) : double.NegativeInfinity);
-        if (battle.Tactical && !battle.Guarded && choice.TargetsEnemy())
+        if (!battle.Guarded && choice.TargetsEnemy())
         {
             int beforeNext = Initiative.Wait(battle.HeroReadiness - Initiative.Threshold, Initiative.Rate(battle.HeroInitiative));
             bool waveDue = battle.NextWave is int turn && turn * Initiative.Tick - battle.Time < beforeNext;
@@ -382,7 +380,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
                     && after.Enemies.Count(e => e.Alive) == battle.Enemies.Count(e => e.Alive))) return Command.Guard;
             }
         }
-        if (battle.Tactical && interrupt && choice.Kind == ActionKind.Attack && battle.CanInterrupt(choice.Target)
+        if (interrupt && choice.Kind == ActionKind.Attack && battle.CanInterrupt(choice.Target)
             && battle.Enemies[choice.Target].Energy >= 2)
         {
             bool wave = battle.NextWave is int tick && tick * Initiative.Tick - battle.Time <= Initiative.Tick;

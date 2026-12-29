@@ -114,7 +114,7 @@ public sealed class RunModeScreenTests
     [InlineData(false)]
     public void EncyclopediaIsReachableByMenuAndShortcutAndDoesNotAdvanceTheCampaign(bool atlas)
     {
-        var run = atlas ? AtlasCheckpoint.OpenTactical() : Campaign.Start("Дозор", CharacterClassEnum.Mage, 7);
+        var run = atlas ? AtlasCheckpoint.Open() : Campaign.Start("Дозор", CharacterClassEnum.Mage, 7);
         var before = run.History.ToArray();
         var terminal = new ScriptedTerminal("10", "0", "r", "0", "q") { Width = 42, Height = 16 };
         var session = new Session(run, new Menu(terminal), () => Assert.Fail("Unexpected checkpoint"));
@@ -127,7 +127,7 @@ public sealed class RunModeScreenTests
 
     private static Campaign OneLifeAtlas()
     {
-        var source = AtlasCheckpoint.OpenTactical();
+        var source = AtlasCheckpoint.Open();
         var run = Campaign.Start(source.Hero.Name, source.Hero.Class, source.Seed, new RunRules(RunMode.OneLife));
         foreach (var action in source.History) Assert.True(run.Play(action));
         return run;
@@ -240,7 +240,7 @@ public sealed class RunModeScreenTests
     public void GoalOffersReviewAndRetryButNeverAnotherFloor(ChallengeId challenge, int seed)
     {
         var rules = new RunRules(RunMode.Challenge, challenge);
-        var build = BuildPairs.Tactical(CharacterClassEnum.Warrior, Ascendancy.Berserker).A.Plan;
+        var build = BuildPairs.For(CharacterClassEnum.Warrior, Ascendancy.Berserker).A.Plan;
         var game = new Expedition(CharacterClassEnum.Warrior, seed, Strategy.Tactical, build, rules: rules)
         { IgnoreUniques = true, Forge = new ForgeStrategy() };
         var run = game.Play(training: Training.Path);

@@ -29,7 +29,7 @@ internal static class Illustrations
     public static Portrait Hero(CharacterClassEnum heroClass) =>
         new(Sprites.Hero(heroClass), Sprites.Accent(heroClass), Tone.Gold);
 
-    public static Portrait Target(Enemy enemy, int? time = null)
+    public static Portrait Target(Enemy enemy, int time = 0)
     {
         var panel = new Panel();
         panel.Center(enemy.Name, Tone.Gold);

@@ -9,7 +9,7 @@ public sealed class PartyReviewTests
     [InlineData(120, 36)]
     public void JumpToTheRescueAndInspectThePriceBeforeEitherVote(int width, int height)
     {
-        var store = ExampleSave.Open("revival.v15.json");
+        var store = ExampleSave.Open("revival.json");
         var run = store.ReadForReview()!.Party!;
         var terminal = new ScriptedTerminal("r", "", "0", "q") { Width = width, Height = height };
         PartyReview.Open(run, new Menu(terminal));
@@ -24,9 +24,9 @@ public sealed class PartyReviewTests
     [InlineData(75, 24)]
     [InlineData(76, 16)]
     [InlineData(120, 36)]
-    public void ThePublishedExampleShowsTheVoteOrdersAndOutcomeWithoutChangingTheRecording(int width, int height)
+    public void ReviewShowsTheVoteOrdersAndOutcomeWithoutChangingTheRecording(int width, int height)
     {
-        var store = ExampleSave.Open("party.v15.json");
+        var store = ExampleSave.Open("party.json");
         var before = Assert.IsType<byte[]>(store.Journal);
         var saved = store.ReadForReview()!;
         Assert.Null(saved.Solo);

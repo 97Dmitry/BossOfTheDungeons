@@ -76,37 +76,79 @@ public static class RelayWire
     }
 
     private const int BufferSize = 16384;
+    public const int PairLimit = 8;
+    private static readonly TimeSpan SendTimeout = TimeSpan.FromSeconds(10);
 
     public static Task BridgeAsync(Stream left, Stream right, CancellationToken token) =>
-        BridgeAsync(stop => left.CopyToAsync(right, BufferSize, stop), stop => right.CopyToAsync(left, BufferSize, stop), token);
+        BridgeAsync(left, right, SendTimeout, token);
 
-    public static Task BridgeAsync(WebSocket left, WebSocket right, CancellationToken token) =>
-        BridgeAsync(stop => ForwardAsync(left, right, stop), stop => ForwardAsync(right, left, stop), token);
+    internal static Task BridgeAsync(Stream left, Stream right, TimeSpan timeout, CancellationToken token) =>
+        BridgeAsync(stop => CopyAsync(left, right, timeout, stop), stop => CopyAsync(right, left, timeout, stop), token);
+
+    public static Task BridgeAsync(WebSocket left, WebSocket right, CancellationToken token, Action<int>? delivered = null) =>
+        BridgeAsync(stop => ForwardAsync(left, right, delivered, stop), stop => ForwardAsync(right, left, delivered, stop), token);
+
+    // Time only a pending write. An idle player must be able to wait indefinitely.
+    // The next read is always after the previous write, with one bounded buffer.
+    private static async Task CopyAsync(Stream from, Stream to, TimeSpan timeout, CancellationToken token)
+    {
+        var buffer = new byte[BufferSize].AsMemory();
+        while (true)
+        {
+            int length = await from.ReadAsync(buffer, token);
+            if (length == 0) return;
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+            deadline.CancelAfter(timeout);
+            try { await to.WriteAsync(buffer[..length], deadline.Token); }
+            catch (Exception error) when (deadline.IsCancellationRequested && !token.IsCancellationRequested)
+            {
+                throw new TimeoutException("Истекло время записи в туннель.", error);
+            }
+        }
+    }
+
+    public static async ValueTask SendAsync(WebSocket socket, ReadOnlyMemory<byte> data, CancellationToken token)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
+        deadline.CancelAfter(SendTimeout);
+        try { await socket.SendAsync(data, WebSocketMessageType.Binary, true, deadline.Token); }
+        catch (Exception error) when (deadline.IsCancellationRequested && !token.IsCancellationRequested)
+        {
+            throw new TimeoutException("Истекло время записи в соединение.", error);
+        }
+    }
 
     // WebSocketStream's message type only controls writes. Inspect every
     // read in the broker to prevent forwarding text as binary data.
-    private static async Task ForwardAsync(WebSocket from, WebSocket to, CancellationToken token)
+    private static async Task ForwardAsync(WebSocket from, WebSocket to, Action<int>? delivered, CancellationToken token)
     {
         var buffer = new byte[BufferSize].AsMemory();
         while (true)
         {
             var frame = await from.ReceiveAsync(buffer, token);
-            if (frame.MessageType != WebSocketMessageType.Binary) return;
-            if (frame.Count > 0) await to.SendAsync(buffer[..frame.Count], WebSocketMessageType.Binary, true, token);
+            if (frame.MessageType == WebSocketMessageType.Close) return;
+            if (frame.MessageType != WebSocketMessageType.Binary)
+                throw new InvalidDataException("Ожидался двоичный поток.");
+            if (frame.Count == 0) continue;
+            await SendAsync(to, buffer[..frame.Count], token);
+            delivered?.Invoke(frame.Count);
         }
     }
 
-    // One read and one write per stream. Backpressure propagates across both
-    // sockets. Losing either direction cancels the other, including idle reads.
+    // Drain both pumps before the owners release their sockets. A failed
+    // write can abort the opposite read too. Preserve the initiating error.
     private static async Task BridgeAsync(Func<CancellationToken, Task> send, Func<CancellationToken, Task> receive,
         CancellationToken token)
     {
         using var lifetime = CancellationTokenSource.CreateLinkedTokenSource(token);
         var outgoing = send(lifetime.Token);
         var incoming = receive(lifetime.Token);
-        await Task.WhenAny(outgoing, incoming);
+        var first = await Task.WhenAny(outgoing, incoming);
         await lifetime.CancelAsync();
         try { await Task.WhenAll(outgoing, incoming); }
-        catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
+        catch (Exception error) when (ConnectionErrors.IsConnectionFailure(error) || error is InvalidDataException)
+        {
+            if (!token.IsCancellationRequested && first.IsFaulted) await first;
+        }
     }
 }

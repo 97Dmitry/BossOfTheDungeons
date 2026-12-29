@@ -15,9 +15,9 @@ public sealed class WoundExchangeTests
         return hero;
     }
 
-    private static Enemy Poisoned(int count, int step = 1)
+    private static Enemy Poisoned(int count)
     {
-        var foe = Foe(life: 5000, step: step);
+        var foe = Foe(life: 5000, blocking: true);
         for (int i = 0; i < count; i++) foe.Effects.Apply(Poison, i + 1, 3);
         return foe;
     }
@@ -43,7 +43,7 @@ public sealed class WoundExchangeTests
             Assert.Single(turn.Events, e => e.Kind == EventKind.WoundSpent));
         Assert.Equal(4, turn.Events.Count(e => e.Kind == EventKind.Strike));
         Assert.Equal(2, Assert.Single(turn.Next.Enemies[0].Effects.Active).Turns);
-        Assert.Equal(new Effect(Burn, 400, 2) { Explosive = true, ChaosBurn = true },
+        Assert.Equal(new Effect(Burn, 400, 2) { NextAt = 2 * Initiative.Tick, Explosive = true, ChaosBurn = true },
             Assert.Single(turn.Next.Enemies[1].Effects.Active, e => e.Kind == Burn));
         battle.Barrier = life / 2;
         var full = Play(hero, battle, action);
@@ -98,7 +98,7 @@ public sealed class WoundExchangeTests
     public void DistillingRequiresTheFullCostAndTwoDosesAndRefundsAfterPaying()
     {
         var hero = Equipped(DistillVenom);
-        var foe = Foe(step: 1);
+        var foe = Foe(blocking: true);
         foe.Effects.Apply(Poison, 3, 1);
         foe.Effects.Apply(Poison, 2, 2);
         foe.Effects.Apply(Poison, 5, 3);
@@ -110,7 +110,7 @@ public sealed class WoundExchangeTests
         var turn = Play(hero, battle, action);
         Assert.Equal(3, turn.Next.Mana);
         Assert.Equal(3, Assert.Single(turn.Events, e => e.Kind == EventKind.WoundSpent).Amount);
-        Assert.Equal(new Effect(Poison, 5, 2), Assert.Single(turn.Next.Enemies[0].Effects.Active));
+        Assert.Equal(new Effect(Poison, 5, 2) { NextAt = 2 * Initiative.Tick }, Assert.Single(turn.Next.Enemies[0].Effects.Active));
         Assert.Equal(3, battle.Enemies[0].Effects.Active.Count);
         foreach (var talent in new[] { Talent.WeaponSparks, Talent.PotentWounds, Talent.VenomFocus })
             Assert.True(hero.Learn(talent));

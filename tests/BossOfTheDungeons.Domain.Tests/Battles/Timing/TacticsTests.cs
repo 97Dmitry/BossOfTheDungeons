@@ -7,7 +7,6 @@ public sealed class TacticsTests
 {
     private static Battle Ready(Character hero, params Enemy[] enemies)
     {
-        hero.Tactical = true;
         var battle = Battle.Begin(hero, new Dungeon(9, Route.Shelter, [], enemies));
         battle.HeroReadiness = Initiative.Threshold;
         return battle;
@@ -34,7 +33,7 @@ public sealed class TacticsTests
         var state = Ready(hero, Foe(EnemyKind.Kiln), Foe(EnemyKind.Ringer));
         Assert.True(state.CanInterrupt(0));
         Assert.True(state.CanInterrupt(1));
-        var preview = Play(hero, state, Command.Interrupt(SkillId.Basic));
+        var preview = Preview(hero, state, Command.Interrupt(SkillId.Basic));
         Assert.True(preview.Next.Enemies[0].Marked);
         Assert.False(preview.Next.CanInterrupt(1));
         Assert.False(state.InterruptSpent);
@@ -255,12 +254,12 @@ public sealed class TacticsTests
         var ringer = state.Enemies[0];
         ringer.Enraged = ringer.ThirdPhase = true;
         ringer.Resonance = DamageType.PhysicalDamage;
-        var strike = Play(hero, state, Command.Attack(SkillId.Basic));
+        var strike = Preview(hero, state, Command.Attack(SkillId.Basic));
         Assert.True(strike.Next.Enemies[0].Resonated);
         var siphon = Find(hero, strike.Next, Move.Siphon);
         Assert.Equal(2000, siphon.Enemies[0].BoostUntil);
         Assert.False(siphon.Enemies[0].Resonated);
-        var guard = Play(hero, state, Command.Guard);
+        var guard = Preview(hero, state, Command.Guard);
         Assert.Null(guard.Next.Enemies[0].Resonance);
         Assert.False(guard.Next.Enemies[0].Resonated);
     }

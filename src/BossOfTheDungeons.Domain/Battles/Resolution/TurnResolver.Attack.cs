@@ -182,13 +182,13 @@ internal sealed partial class TurnResolver
         if (!manual && state.Barrier > 0 && hero.Has(Discipline.Grasp)) leech += 18;
         if (leech > 0) Recover(DamageCalculation.Round(damage * leech / 100.0));
         if (!enemy.Alive) return;
-        if (state.Tactical && skill.SlowPercent > 0 && enemy.Slows.Apply(skill.SlowPercent, state.Time + skill.SlowDuration))
+        if (skill.SlowPercent > 0 && enemy.Slows.Apply(skill.SlowPercent, state.Time + skill.SlowDuration))
             _events.Add(new(EventKind.Slowed, i, skill.SlowPercent, Skill: skill.Id));
         // A hit cannot trigger itself: Plague checks fracture before Corrosion can add it.
         var triggers = skill.Inflicts(hero, hit.Critical, burning: enemy.Effects.Has(Status.Burn),
             fractured: enemy.Effects.Has(Status.Fracture), bleeding: enemy.Effects.Has(Status.Bleed),
             poisoned: enemy.Effects.Has(Status.Poison), shocked: enemy.Effects.Has(Status.Shock), fullHealth: fullHealth,
-            secondary: secondary, blocking: state.IsBlocking(enemy));
+            secondary: secondary, blocking: enemy.Blocking);
         // Pay out the old bleed after the hit but before applying any new wounds.
         if (skill.Id == SkillId.Basic && stats.Has(UniqueId.Reaper) &&
             enemy.Effects.Active.FirstOrDefault(e => e.Kind == Status.Bleed) is { } bleed)

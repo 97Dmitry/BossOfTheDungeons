@@ -71,7 +71,10 @@ public sealed record TalentRule(ImmutableArray<Talent> Parents, Talent? Excludes
 public static class Talents
 {
     public const int PointsPerBranch = 4;
-    private static readonly ImmutableArray<TalentBranch> ClassicBranches =
+    internal static TalentBranch Initiative { get; } =
+        new("Инициатива", Fleet, SteadyStride, LightStep, BarrierStride, Haste, LingeringChill);
+
+    public static ImmutableArray<TalentBranch> Branches { get; } =
     [
         new("Здоровье и броня", Vigor, Plates, Shelter, Shieldcraft, Bastion, Riposte),
         new("Сила и удары", Might, Edge, Crusher, Heavy, Meteor, Shatter),
@@ -102,6 +105,7 @@ public static class Talents
         new("Выбор цели", Archer, Hawkeye, SteadyAim, Camouflage, KillZone, Sniper),
         new("Реакции", Reflex, Preparation, ReflexWard, ReflexDrain, Rejoinder, ReflexFocus),
 
+        Initiative,
         new("Бой со щитом", IronFrame, Rivets, ShieldLine, Buckler, Retribution, IronWall),
         new("Двуручное оружие", Haft, Counterweight, HeavyGuard, CrushArmor, Cleave, GiantSlayer),
         new("Два клинка", Balance, PairedFangs, Parry, OpenVeins, TwinFocus, TwinDrain),
@@ -109,10 +113,6 @@ public static class Talents
         new("Усиление класса", DeepWell, WarCry, Ionize, Meditation, HighTide, SecondWind),
         new("Расход маны", Pockets, Frugality, Bread, Scoundrel, Smokescreen, EmptyWell)
     ];
-    internal static TalentBranch Initiative { get; } =
-        new("Инициатива", Fleet, SteadyStride, LightStep, BarrierStride, Haste, LingeringChill);
-    public static ImmutableArray<TalentBranch> Branches { get; } = ClassicBranches.Insert(25, Initiative);
-    public static ImmutableArray<TalentBranch> For(bool tactical) => tactical ? Branches : ClassicBranches;
 
     private static readonly Dictionary<Talent, TalentRule> Rules = BuildGraph();
 

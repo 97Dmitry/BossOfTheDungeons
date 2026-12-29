@@ -7,10 +7,11 @@ public sealed class RulesEditionTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void RejectsOldPartyRewardsBeforeReadingObsoleteActions(bool network)
+    public void RejectsUnknownPartyRulesBeforeReadingActions(bool network)
     {
-        const string json = """
-            {"NetworkVersion":2,"Version":15,"Revision":1,"Actions":[{"party":"obsolete"}]}
+        string json = $$"""
+            {"NetworkVersion":{{NetworkJournalJson.CurrentVersion}},"Version":{{PartyReplay.CurrentVersion}},
+             "Revision":999,"Actions":[{"party":"unknown"}]}
             """;
         using var input = new MemoryStream(Encoding.UTF8.GetBytes(json));
         var error = Assert.Throws<InvalidDataException>(() =>
@@ -19,7 +20,7 @@ public sealed class RulesEditionTests
             else PartyReplay.Read(input);
         });
         Assert.Contains("Редакция журнала", error.Message);
-        Assert.Contains("редакция 2", error.Message);
+        Assert.Contains($"редакция {PartyReplay.CurrentRevision}", error.Message);
     }
 
     [Fact]
@@ -27,14 +28,14 @@ public sealed class RulesEditionTests
     {
         var party = PartyCampaign.Start([new("Лис", CharacterClassEnum.Mage), new("Кот", CharacterClassEnum.Warrior)], 5);
         var current = Assert.Single(RunBook.Empty.Record(party).Attempts);
-        Assert.Equal(2, current.Start.Revision);
-        var old = current with { Id = Guid.NewGuid(), Start = current.Start with { Revision = 1 } };
-        var book = RunBook.Empty with { Attempts = [old] };
+        Assert.Equal(PartyReplay.CurrentRevision, current.Start.Revision);
+        var invalid = current with { Id = Guid.NewGuid(), Start = current.Start with { Revision = 999 } };
+        var book = RunBook.Empty with { Attempts = [invalid] };
         using var data = new MemoryStream();
         book.Record(party).Write(data);
         data.Position = 0;
         Assert.True(current.Valid);
-        Assert.False(old.Valid);
+        Assert.False(invalid.Valid);
         Assert.Throws<InvalidDataException>(() => RunBookJson.Read(data));
     }
 }

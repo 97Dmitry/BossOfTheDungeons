@@ -12,7 +12,7 @@ public sealed class AuraTests
         Assert.True(hero.ActiveSet.Attune(Aura.Ward));
         var stats = hero.Stats();
         Assert.Equal(2, stats.ReservedMana);
-        var start = Battle.Begin(hero, new Dungeon(1, Route.Altar, [Hazard.Silence], [Foe()]));
+        var start = Battle.Begin(hero, new Dungeon(1, Route.Altar, [Hazard.Silence], [Foe()])) with { HeroReadiness = Initiative.Threshold };
         Assert.Equal(stats.Mana / 2, start.Mana);
         var drink = Play(hero, start, Command.Flask);
         Assert.Equal(stats.Mana, drink.Next.Mana);
@@ -56,7 +56,8 @@ public sealed class AuraTests
         var after = Play(hero, Fight(hero, Foe()), attack);
         Assert.Equal(before.Events.Where(e => e.Kind == EventKind.Strike),
             after.Events.Where(e => e.Kind == EventKind.Strike));
-        Assert.True(after.DamageTo(0) > before.DamageTo(0));
+        Assert.True(after.Next.Enemies[0].Effects.Damage(default) >
+            before.Next.Enemies[0].Effects.Damage(default));
     }
 
     [Fact]
@@ -88,7 +89,7 @@ public sealed class AuraTests
     {
         var hero = Hero(CharacterClassEnum.Mage);
         hero.GainExperience(hero.NextLevel);
-        var start = Fight(hero, Foe(EnemyKind.Keeper, step: 1));
+        var start = Fight(hero, Foe(EnemyKind.Keeper));
         var interrupt = Command.Interrupt(SkillId.FireBall);
         var regular = Play(hero, start, interrupt).Next;
         Assert.Equal(5, regular.Charge);

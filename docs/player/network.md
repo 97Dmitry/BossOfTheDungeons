@@ -1,4 +1,4 @@
-# Игра по сети · v16
+# Игра по сети
 
 [Документация](../README.md) · [Действия в отряде](network-actions.md) · [Правила](party.md) · [Сборка и проверки](../development/publishing.md)
 

@@ -19,7 +19,7 @@ public sealed class GuardianComparisonTests(ITestOutputHelper output)
             foreach (var run in runs.Where(r => r.Depth >= depth))
             {
                 var review = new BattleReview(run, depth);
-                var control = review.Turns[^1].Result.Next;
+                var control = review.Turns.LastOrDefault()?.Result.Next ?? review.Opening;
                 var trial = Fight(review, null, interrupt: true);
                 Assert.False(review.Opening.InterruptSpent);
                 Assert.False(control.InterruptSpent);
@@ -57,7 +57,7 @@ public sealed class GuardianComparisonTests(ITestOutputHelper output)
                 int onGuard = 0, manual = 0, spent = 0, saved = 0, lost = 0;
                 foreach (var fight in group)
                 {
-                    var result = fight.Turns[^1].Result.Next;
+                    var result = fight.Turns.LastOrDefault()?.Result.Next ?? fight.Opening;
                     var control = Fight(fight, null);
                     Assert.Equal((result.Life, result.Round, result.Won), (control.Life, control.Round, control.Won));
                     bool a = Fight(fight, 0).Won, b = Fight(fight, 1).Won;
@@ -95,7 +95,7 @@ public sealed class GuardianComparisonTests(ITestOutputHelper output)
         while (!battle.Over)
         {
             var move = Expedition.Move(fight.Hero, battle, fight.Seed, Strategy.Tactical, target, interrupt);
-            battle = new Combat(fight.Hero, battle, fight.Seed).Preview(move)!.Next;
+            battle = new Combat(fight.Hero, battle, fight.Seed).Commit(move)!.Next;
         }
         return battle;
     }
@@ -108,7 +108,7 @@ public sealed class GuardianComparisonTests(ITestOutputHelper output)
     {
         var build = Build.For(path);
         var normal = new EchoPlan(Links: path == Ascendancy.Berserker ? null : EchoPlan.For(path).Links,
-            Scout: true, Contract: ContractKind.Haste);
+            Contract: ContractKind.Haste);
         var speed = normal with
         {
             Links = path switch
@@ -137,11 +137,11 @@ public sealed class GuardianComparisonTests(ITestOutputHelper output)
                 earned += bot.RewardsEarned;
                 if (run.State == CampaignState.Completed) wins++;
                 for (int i = Dungeon.CampaignDepth; i + EchoContract.Rooms <= run.Cleared; i += Dungeon.BossInterval)
-                    lengths.Add(bot.Rounds.Skip(i).Take(EchoContract.Rooms).Sum());
+                    lengths.Add(bot.BattleTimes.Skip(i).Take(EchoContract.Rooms).Sum());
             }
-            Assert.Equal(earned, lengths.Count(n => n <= EchoContract.TurnLimit));
+            Assert.Equal(earned, lengths.Count(n => n <= EchoContract.TurnLimit * Initiative.Tick));
             output.WriteLine($"{path} {name}: {earned}/{signed}, {wins} clears; " +
-                $"turns: {string.Join(", ", lengths.GroupBy(n => n).OrderBy(g => g.Key).Select(g => $"{g.Key}×{g.Count()}"))}");
+                $"time: {string.Join(", ", lengths.GroupBy(n => n).OrderBy(g => g.Key).Select(g => $"{g.Key}×{g.Count()}"))}");
         }
     }
 }

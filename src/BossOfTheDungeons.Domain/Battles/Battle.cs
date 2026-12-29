@@ -89,7 +89,6 @@ public sealed record Battle
     public int? LastTarget { get; internal set; }
     public int Flasks { get; internal set; }
     public int KillsToCharge { get; internal set; }
-    public bool Tactical { get; internal init; } = true;
     public int Time { get; internal set; }
     public int HeroReadiness { get; internal set; }
     public float HeroInitiative { get; internal set; }
@@ -111,7 +110,6 @@ public sealed record Battle
     public bool InterruptSpent { get; internal set; }
     public bool InterruptedThisTick { get; internal set; }
     public int? Provoker { get; internal set; }
-    internal bool IsBlocking(Enemy enemy) => Tactical ? enemy.Blocking : enemy.Intent == Move.Block;
 
     internal void ExpireTactics()
     {
@@ -133,7 +131,7 @@ public sealed record Battle
     // Both guardians share a single opportunity. Mana is checked separately for each skill.
     public bool CanInterrupt(int target) =>
         !InterruptSpent && !Over && target >= 0 && target < Enemies.Count &&
-        Enemies[target] is { Alive: true, Boss: true } enemy && (Tactical ? Provoker == null || Provoker == target : Intent.IsHeavy(enemy.Intent));
+        Enemies[target] is { Alive: true, Boss: true } && (Provoker == null || Provoker == target);
 
     public static Battle Begin(Character hero, Dungeon room, EchoContract? contract = null)
     {
@@ -141,7 +139,6 @@ public sealed record Battle
         var battle = new Battle
         {
             Room = room,
-            Tactical = hero.Tactical,
             HeroInitiative = stats.Initiative,
             Contract = contract?.Enter(room.Route),
             Life = hero.LifeAt(stats.Life),

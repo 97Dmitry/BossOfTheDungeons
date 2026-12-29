@@ -9,12 +9,14 @@ public sealed class ContractComparisonTests(ITestOutputHelper output)
     public void CompareContractCostRewardsAndRouteChoices(CharacterClassEnum heroClass, Ascendancy path)
     {
         var build = Build.For(path);
-        var plan = new EchoPlan(Links: path == Ascendancy.Berserker ? null : EchoPlan.For(path).Links, Scout: true);
-        var controls = Enumerable.Range(300, 16)
+        var plan = new EchoPlan(Links: path == Ascendancy.Berserker ? null : EchoPlan.For(path).Links);
+        // Include enough independent starts to exercise Haste under the initiative clock.
+        const int starts = 64;
+        var controls = Enumerable.Range(300, starts)
             .Select(seed => new Expedition(heroClass, seed, Strategy.Tactical, build).Play(plan))
             .Where(r => r.EnteredEcho).ToArray();
         Assert.NotEmpty(controls);
-        output.WriteLine($"{path}, 300–315: entered {controls.Length}/16, cleared {controls.Count(Won)}.");
+        output.WriteLine($"{path}, 300–{299 + starts}: entered {controls.Length}/{starts}, cleared {controls.Count(Won)}.");
 
         // Isolate signing from the decision to spend shards at the forge. Both
         // members of each pair use the same crafting policy, even if one runs out.
@@ -55,8 +57,8 @@ public sealed class ContractComparisonTests(ITestOutputHelper output)
                     if (Won(result) && !Won(original)) gained++;
                     if (Won(original) && !Won(result)) lost++;
                 }
-                Assert.True(worn > 0);
-                if (craft) Assert.True(forged > 0);
+                Assert.True(worn > 0, $"{path} {kind}, craft {craft}: {signed} signed, {earned} earned, none worn");
+                if (craft) Assert.True(forged > 0, $"{path} {kind}: {earned} earned, none forged");
                 else Assert.Equal(0, crafts);
                 if (kind == ContractKind.Pilgrimage) Assert.True(changed > 0);
                 output.WriteLine($"{kind}, craft {craft}: {signed} signed, {earned} earned, " +

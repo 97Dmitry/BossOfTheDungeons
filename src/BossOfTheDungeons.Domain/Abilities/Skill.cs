@@ -104,12 +104,9 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
     private static readonly ImmutableArray<SkillId> PartyOrdinary =
         [.. Enum.GetValues<SkillId>().Where(id => id != SkillId.Basic && Get(id).Source == null)];
     public static readonly ImmutableArray<SkillId> Ordinary = [.. PartyOrdinary.Where(id => !IsPartyOnly(id))];
-    private static readonly ImmutableArray<SkillId> ClassicOrdinary =
-        [.. Ordinary.Where(id => id is not (SkillId.Slow or SkillId.HeavyAir))];
-    public static ImmutableArray<SkillId> OrdinaryFor(bool tactical) => tactical ? Ordinary : ClassicOrdinary;
 
     public static ImmutableArray<SkillId> OrdinaryFor(Character hero) =>
-        hero.InParty ? PartyOrdinary : OrdinaryFor(hero.Tactical);
+        hero.InParty ? PartyOrdinary : Ordinary;
 
     public static Node Describe(Support support) => support switch
     {

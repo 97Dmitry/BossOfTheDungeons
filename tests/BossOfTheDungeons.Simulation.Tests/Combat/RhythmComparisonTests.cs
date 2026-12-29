@@ -35,11 +35,11 @@ public sealed class RhythmComparisonTests(ITestOutputHelper output)
 
             Battle Fight(Character hero, BattleReview opening, bool empower)
             {
-                var battle = Battle.Begin(hero, opening.Opening.Room);
+                var battle = Combat.Open(hero, Battle.Begin(hero, opening.Opening.Room), opening.Seed);
                 while (!battle.Over)
                 {
                     var move = Expedition.Move(hero, battle, opening.Seed, Strategy.Tactical, interrupt: true, empower: empower);
-                    var turn = new Combat(hero, battle, opening.Seed).Preview(move)!;
+                    var turn = new Combat(hero, battle, opening.Seed).Commit(move)!;
                     if (move.Kind == ActionKind.Empower) casts++;
                     if (empower && turn.Events.Any(e => e.Kind == EventKind.ReactionMissed)) missed++;
                     battle = turn.Next;

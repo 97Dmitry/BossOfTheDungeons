@@ -10,7 +10,6 @@ public sealed class CoordinatedEnemyTests
 
     private static Battle Open(Character hero, int seed, int first, int depth, params Enemy[] enemies)
     {
-        hero.Tactical = true;
         var room = new Dungeon(depth, enemies[0].Boss ? Route.Boss : Route.Shelter, [], enemies);
         var battle = Battle.Begin(hero, room);
         battle.HeroReadiness = ReadyIn(first, battle.HeroInitiative);
@@ -44,7 +43,6 @@ public sealed class CoordinatedEnemyTests
             return hot;
         }
 
-        hero.Tactical = true;
         hero.Study(SkillId.Slow);
         Assert.True(hero.SetSkill(1, SkillId.Slow));
         enemy.Resonance = DamageType.PhysicalDamage;
@@ -173,7 +171,6 @@ public sealed class CoordinatedEnemyTests
             actor.Enraged = actor.ThirdPhase = true;
             actor.Health = 125;
             actor.BoostUntil = until;
-            hero.Tactical = true;
             var battle = Fight(hero, actor);
             battle.HeroReadiness = ReadyIn(600, battle.HeroInitiative);
             battle.Wounds.Apply(Status.Burn, 1, 1);

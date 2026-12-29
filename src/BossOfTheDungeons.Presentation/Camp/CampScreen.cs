@@ -12,7 +12,7 @@ internal sealed class CampScreen(Session session)
         int selected = 0;
         var items = new GearScreen(session);
         var talents = new TalentScreen(session);
-        while (Run.State == CampaignState.Camp && Run.DecisionsLeft > 0 && !Menu.Exiting)
+        while (Run.State == CampaignState.Camp && Run.DecisionsLeft > 0 && !session.Finished && !Menu.Exiting)
         {
             var routes = Run.Atlas == null ? Dungeon.Routes(Run.Depth) : [];
             var (index, key) = Menu.Select(Build, selected, (i, delta) =>
@@ -353,12 +353,11 @@ internal sealed class CampScreen(Session session)
             panel.Add($"◆ {rule.Name} · {rule.Effect}", Tone.Red);
         }
         var battle = Battle.Begin(hero, room);
-        var defense = hero.Stats().Defense;
-        if (battle.Tactical) panel.Add($"Ваша инициатива {TacticalInfo.Speed(battle.HeroInitiative)}", Tone.Teal);
+        panel.Add($"Ваша инициатива {TacticalInfo.Speed(battle.HeroInitiative)}", Tone.Teal);
         foreach (var enemy in room.Enemies)
         {
             panel.Space();
-            BattleLog.EnemyDetails(panel, enemy, battle, defense);
+            BattleLog.EnemyDetails(panel, enemy, battle);
             if (room.Visit == null)
             {
                 if (Essence.From(room, enemy) is { } material)

@@ -16,7 +16,7 @@ public sealed class InitiativeComparisonTests(ITestOutputHelper output)
                 for (int depth = 1; depth <= Dungeon.BossInterval; depth++)
                     foreach (var route in Dungeon.Routes(depth))
                     {
-                        var room = Dungeon.Generate(new RunRandom(seed), depth, route, tactical: true);
+                        var room = Dungeon.Generate(new RunRandom(seed), depth, route);
                         var opening = Combat.Open(hero, Battle.Begin(hero, room), seed);
                         Assert.True(opening.Life > 0, $"{kind} / {seed} / {depth} / {route}");
                         Assert.True(opening.HeroReadiness >= Initiative.Threshold);
@@ -35,11 +35,11 @@ public sealed class InitiativeComparisonTests(ITestOutputHelper output)
             var crowns = new AtlasVoyages.Voyage();
             foreach (var path in Talents.Paths(kind))
             {
-                var (a, b) = BuildPairs.Tactical(kind, path);
+                var (a, b) = BuildPairs.For(kind, path);
                 foreach (var tactic in new[] { a, b })
                     foreach (int seed in Enumerable.Range(First, Count))
                     {
-                        var game = new Expedition(kind, seed, Strategy.Tactical, tactic.Plan, tactical: true)
+                        var game = new Expedition(kind, seed, Strategy.Tactical, tactic.Plan)
                         {
                             IgnoreUniques = true,
                             Forge = new ForgeStrategy()
@@ -75,7 +75,6 @@ public sealed class InitiativeComparisonTests(ITestOutputHelper output)
         {
             Starts++;
             var run = source.Restart();
-            Assert.True(run.Tactical);
             int turns = HeroActions;
             foreach (var choice in source.History)
             {

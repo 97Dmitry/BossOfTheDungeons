@@ -42,7 +42,7 @@ public sealed class PrayerExampleTests
 
     private static Campaign Play(int depth, Route route, Prayer prayer, Command[] actions)
     {
-        var run = EchoCheckpoint.BeforeTactical(depth);
+        var run = EchoCheckpoint.Before(depth);
         if (prayer != Prayer.None) Assert.True(run.Play(new Decision.BuyPrayer(prayer)));
         Assert.True(run.Play(new Decision.Enter(route) { Prayer = prayer }));
         foreach (var action in actions) Assert.True(run.Play(new Decision.Act(action)));

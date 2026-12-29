@@ -14,7 +14,6 @@ public sealed partial class Campaign
     public int Seed { get; }
     public Guid AttemptId { get; }
     public RunRules Rules => Hero.Rules;
-    public bool Tactical => Hero.Tactical;
     public Character Hero { get; }
     public Shop Shop { get; } = new();
     public int Cleared { get; private set; }
@@ -56,7 +55,7 @@ public sealed partial class Campaign
         Encounters = _encounters.AsReadOnly();
     }
 
-    internal Campaign Restart() => Start(Hero.Name, Hero.Class, Seed, Rules, AttemptId, Tactical);
+    internal Campaign Restart() => Start(Hero.Name, Hero.Class, Seed, Rules, AttemptId);
 
     public static Campaign Start(string name, CharacterClassEnum heroClass, int seed) =>
         Start(name, heroClass, seed, default(RunRules));
@@ -64,25 +63,17 @@ public sealed partial class Campaign
     public static Campaign Start(string name, CharacterClassEnum heroClass, int seed, RunRules rules) =>
         Start(name, heroClass, seed, rules, Guid.NewGuid());
 
-    public static Campaign Start(string name, CharacterClassEnum heroClass, int seed, RunRules rules, Guid attemptId) =>
-        Start(name, heroClass, seed, rules, attemptId, tactical: true);
-
-    // The test assembly can reproduce historical benchmarks with their original rules.
-    internal static Campaign Start(string name, CharacterClassEnum heroClass, int seed, bool tactical) =>
-        Start(name, heroClass, seed, default, Guid.NewGuid(), tactical);
-
-    private static Campaign Start(string name, CharacterClassEnum heroClass, int seed, RunRules rules,
-        Guid attemptId, bool tactical)
+    public static Campaign Start(string name, CharacterClassEnum heroClass, int seed, RunRules rules, Guid attemptId)
     {
         if (!rules.Valid) throw new ArgumentOutOfRangeException(nameof(rules));
         if (attemptId == Guid.Empty) throw new ArgumentException("Нет идентификатора попытки.", nameof(attemptId));
-        var hero = Character.Create(name, heroClass, tactical, rules);
+        var hero = Character.Create(name, heroClass, rules);
         var run = new Campaign(hero, seed, attemptId);
         hero.Inventory.Backpack.Add(new Item(ItemTypeEnum.Weapon, WeaponItemTypeEnum.OneHanded, 1, ItemRate.Common, []));
         hero.Inventory.Equip(0, Slot.Weapon1);
-        hero.Inventory.Backpack.Add(ItemGenerator.Generate(run.Random.For(StreamId.Start), 1, ItemRate.Magical, tactical: tactical));
+        hero.Inventory.Backpack.Add(ItemGenerator.Generate(run.Random.For(StreamId.Start), 1, ItemRate.Magical));
         hero.Link(Support.Thrift, hero.Skills[0]);
-        run.Shop.Refresh(run.Random.For(StreamId.Shop), 1, tactical);
+        run.Shop.Refresh(run.Random.For(StreamId.Shop), 1);
         return run;
     }
 
@@ -149,17 +140,17 @@ public sealed partial class Campaign
         _ => false
     };
 
-    public Dungeon Scout(Route route) => Dungeon.Generate(Random, Depth, route, Tactical);
+    public Dungeon Scout(Route route) => Dungeon.Generate(Random, Depth, route);
 
     public Dungeon? Scout(Decision.Venture order)
     {
         if (Rules.OneLife && !order.Peril) return null;
         return State is CampaignState.Camp or CampaignState.Crossroads
-            ? Atlas?.Scout(Random, order, Hero.Trophies, Tactical) : null;
+            ? Atlas?.Scout(Random, order, Hero.Trophies) : null;
     }
 
     public Dungeon? Scout(Decision.Trial order) => State is CampaignState.Camp or CampaignState.Crossroads
-        ? Atlas?.Scout(Random, order, Hero.Trophies, Tactical) : null;
+        ? Atlas?.Scout(Random, order, Hero.Trophies) : null;
 
     internal bool EnterEcho() => EnteredEcho = true;
 
@@ -205,7 +196,7 @@ public sealed partial class Campaign
     internal void RefreshRefuge()
     {
         Shop.RestockPrayers(Hero, Depth);
-        Shop.Refresh(Random.For(StreamId.AtlasShop, 0, Atlas!.Encounters), ItemGenerator.LevelCap, Tactical,
+        Shop.Refresh(Random.For(StreamId.AtlasShop, 0, Atlas!.Encounters), ItemGenerator.LevelCap,
             Hero.InParty ? Random.For(StreamId.AtlasRescueShop, 0, Atlas.Encounters) : null);
     }
 
@@ -285,7 +276,7 @@ public sealed partial class Campaign
     }
 
     internal Rewards RollFloor(Dungeon room) =>
-        Rewards.Roll(Random.For(StreamId.Loot, room.Depth, (int)room.Route), room, Tactical)
+        Rewards.Roll(Random.For(StreamId.Loot, room.Depth, (int)room.Route), room)
             .WithEnemyDrops(Random, room, Hero.Trophies);
 
     internal void AdvanceFloor(Dungeon room)
@@ -294,7 +285,7 @@ public sealed partial class Campaign
         if (room.Route == Route.Boss && !EnteredEcho) Hero.GuardiansDefeated++;
         Cleared++;
         Shop.RestockPrayers(Hero, Depth);
-        Shop.Refresh(Random.For(StreamId.Shop, Cleared), Depth, Tactical,
+        Shop.Refresh(Random.For(StreamId.Shop, Cleared), Depth,
             Hero.InParty && Depth >= Rescues.UnlockFloor ? Random.For(StreamId.RescueShop, Cleared) : null);
     }
 
@@ -341,12 +332,12 @@ public sealed partial class Campaign
         if (replace is int affix)
         {
             if (affix < 0 || affix >= item.Affixes.Length || item.Affixes[affix].Bound) return false;
-            bag[index] = ItemGenerator.Reforge(dice, item, affix, Tactical);
+            bag[index] = ItemGenerator.Reforge(dice, item, affix);
         }
         else
         {
             if (!item.CanUpgrade) return false;
-            bag[index] = ItemGenerator.Upgrade(dice, item, tactical: Tactical);
+            bag[index] = ItemGenerator.Upgrade(dice, item);
         }
         Hero.Shards -= cost;
         _ordinaryCrafts++;

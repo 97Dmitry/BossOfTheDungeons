@@ -6,8 +6,7 @@ public sealed class InitiativeTests
     public void TheHoundMovesBeforeTheFirstInputAndPreviewsStopAtTheHero()
     {
         var hero = Arena.Hero();
-        hero.Tactical = true;
-        var start = Arena.Fight(hero, Arena.Foe(EnemyKind.Hound));
+        var start = Arena.Opening(hero, Arena.Foe(EnemyKind.Hound));
         var battle = Combat.Open(hero, start, 1);
         Assert.Equal(1112, battle.Time);
         Assert.Equal(1, battle.Enemies[0].TurnsTaken);
@@ -74,7 +73,6 @@ public sealed class InitiativeTests
     private static Character Rogue()
     {
         var hero = Arena.Hero(CharacterClassEnum.Rogue);
-        hero.Tactical = true;
         return hero;
     }
 
@@ -82,7 +80,7 @@ public sealed class InitiativeTests
     public void OverlappingSlowsExpireIndependentlyAndDoNotRemoveReadiness()
     {
         var hero = Rogue();
-        var state = Arena.Fight(hero, Arena.Foe(EnemyKind.Revenant)) with { Time = 500, HeroReadiness = 500_000 };
+        var state = Arena.Opening(hero, Arena.Foe(EnemyKind.Revenant)) with { Time = 500, HeroReadiness = 500_000 };
         Assert.True(state.Slows.Apply(20, 1800));
         Assert.True(state.Slows.Apply(20, 2100));
         Assert.True(state.Slows.Apply(10, 2500));
@@ -103,7 +101,7 @@ public sealed class InitiativeTests
     public void TiesHaveNoFixedFirstPositionAndAreNotRerolledByAFlask()
     {
         var hero = Rogue();
-        var state = Arena.Fight(hero, Arena.Foe(EnemyKind.Oracle)) with { Life = 50 };
+        var state = Arena.Opening(hero, Arena.Foe(EnemyKind.Oracle)) with { Life = 50 };
         int first = 0;
         for (int seed = 0; seed < 10_000; seed++)
         {
@@ -113,7 +111,7 @@ public sealed class InitiativeTests
         }
         Assert.InRange(first, 4800, 5200);
 
-        var many = Arena.Fight(hero, Arena.Foe(EnemyKind.Oracle), Arena.Foe(EnemyKind.Cinderling),
+        var many = Arena.Opening(hero, Arena.Foe(EnemyKind.Oracle), Arena.Foe(EnemyKind.Cinderling),
             Arena.Foe(EnemyKind.Namesake)) with
         { Life = 50 };
         var permutations = new HashSet<string>();
@@ -139,7 +137,7 @@ public sealed class InitiativeTests
     public void DeathInsideAGroupSkipsOnlyThatSlot()
     {
         var hero = Rogue();
-        var state = Arena.Fight(hero, Arena.Foe(EnemyKind.Cinderling, life: 1), Arena.Foe(EnemyKind.Oracle));
+        var state = Arena.Opening(hero, Arena.Foe(EnemyKind.Cinderling, life: 1), Arena.Foe(EnemyKind.Oracle));
         var ready = Enumerable.Range(0, 100).Select(seed => Combat.Open(hero, state, seed))
             .First(b => b.Pending.Length == 2);
         var next = new Combat(hero, ready, 17).Commit(Command.Attack(SkillId.Basic))!;
@@ -161,7 +159,7 @@ public sealed class InitiativeTests
         Assert.Equal(1120, effects.NextEvent);
         effects.Time = 1120;
         Assert.Equal(30, effects.DueDamage(default));
-        effects.Elapse(timed: true);
+        effects.Elapse();
         Assert.Equal(1940, effects.NextEvent);
         effects.Time = 1940;
         Assert.Equal(20, effects.DueDamage(default));

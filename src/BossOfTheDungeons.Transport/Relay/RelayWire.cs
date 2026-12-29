@@ -95,7 +95,14 @@ public static class RelayWire
         var buffer = new byte[BufferSize].AsMemory();
         while (true)
         {
-            int length = await from.ReadAsync(buffer, token);
+            // WebSocketStream checks its capabilities before checking cancellation.
+            // The opposite pump can abort the socket between any two operations.
+            int length;
+            try { length = await from.ReadAsync(buffer, token); }
+            catch (NotSupportedException error) when (from is WebSocketStream { CanRead: false, WebSocket.State: not WebSocketState.Open })
+            {
+                throw new IOException("Соединение туннеля закрыто для чтения.", error);
+            }
             if (length == 0) return;
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
             deadline.CancelAfter(timeout);
@@ -103,6 +110,10 @@ public static class RelayWire
             catch (Exception error) when (deadline.IsCancellationRequested && !token.IsCancellationRequested)
             {
                 throw new TimeoutException("Истекло время записи в туннель.", error);
+            }
+            catch (NotSupportedException error) when (to is WebSocketStream { CanWrite: false, WebSocket.State: not WebSocketState.Open })
+            {
+                throw new IOException("Соединение туннеля закрыто для записи.", error);
             }
         }
     }

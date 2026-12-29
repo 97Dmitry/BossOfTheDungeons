@@ -17,11 +17,11 @@ public sealed class EnemyPolicyTests(ITestOutputHelper output)
         foreach (var kind in Enum.GetValues<CharacterClassEnum>())
             foreach (var path in Talents.Paths(kind))
             {
-                var (a, b) = BuildPairs.Tactical(kind, path);
+                var (a, b) = BuildPairs.For(kind, path);
                 foreach (var plan in new[] { a.Plan, b.Plan })
                 {
                     int seed = 40000 + starts++ % 4;
-                    var game = new Expedition(kind, seed, Strategy.Tactical, plan, tactical: true)
+                    var game = new Expedition(kind, seed, Strategy.Tactical, plan)
                     {
                         IgnoreUniques = true,
                         Forge = new ForgeStrategy()
@@ -74,7 +74,7 @@ public sealed class EnemyPolicyTests(ITestOutputHelper output)
     {
         var random = new RunRandom(seed);
         var stats = hero.Stats();
-        var positions = initial.Enemies.Select(e => e.Step).ToArray();
+        var positions = Enumerable.Range(0, initial.Enemies.Count).ToArray();
         var phases = initial.Enemies.Select(e => e.Phase).ToArray();
         EnemyAction Select(Battle field, int index, Dice dice)
         {
@@ -87,7 +87,7 @@ public sealed class EnemyPolicyTests(ITestOutputHelper output)
                 positions[index] = 0;
             }
             var move = enemy.Pattern[positions[index]++ % enemy.Pattern.Length];
-            // The old table does not know about energy, cooldowns or phase III.
+            // Energy, cooldowns and phase changes may rule out the preferred move.
             return legal.FirstOrDefault(a => a.Kind == move, new EnemyAction(Move.Strike));
         }
 

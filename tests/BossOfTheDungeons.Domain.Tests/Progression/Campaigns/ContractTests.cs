@@ -96,7 +96,7 @@ public sealed class ContractTests
         EchoContract Win(EchoContract contract, Route route)
         {
             var room = new Dungeon(17 + contract.Wins, route, [], [Arena.Foe(life: 1)]);
-            var state = Battle.Begin(hero, room, contract);
+            var state = Battle.Begin(hero, room, contract) with { HeroReadiness = Initiative.Threshold };
             return Arena.Play(hero, state, Command.Attack(SkillId.Basic)).Next.Contract!;
         }
         var first = Win(signed, Route.Altar);
@@ -117,7 +117,7 @@ public sealed class ContractTests
     {
         var hero = Arena.Hero();
         var contract = EchoCheckpoint.Before().Offer(Order with { Kind = kind });
-        var state = Battle.Begin(hero, new Dungeon(17, Route.Shelter, [], [Arena.Foe()]), contract);
+        var state = Battle.Begin(hero, new Dungeon(17, Route.Shelter, [], [Arena.Foe()]), contract) with { HeroReadiness = Initiative.Threshold };
         Assert.Null(new Combat(hero, state, 1).Preview(Command.Flask));
         state.Life--;
         var next = Arena.Play(hero, state, Command.Flask).Next;
@@ -136,7 +136,7 @@ public sealed class ContractTests
         Assert.Equal(51, EchoContract.MinimumLife(101));
         var hero = Arena.Hero();
         var contract = EchoCheckpoint.Before().Offer(Order with { Kind = ContractKind.Abstinence });
-        var before = Battle.Begin(hero, new Dungeon(17, Route.Shelter, [], [Arena.Foe(life: 1)]), contract);
+        var before = Battle.Begin(hero, new Dungeon(17, Route.Shelter, [], [Arena.Foe(life: 1)]), contract) with { HeroReadiness = Initiative.Threshold };
         before.Life = EchoContract.MinimumLife(hero.Stats().Life) + margin;
         before.Barrier = 20;
         var after = Arena.Play(hero, before, Command.Attack(SkillId.Basic)).Next;
@@ -153,7 +153,7 @@ public sealed class ContractTests
         var hero = Arena.Hero();
         Assert.True(hero.Specialize(Ascendancy.Berserker, 4));
         var contract = EchoCheckpoint.Before().Offer(Order with { Kind = ContractKind.Abstinence });
-        var before = Battle.Begin(hero, new Dungeon(17, Route.Shelter, [], [Arena.Foe(step: 1)]), contract);
+        var before = Battle.Begin(hero, new Dungeon(17, Route.Shelter, [], [Arena.Foe(blocking: true)]), contract) with { HeroReadiness = Initiative.Threshold };
         int minimum = EchoContract.MinimumLife(hero.Stats().Life);
         before.Life = minimum - 1;
         before.Barrier = 0;
@@ -170,22 +170,19 @@ public sealed class ContractTests
     }
 
     [Theory]
-    [InlineData(9, true)]
-    [InlineData(10, false)]
-    public void HasteCanWinOnTheTenthTurnButNotLater(int beforeFinalBlow, bool success)
+    [InlineData(3999, true)]
+    [InlineData(4000, true)]
+    [InlineData(4001, false)]
+    public void HasteCanWinExactlyAtTheDeadline(int finalBattleTime, bool success)
     {
-        var hero = Arena.Hero();
-        var battle = Arena.Fight(hero, Arena.Foe());
-        var won = Arena.Fight(hero, Arena.Foe(life: 1));
-        var attack = Command.Attack(SkillId.Basic);
-        won = Arena.Play(hero, won, attack).Next;
         var progress = EchoCheckpoint.Before().Offer(Order with { Kind = ContractKind.Haste })!;
-        for (int i = 0; i < beforeFinalBlow; i++)
-            progress = progress.Advance(attack, i is 2 or 5 ? won : battle, hero.Stats().Life);
-        Assert.Equal(!success, progress.Broken);
-        progress = progress.Advance(attack, won, hero.Stats().Life);
+        progress = progress.Observe(3 * Initiative.Tick, won: true, violation: false)
+            .Observe(3 * Initiative.Tick, won: true, violation: false);
+        Assert.False(progress.Broken);
+        progress = progress.Observe(finalBattleTime, won: true, violation: false);
         Assert.Equal(success, progress.Fulfilled);
-        Assert.Equal(10, progress.Turns);
+        Assert.Equal(!success, progress.Broken);
+        Assert.Equal(6 * Initiative.Tick + finalBattleTime, progress.Time);
     }
 
     [Fact]

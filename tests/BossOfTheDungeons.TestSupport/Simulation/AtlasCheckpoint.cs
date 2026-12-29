@@ -2,32 +2,23 @@ namespace BossOfTheDungeons.Tests.Simulation;
 
 internal static class AtlasCheckpoint
 {
-    private static readonly Decision[] Decisions = new Expedition(CharacterClassEnum.Warrior, 100,
+    private const int Seed = 104;
+    private static readonly Decision[] Decisions = new Expedition(CharacterClassEnum.Warrior, Seed,
         Strategy.Tactical, ClassBuilds.For(CharacterClassEnum.Warrior, Ascendancy.Berserker))
         .Play(training: Training.Path).History.ToArray();
 
-    private const int TacticalSeed = 104;
-    private static readonly Decision[] TacticalDecisions = new Expedition(CharacterClassEnum.Warrior, TacticalSeed,
-        Strategy.Tactical, ClassBuilds.For(CharacterClassEnum.Warrior, Ascendancy.Berserker), tactical: true)
-        .Play(training: Training.Path).History.ToArray();
-
-    public static Campaign CompletedTactical() => Complete(Campaign.Start("Дозор", CharacterClassEnum.Warrior, TacticalSeed), TacticalDecisions);
-    public static Campaign Completed() => Complete(Campaign.Start("Дозор", CharacterClassEnum.Warrior, 100, tactical: false), Decisions);
-
-    private static Campaign Complete(Campaign run, Decision[] history)
+    public static Campaign Completed()
     {
-        foreach (var action in history) Assert.True(run.Play(action));
+        var run = Campaign.Start("Дозор", CharacterClassEnum.Warrior, Seed);
+        foreach (var action in Decisions) Assert.True(run.Play(action));
         Assert.Equal(CampaignState.Completed, run.State);
         return run;
     }
 
-    public static Campaign Open() => Open(Completed());
-    public static Campaign OpenTactical() => Open(CompletedTactical());
-
     public static Campaign AfterThreeCrowns()
     {
-        var game = new Expedition(CharacterClassEnum.Warrior, TacticalSeed, Strategy.Tactical,
-            ClassBuilds.For(CharacterClassEnum.Warrior, Ascendancy.Berserker), tactical: true);
+        var game = new Expedition(CharacterClassEnum.Warrior, Seed, Strategy.Tactical,
+            ClassBuilds.For(CharacterClassEnum.Warrior, Ascendancy.Berserker));
         var run = game.Play(training: Training.Path);
         Assert.True(run.Play(new Decision.OpenAtlas()));
         for (int circle = 0; circle < Atlas.LastRank; circle++)
@@ -39,19 +30,17 @@ internal static class AtlasCheckpoint
         return run;
     }
 
-    private static Campaign Open(Campaign run)
+    public static Campaign Open()
     {
+        var run = Completed();
         Assert.True(run.Play(new Decision.OpenAtlas()));
         return run;
     }
 
-    public static Campaign OpenWithoutUniques(int seed) => OpenWithoutUniques(seed, tactical: false);
-    public static Campaign OpenWithoutUniquesTactical(int seed) => OpenWithoutUniques(seed, tactical: true);
-
-    private static Campaign OpenWithoutUniques(int seed, bool tactical)
+    public static Campaign OpenWithoutUniques(int seed)
     {
         var build = ClassBuilds.For(CharacterClassEnum.Warrior, Ascendancy.Berserker);
-        var game = new Expedition(CharacterClassEnum.Warrior, seed, Strategy.Tactical, build, tactical) { IgnoreUniques = true };
+        var game = new Expedition(CharacterClassEnum.Warrior, seed, Strategy.Tactical, build) { IgnoreUniques = true };
         var run = game.Play(training: Training.Path);
         Assert.True(run.Play(new Decision.OpenAtlas()));
         return run;
@@ -123,7 +112,7 @@ internal static class AtlasCheckpoint
             do
             {
                 Assert.True(run.Play(new Decision.Venture(district, false)));
-                Finish(run);
+                if (run.OpeningDefeat == null) Finish(run);
             } while (run.State == CampaignState.Crossroads);
             if (run.Atlas!.LastReturn!.Kind is ReturnKind.Conquered or ReturnKind.Crowned) return;
         }

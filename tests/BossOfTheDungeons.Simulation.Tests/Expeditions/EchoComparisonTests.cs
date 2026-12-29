@@ -12,7 +12,6 @@ public sealed class EchoComparisonTests(ITestOutputHelper output)
         Compare(heroClass, path, 100, 16,
             ("links", new EchoPlan(Links: alternative.Links)),
             ("infusion", new EchoPlan(Infusion: alternative.Infusion)),
-            ("scouting", new EchoPlan(Scout: true)),
             ("combined", alternative));
     }
 
@@ -33,10 +32,6 @@ public sealed class EchoComparisonTests(ITestOutputHelper output)
         Assert.NotEmpty(control);
         int wins = control.Count(Won);
         output.WriteLine($"{path}, {start}–{start + count - 1}: entered {control.Length}/{count}, cleared {wins}.");
-        var losses = control.Where(r => !Won(r)).Select(r => new BattleReview(r, r.Depth).Defeat!).ToArray();
-        int immediate = losses.Count(r => !r.Escapes.IsEmpty && !r.LookedBack);
-        int earlier = losses.Count(r => !r.Escapes.IsEmpty && r.LookedBack);
-        output.WriteLine($"Deaths: {losses.Length}, survival on last round: {immediate}, from prior round: {earlier}.");
 
         foreach (var (name, plan) in trials)
         {

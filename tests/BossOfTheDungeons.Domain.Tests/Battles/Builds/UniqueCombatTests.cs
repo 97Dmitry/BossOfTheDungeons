@@ -25,7 +25,7 @@ public sealed class UniqueCombatTests
         Assert.Equal(DamageType.MagicalDamage, SkillPlan.Build(mage, stats, SkillId.Storm).Type);
         Assert.Equal(DamageType.MagicalDamage, SkillPlan.Build(mage, stats, SkillId.Lance).Type);
         var before = Fight(mage, Foe(EnemyKind.Chimera));
-        var storm = Play(mage, before, Command.Attack(SkillId.Storm));
+        var storm = Face(mage, before, Command.Attack(SkillId.Storm), Move.Burn);
         Assert.Equal(DamageType.FireDamage, Assert.Single(storm.Next.Wounds.Active).Type);
         var burn = Assert.Single(storm.Next.Enemies[0].Effects.Active, e => e.Kind == Status.Burn);
         Assert.Equal(DamageType.ChaosDamage, burn.Type);
@@ -83,8 +83,8 @@ public sealed class UniqueCombatTests
     {
         var hero = Hero();
         Equip(hero, UniqueId.Reprisal, enabled);
-        var state = Fight(hero, Foe(), Foe(step: 1));
-        var guard = Play(hero, state, Command.Guard).Next;
+        var state = Fight(hero, Foe(), Foe());
+        var guard = Face(hero, state, Command.Guard, Move.Strike, Move.Block).Next;
         Assert.Equal(enabled, guard.Enemies[0].Effects.Has(Status.Shock));
         if (enabled) Assert.Equal(2, Assert.Single(guard.Enemies[0].Effects.Active).Turns);
         Assert.Empty(guard.Enemies[1].Effects.Active);
@@ -141,7 +141,7 @@ public sealed class UniqueCombatTests
     {
         var hero = Veteran(CharacterClassEnum.Mage);
         Equip(hero, UniqueId.Midnight, enabled);
-        var state = Fight(hero, Foe(EnemyKind.Keeper, step: 1), Foe());
+        var state = Fight(hero, Foe(EnemyKind.Keeper), Foe());
         state.Mana = 5;
         Assert.Equal(enabled ? 3 : 0, Play(hero, state, Command.Attack(SkillId.FireBall)).Next.Mana);
         Assert.Equal(0, Play(hero, state, Command.Interrupt(SkillId.Storm)).Next.Mana);

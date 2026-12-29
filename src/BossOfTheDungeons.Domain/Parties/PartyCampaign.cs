@@ -119,7 +119,7 @@ public sealed partial class PartyCampaign
         return true;
     }
 
-    private Dungeon Floor(Route route) => Dungeon.Generate(new RunRandom(Seed), Depth, route, tactical: true);
+    private Dungeon Floor(Route route) => Dungeon.Generate(new RunRandom(Seed), Depth, route);
 
     public Dungeon Scout(Route route) => PartyBattle.Scale(Floor(route), Heroes.Count);
 

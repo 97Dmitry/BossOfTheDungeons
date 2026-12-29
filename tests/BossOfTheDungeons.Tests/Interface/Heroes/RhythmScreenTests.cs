@@ -41,7 +41,7 @@ public sealed class RhythmScreenTests
     public void AReadyBuffAndAnInterruptAreAlternativesUntilEnter(int width, int height)
     {
         var hero = Hero();
-        var battle = Fight(hero, Foe(EnemyKind.Keeper, step: 1), Foe(EnemyKind.Widow, step: 2));
+        var battle = Fight(hero, Foe(EnemyKind.Keeper), Foe(EnemyKind.Widow));
         battle.Charge = 3;
         var terminal = new ScriptedTerminal("а", "ч", "f", "", "q") { Width = width, Height = height };
         var view = new BattleView(hero, battle, 41, 1);

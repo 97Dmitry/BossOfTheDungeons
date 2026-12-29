@@ -116,17 +116,17 @@ public sealed class Effects
     internal int DueDamage(Defense defense) => Active.Where(e => e.Damaging && e.NextAt == Time)
         .Sum(e => DamagePerTurn(e, defense));
 
-    internal void Elapse(bool timed = false, bool damageOnly = false)
+    internal void Elapse(bool damageOnly = false)
     {
         for (int i = Active.Count - 1; i >= 0; i--)
         {
             var effect = Active[i];
-            if (timed && effect.NextAt != Time || damageOnly && !effect.Damaging) continue;
+            if (effect.NextAt != Time || damageOnly && !effect.Damaging) continue;
             if (effect.Turns <= 1) _active.RemoveAt(i);
             else _active[i] = effect with
             {
                 Turns = effect.Turns - 1,
-                NextAt = timed ? Time + Initiative.Tick : effect.NextAt
+                NextAt = Time + Initiative.Tick
             };
         }
     }

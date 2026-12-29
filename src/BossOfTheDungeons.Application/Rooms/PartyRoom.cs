@@ -56,7 +56,7 @@ public sealed partial class PartyRoom : IPartyEndpoint, IHandoffEndpoint
         if (_journal != null)
         {
             if (seed != null || size != null || host != null)
-                throw new InvalidDataException("Состав и сид уже записаны. Для продолжения укажите только адрес и файл.");
+                throw new InvalidDataException("Состав и сид уже записаны. Для продолжения укажите только адрес и базу.");
             if (_journal.Status == HostStatus.Waiting)
                 throw new InvalidDataException("Сначала получите разрешение прежнего хоста.");
             _run = _journal.Restore();
@@ -68,6 +68,7 @@ public sealed partial class PartyRoom : IPartyEndpoint, IHandoffEndpoint
             _lobby = new PartyLobby(size ?? 2, seed ?? RandomNumberGenerator.GetInt32(int.MaxValue));
             if (host == null || !_lobby.Choose(0, host))
                 throw new InvalidDataException("Нужен герой хоста.");
+            store.PrepareNetwork();
         }
         _seed = _lobby.Seed;
         _seats = [.. _lobby.Roster.Select(_ => new RoomSeat())];

@@ -60,8 +60,10 @@ public sealed class LayoutTests
         var hero = Arena.Hero(CharacterClassEnum.Mage);
         var battle = Battle.Begin(hero, new Dungeon(23, Route.Altar,
             [Hazard.Vitality, Hazard.Miasma, Hazard.Shackles],
-            [Arena.Foe(EnemyKind.Bear, 2231, 200, 1), Arena.Foe(EnemyKind.Leech, 1410, 170),
-                Arena.Foe(EnemyKind.Chimera, 1320, 165)]));
+            [Arena.Foe(EnemyKind.Bear, 2231, 200), Arena.Foe(EnemyKind.Leech, 1410, 170),
+                Arena.Foe(EnemyKind.Chimera, 1320, 165)]))
+        with
+        { HeroReadiness = Initiative.Threshold };
         foreach (var effect in Enum.GetValues<Status>()) battle.Wounds.Apply(effect, 10, 3);
         var view = new BattleView(hero, battle, 42, 0);
         var page = view.Build() with { Notice = "Ошибка автосохранения" };
@@ -73,9 +75,11 @@ public sealed class LayoutTests
         Assert.Contains("Заряд 0/6", rows[2]);
         foreach (var effect in Enum.GetValues<Status>())
             Assert.Contains(Labels.StatusName(effect), rows[4]);
-        Assert.Contains("2231 → кровь", rows[5]);
-        Assert.Contains("1410 → Сглаз−2", rows[6]);
-        Assert.Contains("1320 → поджог", rows[7]);
+        for (int i = 0; i < battle.Enemies.Count; i++)
+        {
+            var enemy = battle.Enemies[i];
+            Assert.Contains($"{enemy.Health} → {Labels.Readiness(enemy)}", rows[5 + i]);
+        }
         Assert.Contains("←→ цель", rows[^1]);
         Assert.Contains("[ ]", rows[^1]);
         Assert.True(frame.MaxScroll > 0);
@@ -89,13 +93,15 @@ public sealed class LayoutTests
         hero.Study(SkillId.FireBall);
         Assert.True(hero.SetSkill(2, SkillId.FireBall));
         var start = Battle.Begin(hero, new Dungeon(5, Route.Treasury, [Hazard.Miasma],
-            [Arena.Foe(), Arena.Foe(EnemyKind.Viper), Arena.Foe(EnemyKind.Bear)]));
+            [Arena.Foe(), Arena.Foe(EnemyKind.Viper, life: 120), Arena.Foe(EnemyKind.Bear)]))
+        with
+        { HeroReadiness = Initiative.Threshold };
         var last = Arena.Play(hero, start, Command.Guard);
         var battle = last.Next;
         var view = new BattleView(hero, battle, 17, 1, new PlayedTurn(start, Command.Guard, last));
         var page = view.Build();
         Assert.Equal(8, page.Options.Count);
-        var projected = Arena.Play(hero, battle, view.Commands[1]).Next;
+        var projected = Arena.Preview(hero, battle, view.Commands[1]).Next;
         var frame = Layout.Render(page, 1, 0, 80, 24, true, trueColor: true);
         var text = StripColors(frame.Text);
         var lines = text.Split('\n');
@@ -107,7 +113,7 @@ public sealed class LayoutTests
         Assert.Contains($"Жизнь {battle.Life} → {projected.Life}", text);
         Assert.Contains($"{battle.Enemies[1].Health} → {projected.Enemies[1].Health}", text);
         Assert.Contains("←→ цель", lines[^1]);
-        Assert.Equal(500, battle.Enemies[1].Health);
+        Assert.Equal(120, battle.Enemies[1].Health);
     }
 
     [Theory]

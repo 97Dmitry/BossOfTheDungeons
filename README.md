@@ -8,9 +8,37 @@
 
 [Карта проектов](docs/development/architecture.md) · [Тесты](docs/development/README.md) · [Поставка](docs/development/publishing.md)
 
+## Дозор · ежедневная экспедиция
+
+За сутки все игроки получают один класс и сид. Победите первого хранителя
+и соберите печати за прохождение предложенных путей. Лучшие попытки всех
+игроков наносят общему боссу урон. Каждую попытку сервер воспроизводит
+по решениям игрока. Рейтинг и остаток здоровья доступны без регистрации.
+
+[Развернуть сервер и сыграть](docs/development/expeditions.md) ·
+[Правила](src/BossOfTheDungeons.Domain/Watch/DailyWatch.cs) ·
+[HTTP API](src/BossOfTheDungeons.Server/Watch/WatchApi.cs) ·
+[Транзакции рейтинга](src/BossOfTheDungeons.Postgres/WatchDatabase.Worker.cs)
+
+## Как проверить архитектуру
+
+| Сценарий | Механизм | Как проверить |
+| --- | --- | --- |
+| Сервер перезапустился после приёма заявки | PostgreSQL хранит очередь и квитанции. Проверяющие процессы разбирают задания через `SKIP LOCKED` | [Kestrel и PostgreSQL в Testcontainers](tests/BossOfTheDungeons.Backend.Tests/WatchTests.cs) |
+| Прогноз хода совпадает с результатом атаки | [Правила боя](src/BossOfTheDungeons.Domain) применяются к копии состояния и к реальному бою | [Смена вариантов перед подтверждением](tests/BossOfTheDungeons.Domain.Tests/Battles/Timing/TurnTests.cs) |
+| Ошибка записи при замене похода сохраняет прежний состав и историю | [Транзакция PostgreSQL](src/BossOfTheDungeons.Storage/PGlite/Sql/journal.sql) и [границы хранения](docs/development/decisions.md#adr-005--локальный-postgresql-и-журнал-решений) | [Тест с принудительной ошибкой вставки](tests/BossOfTheDungeons.Tests/Persistence/SaveStoreTests.cs) |
+| Хост аварийно завершился во время передачи прав | [Протокол передачи](docs/development/handoff.md) фиксирует смену владельца независимо от сетевого ответа | [Запуск двух процессов и восстановление](tests/BossOfTheDungeons.Tests/Network/Processes/PartyProcessTests.Handoff.cs) |
+
+[Архитектурные тесты](tests/BossOfTheDungeons.Tests/Architecture/DependencyTests.cs)
+проверяют зависимости в файлах проектов и собранных DLL. Правила игры можно
+запускать без терминала, ASP.NET Core и базы данных.
+
 ## Запуск
 
-Откройте корень репозитория с установленным **.NET SDK 11**:
+Готовая [однофайловая игра](docs/development/publishing.md) для Windows x64
+и Linux x64 включает всё необходимое для локальных сохранений.
+Чтобы запустить игру из исходников, установите **.NET SDK 11, Node.js 24 и npm 11**.
+Выполните команду в корне репозитория.
 
 ```sh
 dotnet run --project src/BossOfTheDungeons -c Release
@@ -31,15 +59,14 @@ dotnet run --project src/BossOfTheDungeons -c Release
 dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --no-save
 ```
 
-В **v15** игра записывает `run.v15.json` и отдельную локальную хронику.
-Начните новый поход. Журналы v14 и более ранних версий остаются на месте
-и открываются в исходной сборке. Для разбора используйте `--review ПУТЬ`.
-[Как устроены сохранения и разбор](docs/player/saves.md).
+**Сохранения.** Поход и хроника хранятся в одной локальной базе PGlite.
+После перехода с JSON начните новый поход. Игра не читает и не переносит
+старые журналы и рекорды. Для отдельного похода выберите свободный путь
+через `--save ./second.pglite`. Завершив игру, откройте
+[разбор](docs/player/saves.md) командой с `--review ./second.pglite`.
+Ключ `--check-save ./second.pglite` проверяет весь поход и хронику без запуска игры.
 
-**Совместимость журналов** — одиночная игра v15.1, отряд и сеть v15.2.
-После исправления общих контрактов отряду из v15.1 нужно начать новый поход.
-
-## Игра по сети · v16
+## Игра по сети
 
 Скачайте один файл под Windows x64 или Linux x64 либо
 [соберите его](docs/development/publishing.md). В главном меню выберите
@@ -48,45 +75,31 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --no-save
 [ретранслятор](deploy/README.md) на доступном сервере. Хост получает
 у оператора адрес и файл `host.key`, гости подключаются по приглашению.
 Открывать порты у игроков дома не требуется.
-Для запуска из исходников нужен SDK 11.
 
 Для проверки на одном компьютере создайте поход для двоих. Выберите имя и класс героя.
 
 ```sh
-dotnet run --project src/BossOfTheDungeons -c Release -- --host 127.0.0.1:0 --save ./party.local.json
+dotnet run --project src/BossOfTheDungeons -c Release -- --host 127.0.0.1:0 --save ./party.local.pglite
 ```
 
 Во втором терминале подключитесь через `--adr` по адресу, который показал
 хост. [Запуск двух терминалов, сверка кода и продолжение похода](docs/player/network.md).
 Проверено на одном компьютере. Для одиночной игры порт не открывается.
 
-## Молитвы и помощь союзникам · v15
+## Молитвы и помощь союзникам
 
 В обычном походе с пятого этажа в лавке доступны [четыре молитвы](docs/player/prayers.md).
 Выберите одну перед входом в бой. «О возврате» вернёт к выбору встречи при
 полной гибели. На развилке Атласа можно сохранить уже собранную добычу.
 
-В [записи на троих](docs/player/party.md) Ива предлагает потратить Искру
-жизни, чтобы поднять мага. Откройте запись и нажмите **R**, затем **Enter**.
-
-```sh
-dotnet run --project src/BossOfTheDungeons -c Release -- --review docs/development/examples/revival.v15.json
-```
-
-В [примере на двоих](docs/development/examples/party.v15.json) Лис и Ива
-выбирают Сокровищницу. Лис прикрывает Иву, пока она атакует гадюку.
-
-```sh
-dotnet run --project src/BossOfTheDungeons -c Release -- --review docs/development/examples/party.v15.json
-```
-
-Выберите строку 7 и нажмите **F**, чтобы увидеть цену «Прикрытия» и прирост
-барьера Ивы. **Enter** открывает поле после хода. Доступен [просмотр записи](docs/player/saves.md).
-[Как подключиться к локальному хосту](docs/player/network.md).
+В [отряде](docs/player/party.md) можно потратить Искру жизни на подъём
+союзника прямо в бою. Откройте [разбор своего похода](docs/player/saves.md),
+чтобы проверить решение. **R** находит предложение о спасении, **Enter**
+открывает подробности.
 
 ## Поход
 
-[Режимы v14](docs/player/modes.md) позволяют проверить сборку без фляги,
+[Режимы](docs/player/modes.md) позволяют проверить сборку без фляги,
 пройти Эхо без реакций или взять первую корону Атласа за одну жизнь.
 В **Хронике** можно повторить условия попытки и сравнить время.
 В лагере и разборе нажмите **R** для просмотра энциклопедии.
@@ -127,7 +140,7 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --review docs/developme
 
 ## Устройство решения
 
-[Десять проектов игры и сервера](docs/development/architecture.md) собраны в
+[Четырнадцать проектов игры и серверов](docs/development/architecture.md) собраны в
 [одном решении](BossOfTheDungeons.sln). Движок воспроизводит поход по сиду и
 принятым решениям. Тот же расчёт используется для прогноза, игры, разбора и
 [симуляций баланса](tests/BossOfTheDungeons.Simulation.Tests).
@@ -136,8 +149,11 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --review docs/developme
 | --- | --- |
 | Изменить правила боя или отряда | [Domain](src/BossOfTheDungeons.Domain) |
 | Разобрать повтор запроса, запись хода или передачу хоста | [Application](src/BossOfTheDungeons.Application) и [Storage](src/BossOfTheDungeons.Storage) |
+| Проверить хранение похода и хроники | [SaveStore](src/BossOfTheDungeons.Storage/PGlite/SaveStore.cs) и [PGlite](src/BossOfTheDungeons.PGlite) |
 | Изменить интерфейс и примерку | [Presentation](src/BossOfTheDungeons.Presentation) |
 | Проверить подключение | [Server](src/BossOfTheDungeons.Server), [Client](src/BossOfTheDungeons.Client) и [Transport](src/BossOfTheDungeons.Transport) |
+| Изменить правила проверки результатов | [WatchService](src/BossOfTheDungeons.Application/Watch/WatchService.cs) и [Replays](src/BossOfTheDungeons.Replays) |
+| Поднять сервер Дозора | [ExpeditionHost](src/BossOfTheDungeons.ExpeditionHost), [Postgres](src/BossOfTheDungeons.Postgres) и [Docker Compose](deploy/expeditions/compose.yaml) |
 | Запустить службу оператора отдельно от игры | [RelayHost](src/BossOfTheDungeons.RelayHost) и [Relay](src/BossOfTheDungeons.Relay) |
 
 [Архитектурные решения](docs/development/decisions.md) ·
@@ -146,9 +162,9 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --review docs/developme
 
 ## Архитектура C4
 
-**Одиночный поход v15.** Главное свойство движка — бой можно
+**Одиночный поход.** Главное свойство движка — бой можно
 воспроизвести по сиду и решениям игрока. Этим пользуются прогноз, разбор
-поражения и [сравнение 48 сборок с кузней и без неё](docs/balance/tactical-release.md).
+поражения и [сравнение 48 сборок с кузней и без неё](docs/balance/README.md).
 Локальный хост запускается через `--host`. Гость подключается через `--adr`.
 
 ### C1 · Контекст системы
@@ -156,7 +172,9 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --review docs/developme
 ```mermaid
 flowchart LR
     solo["Игрок"] -->|Играет в терминале| game["Boss of the Dungeons<br/>Пошаговая RPG"]
-    group["Хост и 1–3 друга<br/>локальный хост v16"] -->|Играют отрядом| game
+    group["Хост и 1–3 друга<br/>локальный хост"] -->|Играют отрядом| game
+    game -.->|HTTPS · решения и рейтинг| host["Дозор · ASP.NET Core"]
+    host -->|Проверка и зачёт| pg[("PostgreSQL")]
     game -.->|Исходящие WebSocket| relay["Собственный ретранслятор<br/>Сервер оператора"]
 ```
 
@@ -165,31 +183,35 @@ flowchart LR
 прямое подключение. В интернете игровой трафик зашифрован между гостем и хостом.
 Оператор видит адреса и объём передачи.
 
-### C2 · Контейнеры работающей игры v15
+### C2 · Одиночная игра с автосохранением
 
 ```mermaid
 flowchart LR
     player["Игрок"] -->|Клавиатура| app
-    subgraph current ["Boss of the Dungeons · v15"]
+    subgraph current ["Boss of the Dungeons"]
         app["Терминальная игра<br/>Процесс .NET 11<br/>Ввод, правила и разбор"]
-        save[("Журнал похода<br/>Файл JSON<br/>Режим, сид и решения")]
-        book[("Хроника<br/>Файл JSON<br/>Попытки, рекорды и открытия")]
-        app -->|Читает и сохраняет| save
-        app -->|Обновляет после сохранения| book
+        worker["Локальный процесс Node.js<br/>PGlite · PostgreSQL в WebAssembly"]
+        save[("База на диске<br/>Журнал решений и хроника")]
+        app <-->|Стандартные потоки| worker
+        worker <-->|Чтение и запись| save
     end
 ```
+
+[Хранилище](src/BossOfTheDungeons.Storage) обращается к PGlite через
+локальный процесс Node.js. Для обмена с игрой он использует стандартные
+потоки. База не открывает сетевой порт. В режиме `--no-save` игра обходится
+без базы.
 
 [Приложение](src/BossOfTheDungeons) и [ядро](src/BossOfTheDungeons.Domain) работают
 в одном процессе. `Campaign.Play` принимает решение по правилам текущей
 фазы. `Combat.Preview` рассчитывает действие героя на копии боя. После
 подтверждения `Combat.Commit` доводит бой до следующего решения или исхода.
-При загрузке `Replay`
-заново применяет принятые решения. Файловый ввод и терминал остаются
-за пределами ядра. [Проверки журнала](tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReleaseReplayTests.cs)
+При загрузке `Replay` заново применяет принятые решения.
+Доступ к базе и терминал остаются за пределами ядра. [Проверки журнала](tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReleaseReplayTests.cs)
 и [клавиатурные сценарии](tests/BossOfTheDungeons.Tests/Interface/Battles/TacticalScreenTests.cs)
 позволяют проверить этот путь от запуска до повторного открытия.
 
-### C2 · Локальный хост v16
+### C2 · Локальный хост
 
 ```mermaid
 flowchart LR
@@ -198,9 +220,11 @@ flowchart LR
     subgraph hostmode ["Boss of the Dungeons · локальная сеть"]
         guest["Клиент · .NET<br/>Терминал друга<br/>Ввод и показ игры"]
         host["Хост · ASP.NET Core<br/>Терминал и Listen Server<br/>Проверка и расчёт хода"]
-        log[("Журнал · JSON<br/>У хоста")]
+        worker["Локальный процесс Node.js<br/>PGlite"]
+        log[("База хоста<br/>Журнал отряда и хроника")]
         guest -->|SignalR| host
-        host -->|Чтение и запись| log
+        host <-->|Стандартные потоки| worker
+        worker <-->|Чтение и запись| log
     end
 ```
 
@@ -212,16 +236,16 @@ flowchart LR
 [самостоятельный ретранслятор](deploy/README.md) или запустить игру с `--relay`.
 Адрес даёт возможность связаться с игрой. Занятие места подтверждает хост.
 
-**Проверка на сбой:** если хост записал покупку и связь оборвалась до ответа,
+Если хост записал покупку и связь оборвалась до ответа,
 повтор запроса должен вернуть уже купленное умение без второго списания.
 [Компоненты C3, размещение и разбор отказов](docs/development/architecture.md)
 показывают, где проходит эта граница.
 
 В бою действуют [инициатива и время](docs/design/specs/combat/initiative.md)
 и [решения ИИ](docs/design/specs/combat/enemy-ai.md).
-В v15 [отряды из 2–4 героев](docs/design/specs/coop/party-combat.md) проходят игру
-по журналу решений. [Проверены три круга и финал](docs/balance/party-release-v15.md).
-В v16 реализованы [Listen Server](docs/design/specs/network/listen-server.md),
+[Отряды из 2–4 героев](docs/design/specs/coop/party-combat.md) проходят игру
+по журналу решений. [Проверка трёх кругов и финала](docs/balance/README.md).
+В игре есть [Listen Server](docs/design/specs/network/listen-server.md),
 [однофайловая поставка](docs/design/specs/network/connection.md) и
 [передача хоста](docs/design/specs/network/handoff.md).
 

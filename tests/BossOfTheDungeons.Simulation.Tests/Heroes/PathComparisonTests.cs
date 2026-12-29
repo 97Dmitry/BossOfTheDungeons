@@ -75,11 +75,11 @@ public sealed class PathComparisonTests(ITestOutputHelper output)
     private static (bool Won, int Round, int Life, int Mana, int Barrier) Fight(BattleReview opening)
     {
         var hero = opening.Hero;
-        var battle = Battle.Begin(hero, opening.Opening.Room);
+        var battle = Combat.Open(hero, Battle.Begin(hero, opening.Opening.Room), opening.Seed);
         while (!battle.Over)
         {
             var move = Expedition.Move(hero, battle, opening.Seed, Strategy.Tactical, interrupt: true, empower: true);
-            battle = new Combat(hero, battle, opening.Seed).Preview(move)!.Next;
+            battle = new Combat(hero, battle, opening.Seed).Commit(move)!.Next;
         }
         return (battle.Won, battle.Round, battle.Life, battle.Mana, battle.Barrier);
     }

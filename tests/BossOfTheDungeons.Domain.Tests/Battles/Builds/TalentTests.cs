@@ -14,21 +14,19 @@ public sealed class TalentTests
         return hero;
     }
 
-    [Theory]
-    [InlineData(false, 186)]
-    [InlineData(true, 192)]
-    public void EveryBranchHasFourDistinctPathsWithSymmetricExclusions(bool tactical, int count)
+    [Fact]
+    public void EveryBranchHasFourDistinctPathsWithSymmetricExclusions()
     {
-        var branches = Talents.For(tactical);
+        const int count = 192;
+        var branches = Talents.Branches;
         var nodes = branches.SelectMany(b => b.Nodes).Order().ToArray();
         Assert.Equal(count, nodes.Length);
-        Assert.Equal(Enum.GetValues<Talent>().Take(count), nodes);
+        Assert.Equal(Enum.GetValues<Talent>(), nodes);
         foreach (var branch in branches)
             foreach (var focus in new[] { branch.Focus, branch.OtherFocus })
                 foreach (var keystone in new[] { branch.Keystone, branch.OtherKeystone })
                 {
                     var hero = Build();
-                    hero.Tactical = tactical;
                     Assert.True(hero.Learn(branch.Root));
                     Assert.True(hero.Learn(branch.Junction));
                     Assert.False(hero.Learn(keystone));
@@ -70,9 +68,9 @@ public sealed class TalentTests
     public void RiposteGivesUpManaForOneEmpoweredActionEvenAfterDrinking()
     {
         var hero = Build(Vigor, Plates, Shelter, Riposte, Might, Edge, Heavy, Meteor);
-        var start = Fight(hero, Foe(life: 2000, step: 2));
+        var start = Fight(hero, Foe(life: 2000));
         start.Mana = 0;
-        var guarded = Play(hero, start, Guard).Next;
+        var guarded = Face(hero, start, Guard, Move.Strike).Next;
         Assert.Equal(0, guarded.Mana);
         var afterFlask = Play(hero, guarded, Flask).Next;
         Assert.True(afterFlask.Guarded);
@@ -92,7 +90,7 @@ public sealed class TalentTests
         enemy.Effects.Apply(Status.Fracture, 0, 1);
         var combo = Play(hero, Fight(hero, enemy), Attack(SkillId.Basic));
         Assert.True(combo.Events[0].Amount > plain.Events[0].Amount);
-        Assert.Equal(new Effect(Status.Fracture, 0, 2), Assert.Single(combo.Next.Enemies[0].Effects.Active));
+        Assert.Equal(new Effect(Status.Fracture, 0, 2) { NextAt = 2 * Initiative.Tick }, Assert.Single(combo.Next.Enemies[0].Effects.Active));
         Assert.True(hero.Link(Support.Brutality, SkillId.SteelStrike));
         var consumed = Play(hero, Fight(hero, enemy), Attack(SkillId.SteelStrike));
         Assert.Empty(consumed.Next.Enemies[0].Effects.Active);
@@ -151,7 +149,7 @@ public sealed class TalentTests
         foreach (var enemy in turn.Next.Enemies.Skip(1))
         {
             Assert.Equal(494, enemy.Health);
-            Assert.Equal(new Effect(Status.Poison, 6, 1), Assert.Single(enemy.Effects.Active));
+            Assert.Equal(new Effect(Status.Poison, 6, 1) { NextAt = 2 * Initiative.Tick }, Assert.Single(enemy.Effects.Active));
         }
     }
 
@@ -182,7 +180,7 @@ public sealed class TalentTests
     {
         var hero = Build(Blood, Alchemy, Thirst, Transfusion);
         Assert.True(hero.Link(Support.Echo, SkillId.SteelStrike));
-        var start = Fight(hero, Foe(step: 1));
+        var start = Fight(hero, Foe(blocking: true));
         var drink = Play(hero, start, Flask).Next;
         Assert.Equal(hero.Stats().Life * 55 / 100, drink.Barrier);
         drink.Life -= 50;

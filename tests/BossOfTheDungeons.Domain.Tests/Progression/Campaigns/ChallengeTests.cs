@@ -113,7 +113,7 @@ public sealed class ChallengeTests
     [InlineData(ChallengeId.SelfReliant, 78002, 24)]
     public void TheGoalEndsTheAttemptOnTheExactWinningAction(ChallengeId challenge, int seed, int goal)
     {
-        var plan = BuildPairs.Tactical(CharacterClassEnum.Warrior, Ascendancy.Berserker).A.Plan;
+        var plan = BuildPairs.For(CharacterClassEnum.Warrior, Ascendancy.Berserker).A.Plan;
         var game = new Expedition(CharacterClassEnum.Warrior, seed, Strategy.Tactical, plan,
             rules: new RunRules(RunMode.Challenge, challenge))
         { IgnoreUniques = true, Forge = new ForgeStrategy() };
@@ -144,7 +144,7 @@ public sealed class ChallengeTests
 
     private static Campaign OpenAtlas()
     {
-        var source = AtlasCheckpoint.OpenTactical();
+        var source = AtlasCheckpoint.Open();
         var run = Campaign.Start(source.Hero.Name, source.Hero.Class, source.Seed, OneLife);
         foreach (var decision in source.History) Assert.True(run.Play(decision));
         Assert.Equal(CampaignState.Camp, run.State);

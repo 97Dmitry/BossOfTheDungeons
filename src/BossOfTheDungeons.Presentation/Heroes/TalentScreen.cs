@@ -10,7 +10,7 @@ internal sealed class TalentScreen(Session session)
         ("Способы атаки", Talent.Bodkin), ("Снаряжение и ресурсы", Talent.IronFrame)
     ];
 
-    private readonly TalentBranch[] _branches = Talents.For(session.Hero.Tactical).ToArray();
+    private readonly TalentBranch[] _branches = Talents.Branches.ToArray();
     private int Start(int section) => Array.FindIndex(_branches, b => b.Root == Sections[section].Root);
 
     private int SectionOf(int group)
@@ -63,7 +63,7 @@ internal sealed class TalentScreen(Session session)
     internal static void Summary(Panel panel, Character hero)
     {
         panel.Title($"Свободно: {hero.Points} · Изучено: {hero.Learned.Count}");
-        var branches = Talents.For(hero.Tactical);
+        var branches = Talents.Branches;
         foreach (var group in branches)
         {
             int spent = group.Nodes.Count(hero.Has);
@@ -173,7 +173,7 @@ internal sealed class TalentScreen(Session session)
             return step < 0 ? Mark(hero, id) : (step + 1).ToString();
         }
 
-        var b = Talents.For(hero.Tactical).First(g => g.Nodes.Contains(goal));
+        var b = Talents.Branches.First(g => g.Nodes.Contains(goal));
         panel.Title(b.Name);
         panel.Add($"{Symbol(b.Root)}──{Symbol(b.Junction)}──[{Symbol(b.Focus)}│{Symbol(b.OtherFocus)}]" +
             $"──[{Symbol(b.Keystone)}│{Symbol(b.OtherKeystone)}]", Tone.Gold);

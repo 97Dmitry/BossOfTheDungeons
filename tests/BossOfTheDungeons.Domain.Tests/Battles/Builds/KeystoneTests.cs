@@ -192,7 +192,7 @@ public sealed class KeystoneTests
         Assert.Equal(Effects.PoisonCap, wounds.Active.Count(e => e.Kind == Status.Poison && e.Power == 100));
         Assert.True(wounds.Has(Status.Burn));
         var harvest = Play(hero, turn.Next, Command.Attack(SkillId.Harvest));
-        Assert.Equal((600 + 7) * 2, Assert.Single(harvest.Events, e => e.Kind == EventKind.Harvest).Amount);
+        Assert.Equal((600 + 7) * 3, Assert.Single(harvest.Events, e => e.Kind == EventKind.Harvest).Amount);
         Assert.DoesNotContain(harvest.Next.Enemies[0].Effects.Active, e => e.Damaging);
     }
 }

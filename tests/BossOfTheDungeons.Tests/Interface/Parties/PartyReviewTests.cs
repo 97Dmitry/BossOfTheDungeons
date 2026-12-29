@@ -9,7 +9,7 @@ public sealed class PartyReviewTests
     [InlineData(120, 36)]
     public void JumpToTheRescueAndInspectThePriceBeforeEitherVote(int width, int height)
     {
-        var store = ExampleSave.Open("revival.v15.json");
+        var store = ExampleSave.Open("revival.json");
         var run = store.ReadForReview()!.Party!;
         var terminal = new ScriptedTerminal("r", "", "0", "q") { Width = width, Height = height };
         PartyReview.Open(run, new Menu(terminal));
@@ -24,10 +24,10 @@ public sealed class PartyReviewTests
     [InlineData(75, 24)]
     [InlineData(76, 16)]
     [InlineData(120, 36)]
-    public void ThePublishedExampleShowsTheVoteOrdersAndOutcomeWithoutChangingTheRecording(int width, int height)
+    public void ReviewShowsTheVoteOrdersAndOutcomeWithoutChangingTheRecording(int width, int height)
     {
-        var store = ExampleSave.Open("party.v15.json");
-        var before = File.ReadAllBytes(store.FilePath);
+        var store = ExampleSave.Open("party.json");
+        var before = Assert.IsType<byte[]>(store.Journal);
         var saved = store.ReadForReview()!;
         Assert.Null(saved.Solo);
         var run = Assert.IsType<PartyCampaign>(saved.Party);
@@ -50,7 +50,7 @@ public sealed class PartyReviewTests
         Assert.Contains("Прикрытие", terminal.Frames[11]);
         Assert.Contains("Цель · Герой 2", terminal.Frames[11]);
         Assert.Equal(history, run.History);
-        Assert.Equal(before, File.ReadAllBytes(store.FilePath));
-        Assert.False(File.Exists(store.ChroniclePath));
+        Assert.Same(before, store.Journal);
+        Assert.Null(store.Chronicle);
     }
 }

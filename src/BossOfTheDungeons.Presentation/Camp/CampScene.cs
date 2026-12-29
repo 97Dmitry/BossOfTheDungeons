@@ -91,26 +91,25 @@ internal static class CampScene
         }
         int used = view.Details(x, start + 1, w, rows);
         if (atlas && rows - used >= 3)
-            FirstMoves(view, entrance, stats.Defense, x + 2, start + used + 2, w - 4, rows - used - 1);
+            FirstMoves(view, entrance, x + 2, start + used + 2, w - 4, rows - used - 1);
     }
 
     private static string Flask(Character hero) =>
         hero.Rules.NoFlask ? "Без фляги" : $"Фляга {hero.Flasks}/{Character.MaxFlasks}";
 
-    private static void FirstMoves(Layout view, Battle entrance, Defense defense, int x, int y, int w, int h)
+    private static void FirstMoves(Layout view, Battle entrance, int x, int y, int w, int h)
     {
         var c = view.Screen;
         int count = entrance.Enemies.Count;
         bool portraits = h >= 11 && w / count >= 18;
         if (!portraits && h <= count) return;
-        view.Caption(x, y, w, entrance.Tactical ? "ИНИЦИАТИВА ВРАГОВ" : "ПЕРВЫЙ ХОД ВРАГОВ");
+        view.Caption(x, y, w, "ИНИЦИАТИВА ВРАГОВ");
         for (int i = 0; i < count; i++)
         {
             var foe = entrance.Enemies[i];
             if (!portraits)
             {
-                int space = w - foe.Name.Length - 3;
-                var action = Labels.MoveText(entrance, i, defense, space);
+                var action = Labels.Readiness(foe);
                 c.Text(x, y + i + 1, w, $"{foe.Name} → {action}", Tone.Red);
                 continue;
             }
@@ -120,7 +119,7 @@ internal static class CampScene
             Sprites.Monster(foe.Kind).Paint(c, left + width / 2, floor, Sprites.Accent(foe.Kind),
                 foe.Boss ? Tone.Gold : Tone.Red);
             c.Text(left, floor + 1, width, foe.Name, Tone.Paper, true);
-            c.Text(left, floor + 2, width, Labels.MoveText(entrance, i, defense, width), Tone.Red, true);
+            c.Text(left, floor + 2, width, Labels.Readiness(foe), Tone.Red, true);
         }
     }
 

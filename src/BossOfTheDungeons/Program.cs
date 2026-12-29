@@ -9,11 +9,12 @@ namespace BossOfTheDungeons.Cli;
 internal static class Program
 {
     private const string Usage = """
-        Boss of the Dungeons v16 · тактическое подземелье
+        Boss of the Dungeons · тактическое подземелье
         dotnet run --project src/BossOfTheDungeons -- [параметры]
           --seed N       сид подземелья для новых походов (целое 32-битное число)
-          --save ПУТЬ    другой файл для автосохранения
-          --review ПУТЬ  разобрать одиночный или групповой журнал без записи
+          --save ПУТЬ    каталог базы PGlite для автосохранения
+          --review ПУТЬ  разобрать журнал PGlite без изменения похода
+          --check-save ПУТЬ  проверить поход и хронику без запуска игры
           --no-save      играть без чтения и записи журнала
           --plain        построчный ввод без управления терминалом
           --ascii        простые символы вместо псевдографики, без анимации
@@ -22,9 +23,12 @@ internal static class Program
           --host internet создать комнату на ретрансляторе, нужен отдельный --save
           --relay IP:ПОРТ --public https://АДРЕС:ПОРТ --config КАТАЛОГ [--service]
                          запустить ретранслятор, с --service без чтения терминала
+          --expedition АДРЕС --key-file ПУТЬ [--save КАТАЛОГ] [--plain]
+                         ежедневный Дозор, четыре этажа и общий хранитель
+          --standings АДРЕС [ГГГГ-ММ-ДД]  рейтинг Дозора за день по UTC
           --check-relay АДРЕС --key-file ПУТЬ
                          проверить создание комнаты и связь без запуска похода
-          --recover ПУТЬ повторить передачу с --adr по полученной копии
+          --recover ПУТЬ повторить передачу с --adr по базе получателя
           --licenses     лицензии однофайловой поставки
           --players N    число героев в новом отряде, от 2 до 4
           --adr АДРЕС    присоединиться к отряду по HTTPS-адресу
@@ -35,21 +39,24 @@ internal static class Program
     {
         Console.OutputEncoding = new UTF8Encoding(false);
         Console.InputEncoding = new UTF8Encoding(false);
+        if (args is ["--expedition" or "--standings", ..]) return WatchCommand.RunAsync(args).GetAwaiter().GetResult();
         if (args is ["--relay", ..]) return RelayCommand.RunAsync(args).GetAwaiter().GetResult();
         if (args is ["--check-relay", ..]) return NetworkGame.CheckRelay(args).GetAwaiter().GetResult();
         if (args is ["--licenses"])
         {
-            foreach (string resource in new[] { "Runtime.License", "Runtime.Notices" })
+            foreach (string resource in new[] { "Runtime.License", "Runtime.Notices", "Client.Licenses" })
             {
                 using var input = typeof(Program).Assembly.GetManifestResourceStream(resource);
                 if (input == null) continue;
                 using var reader = new StreamReader(input);
                 Console.WriteLine(reader.ReadToEnd());
             }
+            PGlite.PGliteLicenses.Write(Console.Out);
             return 0;
         }
         string? recovery = null;
         int? seed = null;
+        bool inspect = args is ["--check-save", _];
         string? path = null, host = null, guest = null;
         int? players = null;
         bool plain = false, save = true, ascii = false, still = false, review = false;
@@ -84,6 +91,10 @@ internal static class Program
                     seed = value;
                     i++;
                     break;
+                case "--check-save" when inspect && !string.IsNullOrWhiteSpace(args[1]) &&
+                    !args[1].StartsWith("--", StringComparison.Ordinal):
+                    path = args[++i];
+                    break;
                 case "--save" or "--review" when save && path == null && i + 1 < args.Length &&
                     (args[i] == "--save" || seed == null) && !string.IsNullOrWhiteSpace(args[i + 1]) &&
                     !args[i + 1].StartsWith("--", StringComparison.Ordinal):
@@ -108,9 +119,16 @@ internal static class Program
             if (host != null || guest != null)
                 return NetworkGame.RunAsync(host, guest, path, seed, players, ascii, plain, recovery).GetAwaiter().GetResult();
             var store = save ? new SaveStore(path ?? SaveStore.DefaultPath) : null;
+            if (inspect)
+            {
+                var report = store!.CheckIntegrity();
+                Console.WriteLine($"Проверка пройдена. Героев {report.PartySize}, решений {report.Decisions}, попыток {report.Attempts}, рекордов {report.Records}.");
+                if (report.NetworkRevision is { } revision) Console.WriteLine($"Сетевая ревизия {revision}.");
+                return 0;
+            }
             if (review)
             {
-                var run = store!.ReadForReview() ?? throw new InvalidDataException("Файл журнала не найден.");
+                var run = store!.ReadForReview() ?? throw new InvalidDataException("Сохранённый поход не найден.");
                 ConsoleGame.Review(run, plain, ascii, still);
                 return 0;
             }

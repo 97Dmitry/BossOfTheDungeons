@@ -78,7 +78,7 @@ public sealed record EchoContract
         Broken = Broken || BreaksOn(route)
     };
 
-    // In v12 only elapsed time counts. At the exact deadline a ready
+    // Only elapsed time counts. At the exact deadline a ready
     // participant (or a due wound) can still deliver the winning hit.
     internal EchoContract Observe(Battle next, int maximumLife, bool drank = false, bool awaitingInput = false)
         => Observe(next.Time, next.Won, next.Life == 0 || Kind == ContractKind.Abstinence &&
@@ -100,20 +100,5 @@ public sealed record EchoContract
             Wins = wins,
             Broken = broken
         };
-    }
-
-    internal EchoContract Advance(Command command, Battle next, int maximumLife)
-    {
-        if (!Active) return this;
-        int turns = Turns + (command.Kind == ActionKind.Flask ? 0 : 1);
-        int wins = Wins + (next.Won ? 1 : 0);
-        bool broken = next.Life == 0 || Kind switch
-        {
-            // Check the resolved turn, after leech and wounds, before any victory healing.
-            ContractKind.Abstinence => command.Kind == ActionKind.Flask || next.Life < MinimumLife(maximumLife),
-            ContractKind.Haste => turns >= TurnLimit && wins < Rooms,
-            _ => false
-        };
-        return this with { Turns = turns, Wins = wins, Broken = broken };
     }
 }

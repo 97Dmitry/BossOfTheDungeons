@@ -12,7 +12,7 @@ public sealed class GrimoireComparisonTests(ITestOutputHelper output)
     {
         int legal = 0, affordable = 0;
         var results = new HashSet<string>();
-        foreach (var id in Skill.OrdinaryFor(tactical: false).Concat(Grimoire.All))
+        foreach (var id in Skill.Ordinary.Concat(Grimoire.All))
         {
             var (a, b) = Facets.For(id);
             foreach (var facet in new[] { Facet.None, a, b })

@@ -58,7 +58,7 @@ public sealed class DisciplineTests
     public void GuardianMirrorsOnlyRealDamageAndShelterComesBeforeTheHit()
     {
         var hero = Trained(Ascendancy.Guardian, Discipline.Shelter, Discipline.Mirror);
-        var guard = Play(hero, Fight(hero, Foe(life: 5, strength: 50)), Command.Guard);
+        var guard = Face(hero, Fight(hero, Foe(life: 5, strength: 50)), Command.Guard, Move.Strike);
         Assert.Equal([10, 1], guard.Events.Where(e => e.Kind == EventKind.Barrier).Select(e => e.Amount));
         Assert.True(guard.Next.Won);
     }
@@ -140,7 +140,7 @@ public sealed class DisciplineTests
         var hero = Trained(Ascendancy.Trickster, Discipline.Lingering, Discipline.VenomBlade);
         var poison = Play(hero, Fight(hero, Foe()), Command.Attack(SkillId.Basic));
         Assert.Equal(new[] { Status.Poison }, poison.Next.Enemies[0].Effects.Active.Select(e => e.Kind));
-        Assert.Equal(3, poison.Next.Enemies[0].Effects.Active.Single().Turns);
+        Assert.Equal(4, poison.Next.Enemies[0].Effects.Active.Single().Turns);
         var shroud = Trained(Ascendancy.Trickster, Discipline.Erosion, Discipline.Shroud);
         var state = Fight(shroud, Foe());
         var harvest = Command.Attack(SkillId.Harvest);
@@ -157,7 +157,7 @@ public sealed class DisciplineTests
         var state = Fight(hero, Foe(life: 1), Foe());
         state.Enemies[0].Effects.Apply(Status.Burn, 7, 2);
         var result = Play(hero, state, Command.Attack(SkillId.Basic));
-        Assert.Equal(new Effect(Status.Burn, 7, 1), Assert.Single(result.Next.Enemies[1].Effects.Active));
+        Assert.Equal(new Effect(Status.Burn, 7, 1) { NextAt = 2 * Initiative.Tick }, Assert.Single(result.Next.Enemies[1].Effects.Active));
         var prism = Trained(Ascendancy.Elementalist, Discipline.Kindle, Discipline.Prism);
         var cast = Play(prism, Fight(prism, Foe(), Foe()), Command.Attack(SkillId.FireBall));
         Assert.Equal(4, cast.Events.Single(e => e.Kind == EventKind.Barrier).Amount);

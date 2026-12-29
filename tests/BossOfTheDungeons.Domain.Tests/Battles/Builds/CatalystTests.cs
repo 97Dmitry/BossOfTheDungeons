@@ -74,19 +74,19 @@ public sealed class CatalystTests
     [InlineData(EnemyKind.Bran, Status.Fracture, Move.Sentence)]
     [InlineData(EnemyKind.Iva, Status.Shock, Move.Exile)]
     [InlineData(EnemyKind.Roy, Status.Bleed, Move.GlassHail)]
-    public void AWellTimedWoundWeakensTheAnnouncedAttack(EnemyKind kind, Status counter, Move move)
+    public void AnActiveWoundWeakensTheChosenAttack(EnemyKind kind, Status counter, Move move)
     {
         var hero = Hero();
         int Damage(int turns, Command command)
         {
-            var foe = Foe(kind, step: Bestiary.Get(kind).Pattern.IndexOf(move));
+            var foe = Foe(kind);
             foe.Effects.Apply(counter, 1, turns);
             var battle = Fight(hero, foe);
             Assert.False(battle.CanInterrupt(0));
-            return Play(hero, battle, command).Events.Single(e => e.Kind == EventKind.EnemyStrike).Amount;
+            return Face(hero, battle, command, move).Events.Single(e => e.Kind == EventKind.EnemyStrike).Amount;
         }
         var full = Damage(0, Command.Attack(SkillId.Basic));
-        Assert.Equal(full, Damage(1, Command.Attack(SkillId.Basic)));
+        Assert.True(full > Damage(1, Command.Attack(SkillId.Basic)));
         Assert.True(full > Damage(2, Command.Attack(SkillId.Basic)));
         Assert.True(full > Damage(0, Command.Guard));
     }

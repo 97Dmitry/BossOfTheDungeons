@@ -11,7 +11,7 @@ internal sealed partial class TurnResolver
         // Effects can expire before the queue is drained. Evaluate death conditions now.
         if (!target.Alive)
         {
-            if (state.Tactical) Disconnect(i);
+            Disconnect(i);
             // A reaction may select a new target before the party refreshes its queue.
             if (state.Party != null)
                 foreach (var member in state.Party.Members)
@@ -105,7 +105,7 @@ internal sealed partial class TurnResolver
             if (effect.Kind != status) continue;
             // The killing tick has already been paid. It must not hit a second
             // enemy immediately just because its roster position comes later.
-            bool paid = state.Tactical && effect.NextAt == state.Time;
+            bool paid = effect.NextAt == state.Time;
             int turns = effect.Turns - (paid ? 1 : 0);
             if (turns <= 0) continue;
             if (extend && turns < Infusions.ExtensionLimit) turns++;

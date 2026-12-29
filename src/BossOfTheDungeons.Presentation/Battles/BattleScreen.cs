@@ -9,7 +9,7 @@ internal sealed class BattleScreen(Session session)
     {
         int selected = 0, target = 0;
         bool fresh = false;
-        while (Run.Battle is { } battle && Run.DecisionsLeft > 0 && !session.Menu.Exiting)
+        while (Run.Battle is { } battle && Run.DecisionsLeft > 0 && !session.Finished && !session.Menu.Exiting)
         {
             var view = new BattleView(Hero, battle, Run.Seed, target, Run.LastAction);
             selected = view.Choose(session.Menu, selected, fresh);
@@ -50,6 +50,7 @@ internal sealed class BattleScreen(Session session)
             }
             int level = Hero.Level;
             if (!session.Play(new Decision.Act(command))) continue;
+            if (session.Finished) return true;
             fresh = true;
             if (Run.LastReturned) PrayerScreen.Returned(session);
             else if (Run.Atlas?.LastReturn is { } tripResult) new AtlasScreen(session).Returned(tripResult);

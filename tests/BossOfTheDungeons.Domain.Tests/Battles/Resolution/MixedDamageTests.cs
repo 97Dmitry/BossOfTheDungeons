@@ -50,7 +50,7 @@ public sealed class MixedDamageTests
         Wear(hero, Sword(new(AddedFire, 10), new(AddedChaos, 9), new(AddedHoly, 6)));
         var stats = hero.Stats();
         var plan = SkillPlan.Build(hero, stats, SkillId.Basic);
-        var enemy = Foe(step: 1) with { Defense = new(55, 75, 10), Catalyst = Catalyst.Bulwark };
+        var enemy = Foe(blocking: true) with { Defense = new(55, 75, 10), Catalyst = Catalyst.Bulwark };
         enemy.Effects.Apply(Status.Shock, 0, 2);
         enemy.Resonance = DamageType.FireDamage;
         var fight = Fight(hero, enemy);

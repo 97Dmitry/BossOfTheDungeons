@@ -135,7 +135,7 @@ public sealed class SignatureBalanceTests(ITestOutputHelper output)
             int gates = 0, saved = 0, lost = 0, both = 0, plainTurns = 0, uniqueTurns = 0;
             int changed = 0, plainFlasks = 0, uniqueFlasks = 0;
             double plainLife = 0, uniqueLife = 0;
-            foreach (int seed in Enumerable.Range(6000, 16))
+            foreach (int seed in Enumerable.Range(6000, 64))
             {
                 var run = new Expedition(kind, seed, Strategy.Tactical, build) { IgnoreUniques = true }
                     .Play(training: Training.Path);
@@ -162,7 +162,8 @@ public sealed class SignatureBalanceTests(ITestOutputHelper output)
                 if (AtlasCheckpoint.FirstCrown(run, false)) patrol++;
                 if (AtlasCheckpoint.FirstCrown(run, true)) breach++;
             }
-            Assert.True(echo > 0 && patrol > 0 && breach > 0, $"No clear without unique items: {path}");
+            Assert.True(echo > 0 && patrol > 0 && breach > 0,
+                $"{path} without unique items: {campaign} campaigns, {echo} echoes, {patrol} patrols, {breach} breaches");
             Assert.True(both > 0, $"No matched wins with {item.Name}");
             output.WriteLine($"{path}: {campaign}/{echo}/{patrol}/{breach}; " +
                 $"power +{saved} -{lost}/{gates}, rounds {plainTurns}→{uniqueTurns}/{both}, changed {changed}, " +

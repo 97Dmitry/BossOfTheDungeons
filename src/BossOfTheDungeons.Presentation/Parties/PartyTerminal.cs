@@ -146,6 +146,7 @@ public sealed partial class PartyTerminal(bool ascii, bool plain = false, Cancel
                         foreach (var message in update.Lines) Print(message);
                         return true;
                     }
+                    if (Current != null && update.Sequence <= Current.Sequence) continue;
                     confirm = null;
                     Accept(update);
                 }

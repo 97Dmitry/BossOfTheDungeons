@@ -25,7 +25,7 @@ internal static class TrainingExamples
         for (int mode = 0; mode < extra + 3; mode++)
         {
             var first = Foe(mode == extra ? EnemyKind.Keeper : EnemyKind.Guard,
-                life: 3000, step: mode == 2 || mode == extra + 1 ? 1 : 0) with
+                life: 3000, blocking: mode == 2 || mode == extra + 1) with
             { Defense = new(85, 32, 28) };
             if (mode == 1) first.Health = 290;
             if (mode == 3) first.Health = 1;
@@ -44,6 +44,9 @@ internal static class TrainingExamples
             }
             var targets = mode == 1 ? new[] { first } : [first, Foe(life: 3000)];
             var state = Fight(before, targets);
+            // Exercise a response before the next decision and periodic damage for fast heroes.
+            first.Readiness = Initiative.Threshold / 3;
+            if (mode == 3 || mode == 4) state.Slows.Apply(20, Initiative.Tick);
             state.Life /= 2;
             state.Mana = mode switch { 4 => 4, 6 => 0, _ => before.Stats().Mana };
             state.Barrier = mode == 5 ? 10 : 0;
@@ -58,8 +61,8 @@ internal static class TrainingExamples
             foreach (var cmd in commands)
                 for (int seed = 0; seed < 24; seed++)
                 {
-                    var oldTurn = new Combat(before, state, seed).Preview(cmd);
-                    var newTurn = new Combat(after, state, seed).Preview(cmd);
+                    var oldTurn = new Combat(before, state, seed).Commit(cmd);
+                    var newTurn = new Combat(after, state, seed).Commit(cmd);
                     if ((oldTurn is null) != (newTurn is null)) return true;
                     if (oldTurn == null || newTurn == null) continue;
                     var a = oldTurn.Next;
@@ -68,6 +71,7 @@ internal static class TrainingExamples
                         (b.Mana, b.Life, b.Barrier, b.Charge, b.BuffTurns)) return true;
                     for (int i = 0; i < a.Enemies.Count; i++)
                         if (a.Enemies[i].Health != b.Enemies[i].Health ||
+                            !a.Enemies[i].Slows.Active.SequenceEqual(b.Enemies[i].Slows.Active) ||
                             !a.Enemies[i].Effects.Active.SequenceEqual(b.Enemies[i].Effects.Active)) return true;
                 }
         }

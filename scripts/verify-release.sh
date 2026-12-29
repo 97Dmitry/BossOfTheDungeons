@@ -3,7 +3,7 @@
 set -euo pipefail
 umask 077
 root=$(cd "$(dirname "$0")/.." && pwd)
-cd "${1:-$root/artifacts/release-v16}"
+cd "${1:-$root/artifacts/release}"
 sha256sum --check SHA256SUMS
 game="$PWD/linux-x64/BossOfTheDungeons"
 relay="$PWD/relay-linux-x64/BossOfTheDungeons.RelayHost"
@@ -33,7 +33,26 @@ export DOTNET_BUNDLE_EXTRACT_BASE_DIR="$work/bundles"
 unset BOTD_RELAY_ADDRESS BOTD_RELAY_KEY_FILE
 ./BossOfTheDungeons.RelayHost --licenses > "$work/notices"
 test -s "$work/notices"
-"$game" --licenses | cmp - "$work/notices"
+"$game" --licenses > "$work/game-notices"
+cmp -n "$(wc -c < "$work/notices")" "$work/game-notices" "$work/notices"
+for component in PGlite PostgreSQL Node.js Polly.Core FluentValidation; do
+    grep -Fxq "$component" "$work/game-notices"
+done
+
+# No system Node, npm or .NET SDK on the player's PATH. Require a second
+# process to reopen the PostgreSQL data written by the first one.
+save="$work/Сохранение героя"
+mkdir "$work/temp #1%"
+printf '1\n1\nИва\nq\n' | timeout 60 env PATH=/nonexistent TMPDIR="$work/temp #1%" \
+    "$game" --plain --save "$save" --seed 37 > "$work/first-game"
+test -s "$save/PG_VERSION"
+timeout 60 env PATH=/nonexistent TMPDIR="$work/temp #1%" "$game" --check-save "$save" > "$work/inspection"
+grep -Fq 'Героев 1, решений 0, попыток 1' "$work/inspection"
+if grep -Fq 'Ива' "$work/inspection"; then exit 1; fi
+printf 'q\n' | timeout 60 env PATH=/nonexistent TMPDIR="$work/temp #1%" \
+    "$game" --plain --save "$save" > "$work/resumed-game"
+grep -Fq 'Продолжить' "$work/resumed-game"
+test -z "$(find "$work/temp #1%" -name 'botd-pglite-*' -print -quit)"
 
 ./BossOfTheDungeons.RelayHost --relay 127.0.0.1:0 --public https://127.0.0.1 \
     --config "$work/identity" --service </dev/null > "$work/relay.log" &
@@ -45,6 +64,10 @@ for ((i = 0; i < 200; i++)); do
 done
 address=$(sed -n 's/^Адрес ретранслятора //p' "$work/relay.log")
 [[ "$address" =~ ^https://127\.0\.0\.1:[0-9]+/relay/[0-9A-F]{64}$ ]]
+./BossOfTheDungeons.RelayHost --status --config "$work/identity" --json > "$work/status"
+test -s "$work/status"
+./BossOfTheDungeons.RelayHost --metrics --config "$work/identity" > "$work/relay.prom"
+grep -Fxq 'botd_relay_ready 1' "$work/relay.prom"
 timeout 30 "$game" --check-relay "$address" --key-file "$work/identity/host.key"
 kill -TERM "$pid"
 wait "$pid"

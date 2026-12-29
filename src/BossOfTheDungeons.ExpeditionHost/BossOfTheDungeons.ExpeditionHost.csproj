@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <None Update="ThirdPartyNotices.txt" CopyToPublishDirectory="PreserveNewest" />
+    <ProjectReference Include="../BossOfTheDungeons.Application/BossOfTheDungeons.Application.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.Postgres/BossOfTheDungeons.Postgres.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.Replays/BossOfTheDungeons.Replays.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.Server/BossOfTheDungeons.Server.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.Transport/BossOfTheDungeons.Transport.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.Domain/BossOfTheDungeons.Domain.csproj" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
+    <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
+    <PackageReference Include="OpenTelemetry.Instrumentation.AspNetCore" />
+    <PackageReference Include="OpenTelemetry.Exporter.OpenTelemetryProtocol" />
+  </ItemGroup>
+</Project>

@@ -2,11 +2,9 @@ using BossOfTheDungeons.Tests.Simulation;
 
 namespace BossOfTheDungeons.Tests.Interface;
 
-public sealed class RunModeScreenTests : IDisposable
+public sealed class RunModeScreenTests
 {
-    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("botd-modes-");
-    private SaveStore Store => new(Path.Combine(_folder.FullName, "run.json"));
-    public void Dispose() => _folder.Delete(true);
+    private MemoryCampaignStore Store { get; } = new();
 
     private List<string> Play(int width, int height, params string[] keys)
     {
@@ -59,7 +57,7 @@ public sealed class RunModeScreenTests : IDisposable
     [Fact]
     public void StartAndClassSelectionExplainTheChronicleBeforeTheFirstSave()
     {
-        const string file = "/tmp/записи\n/chronicle.json";
+        const string file = "/tmp/записи\n/run.pglite";
         var run = Campaign.Start("Дозор", CharacterClassEnum.Mage, 7);
         foreach (var page in new[]
         {
@@ -72,11 +70,11 @@ public sealed class RunModeScreenTests : IDisposable
         {
             string body = string.Join(" ", page.Details(0).Select(l => l.Text));
             Assert.Contains("имя и класс, сид, режим, итог, открытия и рекорды", body);
-            Assert.Contains("/tmp/записи�/chronicle.json", body);
+            Assert.Contains("/tmp/записи�/run.pglite", body);
             var view = Layout.Render(page, 0, 0, 42, 16, false);
             var lines = Enumerable.Range(0, view.MaxScroll + 1)
                 .SelectMany(i => Layout.Render(page, 0, i, 42, 16, false).Text.Split('\n'));
-            Assert.Contains(lines, line => line.Contains("chronicle.json"));
+            Assert.Contains(lines, line => line.Contains("run.pglite"));
         }
     }
 
@@ -116,7 +114,7 @@ public sealed class RunModeScreenTests : IDisposable
     [InlineData(false)]
     public void EncyclopediaIsReachableByMenuAndShortcutAndDoesNotAdvanceTheCampaign(bool atlas)
     {
-        var run = atlas ? AtlasCheckpoint.OpenTactical() : Campaign.Start("Дозор", CharacterClassEnum.Mage, 7);
+        var run = atlas ? AtlasCheckpoint.Open() : Campaign.Start("Дозор", CharacterClassEnum.Mage, 7);
         var before = run.History.ToArray();
         var terminal = new ScriptedTerminal("10", "0", "r", "0", "q") { Width = 42, Height = 16 };
         var session = new Session(run, new Menu(terminal), () => Assert.Fail("Unexpected checkpoint"));
@@ -129,7 +127,7 @@ public sealed class RunModeScreenTests : IDisposable
 
     private static Campaign OneLifeAtlas()
     {
-        var source = AtlasCheckpoint.OpenTactical();
+        var source = AtlasCheckpoint.Open();
         var run = Campaign.Start(source.Hero.Name, source.Hero.Class, source.Seed, new RunRules(RunMode.OneLife));
         foreach (var action in source.History) Assert.True(run.Play(action));
         return run;
@@ -242,7 +240,7 @@ public sealed class RunModeScreenTests : IDisposable
     public void GoalOffersReviewAndRetryButNeverAnotherFloor(ChallengeId challenge, int seed)
     {
         var rules = new RunRules(RunMode.Challenge, challenge);
-        var build = BuildPairs.Tactical(CharacterClassEnum.Warrior, Ascendancy.Berserker).A.Plan;
+        var build = BuildPairs.For(CharacterClassEnum.Warrior, Ascendancy.Berserker).A.Plan;
         var game = new Expedition(CharacterClassEnum.Warrior, seed, Strategy.Tactical, build, rules: rules)
         { IgnoreUniques = true, Forge = new ForgeStrategy() };
         var run = game.Play(training: Training.Path);

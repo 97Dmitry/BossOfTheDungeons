@@ -8,11 +8,15 @@ internal sealed record Tactic(Build Plan, Discipline Key);
 
 internal static class BuildPairs
 {
+    public static Talent[] WithInitiative(Build plan, bool haste) =>
+        [.. plan.Priorities[..16], Talent.Fleet, Talent.SteadyStride, Talent.LightStep,
+            haste ? Talent.Haste : Talent.LingeringChill];
+
     // Keep the defining discipline and skill bar, but budget for hits before
     // the first action. These legal alternatives require neither speed nor a rare drop.
-    public static (Tactic A, Tactic B) Tactical(CharacterClassEnum kind, Ascendancy path)
+    public static (Tactic A, Tactic B) For(CharacterClassEnum kind, Ascendancy path)
     {
-        var (a, b) = For(kind, path);
+        var (a, b) = Templates(kind, path);
         var shared = ClassBuilds.Shared(kind);
         var original = ClassBuilds.For(kind, path);
         Talent[] durable = [.. shared[..8], .. original.Priorities[8..16],
@@ -52,7 +56,7 @@ internal static class BuildPairs
         return (Prepare(a), Prepare(b));
     }
 
-    public static (Tactic A, Tactic B) For(CharacterClassEnum kind, Ascendancy path)
+    private static (Tactic A, Tactic B) Templates(CharacterClassEnum kind, Ascendancy path)
     {
         var original = ClassBuilds.For(kind, path);
         var general = original with { Priorities = ClassBuilds.Shared(kind) };

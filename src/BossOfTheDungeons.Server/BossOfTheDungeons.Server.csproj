@@ -1,5 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <ProjectReference Include="../BossOfTheDungeons.Domain/BossOfTheDungeons.Domain.csproj" />
+    <PackageReference Include="FluentValidation" />
     <ProjectReference Include="../BossOfTheDungeons.Application/BossOfTheDungeons.Application.csproj" />
     <ProjectReference Include="../BossOfTheDungeons.Transport/BossOfTheDungeons.Transport.csproj" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />

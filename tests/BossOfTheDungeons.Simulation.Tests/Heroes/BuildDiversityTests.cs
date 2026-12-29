@@ -2,7 +2,7 @@ using static BossOfTheDungeons.Tests.Simulation.AtlasVoyages;
 
 namespace BossOfTheDungeons.Tests.Simulation;
 
-public sealed class BuildDiversityTests(ITestOutputHelper output)
+public sealed class BuildDiversityTests
 {
     [Fact]
     public void BothPlansCanSpendAllTwentyPointsInOrder()
@@ -24,56 +24,23 @@ public sealed class BuildDiversityTests(ITestOutputHelper output)
                 }
             }
     }
-
-    [Fact]
-    public void BothPlansCanClearThreeBreachesWhilePreparationAndTacticsStillMatter() =>
-        new BuildSeries(output).Compare(40000, forge: false);
-}
-
-// Keep the v11 measurements available as a baseline for the same checks in v12.
-public sealed class UnforgedHoldoutTests(ITestOutputHelper output)
-{
-    [Fact]
-    public void AllFortyEightPlansWithoutTheForgeOnTheOriginalHoldout() =>
-        new BuildSeries(output).Compare(46000, forge: false);
-}
-
-public sealed class ForgedBuildTests(ITestOutputHelper output)
-{
-    [Fact]
-    public void AllFortyEightPlansWithTheForge() =>
-        new BuildSeries(output).Compare(40000, forge: true);
-}
-
-public sealed class ForgeVerificationTests(ITestOutputHelper output)
-{
-    [Fact]
-    public void AllFortyEightPlansOnTheOriginalVerificationSeeds() =>
-        new BuildSeries(output).Compare(61000, forge: true);
-}
-
-public sealed class ForgeHoldoutTests(ITestOutputHelper output)
-{
-    [Fact]
-    public void AllFortyEightPlansWithOneRefinementPerItemOnIndependentSeeds() =>
-        new BuildSeries(output).Compare(63000, forge: true);
 }
 
 public sealed class TacticalReleaseTests(ITestOutputHelper output)
 {
     [Fact]
     public void EveryPlanCanFinishWithoutTheForge() =>
-        new BuildSeries(output, tactical: true).Compare(74000, forge: false);
+        new BuildSeries(output).Compare(74000, forge: false);
 }
 
 public sealed class TacticalForgeReleaseTests(ITestOutputHelper output)
 {
     [Fact]
     public void EveryPlanCanFinishWithTheForgeAndPreparationStillMatters() =>
-        new BuildSeries(output, tactical: true).Compare(74000, forge: true);
+        new BuildSeries(output).Compare(74000, forge: true);
 }
 
-internal sealed class BuildSeries(ITestOutputHelper output, bool tactical = false)
+internal sealed class BuildSeries(ITestOutputHelper output)
 {
     private const int Count = 32;
 
@@ -86,7 +53,7 @@ internal sealed class BuildSeries(ITestOutputHelper output, bool tactical = fals
         foreach (var kind in Enum.GetValues<CharacterClassEnum>())
             foreach (var path in Talents.Paths(kind))
             {
-                var (a, b) = tactical ? BuildPairs.Tactical(kind, path) : BuildPairs.For(kind, path);
+                var (a, b) = BuildPairs.For(kind, path);
                 var first = Measure(kind, a, start, forge);
                 var second = Measure(kind, b, start, forge);
                 results.Add(first);
@@ -94,8 +61,8 @@ internal sealed class BuildSeries(ITestOutputHelper output, bool tactical = fals
                 if (Math.Max(first.RefitThird, second.RefitThird) == Count &&
                     Math.Min(first.RefitThird, second.RefitThird) < Count / 2)
                     foreach (var tactic in new[] { a, b })
-                        AtlasComparisonTests.CompareRefunds(output, kind, tactic.Plan, ClassBuilds.Shared(kind),
-                            start, Count, $"{path} {tactic.Key}", forge, tactical);
+                        CompareRefunds(kind, tactic.Plan, ClassBuilds.Shared(kind),
+                            start, Count, $"{path} {tactic.Key}", forge);
             }
 
         int starts = Count * results.Count;
@@ -118,6 +85,70 @@ internal sealed class BuildSeries(ITestOutputHelper output, bool tactical = fals
         Assert.True(5 * thirdUpgraded < 4 * firstUpgraded);
     }
 
+    private static Talent[] RandomGroups(int seed)
+    {
+        var dice = new Dice((ulong)seed);
+        var groups = Talents.Branches.ToArray();
+        dice.Shuffle(groups);
+        return groups.Take(5).SelectMany(g => new[]
+        {
+            g.Root, g.Junction, g.Nodes[2 + dice.Next(2)], g.Nodes[4 + dice.Next(2)]
+        }).ToArray();
+    }
+
+    // Same health, flasks, reactions and opponents as in the real run.
+    private static bool BasicWins(BattleReview fight, bool alternate)
+    {
+        var battle = fight.Opening;
+        while (!battle.Over)
+        {
+            var move = alternate && !battle.Guarded ? Command.Guard
+                : Expedition.Move(fight.Hero, battle, fight.Seed, alternate ? Strategy.Basic : Strategy.Equipped);
+            battle = new Combat(fight.Hero, battle, fight.Seed).Commit(move)!.Next;
+        }
+        return battle.Won;
+    }
+
+    private void CompareRefunds(CharacterClassEnum kind, Build plan,
+        Talent[] general, int first, int count, string label, bool forge)
+    {
+        var focused = new Voyage();
+        var shared = new Voyage();
+        int entrants = 0, gained = 0, lost = 0;
+        foreach (int seed in Enumerable.Range(first, count))
+        {
+            Expedition Start() => new(kind, seed, Strategy.Tactical, plan)
+            {
+                IgnoreUniques = true,
+                Forge = forge ? new ForgeStrategy() : null
+            };
+            var original = Start().Play(training: Training.Path);
+            if (original.State != CampaignState.Completed) continue;
+            entrants++;
+
+            bool Finish(Talent[] priorities, Voyage totals)
+            {
+                var game = Start();
+                var copy = game.Replay(original.History);
+                Sail(copy, totals, peril: true, refit: game.Refit, retrain: run =>
+                {
+                    Assert.True(run.Play(new Decision.Refund()));
+                    foreach (var id in priorities) Assert.True(run.Play(new Decision.Learn(id)));
+                    Assert.Equal(0, run.Hero.Points);
+                });
+                return copy.Atlas!.Complete;
+            }
+
+            bool before = Finish(plan.Priorities, focused), after = Finish(general, shared);
+            if (!before && after) gained++;
+            if (before && !after) lost++;
+        }
+        output.WriteLine($"{label} refund: {entrants}/{count} entered, third crowns " +
+            $"{focused.Finished[^1]} → {shared.Finished[^1]} (+{gained} -{lost})");
+        Assert.True(entrants > 0);
+        Assert.Equal(focused.Finished[^1] + gained - lost, shared.Finished[^1]);
+    }
+
     private Result Measure(CharacterClassEnum kind, Tactic tactic, int first, bool forge)
     {
         var plan = tactic.Plan;
@@ -133,7 +164,7 @@ internal sealed class BuildSeries(ITestOutputHelper output, bool tactical = fals
         {
             void Control(Build build, int gearFloor, ref int cleared, ref int crowns)
             {
-                var control = new Expedition(kind, seed, Strategy.Tactical, build, tactical)
+                var control = new Expedition(kind, seed, Strategy.Tactical, build)
                 {
                     IgnoreUniques = true,
                     Forge = forge ? new ForgeStrategy() : null,
@@ -145,9 +176,9 @@ internal sealed class BuildSeries(ITestOutputHelper output, bool tactical = fals
             }
 
             Control(plan, 9, ref oldGear, ref oldCrowns);
-            Control(plan with { Priorities = EndgameTests.RandomGroups(seed, tactical) }, Dungeon.FinalDepth, ref random, ref randomCrowns);
+            Control(plan with { Priorities = RandomGroups(seed) }, Dungeon.FinalDepth, ref random, ref randomCrowns);
             var smith = forge ? new ForgeStrategy() : null;
-            var game = new Expedition(kind, seed, Strategy.Tactical, plan, tactical) { IgnoreUniques = true, Forge = smith };
+            var game = new Expedition(kind, seed, Strategy.Tactical, plan) { IgnoreUniques = true, Forge = smith };
             var run = game.Play(training: Training.Path);
             Assert.DoesNotContain(run.History, d => d is Decision.SetSkill skill && Grimoire.All.Contains(skill.Skill));
             if (run.Cleared >= Dungeon.CampaignDepth) campaign++;
@@ -156,8 +187,8 @@ internal sealed class BuildSeries(ITestOutputHelper output, bool tactical = fals
             {
                 last++;
                 var fight = new BattleReview(run, Dungeon.FinalDepth);
-                if (EndgameTests.BasicWins(fight, alternate: false)) basic++;
-                if (EndgameTests.BasicWins(fight, alternate: true)) alternating++;
+                if (BasicWins(fight, alternate: false)) basic++;
+                if (BasicWins(fight, alternate: true)) alternating++;
             }
             if (run.State == CampaignState.Completed)
             {
@@ -190,9 +221,8 @@ internal sealed class BuildSeries(ITestOutputHelper output, bool tactical = fals
             $" losses {string.Join('/', refit.Defeats)} simple {basic}/{alternating}/{last}" +
             $" first {safe}/{risk} old {oldGear}/{oldCrowns} random {random}/{randomCrowns} unbeaten {unbeaten}");
         output.WriteLine($"Effect {plan.Path} {tactic.Key}: {uses.Changed}/{uses.Turns} turns in {uses.Runs}/{campaign} runs");
-        if (tactical)
-            output.WriteLine($"Tactics {plan.Path} {tactic.Key}: III {uses.Phases}, flasks {uses.Flasks}, " +
-                $"deaths hit/wound/other {uses.Hits}/{uses.Wounds}/{uses.Other}");
+        output.WriteLine($"Tactics {plan.Path} {tactic.Key}: III {uses.Phases}, flasks {uses.Flasks}, " +
+            $"deaths hit/wound/other {uses.Hits}/{uses.Wounds}/{uses.Other}");
         if (forge)
         {
             output.WriteLine($"Smiths {plan.Path} {tactic.Key}: {smiths} users, {refines} refines, " +
@@ -226,7 +256,7 @@ internal sealed class BuildSeries(ITestOutputHelper output, bool tactical = fals
                     without = copy.Hero.PreviewDisciplines(copy.Hero.Disciplines.Where(d => d != key));
                 }
                 Assert.True(copy.Play(decision));
-                if (copy.Tactical && decision is Decision.Act act)
+                if (decision is Decision.Act act)
                 {
                     if (act.Command.Kind == ActionKind.Flask) Flasks++;
                     var turn = copy.LastTurn!;
@@ -242,7 +272,7 @@ internal sealed class BuildSeries(ITestOutputHelper output, bool tactical = fals
                         }
                     }
                 }
-                else if (copy.Tactical && decision is Decision.Enter && copy.OpeningDefeat != null) Other++;
+                else if (decision is Decision.Enter && copy.OpeningDefeat != null) Other++;
                 if (without == null || decision is not Decision.Act action || action.Command == Command.Flask) continue;
                 Turns++;
                 // This comparison is made after play. Include enemy actions to catch

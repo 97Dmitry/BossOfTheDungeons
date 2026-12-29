@@ -98,8 +98,8 @@ public sealed class RescueItemTests
             var plain = new Domain.Trading.Shop();
             var random = Enumerable.Range(0, 1024).Select(seed => new RunRandom(seed))
                 .First(r => Rescues.ShopOffer(r.For(StreamId.RescueShop, 4)) == item);
-            shop.Refresh(random.For(StreamId.Shop, 4), 5, true, random.For(StreamId.RescueShop, 4));
-            plain.Refresh(random.For(StreamId.Shop, 4), 5, true);
+            shop.Refresh(random.For(StreamId.Shop, 4), 5, random.For(StreamId.RescueShop, 4));
+            plain.Refresh(random.For(StreamId.Shop, 4), 5);
             Assert.Equal(plain.Products.SelectMany(i => i.Affixes), shop.Products.SelectMany(i => i.Affixes));
             Assert.Null(plain.RescueOffer);
             hero.Gold = Rescues.Price(item) - 1;

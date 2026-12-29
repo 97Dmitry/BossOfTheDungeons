@@ -9,6 +9,19 @@ internal static class Program
     {
         Console.OutputEncoding = new UTF8Encoding(false);
         Console.InputEncoding = new UTF8Encoding(false);
+        if (args is ["--metrics", "--config", var directory] &&
+            !string.IsNullOrWhiteSpace(directory) && !directory.StartsWith("--", StringComparison.Ordinal))
+            return await RelayCommand.ReportAsync(directory, PrometheusReport.Write, Console.Out, Console.Error);
+        if (args is ["--help"])
+        {
+            Console.WriteLine("""
+                --relay IP:ПОРТ --public https://АДРЕС:ПОРТ --config КАТАЛОГ [--service]
+                --status --config КАТАЛОГ [--json]
+                --metrics --config КАТАЛОГ
+                --licenses
+                """);
+            return 0;
+        }
         if (args is ["--licenses"])
         {
             foreach (string resource in new[] { "Runtime.License", "Runtime.Notices" })

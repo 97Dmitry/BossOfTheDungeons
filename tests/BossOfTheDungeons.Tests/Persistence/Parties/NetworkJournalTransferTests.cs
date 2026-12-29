@@ -149,15 +149,15 @@ public sealed class NetworkJournalTransferTests : IDisposable
         var archive = new RunArchive(destination);
         archive.Retry();
         Assert.NotNull(archive.Error);
-        Assert.False(File.Exists(destination.ChroniclePath));
+        Assert.Empty(destination.ReadChronicle().Attempts);
 
-        var blocked = Directory.CreateDirectory(destination.ChroniclePath);
+        destination.Sql("ALTER TABLE attempt ADD CONSTRAINT blocked CHECK (false)");
         var active = waiting.Activate(waiting.Transfer!);
         destination.WriteNetwork(active);
         archive.Update(active.Restore(), active);
         Assert.NotNull(archive.Error);
         Assert.Equal(active.Digest, destination.ReadNetwork()!.Digest);
-        blocked.Delete();
+        destination.Sql("ALTER TABLE attempt DROP CONSTRAINT blocked");
         archive.Retry();
         Assert.Null(archive.Error);
         var row = Assert.Single(destination.ReadChronicle().Attempts);
@@ -174,11 +174,11 @@ public sealed class NetworkJournalTransferTests : IDisposable
         source.CreateNetwork(active);
         var waiting = active.PrepareTransfer(1, Guid.NewGuid());
         target.Write(Campaign.Start("Лис", CharacterClassEnum.Warrior, 5));
-        var original = File.ReadAllBytes(target.FilePath);
+        var original = target.Checkpoint();
         Assert.Throws<IOException>(() => target.CreateNetwork(waiting));
         Assert.Throws<InvalidDataException>(() => target.WriteNetwork(waiting));
-        Assert.Equal(original, File.ReadAllBytes(target.FilePath));
-        Assert.Equal(2, _folder.GetFiles().Length);
+        Assert.Equal(original, target.Checkpoint());
+        Assert.Equal(2, _folder.GetDirectories().Length);
 
         var candidate = Store("new");
         candidate.CreateNetwork(waiting);
@@ -195,22 +195,18 @@ public sealed class NetworkJournalTransferTests : IDisposable
     public void TruncatedAndOversizedCopiesAreNeverAcceptedOrReplaced()
     {
         var target = Store("copy");
-        var waiting = Camp().PrepareTransfer(1, Guid.NewGuid());
+        var waiting = Camp().Append(Purchase()).PrepareTransfer(1, Guid.NewGuid());
         target.CreateNetwork(waiting);
-        var bytes = File.ReadAllBytes(target.FilePath);
-        File.WriteAllBytes(target.FilePath, bytes[..^1]);
+        target.Sql("DELETE FROM decision");
+        var incomplete = target.Checkpoint();
         Assert.Throws<InvalidDataException>(target.ReadNetwork);
         Assert.Throws<InvalidDataException>(() => target.WriteNetwork(waiting.Activate(waiting.Transfer!)));
-        Assert.Equal(bytes[..^1], File.ReadAllBytes(target.FilePath));
-        // Even valid JSON padded with legal whitespace must respect the size cap.
-        var padded = new byte[4 * 1024 * 1024 + 1];
-        bytes.CopyTo(padded, 0);
-        padded.AsSpan(bytes.Length).Fill((byte)' ');
-        File.WriteAllBytes(target.FilePath, padded);
+        Assert.Equal(incomplete, target.Checkpoint());
+        target.Sql("UPDATE network_commit SET action_id = repeat('x', 4194305)");
         Assert.Throws<InvalidDataException>(target.ReadNetwork);
         Assert.Throws<InvalidDataException>(target.ReadForReview);
         Assert.Throws<IOException>(() => target.CreateNetwork(waiting));
-        Assert.Equal(padded.Length, new FileInfo(target.FilePath).Length);
+        Assert.Equal("4194305", target.Sql("SELECT length(action_id) FROM network_commit"));
     }
 
     [Fact]
@@ -219,17 +215,18 @@ public sealed class NetworkJournalTransferTests : IDisposable
         var target = Store("other-request");
         var waiting = Camp().Append(Purchase()).PrepareTransfer(1, Guid.NewGuid());
         target.CreateNetwork(waiting);
-        var doc = JsonNode.Parse(File.ReadAllBytes(target.FilePath))!;
+        var doc = JsonNode.Parse(NetworkJournalJson.Instance.Encode(waiting))!;
         string Checksum()
         {
             doc["Digest"] = "";
             return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(doc, Replay.Options)));
         }
         Assert.Equal(waiting.Digest, Checksum());
-        doc["Commits"]![0]!["RequestId"] = Guid.NewGuid();
-        doc["Digest"] = Checksum();
-        File.WriteAllText(target.FilePath, doc.ToJsonString());
-        Assert.Throws<InvalidDataException>(target.ReadNetwork);
+        Guid other = Guid.NewGuid();
+        doc["Commits"]![0]!["RequestId"] = other;
+        target.Sql("UPDATE network_commit SET request_id=$1", other.ToString("D"));
+        target.Sql("UPDATE network_owner SET digest=$1", Checksum());
+        Assert.Contains("передачи", Assert.Throws<InvalidDataException>(target.ReadNetwork).Message);
         Assert.Throws<InvalidDataException>(target.ReadForReview);
     }
 
@@ -383,34 +380,25 @@ public sealed class NetworkJournalTransferTests : IDisposable
     }
 
     [Theory]
-    [InlineData("Status")]
-    [InlineData("HostSeat")]
-    [InlineData("Digest")]
-    [InlineData("Transfer")]
-    [InlineData("Seed")]
-    [InlineData("RequestId")]
-    [InlineData("ActionId")]
-    [InlineData("NetworkVersion")]
-    public void CorruptionOfTheOwnerOrHistoryIsRejectedBeforePlaying(string field)
+    [InlineData("UPDATE network_owner SET status='Active'")]
+    [InlineData("UPDATE network_owner SET host=1")]
+    [InlineData("UPDATE network_owner SET digest=repeat('0',64)")]
+    [InlineData("UPDATE network_owner SET transfer=jsonb_set(transfer, '{Id}', to_jsonb(gen_random_uuid()))")]
+    [InlineData("UPDATE campaign SET seed=123")]
+    [InlineData("UPDATE network_commit SET request_id=gen_random_uuid()")]
+    [InlineData("UPDATE network_commit SET action_id='sell:0'")]
+    [InlineData("UPDATE network_owner SET format=1")]
+    public void CorruptionOfTheOwnerOrHistoryIsRejectedBeforePlaying(string sql)
     {
-        var file = Store("broken");
-        file.CreateNetwork(Camp().Append(Purchase()).PrepareTransfer(1, Guid.NewGuid()));
-        var doc = JsonNode.Parse(File.ReadAllBytes(file.FilePath))!;
-        switch (field)
+        var store = Store("broken");
+        store.CreateNetwork(Camp().Append(Purchase()).PrepareTransfer(1, Guid.NewGuid()));
+        store.Sql(sql);
+        var broken = store.Checkpoint();
+        using (store.OpenSession())
         {
-            case "Status": doc[field] = "Active"; break;
-            case "HostSeat": doc[field] = 1; break;
-            case "Digest": doc[field] = new string('0', 64); break;
-            case "Transfer": doc[field]!["Id"] = Guid.NewGuid(); break;
-            case "Seed": doc[field] = 123; break;
-            case "RequestId": doc["Commits"]![0]![field] = Guid.NewGuid(); break;
-            case "ActionId": doc["Commits"]![0]![field] = "sell:0"; break;
-            case "NetworkVersion": doc[field] = 1; break;
+            Assert.Throws<InvalidDataException>(store.ReadNetwork);
+            Assert.Throws<InvalidDataException>(store.ReadForReview);
         }
-        var broken = doc.ToJsonString();
-        File.WriteAllText(file.FilePath, broken);
-        Assert.Throws<InvalidDataException>(file.ReadNetwork);
-        Assert.Throws<InvalidDataException>(file.ReadForReview);
-        Assert.Equal(broken, File.ReadAllText(file.FilePath));
+        Assert.Equal(broken, store.Checkpoint());
     }
 }

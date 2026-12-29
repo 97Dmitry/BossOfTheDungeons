@@ -13,14 +13,18 @@ public sealed class DependencyTests
     {
         ["Domain"] = [],
         ["Application"] = ["Domain"],
-        ["Storage"] = ["Application", "Domain"],
+        ["PGlite"] = [],
+        ["Replays"] = ["Domain"],
+        ["Storage"] = ["Application", "Domain", "PGlite", "Replays"],
+        ["Postgres"] = ["Application", "Domain"],
+        ["ExpeditionHost"] = ["Application", "Domain", "Postgres", "Replays", "Server", "Transport"],
         ["Presentation"] = ["Application", "Domain"],
         ["Transport"] = [],
         ["Relay"] = ["Transport"],
         ["RelayHost"] = ["Relay"],
-        ["Server"] = ["Application", "Transport"],
+        ["Server"] = ["Application", "Domain", "Transport"],
         ["Client"] = ["Application", "Transport"],
-        ["Cli"] = ["Application", "Client", "Domain", "Presentation", "Relay", "Server", "Storage", "Transport"]
+        ["Cli"] = ["Application", "Client", "Domain", "PGlite", "Presentation", "Relay", "Replays", "Server", "Storage", "Transport"]
     };
 
     private static string AssemblyName(string module) => module == "Cli" ? Game : $"{Game}.{module}";
@@ -50,7 +54,19 @@ public sealed class DependencyTests
             Assert.Equal(dependencies.Select(AssemblyName).Order(), Includes("ProjectReference")
                 .Select(p => Path.GetFileNameWithoutExtension(p)).Order());
             Assert.Equal(module is "Server" or "Relay" ? ["Microsoft.AspNetCore.App"] : Array.Empty<string>(), Includes("FrameworkReference"));
-            Assert.Equal(module == "Client" ? ["Microsoft.AspNetCore.SignalR.Client"] : Array.Empty<string>(), Includes("PackageReference"));
+            string[] packages = module switch
+            {
+                "Client" => ["Microsoft.AspNetCore.SignalR.Client", "Polly.Core"],
+                "Server" => ["FluentValidation"],
+                "Postgres" => ["Dapper", "Npgsql"],
+                "ExpeditionHost" =>
+                [
+                    "Microsoft.AspNetCore.OpenApi", "OpenTelemetry.Extensions.Hosting",
+                    "OpenTelemetry.Instrumentation.AspNetCore", "OpenTelemetry.Exporter.OpenTelemetryProtocol"
+                ],
+                _ => []
+            };
+            Assert.Equal(packages.Order(), Includes("PackageReference").Order());
             Assert.All(Includes("InternalsVisibleTo"), name =>
                 Assert.Contains(name, new[] { $"{Game}.Tests", $"{Game}.Domain.Tests", $"{Game}.Simulation.Tests", $"{Game}.TestSupport" }));
         }
@@ -59,7 +75,9 @@ public sealed class DependencyTests
     [Theory]
     [InlineData("Domain")]
     [InlineData("Application")]
+    [InlineData("PGlite")]
     [InlineData("Storage")]
+    [InlineData("Replays")]
     [InlineData("Transport")]
     [InlineData("Presentation")]
     [InlineData("Client")]
@@ -83,8 +101,10 @@ public sealed class DependencyTests
 
         Assert.DoesNotContain(assemblies, name => name.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal)
             || name.StartsWith("System.Net.", StringComparison.Ordinal));
-        if (module != "Storage") Assert.DoesNotContain("System.Text.Json", assemblies);
+        if (module is not ("Storage" or "PGlite" or "Replays")) Assert.DoesNotContain("System.Text.Json", assemblies);
         if (module != "Presentation") Assert.DoesNotContain("System.Console", assemblies);
+        if (module == "PGlite") return;
+        Assert.DoesNotContain("System.Diagnostics.Process", assemblies);
         if (module == "Storage") return;
 
         var types = metadata.TypeReferences.Select(h => metadata.GetTypeReference(h))

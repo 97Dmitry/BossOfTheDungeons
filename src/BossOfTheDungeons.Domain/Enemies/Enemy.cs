@@ -29,7 +29,6 @@ public sealed partial record Enemy
     public Catalyst Catalyst { get; init; }
     public Effects Effects { get; init; } = new();
     public int Health { get; internal set; }
-    public int Step { get; internal set; }
     public bool Enraged { get; internal set; }
     public DamageType? Resonance { get; internal set; }
     public Status? Inherited { get; internal set; }
@@ -77,26 +76,12 @@ public sealed partial record Enemy
     public bool Alive => Health > 0;
     public string Name => Type.Name;
     public ImmutableArray<Move> Pattern => Enraged ? Type.SecondPhase : Type.Pattern;
-    public Move Intent => Pattern[Step];
     public bool Stoked => Kind == EnemyKind.Kiln && Effects.Has(Status.Burn);
     public bool CanFeed(Effects wounds, Move move) => Trait == Trait.Vampiric ||
         (Kind == EnemyKind.Widow && move == Move.Feed || move == Move.Bloom) && wounds.Has(Status.Poison);
     public bool BreaksOnGuardFor(Move move) => Kind == EnemyKind.Keeper && move is Move.Crush or Move.Slam;
 
     internal Enemy Copy() => this with { Effects = Effects.Copy(), Slows = Slows.Copy() };
-
-    internal bool Advance()
-    {
-        // Changing phases must never replace a move already announced to the player.
-        if (Boss && !Enraged && Health * 2 <= MaxHealth)
-        {
-            Enraged = true;
-            Step = 0;
-            return true;
-        }
-        Step = (Step + 1) % Pattern.Length;
-        return false;
-    }
 
     internal int Hurt(int damage)
     {

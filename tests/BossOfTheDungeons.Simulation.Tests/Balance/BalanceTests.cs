@@ -30,7 +30,7 @@ public sealed class BalanceTests(ITestOutputHelper output)
     [InlineData(CharacterClassEnum.Mage)]
     public void CompareStrategies(CharacterClassEnum heroClass)
     {
-        const int count = 32;
+        const int count = 128;
         foreach (var strategy in Enum.GetValues<Strategy>())
         {
             var parties = Enumerable.Range(0, count)
@@ -39,9 +39,9 @@ public sealed class BalanceTests(ITestOutputHelper output)
             var clears = Enumerable.Range(1, Dungeon.FinalDepth / Dungeon.BossInterval)
                 .Select(i => runs.Count(r => r.Cleared >= Dungeon.BossInterval * i)).ToArray();
             var rounds = Enumerable.Range(1, Dungeon.FinalDepth)
-                .Select(i => parties.Where(p => p.Rounds.Count >= i).Select(p => p.Rounds[i - 1]).DefaultIfEmpty().Average());
+                .Select(i => parties.Where(p => p.BattleTimes.Count >= i).Select(p => (double)p.BattleTimes[i - 1] / Initiative.Tick).DefaultIfEmpty().Average());
             output.WriteLine($"{heroClass} / {strategy}: {string.Join(", ", clears)} of {count}, " +
-                $"turns: {string.Join(" ", rounds.Select(r => r.ToString("F1")))}");
+                $"ticks: {string.Join(" ", rounds.Select(r => r.ToString("F1")))}");
             Assert.All(runs, run => Assert.True(run.State is CampaignState.Fallen or CampaignState.Completed));
             // Deliberately broad bounds: this is a regression alarm, not a human win-rate estimate.
             int campaign = clears[Dungeon.CampaignDepth / Dungeon.BossInterval - 1];
@@ -55,10 +55,12 @@ public sealed class BalanceTests(ITestOutputHelper output)
                     break;
                 case Strategy.Tactical:
                     Assert.InRange(campaign, count / 2, count - 1);
-                    // This control skips the entire subclass tree, interrupts and empowerment.
-                    // It can reach the first pair but should rarely beat both.
-                    Assert.InRange(clears[^2], 1, campaign / 2);
-                    Assert.InRange(clears[^1], 0, campaign / 4);
+                    // This control skips the subclass tree, interrupts and empowerment.
+                    // On seeds 0–127, among heroes clearing floor 16, Warrior/Shadow/Mage
+                    // clear floor 20 at 32%/54%/45% and floor 24 at 0%/1.6%/0%.
+                    // Broad ceilings flag regressions while allowing ordinary variation.
+                    Assert.InRange(clears[^2], 1, campaign * 60 / 100);
+                    Assert.InRange(clears[^1], 0, campaign * 10 / 100);
                     break;
             }
         }

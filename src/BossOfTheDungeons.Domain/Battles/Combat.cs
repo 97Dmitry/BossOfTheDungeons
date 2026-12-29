@@ -13,7 +13,7 @@ public sealed class Combat(Character hero, Battle battle, int seed)
         flask = null;
         if (battle.Over) return "Бой уже завершён.";
         if (Skill.IsPartyOnly(command.Skill)) return "Выберите адресата в бою отряда.";
-        if (battle.Tactical && battle.HeroReadiness < Initiative.Threshold) return "Герой ещё не готов.";
+        if (battle.HeroReadiness < Initiative.Threshold) return "Герой ещё не готов.";
         if (!command.TargetsEnemy() && (command.Skill != SkillId.Basic || command.Target != 0))
             return "Для этого действия не нужны умение и цель.";
         switch (command.Kind)
@@ -38,8 +38,8 @@ public sealed class Combat(Character hero, Battle battle, int seed)
                 if (battle.Provoker is int source && command.Target != source)
                     return $"Провокация: выберите цель «{battle.Enemies[source].Name}».";
                 if (command.Kind == ActionKind.Interrupt && !battle.CanInterrupt(command.Target))
-                    return battle.InterruptSpent ? "Срыв уже использован." : battle.Tactical
-                        ? "Для срыва выберите хранителя или правителя." : "Сорвать можно только тяжёлый приём хранителя.";
+                    return battle.InterruptSpent ? "Срыв уже использован." :
+                        "Для срыва выберите хранителя или правителя.";
                 if (command.Kind == ActionKind.Empower && !battle.CanEmpower(hero))
                     return "Для усиления нужна полная шкала класса.";
                 int price = command.ManaCost(plan);
@@ -55,27 +55,16 @@ public sealed class Combat(Character hero, Battle battle, int seed)
     {
         if (Validate(command, out var flask) != null) return null;
         var random = new RunRandom(seed);
-        if (battle.Tactical)
-        {
-            var action = flask ?? new TurnResolver(hero, Stats, battle.Copy(),
-                random.BattleEvent(StreamId.HeroAction, battle.Room.Depth, 0, battle.HeroActions)).Resolve(command);
-            var next = action.Next;
-            next.HeroInitiative = Stats.InitiativeAt(next.Barrier, next.Slows.Percent);
-            next.Contract = battle.Contract?.Observe(next, Stats.Life, flask != null);
-            return action;
-        }
-        // In the Atlas only the round is byte-sized; the encounter number uses the wider field.
-        var dice = battle.Room.Visit == null
-            ? random.For(StreamId.Combat, battle.Room.Depth, battle.Round)
-            : random.For(StreamId.AtlasCombat, battle.Round, battle.Room.Depth - Dungeon.FinalDepth);
-        var result = flask ?? new TurnResolver(hero, Stats, battle.Copy(), dice).Resolve(command);
-        result.Next.Contract = battle.Contract?.Advance(command, result.Next, Stats.Life);
-        return result;
+        var action = flask ?? new TurnResolver(hero, Stats, battle.Copy(),
+            random.BattleEvent(StreamId.HeroAction, battle.Room.Depth, 0, battle.HeroActions)).Resolve(command);
+        var next = action.Next;
+        next.HeroInitiative = Stats.InitiativeAt(next.Barrier, next.Slows.Percent);
+        next.Contract = battle.Contract?.Observe(next, Stats.Life, flask != null);
+        return action;
     }
 
     internal static Battle Open(Character hero, Battle initial, int seed)
     {
-        if (!initial.Tactical) return initial;
         var random = new RunRandom(seed);
         var opening = new TurnResolver(hero, hero.Stats(), initial.Copy(),
             random.BattleEvent(StreamId.HeroAction, initial.Room.Depth, 0, 0)).Advance(random);
@@ -86,7 +75,7 @@ public sealed class Combat(Character hero, Battle battle, int seed)
     internal Forecast? Commit(Command command)
     {
         var action = Preview(command);
-        if (action == null || !battle.Tactical || command.Kind == ActionKind.Flask || action.Next.Over) return action;
+        if (action == null || command.Kind == ActionKind.Flask || action.Next.Over) return action;
         var random = new RunRandom(seed);
         var elapsed = new TurnResolver(hero, Stats, action.Next,
             random.BattleEvent(StreamId.HeroAction, battle.Room.Depth, 0, battle.HeroActions)).Advance(random);

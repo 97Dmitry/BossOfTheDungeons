@@ -7,7 +7,7 @@ public sealed partial class Shop
     internal void RestockPrayers(Character hero, int depth)
     {
         _prayers.Clear();
-        if (hero.Tactical && !hero.Rules.HasGoal && depth >= Prayers.UnlockDepth)
+        if (!hero.Rules.HasGoal && depth >= Prayers.UnlockDepth)
             _prayers.UnionWith(Prayers.All);
     }
 

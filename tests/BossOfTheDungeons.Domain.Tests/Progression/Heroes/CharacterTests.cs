@@ -7,12 +7,15 @@ public sealed class CharacterTests
     {
         var hero = Character.Create("Тур", CharacterClassEnum.Warrior);
         var run = Campaign.Start("Тур", CharacterClassEnum.Warrior, 37);
-        Assert.True(hero.Tactical);
-        Assert.True(Battle.Begin(hero, run.Scout(Route.Shelter)).Tactical);
-        Assert.True(run.Tactical);
-        Assert.True(run.Restart().Tactical);
-        Assert.True(run.Play(new Decision.Enter(Route.Shelter)));
-        Assert.True(run.Battle!.Tactical);
+        var replay = run.Restart();
+        var battle = Battle.Begin(hero, run.Scout(Route.Shelter));
+        Assert.Equal(hero.Stats().Initiative, battle.HeroInitiative);
+        foreach (var campaign in new[] { run, replay })
+        {
+            Assert.True(campaign.Play(new Decision.Enter(Route.Shelter)));
+            Assert.Equal(battle.HeroInitiative, campaign.Battle!.HeroInitiative);
+            Assert.True(campaign.Battle.HeroReadiness >= Initiative.Threshold);
+        }
     }
 
     [Theory]

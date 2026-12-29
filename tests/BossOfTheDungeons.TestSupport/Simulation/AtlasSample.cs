@@ -14,14 +14,14 @@ internal sealed record AtlasSample(CharacterClassEnum Kind, Ascendancy Path, Tac
         foreach (var kind in Enum.GetValues<CharacterClassEnum>())
             foreach (var path in Talents.Paths(kind))
             {
-                var (a, b) = BuildPairs.Tactical(kind, path);
+                var (a, b) = BuildPairs.For(kind, path);
                 foreach (var tactic in new[] { a, b })
                     foreach (int seed in Enumerable.Range(first, count))
                         yield return new(kind, path, tactic, seed);
             }
     }
 
-    internal Expedition Start() => new(Kind, Seed, Strategy.Tactical, Tactic.Plan, tactical: true)
+    internal Expedition Start() => new(Kind, Seed, Strategy.Tactical, Tactic.Plan)
     {
         IgnoreUniques = true,
         Forge = new ForgeStrategy()

@@ -35,7 +35,7 @@ public sealed class ClassCombatTests
     public void RangerTracksTheSelectedEnemyAcrossSkillsFlaskAndGuard()
     {
         var hero = Hero(CharacterClassEnum.Ranger);
-        var battle = Fight(hero, Foe(strength: 2), Foe(strength: 2));
+        var battle = Fight(hero, Foe(EnemyKind.Revenant, strength: 2), Foe(EnemyKind.Revenant, strength: 2));
         battle.Life--;
         battle = Play(hero, battle, Command.Attack(SkillId.Pin, 1)).Next;
         Assert.Equal(1, battle.LastTarget);
@@ -80,7 +80,7 @@ public sealed class ClassCombatTests
         var hero = Hero();
         hero.GainExperience(1000);
         const SkillId skill = SkillId.Sunder;
-        var fight = Fight(hero, Foe(step: 1), Foe(step: 1));
+        var fight = Fight(hero, Foe(blocking: true), Foe(blocking: true));
         var plain = Play(hero, fight, Command.Attack(skill));
         Assert.True(hero.Link(Support.Fortify, skill));
         Assert.True(hero.Link(Support.Breach, skill));

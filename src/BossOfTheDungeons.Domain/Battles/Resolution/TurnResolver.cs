@@ -40,48 +40,16 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
 
     internal void FinishAction(Command command, int spent)
     {
-        if (state.Tactical)
-        {
-            state.Provoker = null;
-            state.HeroActions++;
-            state.HeroReadiness -= Initiative.Threshold;
-        }
-        else FinishRound(command);
+        state.Provoker = null;
+        state.HeroActions++;
+        state.HeroReadiness -= Initiative.Threshold;
 
         IReadOnlyList<BattleEvent> rhythmEvents = state.SinceLastAction.IsEmpty
             ? _events : [.. state.SinceLastAction, .. _events];
         GainMana(Rhythm.Finish(hero, state, command, OwnEvents(rhythmEvents), spent, _lowMana, _hitShocked, _pathCharge), report: true);
         if (_events.Any(e => e.Kind == EventKind.Forget)) state.Charge = 0;
         state.SinceLastAction = [];
-        if (!state.Tactical)
-        {
-            if (!state.Over) state.Round++;
-            state.Healed = state.BarrierGained = 0;
-        }
         state.Drank = false;
-    }
-
-    private void FinishRound(Command command)
-    {
-        TickEnemies();
-        Respond(command.Kind == ActionKind.Interrupt ? command.Target : -1);
-        if (!state.Over && state.NextWave == state.Round)
-        {
-            if (command.Kind is ActionKind.Guard or ActionKind.Interrupt)
-                _events.Add(new(EventKind.WaveStopped));
-            else
-                HurtHero(Crossing.WaveDamage(stats.Life), EventKind.Wave);
-        }
-        if (!state.Over)
-        {
-            HurtHero(state.Wounds.Damage(stats.Defense), EventKind.WoundDamage);
-            state.Wounds.Elapse();
-        }
-        if (!state.Over && state.Round >= Battle.RoundLimit)
-        {
-            state.Life = 0;
-            _events.Add(new(EventKind.Collapse));
-        }
     }
 
     private void Guard()
@@ -143,7 +111,7 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
         if (command.Kind == ActionKind.Interrupt)
         {
             state.InterruptSpent = true;
-            if (state.Tactical) Mark(command.Target);
+            Mark(command.Target);
         }
         if (command.Kind == ActionKind.Empower)
         {

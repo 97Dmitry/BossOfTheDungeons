@@ -11,6 +11,8 @@ namespace BossOfTheDungeons.Client.Relay;
 // TLS listener. No caller or relay message can choose a local destination.
 public sealed class RelayTunnel : IAsyncDisposable
 {
+    private readonly Lock _gate = new();
+    private Task? _shutdown;
     private readonly CancellationTokenSource _stop;
     private readonly HttpMessageInvoker _transport;
     private readonly ClientWebSocket _control;
@@ -59,17 +61,27 @@ public sealed class RelayTunnel : IAsyncDisposable
             while (!_stop.IsCancellationRequested)
             {
                 var id = await RelayWire.ReadIdAsync(_control, _stop.Token);
-                links.RemoveAll(link => link.IsCompleted);
-                if (links.Count >= 8) continue;
+                for (int i = links.Count - 1; i >= 0; i--)
+                {
+                    if (!links[i].IsCompleted) continue;
+                    await links[i];
+                    links.RemoveAt(i);
+                }
+                if (links.Count >= RelayWire.PairLimit) continue;
                 links.Add(Forward(id));
             }
         }
         catch (Exception error) when (ConnectionErrors.IsConnectionFailure(error)) { }
         finally
         {
-            await _stop.CancelAsync();
-            _control.Abort();
-            await Task.WhenAll(links);
+            // Only this loop tears down the bridges. An external shutdown
+            // merely interrupts the control receive, then waits for this drain.
+            try { await _stop.CancelAsync(); }
+            finally
+            {
+                _control.Abort();
+                await Task.WhenAll(links);
+            }
         }
 
         async Task Forward(string link)
@@ -82,6 +94,7 @@ public sealed class RelayTunnel : IAsyncDisposable
                 await connection.ConnectAsync(IPAddress.Loopback, localPort, timeout.Token);
                 using var remote = await RelayWire.ConnectAsync(_transport, relay, RelayWire.Link + room + "/" + link,
                     hostKey, timeout.Token);
+                timeout.CancelAfter(Timeout.InfiniteTimeSpan);
                 using var stream = WebSocketStream.Create(remote, WebSocketMessageType.Binary, ownsWebSocket: false);
                 await RelayWire.BridgeAsync(stream, connection.GetStream(), _stop.Token);
             }
@@ -93,9 +106,26 @@ public sealed class RelayTunnel : IAsyncDisposable
         }
     }
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
     {
-        await _stop.CancelAsync();
+        lock (_gate) return new ValueTask(_shutdown ??= StopAsync());
+    }
+
+    private async Task StopAsync()
+    {
+        // The listener owns the sole receive. Send only the close frame here
+        // and give the broker a bounded interval to revoke the invitation.
+        if (_control.State == WebSocketState.Open)
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+            try
+            {
+                await _control.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, timeout.Token);
+                await Completion.WaitAsync(timeout.Token);
+            }
+            catch (Exception error) when (ConnectionErrors.IsConnectionFailure(error)) { }
+        }
+        if (!Completion.IsCompleted) _control.Abort();
         try { await Completion; }
         finally
         {

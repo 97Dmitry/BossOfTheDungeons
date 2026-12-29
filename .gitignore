@@ -8,13 +8,16 @@ riderModule.iml
 *.csproj.user
 TestResults/
 
-/party.local.json
-/party.local.json.chronicle.json
-/party.v16.json
-/party.v16.json.chronicle.json
+# Local PostgreSQL clusters
+*.pglite/
+node_modules/
 
 # Private relay credentials
 host.key
 relay.pfx
 
 /artifacts/
+
+# Operator secrets
+*.key
+.env

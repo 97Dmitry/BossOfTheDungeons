@@ -15,7 +15,7 @@ public sealed class BuildTests
         var cauterize = SkillPlan.Build(hero, hero.Stats(), SkillId.Cauterize);
         SkillInfo.Append(panel, hero, cauterize);
         Assert.Contains(panel, line => line.Text.Contains("Снимает с героя весь яд"));
-        Assert.Contains(panel, line => line.Text.Contains($"яд {cauterize.Power(Status.Poison)}/ход"));
+        Assert.Contains(panel, line => line.Text.Contains($"яд {cauterize.Power(Status.Poison)}/такт"));
         Assert.DoesNotContain(panel, line => line.Text.Contains("поджигает цель"));
 
         var paidWithLife = SkillPlan.Preview(hero, hero.Stats(), SkillId.DistillVenom, [Support.BloodPrice]);
@@ -48,9 +48,9 @@ public sealed class BuildTests
             int choice = view.IndexOfAction(command);
             var page = view.Build();
             Assert.Equal(fire ? "−3 м." : "−4 м.", page.Options[choice].Value);
-            string spent = fire ? "поджог −1 х." : "−2 дозы яда";
+            string spent = fire ? "поджог −1 т." : "−2 дозы яда";
             string gained = fire ? "барьер +7" : "мана +3";
-            var summary = page.Details(choice).TakeWhile(l => l.Text != "Прогноз по событиям");
+            var summary = page.Details(choice).TakeWhile(l => l.Text != "Только ваше действие");
             var line = Assert.Single(summary, l => l.Text.Contains(spent));
             Assert.Contains(gained, line.Text);
             var frame = Layout.Render(page, choice, 0, width, height, false);
@@ -83,7 +83,7 @@ public sealed class BuildTests
             int guard = view.IndexOfAction(Command.Guard);
             var page = view.Build();
             Assert.Equal("+0 м.", page.Options[guard].Value);
-            Assert.Contains(page.Details(guard), l => l.Text.Contains("Кольцо углей:") && l.Text.Contains("поджог +1 х."));
+            Assert.Contains(page.Details(guard), l => l.Text.Contains("Кольцо углей:") && l.Text.Contains("поджог +1 т."));
         }
         var change = new Panel();
         GearInfo.Changes(change, hero, []);
@@ -102,7 +102,7 @@ public sealed class BuildTests
         var plan = SkillPlan.Build(hero, hero.Stats(), SkillId.SteelStrike);
         var line = Assert.Single(fitting, l => l.Text.StartsWith("Стальной удар:", StringComparison.Ordinal));
         Assert.Contains($"огонь 0 → {plan.Parts.Fire}", line.Text);
-        Assert.Contains($"+яд {plan.Power(Status.Poison)}/ход · {plan.Duration} х.", line.Text);
+        Assert.Contains($"+яд {plan.Power(Status.Poison)}/такт · {plan.Duration} т.", line.Text);
         var panel = new Panel();
         SkillInfo.Append(panel, hero, plan);
         Assert.Contains(panel, l => l.Text.Contains($"{plan.Parts.Physical} физ. + {plan.Parts.Fire} огонь"));
@@ -190,7 +190,7 @@ public sealed class BuildTests
         Assert.Equal(3, effects.Active.Count);
         foreach (var effect in effects.Active)
             Assert.Contains(Labels.StatusName(effect.Kind), text.Text);
-        Assert.Contains($"поджог {plan.Power(Status.Burn)}/ход", text.Text);
+        Assert.Contains($"поджог {plan.Power(Status.Burn)}/такт", text.Text);
     }
 
     [Fact]

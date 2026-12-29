@@ -204,6 +204,6 @@ internal static class PartyBattleView
     private static void Dose(Panel panel, Effect effect)
     {
         string owner = effect.Owner is int seat ? $"Герой {seat + 1}" : "без владельца";
-        panel.Add($"{Labels.StatusName(effect.Kind)} #{effect.Id} · {owner} · сила {effect.Power} × {effect.Turns} х.", Tone.Violet);
+        panel.Add($"{Labels.StatusName(effect.Kind)} #{effect.Id} · {owner} · сила {effect.Power} × {effect.Turns} т.", Tone.Violet);
     }
 }

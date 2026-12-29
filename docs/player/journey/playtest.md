@@ -8,12 +8,12 @@
 
 ## Отдельное сохранение
 
-Из корня проекта запустите игру с новым именем файла. Если `botd-test-37.json`
-уже существует, выберите другое имя во всех командах. Основной поход останется
-на месте.
+Из корня проекта запустите игру с отдельной базой. Если путь
+`$HOME/botd-test-37.pglite` уже занят, выберите новое имя во всех командах.
+Каталог создаст сама игра. Основной поход останется на месте.
 
 ```sh
-dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --save "$HOME/botd-test-37.json"
+dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --save "$HOME/botd-test-37.pglite"
 ```
 
 [Сид подземелья](../saves.md) `37` позволяет повторить эти встречи и награды.
@@ -45,7 +45,7 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --save "$HOME
 24 здоровья, у пса — 30. Закройте игру клавишей `Q` и откройте [разбор](../saves.md).
 
 ```sh
-dotnet run --project src/BossOfTheDungeons -c Release -- --review "$HOME/botd-test-37.json"
+dotnet run --project src/BossOfTheDungeons -c Release -- --review "$HOME/botd-test-37.pglite"
 ```
 
 Выберите второй бой (`2`), первый ход (`1`) и «Защиту» (`4`). Здесь сравниваются
@@ -71,4 +71,4 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --review "$HOME/botd-te
 
 Если что-то удивило, запишите номер боя и хода, выбранный приём, ожидаемый
 и фактический результат. При ошибке отображения пригодятся размер окна и снимок.
-Журнал содержит имя героя и историю решений; передавайте его только по желанию.
+При отправке снимка скройте имя героя и путь к базе, если хотите сохранить их в тайне.

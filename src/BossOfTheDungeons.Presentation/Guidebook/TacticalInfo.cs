@@ -11,8 +11,8 @@ internal static class TacticalInfo
         $"И {Speed(initiative)} Г {Math.Min(100, readiness * 100 / Initiative.Threshold)}%";
     public static string Time(int units) => (units / (decimal)Initiative.Tick).ToString("0.###", Russian);
 
-    public static string Duration(Effect effect, int? time) => time is int now
-        ? $"{Time(effect.NextAt - now + (effect.Turns - 1) * Initiative.Tick)} т." : $"{effect.Turns} х.";
+    public static string Duration(Effect effect, int time) =>
+        $"{Time(effect.NextAt - time + (effect.Turns - 1) * Initiative.Tick)} т.";
 
     public static string Phase(Enemy enemy) => enemy.Phase switch { 3 => "III", 2 => "II", _ => "I" };
 

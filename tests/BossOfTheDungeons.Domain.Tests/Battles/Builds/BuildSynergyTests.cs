@@ -33,7 +33,7 @@ public sealed class BuildSynergyTests
     {
         var hero = Veteran(CharacterClassEnum.Warrior);
         foreach (var id in new[] { IronFrame, Rivets, ShieldLine }) Assert.True(hero.Learn(id));
-        int Guard() => Play(hero, Fight(hero, Foe(step: 1)), Command.Guard).Next.Barrier;
+        int Guard() => Play(hero, Fight(hero, Foe(blocking: true)), Command.Guard).Next.Barrier;
         int baseBarrier = hero.Stats().Life * 9 / 100;
         Assert.Equal(baseBarrier, Guard());
         Wear(hero, new Item(ItemTypeEnum.Weapon, WeaponItemTypeEnum.Shield, 14, ItemRate.Common, []));

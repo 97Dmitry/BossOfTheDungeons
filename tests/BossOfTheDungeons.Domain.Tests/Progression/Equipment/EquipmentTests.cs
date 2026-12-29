@@ -5,22 +5,20 @@ public sealed class EquipmentTests
     private static Item Weapon(WeaponItemTypeEnum hands) =>
         new(ItemTypeEnum.Weapon, hands, 1, ItemRate.Common, []);
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void ElementalPropertiesRemainInTheirPoolsThroughRollsReforgingAndTransfers(bool tactical)
+    [Fact]
+    public void ElementalPropertiesRemainInTheirPoolsThroughRollsReforgingAndTransfers()
     {
         var dice = new Dice(601);
         var found = new HashSet<ItemPropertyType>();
         for (int i = 0; i < 1500; i++)
         {
-            var item = ItemGenerator.Generate(dice, 24, ItemRate.Rare, tactical: tactical);
+            var item = ItemGenerator.Generate(dice, 24, ItemRate.Rare);
             Check(item);
-            Check(ItemGenerator.Reforge(dice, item, i % item.Affixes.Length, tactical));
-            if (item.CanUpgrade) Check(ItemGenerator.Upgrade(dice, item, tactical: tactical));
+            Check(ItemGenerator.Reforge(dice, item, i % item.Affixes.Length));
+            if (item.CanUpgrade) Check(ItemGenerator.Upgrade(dice, item));
         }
-        Assert.Equal(tactical, found.Contains(ItemPropertyType.Initiative));
-        Assert.Equal(Enum.GetValues<ItemPropertyType>().Length - (tactical ? 0 : 1), found.Count);
+        Assert.Contains(ItemPropertyType.Initiative, found);
+        Assert.Equal(Enum.GetValues<ItemPropertyType>().Length, found.Count);
         var blade = Weapon(WeaponItemTypeEnum.OneHanded) with
         {
             Affixes = [new(ItemPropertyType.AddedFire, 3, 4), new(ItemPropertyType.PoisonOnHit, 10, 4)]
@@ -35,7 +33,6 @@ public sealed class EquipmentTests
                 found.Add(modifier.Stat);
                 if (modifier.Stat == ItemPropertyType.Initiative)
                 {
-                    Assert.True(tactical);
                     Assert.Equal(ItemTypeEnum.Boots, item.Type);
                     Assert.False(modifier.IsPrefix);
                     Assert.Equal(25 * (5 - modifier.Tier), modifier.Value);

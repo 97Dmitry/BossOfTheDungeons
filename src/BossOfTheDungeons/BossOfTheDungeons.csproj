@@ -3,6 +3,8 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../BossOfTheDungeons.Replays/BossOfTheDungeons.Replays.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.PGlite/BossOfTheDungeons.PGlite.csproj" />
     <ProjectReference Include="../BossOfTheDungeons.Application/BossOfTheDungeons.Application.csproj" />
     <ProjectReference Include="../BossOfTheDungeons.Client/BossOfTheDungeons.Client.csproj" />
     <ProjectReference Include="../BossOfTheDungeons.Domain/BossOfTheDungeons.Domain.csproj" />
@@ -12,6 +14,7 @@
     <ProjectReference Include="../BossOfTheDungeons.Storage/BossOfTheDungeons.Storage.csproj" />
     <ProjectReference Include="../BossOfTheDungeons.Transport/BossOfTheDungeons.Transport.csproj" />
     <InternalsVisibleTo Include="BossOfTheDungeons.Tests" />
+    <EmbeddedResource Include="ThirdPartyNotices.txt" LogicalName="Client.Licenses" />
     <EmbeddedResource Include="$(NetCoreRoot)LICENSE.txt" LogicalName="Runtime.License" />
     <EmbeddedResource Include="$(NetCoreRoot)ThirdPartyNotices.txt" LogicalName="Runtime.Notices" />
   </ItemGroup>

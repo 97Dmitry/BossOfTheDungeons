@@ -1,6 +1,6 @@
 # Сила сборок по этапам и противники-катализаторы
 
-[План развития](../../README.md) → Бой · **В игре**
+[Спецификации](../../README.md) → Бой
 
 ## Задача игрока
 
@@ -70,12 +70,8 @@
 
 - [Эффект замены оружия, щита и таланта](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Builds/BuildSynergyTests.cs)
   и [прогноз при примерке](../../../../tests/BossOfTheDungeons.Tests/Interface/Heroes/BuildTests.cs).
-  [Сравнение этапов похода](../../../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/GrowthTests.cs)
-  показывает, когда Воин начинает зависеть от экипировки и как Оккультист
-  меняет соотношение ударов и ран. [Замеры версии 8](../../../balance/growth.md).
 - [Три ауры, выбор цели и момент очистки](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Builds/CatalystTests.cs),
   [разведка](../../../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/HuntScreenTests.cs)
   и [повтор боя по журналу](../../../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs).
   [Как действовать против носителя](../../../player/combat/README.md).
-- [Серии версии 9](../../../balance/free-builds.md) включают пары Эха и обе ставки
-  Атласа. [Примеры выбора талантов и экипировки](../../../player/builds/classes.md).
+- [Примеры выбора талантов и экипировки](../../../player/builds/classes.md).

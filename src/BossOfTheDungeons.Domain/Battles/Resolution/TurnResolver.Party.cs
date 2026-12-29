@@ -54,12 +54,12 @@ internal sealed partial class TurnResolver
             // Paid ticks must not compete with transferred doses for a slot. Keep shock
             // and fracture through the last instant, including any resulting blasts.
             foreach (var enemy in party.Enemies)
-                if (enemy.Alive) enemy.Effects.Elapse(timed: true, damageOnly: true);
+                if (enemy.Alive) enemy.Effects.Elapse(damageOnly: true);
             chain.ResolveDeaths();
             chain.Purge(purifier, true);
             party.Report(0, chain.Events);
         }
         foreach (var enemy in party.Enemies)
-            if (enemy.Alive) enemy.Effects.Elapse(timed: true);
+            if (enemy.Alive) enemy.Effects.Elapse();
     }
 }

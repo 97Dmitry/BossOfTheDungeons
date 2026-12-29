@@ -31,10 +31,10 @@ internal static class BattleLog
 
     public static string Exchange(BattleEvent e, string name) => e.Kind switch
     {
-        EventKind.WoundSpent when e.Status == Status.Burn => $"поджог −1 х. → барьер +{e.Amount} · {name}",
+        EventKind.WoundSpent when e.Status == Status.Burn => $"поджог −1 т. → барьер +{e.Amount} · {name}",
         EventKind.WoundSpent => $"−2 дозы яда → мана +{e.Amount} · {name}: первый удар сквозь блок",
-        EventKind.CopiedPoison => $"Парные клыки: {name} · яд на {e.Amount} х.",
-        EventKind.Extend => $"Кольцо углей: {name} · поджог +1 х.",
+        EventKind.CopiedPoison => $"Парные клыки: {name} · яд на {e.Amount} т.",
+        EventKind.Extend => $"Кольцо углей: {name} · поджог +1 т.",
         _ => throw new ArgumentOutOfRangeException(nameof(e))
     };
 
@@ -104,7 +104,7 @@ internal static class BattleLog
                 EventKind.Purge => ($"{name} · Чистильщик: снято ран с отряда — {n}", Tone.Red),
                 EventKind.Antidote => ($"Противоядие: израсходовано доз яда — {n}", Tone.Teal),
                 EventKind.Mana => ($"Мана +{n}", Tone.Blue),
-                EventKind.DrainMana => (battle.Tactical ? $"{name}: мана −{n}" : $"Затмение: мана −{n}", Tone.Red),
+                EventKind.DrainMana => ($"{name}: мана −{n}", Tone.Red),
                 EventKind.Forget => ($"Забвение: шкала класса −{n}", Tone.Red),
                 EventKind.Empowered => ($"Усиление класса · {n} х.", Tone.Gold),
                 EventKind.Extinguish => ($"{name}: поджог погашен", Tone.Teal),
@@ -126,32 +126,15 @@ internal static class BattleLog
         }
     }
 
-    public static void EnemyDetails(Panel panel, Enemy enemy, Battle battle, Defense defense)
+    public static void EnemyDetails(Panel panel, Enemy enemy, Battle battle)
     {
-        var wounds = battle.Wounds;
         panel.Title(enemy.Name + (enemy.Boss ? $"  ·  Фаза {TacticalInfo.Phase(enemy)}" : ""));
         if (enemy.Catalyst != Catalyst.None && enemy.Alive)
         {
             var aura = Bestiary.Aura(enemy.Catalyst);
             panel.Add($"Аура · {aura.Name}. {aura.Effect}", Tone.Gold);
         }
-        if (battle.Tactical)
-            TacticalInfo.EnemyDetails(panel, battle, enemy);
-        else
-        {
-            var intent = Intent.Read(enemy, wounds);
-            string attack = intent.Power == 0 ? "поглотит 65% урона от ударов"
-                : $"{intent.Damage(defense, wounds)} урона ({Labels.Damage(intent.Type)})";
-            panel.Add($"{intent.Name}: {attack}", Tone.Red);
-            if (enemy.Boss) GuardianMoves.Describe(panel, enemy, battle);
-            if (battle.Room.Hunt?.Kind == enemy.Kind)
-            {
-                var moves = Enumerable.Range(0, enemy.Pattern.Length)
-                    .Select(i => Intent.NameOf(enemy.Pattern[(enemy.Step + i) % enemy.Pattern.Length]));
-                panel.Add("По кругу: " + string.Join(" → ", moves), Tone.Copper);
-            }
-            if (intent.Effect is { } effect) panel.Add($"Наложит: {Labels.StatusName(effect)}", Tone.Red);
-        }
+        TacticalInfo.EnemyDetails(panel, battle, enemy);
         if (enemy.Inherited is { } inherited)
             panel.Add($"Наследие: каждый удар накладывает {Labels.StatusName(inherited)}.", Tone.Red);
         else if (battle.Room.TwinGate && enemy.Type.Legacy is { } legacy)
@@ -159,7 +142,7 @@ internal static class BattleLog
         if (enemy.Resonance is { } type) panel.Add($"Резонанс: {Labels.Damage(type)} −50% от ударов.", Tone.Red);
         if (enemy.Stoked) panel.Add("Горн раскалён: +40% силы.", Tone.Red);
         if (enemy.Type.Warning != null)
-            panel.Add(battle.Tactical && enemy.Kind == EnemyKind.Keeper
+            panel.Add(enemy.Kind == EnemyKind.Keeper
                 ? "Защита от Тисков или Молота раскалывает его броню на 2 такта." : enemy.Type.Warning);
         if (enemy.Trait != Trait.None)
         {
@@ -175,16 +158,15 @@ internal static class BattleLog
     {
         foreach (var effect in effects.Active)
         {
-            string period = battle.Tactical ? "такт" : "ход";
             string amount = effect.Kind switch
             {
                 Status.Fracture => "броня ÷3",
                 Status.Shock => "входящий урон ×1,3",
-                _ => $"−{effects.DamagePerTurn(effect, defense)}/{period}"
+                _ => $"−{effects.DamagePerTurn(effect, defense)}/такт"
             };
-            string duration = TacticalInfo.Duration(effect, battle.Tactical ? battle.Time : null);
+            string duration = TacticalInfo.Duration(effect, battle.Time);
             panel.Add($"  {Labels.StatusName(effect.Kind)} · {amount} · {duration}", Tone.Violet);
-            if (effect.Damaging && battle.Tactical)
+            if (effect.Damaging)
                 panel.Hint($"  До урона {TacticalInfo.Time(effect.NextAt - battle.Time)} т.");
         }
     }
@@ -195,21 +177,13 @@ internal static class BattleLog
         var panel = new Panel();
         if (battle.NextWave is int round)
         {
-            if (battle.Tactical)
-            {
-                panel.Title($"До волны {TacticalInfo.Time(round * Initiative.Tick - battle.Time)} т.");
-                panel.Add($"В конце такта {round} волна снимет {Crossing.WavePercent}% максимума жизни. Помогут барьер, действующая защита или успешный срыв в этом такте.");
-            }
-            else
-            {
-                panel.Title($"Волна Пролома · ход {round}");
-                panel.Add($"После врагов: {Crossing.WavePercent}% максимума жизни. Барьер поглощает урон. Защита, срыв или победа гасят волну.");
-            }
+            panel.Title($"До волны {TacticalInfo.Time(round * Initiative.Tick - battle.Time)} т.");
+            panel.Add($"В конце такта {round} волна снимет {Crossing.WavePercent}% максимума жизни. Помогут барьер, действующая защита или успешный срыв в этом такте.");
         }
-        EnemyDetails(panel, battle.Enemies[target], battle, defense);
+        EnemyDetails(panel, battle.Enemies[target], battle);
         panel.Space();
         panel.Title("Ваша защита");
-        if (battle.Tactical) TacticalInfo.HeroDetails(panel, battle, stats, immune);
+        TacticalInfo.HeroDetails(panel, battle, stats, immune);
         panel.Add($"Броня {defense.Armor} · Магия {defense.Magic}% · Хаос {defense.Chaos}%");
         Statuses(panel, battle.Wounds, defense, battle);
         foreach (var hazard in battle.Room.Hazards)

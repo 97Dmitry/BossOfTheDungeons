@@ -1,8 +1,5 @@
 using System.Text.Json;
-using System.Text.Json.Serialization;
-using System.Text.Json.Serialization.Metadata;
-using BossOfTheDungeons.Domain.Battles;
-using BossOfTheDungeons.Domain.Expeditions;
+using BossOfTheDungeons.Application.Ports;
 
 namespace BossOfTheDungeons.Storage.Json;
 
@@ -13,78 +10,10 @@ internal sealed record Replay(int Version, int Revision, string Name, CharacterC
     internal const int CurrentVersion = RulesEdition.Version;
     internal const int CurrentRevision = RulesEdition.Solo;
 
-    internal static readonly JsonSerializerOptions Options = new()
-    {
-        MaxDepth = 8,
-        AllowDuplicateProperties = false,
-        RespectRequiredConstructorParameters = true,
-        RespectNullableAnnotations = true,
-        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
-        Converters = { new JsonStringEnumConverter(allowIntegerValues: false) },
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { ConfigureDecisions, PartyReplay.ConfigureDecisions } }
-    };
-
-    private static void ConfigureDecisions(JsonTypeInfo contract)
-    {
-        // Persist only inputs. A missing flag must not silently change a route or an attack.
-        if (typeof(Decision).IsAssignableFrom(contract.Type))
-            foreach (var property in contract.Properties.Where(p => p.Name == nameof(Decision.ChosenPrayer)).ToArray())
-                contract.Properties.Remove(property);
-        if (contract.Type == typeof(Command) || contract.Type == typeof(AtlasRoute) || typeof(Decision.Encounter).IsAssignableFrom(contract.Type))
-        {
-            foreach (var property in contract.Properties.ToArray())
-                if (property.Set == null) contract.Properties.Remove(property);
-                else property.IsRequired = true;
-        }
-        if (contract.Type != typeof(Decision)) return;
-        contract.PolymorphismOptions = new JsonPolymorphismOptions
-        {
-            TypeDiscriminatorPropertyName = "action",
-            DerivedTypes =
-            {
-                new(typeof(Decision.Enter), "enter"),
-                new(typeof(Decision.Act), "act"),
-                new(typeof(Decision.EnterEcho), "echo"),
-                new(typeof(Decision.OpenAtlas), "atlas"),
-                new(typeof(Decision.Venture), "venture"),
-                new(typeof(Decision.LearnAtlas), "learnAtlas"),
-                new(typeof(Decision.RefundAtlas), "refundAtlas"),
-                new(typeof(Decision.Trial), "trial"),
-                new(typeof(Decision.Extract), "extract"),
-                new(typeof(Decision.Carry), "keepsake"),
-                new(typeof(Decision.Sign), "contract"),
-                new(typeof(Decision.Rest), "rest"),
-                new(typeof(Decision.Infuse), "infuse"),
-                new(typeof(Decision.Learn), "learn"),
-                new(typeof(Decision.Refund), "refund"),
-                new(typeof(Decision.Specialize), "specialize"),
-                new(typeof(Decision.Train), "train"),
-                new(typeof(Decision.RefundPath), "refundPath"),
-                new(typeof(Decision.Inscribe), "inscribe"),
-                new(typeof(Decision.SwitchSkills), "switchSkills"),
-                new(typeof(Decision.SetSkill), "skill"),
-                new(typeof(Decision.Shape), "facet"),
-                new(typeof(Decision.Attune), "aura"),
-                new(typeof(Decision.Link), "link"),
-                new(typeof(Decision.Unlink), "unlink"),
-                new(typeof(Decision.Buy), "buy"),
-                new(typeof(Decision.BuySkill), "buySkill"),
-                new(typeof(Decision.BuyPrayer), "buyPrayer"),
-                new(typeof(Decision.BuyRescue), "buyRescue"),
-                new(typeof(Decision.Trade), "trade"),
-                new(typeof(Decision.Equip), "equip"),
-                new(typeof(Decision.Unequip), "unequip"),
-                new(typeof(Decision.Forge), "forge"),
-                new(typeof(Decision.Refine), "refine"),
-                new(typeof(Decision.Temper), "temper"),
-                new(typeof(Decision.Transfer), "transfer")
-            }
-        };
-    }
+    internal static JsonSerializerOptions Options => Replays.DecisionCodec.Options;
 
     public static void Write(Stream output, Campaign run)
     {
-        if (!run.Tactical) throw new InvalidDataException("Для этого похода нужен другой формат журнала.");
         var replay = new Replay(CurrentVersion, CurrentRevision, run.Hero.Name, run.Hero.Class, run.Seed,
             run.Rules.Mode, run.Rules.Challenge, run.AttemptId, [.. run.History]);
         JsonSerializer.Serialize(output, replay, Options);
@@ -115,7 +44,7 @@ internal sealed record Replay(int Version, int Revision, string Name, CharacterC
         }
     }
 
-    // Old actions may not exist in this edition. Inspect the header before deserializing them.
+    // Validate the header before decoding polymorphic decisions.
     internal static int ReadVersion(JsonElement root)
     {
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(nameof(Version), out var field) ||
@@ -144,6 +73,18 @@ internal sealed record Replay(int Version, int Revision, string Name, CharacterC
     }
 
     public static Campaign Read(Stream input) => ReadDocument(input, Restore);
+
+    internal static SavedRun ReadForReview(Stream input) => Replay.ReadDocument(input, root =>
+    {
+        if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("NetworkVersion", out _))
+        {
+            var journal = NetworkJournalJson.Parse(root);
+            return new SavedRun(Party: journal.Restore(), Network: journal);
+        }
+        return root.ValueKind == JsonValueKind.Object && root.TryGetProperty(nameof(PartyReplay.Roster), out _)
+            ? new SavedRun(Party: PartyReplay.Restore(root))
+            : new SavedRun(Solo: Replay.Restore(root));
+    });
 
     internal static Campaign Restore(JsonElement root)
     {

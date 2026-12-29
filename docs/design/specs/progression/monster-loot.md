@@ -1,6 +1,6 @@
 # Редкая добыча с конкретных противников
 
-[План развития](../../README.md) → Прогрессия · **В игре**
+[Спецификации](../../README.md) → Развитие героя
 
 ## Задача игрока
 
@@ -75,5 +75,4 @@
   и [несколько предметов в ставке Атласа](../../../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/AtlasScreenTests.cs).
 - [Частоты и выбор зала на 10 000 зёрен](../../../../tests/BossOfTheDungeons.Simulation.Tests/Economy/LootRouteTests.cs),
   [прохождение без уникальных вещей и сравнение особых свойств](../../../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/SignatureBalanceTests.cs).
-  [Первые замеры](../../../balance/loot.md), [серии версии 9](../../../balance/pages.md) и
-  [таблицы источников для игрока](../../../player/journey/hunts.md).
+- [Таблицы источников для игрока](../../../player/journey/hunts.md).

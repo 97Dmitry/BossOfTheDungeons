@@ -40,13 +40,15 @@ public sealed class EffectTests
     {
         var effects = new Effects();
         Assert.True(effects.Apply(kind, 10, 3));
+        effects.Time += Initiative.Tick;
         effects.Elapse();
         Assert.False(effects.Apply(kind, 9, 4));
         Assert.False(effects.Apply(kind, 10, 1));
         Assert.True(effects.Apply(kind, 10, 4));
-        Assert.Equal(new Effect(kind, 10, 4), Assert.Single(effects.Active));
+        Assert.Equal(new Effect(kind, 10, 4) { NextAt = 2 * Initiative.Tick }, Assert.Single(effects.Active));
         Assert.True(effects.Apply(kind, 12, 1));
         Assert.Equal(12, effects.Damage(default));
+        effects.Time += Initiative.Tick;
         effects.Elapse();
         Assert.Empty(effects.Active);
     }
@@ -62,9 +64,12 @@ public sealed class EffectTests
         Assert.True(effects.Apply(Status.Poison, 3, 3));
         Assert.Equal(23, effects.Damage(default));
         Assert.Equal(49, effects.Damage(default, remaining: true));
+        effects.Time += Initiative.Tick;
         effects.Elapse();
+        effects.Time += Initiative.Tick;
         effects.Elapse();
-        Assert.Equal(new Effect(Status.Poison, 3, 1), Assert.Single(effects.Active));
+        Assert.Equal(new Effect(Status.Poison, 3, 1) { NextAt = 3 * Initiative.Tick }, Assert.Single(effects.Active));
+        effects.Time += Initiative.Tick;
         effects.Elapse();
         Assert.Empty(effects.Active);
     }

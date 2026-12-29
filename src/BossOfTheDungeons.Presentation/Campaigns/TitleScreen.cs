@@ -120,7 +120,7 @@ internal static class TitleScreen
                         break;
                     case 5 when save:
                         panel.Title("Поход отряда · от 2 до 4 героев");
-                        panel.Add("Создать отряд или продолжить из отдельного файла. Локальная сеть или интернет через ретранслятор.");
+                        panel.Add("Создать отряд или продолжить из отдельной базы. Локальная сеть или интернет через ретранслятор.");
                         panel.Hint("При передаче хоста друг получит историю решений, включая покупки и награды.");
                         break;
                     case 6 when save:
@@ -139,7 +139,7 @@ internal static class TitleScreen
 
         return new Page("B O S S   O F   T H E   D U N G E O N S", choices, Intro)
         {
-            Tag = "v16 · " + (save ? "АВТОСОХРАНЕНИЕ" : "БЕЗ СОХРАНЕНИЯ"),
+            Tag = save ? "АВТОСОХРАНЕНИЕ" : "БЕЗ СОХРАНЕНИЯ",
             Draw = Sanctuary.Title,
             Animated = true
         };

@@ -2,11 +2,9 @@ using BossOfTheDungeons.Tests.Simulation;
 
 namespace BossOfTheDungeons.Tests.Interface;
 
-public sealed class AtlasScreenTests : IDisposable
+public sealed class AtlasScreenTests
 {
-    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("botd-atlas-");
-    private SaveStore Store => new(Path.Combine(_directory.FullName, "run.json"));
-    public void Dispose() => _directory.Delete(recursive: true);
+    private MemoryCampaignStore Store { get; } = new();
 
     private List<string> Play(int width, int height, params string[] inputs)
     {
@@ -77,7 +75,7 @@ public sealed class AtlasScreenTests : IDisposable
     [InlineData(120, 36)]
     public void RouteIsLocalUntilEntryAndTheNextFightIsTheRuler(int width, int height)
     {
-        var run = AtlasCheckpoint.OpenTactical();
+        var run = AtlasCheckpoint.Open();
         Store.Write(run);
         var frames = Play(width, height, "1", "1", "1", "3", "5", "4", "0", "2", "q");
         Assert.Contains(frames, f => f.Contains("1/2") && f.Contains("Тревога 2/4"));
@@ -117,7 +115,7 @@ public sealed class AtlasScreenTests : IDisposable
     [InlineData(120, 36)]
     public void AtlasTreeLocksSecondNodesAndRefundsOnlyAfterConfirmation(int width, int height)
     {
-        var run = AtlasCheckpoint.OpenTactical();
+        var run = AtlasCheckpoint.Open();
         AtlasCheckpoint.Conquer(run, District.Gardens);
         Store.Write(run);
         var frames = Play(width, height, "1", "1", "5", "6", "5", "6", "7", "1", "q");
@@ -144,7 +142,7 @@ public sealed class AtlasScreenTests : IDisposable
     [InlineData(120, 36)]
     public void ExtraItemAppearsOnBothStakesWithoutChangingTheOffer(int width, int height)
     {
-        var run = AtlasCheckpoint.OpenWithoutUniquesTactical(4);
+        var run = AtlasCheckpoint.OpenWithoutUniques(4);
         var order = new Decision.Venture(District.Foundry, false);
         var drops = run.Scout(order)!.Visit!.Prize.Drops;
         var extra = Assert.Single(drops.Skip(1));
@@ -173,7 +171,7 @@ public sealed class AtlasScreenTests : IDisposable
     [InlineData(120, 36)]
     public void AtlasOnlyStartsAtThePlayersRequestAndBothStakesHaveExactScouting(int width, int height)
     {
-        var run = AtlasCheckpoint.CompletedTactical();
+        var run = AtlasCheckpoint.Completed();
         Store.Write(run);
         var end = Play(width, height, "1", "q");
         Assert.Contains("Открыть Атлас", end[^1]);
@@ -207,7 +205,7 @@ public sealed class AtlasScreenTests : IDisposable
     [InlineData(120, 36)]
     public void WaveTimerStaysVisibleButOnlyConfirmedActionsResolveTheWave(int width, int height)
     {
-        var run = AtlasCheckpoint.OpenTactical();
+        var run = AtlasCheckpoint.Open();
         Assert.True(run.Play(new Decision.Venture(District.Observatory, false)));
         AtlasCheckpoint.Finish(run);
         Assert.True(run.Play(new Decision.Venture(District.Observatory, true)));
@@ -249,7 +247,7 @@ public sealed class AtlasScreenTests : IDisposable
     [InlineData(120, 36)]
     public void GuardIsUnavailableBeforeTheNextWaveAfterDefending(int width, int height)
     {
-        var run = AtlasCheckpoint.OpenTactical();
+        var run = AtlasCheckpoint.Open();
         Assert.True(run.Play(new Decision.Venture(District.Foundry, false)));
         AtlasCheckpoint.Finish(run);
         Assert.True(run.Play(new Decision.Venture(District.Foundry, true)));
@@ -277,7 +275,7 @@ public sealed class AtlasScreenTests : IDisposable
     [InlineData(120, 36)]
     public void CrossroadsShowTheStakesAndAllowCancellingOrBanking(int width, int height)
     {
-        var run = AtlasCheckpoint.OpenTactical();
+        var run = AtlasCheckpoint.Open();
         Assert.True(run.Play(new Decision.Venture(District.Foundry, false)));
         AtlasCheckpoint.Finish(run);
         var cargo = run.Atlas!.Cargo;
@@ -295,7 +293,7 @@ public sealed class AtlasScreenTests : IDisposable
     [Fact]
     public void ThirdCircleMapShowsTheCurrentEnemiesAndTheCostOfTakingANewSeal()
     {
-        var run = AtlasCheckpoint.OpenTactical();
+        var run = AtlasCheckpoint.Open();
         for (int i = 0; i < 2; i++)
         {
             foreach (var district in new[] { District.Gardens, District.Observatory, District.Foundry, District.Heart })
@@ -317,7 +315,7 @@ public sealed class AtlasScreenTests : IDisposable
     [Fact]
     public void SealsOpenTheHeartAndTheRefugeLetsYouEquipOneKeepsake()
     {
-        var run = AtlasCheckpoint.OpenTactical();
+        var run = AtlasCheckpoint.Open();
         foreach (var district in new[] { District.Foundry, District.Gardens, District.Observatory })
             AtlasCheckpoint.Conquer(run, district);
         Store.Write(run);
@@ -332,7 +330,7 @@ public sealed class AtlasScreenTests : IDisposable
     [Fact]
     public void AFailedExpeditionRemainsReviewableAfterReturningToTheRefuge()
     {
-        var run = AtlasCheckpoint.OpenTactical();
+        var run = AtlasCheckpoint.Open();
         foreach (var slot in run.Hero.Inventory.Equipped.Keys.ToArray())
             Assert.True(run.Play(new Decision.Unequip(slot)));
         Assert.True(run.Play(new Decision.Venture(District.Gardens, true)));
@@ -349,7 +347,7 @@ public sealed class AtlasScreenTests : IDisposable
     [Fact]
     public void ASealLightsTheSelectedDistrictButLeavesTheHeartLocked()
     {
-        var run = AtlasCheckpoint.OpenTactical();
+        var run = AtlasCheckpoint.Open();
         AtlasCheckpoint.Conquer(run, District.Gardens);
         Store.Write(run);
         var frames = Play(100, 28, "1", "1", "s", "q");

@@ -2,31 +2,16 @@ namespace BossOfTheDungeons.Domain.Battles.Resolution;
 
 internal sealed partial class TurnResolver
 {
-    private void Respond(int interrupted)
-    {
-        for (int i = 0; i < state.Enemies.Count && state.Life > 0; i++)
-        {
-            var enemy = state.Enemies[i];
-            if (!enemy.Alive) continue;
-            var intent = Intent.Read(enemy, state.Wounds);
-            if (i == interrupted) _events.Add(new(EventKind.Interrupted, i, InterruptedMove: intent.Kind));
-            else if (intent.Power == 0) _events.Add(new(EventKind.EnemyBlocked, i));
-            else EnemyAttack(i, enemy, intent);
-            if (enemy.Alive && enemy.Advance()) _events.Add(new(EventKind.Enrage, i));
-        }
-    }
-
     private void EnemyAttack(int index, Enemy enemy, Intent intent)
     {
         int power = intent.Damage(stats.Defense, state.Wounds, state.Guarded);
         int lost = HurtHero(power, EventKind.EnemyStrike, index);
-        if (state.Tactical) DrainAid(index, enemy, lost);
+        DrainAid(index, enemy, lost);
         if (state.Life <= 0) return;
         if (enemy.CanFeed(state.Wounds, intent.Kind) && lost >= 2)
         {
             int heal = Math.Min(lost / 2, enemy.MaxHealth - enemy.Health);
-            if (state.Tactical) heal = enemy.Heal(heal, state.TicksFinished);
-            else enemy.Health += heal;
+            heal = enemy.Heal(heal, state.TicksFinished);
             if (heal > 0) _events.Add(new(EventKind.EnemyHeal, index, heal));
         }
         if (state.Guarded)
@@ -58,8 +43,7 @@ internal sealed partial class TurnResolver
         {
             int drained = Math.Min(intent.Kind == Move.Siphon ? 2 : 3, state.Mana);
             state.Mana -= drained;
-            if (state.Tactical || intent.Kind == Move.Eclipse)
-                _events.Add(new(EventKind.DrainMana, index, drained));
+            _events.Add(new(EventKind.DrainMana, index, drained));
         }
         if (intent.Effect is { } effect) Wound(index, enemy, effect);
         if (enemy.Inherited is { } legacy) Wound(index, enemy, legacy);

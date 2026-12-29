@@ -2,12 +2,13 @@ namespace BossOfTheDungeons.Tests.Interface;
 
 internal static class ExampleSave
 {
-    public static SaveStore Open(string file)
+    public static MemoryCampaignStore Open(string file)
     {
         string? root = AppContext.BaseDirectory;
         while (root != null && !File.Exists(Path.Combine(root, "BossOfTheDungeons.sln")))
             root = Path.GetDirectoryName(root);
         Assert.NotNull(root);
-        return new SaveStore(Path.Combine(root, "docs", "development", "examples", file));
+        var path = Path.Combine(root, "tests", "BossOfTheDungeons.Tests", "Fixtures", file);
+        return new MemoryCampaignStore { Journal = File.ReadAllBytes(path) };
     }
 }

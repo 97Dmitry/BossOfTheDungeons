@@ -13,7 +13,7 @@ public sealed class PartyBattleComparisonTests(ITestOutputHelper output)
 
     private static Campaign Veteran(CharacterClassEnum kind, Ascendancy path, int seed)
     {
-        var sample = new AtlasSample(kind, path, BuildPairs.Tactical(kind, path).A, seed);
+        var sample = new AtlasSample(kind, path, BuildPairs.For(kind, path).A, seed);
         var source = sample.Start().Play(training: Training.Path);
         Assert.Equal(CampaignState.Completed, source.State);
         return source;
@@ -44,9 +44,9 @@ public sealed class PartyBattleComparisonTests(ITestOutputHelper output)
     {
         var random = new RunRandom(seed);
         if (depth <= Dungeon.FinalDepth)
-            return Dungeon.Generate(random, depth, depth < 16 ? Route.Altar : Route.Boss, tactical: true);
+            return Dungeon.Generate(random, depth, depth < 16 ? Route.Altar : Route.Boss);
         return AtlasRooms.Generate(random, depth - 24, new Decision.Venture(District.Gardens, true),
-            1, depth - 24, 0, new HashSet<SkillId>(), tactical: true);
+            1, depth - 24, 0, new HashSet<SkillId>());
     }
 
     private static PartyCommand Choose(PartyBattle party, int[] life)

@@ -17,7 +17,7 @@ public sealed partial class PartyCampaignTests
     {
         var hero = run.Heroes[seat];
         bool Choose(Decision decision) => run.Play(seat, new PartyDecision.Personal(seat, decision));
-        var build = BuildPairs.Tactical(hero.Class, Ascendancy.Berserker).B.Plan;
+        var build = BuildPairs.For(hero.Class, Ascendancy.Berserker).B.Plan;
         foreach (var talent in build.Priorities)
             if (hero.Points > 0 && Talents.CanReach(talent, hero.Learned))
                 Assert.True(Choose(new Decision.Learn(talent)));

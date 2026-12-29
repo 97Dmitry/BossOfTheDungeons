@@ -84,7 +84,7 @@ public sealed class PathItemTests
         Wear(hero, bow);
         int Shot(int target, int step)
         {
-            var state = Fight(hero, Foe(life: 5000, step: step), Foe(life: 5000, step: step));
+            var state = Fight(hero, Foe(life: 5000, blocking: step == 1), Foe(life: 5000, blocking: step == 1));
             state.LastTarget = 0;
             return Play(hero, state, Command.Attack(SkillId.Pin, target))
                 .Events.Single(e => e.Kind == EventKind.Strike).Amount;

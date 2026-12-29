@@ -98,7 +98,7 @@ public sealed class InitiativeSourceTests
         var tiers = new HashSet<int>();
         for (int i = 0; i < 500; i++)
         {
-            var donor = ItemGenerator.Generate(dice, 24, ItemRate.Rare, ItemTypeEnum.Boots, tactical: true);
+            var donor = ItemGenerator.Generate(dice, 24, ItemRate.Rare, ItemTypeEnum.Boots);
             var speed = donor.Affixes.SingleOrDefault(m => m.Stat == ItemPropertyType.Initiative);
             if (speed == null || !tiers.Add(speed.Tier)) continue;
             var options = TransferPlan.Options(boots, donor);
@@ -114,20 +114,5 @@ public sealed class InitiativeSourceTests
             Assert.Equal(expected, HeroStats.Calculate(hero, [upgrade.Result]).Initiative);
         }
         Assert.Equal([1, 2, 3, 4], tiers.Order());
-    }
-
-    [Fact]
-    public void OldRulesRejectNewSkillsAndTalentsWithoutSpendingAnything()
-    {
-        var run = Campaign.Start("Шаг", CharacterClassEnum.Paladin, 9, tactical: false);
-        Assert.False(run.Play(new Decision.Learn(Fleet)));
-        Assert.Null(run.Hero.PreviewLearning(Fleet));
-        foreach (var id in new[] { SkillId.Slow, SkillId.HeavyAir })
-        {
-            Assert.False(run.Play(new Decision.BuySkill(id)));
-            Assert.False(run.Play(new Decision.SetSkill(0, id)));
-        }
-        Assert.Equal(32, run.Hero.Gold);
-        Assert.Empty(run.History);
     }
 }

@@ -42,7 +42,7 @@ public sealed class TacticalReplayTests
     {
         const CharacterClassEnum kind = CharacterClassEnum.Warrior;
         var (a, b) = BuildPairs.For(kind, Ascendancy.Berserker);
-        var game = new Expedition(kind, seed, Strategy.Tactical, (second ? b : a).Plan, tactical: true)
+        var game = new Expedition(kind, seed, Strategy.Tactical, (second ? b : a).Plan)
         {
             IgnoreUniques = true,
             Forge = new ForgeStrategy()
@@ -143,7 +143,6 @@ public sealed class TacticalReplayTests
         Assert.Equal(run.History, copy.History);
         Assert.Equal(run.LastTurn!.Events, copy.LastTurn!.Events);
         SameState(run.LastTurn.Next, copy.LastTurn.Next);
-        Assert.True(copy.Tactical);
         Assert.Contains(copy.LastTurn.Events, e => e.Kind == EventKind.Slowed);
     }
 
@@ -180,8 +179,8 @@ public sealed class TacticalReplayTests
     internal static Campaign AmbushInTheBreach()
     {
         const CharacterClassEnum kind = CharacterClassEnum.Warrior;
-        var build = BuildPairs.Tactical(kind, Ascendancy.Berserker).A.Plan;
-        var game = new Expedition(kind, 40000, Strategy.Tactical, build, tactical: true)
+        var build = BuildPairs.For(kind, Ascendancy.Berserker).A.Plan;
+        var game = new Expedition(kind, 40000, Strategy.Tactical, build)
         {
             IgnoreUniques = true,
             Forge = new ForgeStrategy()

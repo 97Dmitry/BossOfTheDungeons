@@ -47,6 +47,6 @@ public sealed class BattleReview
             if (before.Over) break;
         }
         Turns = turns.AsReadOnly();
-        if (before.Life == 0 && turns.Count > 0) Defeat = DefeatAnalysis.Analyze(Hero, Turns, Seed);
+        if (before.Life == 0 && turns.Count > 0) Defeat = DefeatAnalysis.Analyze(turns[^1]);
     }
 }

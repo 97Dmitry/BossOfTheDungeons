@@ -46,6 +46,7 @@ public sealed class TrapperTests
         doomed.Effects.Apply(Status.Poison, 3, 5);
         doomed.Effects.Apply(Status.Poison, 4, 7);
         var state = Fight(hero, Foe(), doomed, Foe());
+        state.Slows.Apply(20, Initiative.Tick);
         var turn = Play(hero, state, Command.Attack(SkillId.Basic, 1));
         Assert.Equal(1, Assert.Single(turn.Events, e => e.Kind == EventKind.Death).Subject);
         var first = turn.Next.Enemies[0];
@@ -66,9 +67,11 @@ public sealed class TrapperTests
         var doomed = Foe(life: 1);
         doomed.Effects.Apply(Status.Poison, 9, 1);
         doomed.Effects.Apply(Status.Poison, 7, 3);
-        var turn = Play(hero, Fight(hero, doomed, Foe()), Command.Guard);
+        var state = Fight(hero, doomed, Foe());
+        state.Slows.Apply(20, Initiative.Tick);
+        var turn = Play(hero, state, Command.Guard);
         Assert.Equal(500, turn.Next.Enemies[1].Health);
-        Assert.Equal(new Effect(Status.Poison, 7, 3), Assert.Single(turn.Next.Enemies[1].Effects.Active));
+        Assert.Equal(new Effect(Status.Poison, 7, 3) { NextAt = 2 * Initiative.Tick }, Assert.Single(turn.Next.Enemies[1].Effects.Active));
         Assert.DoesNotContain(turn.Events, e => e.Kind == EventKind.Antidote);
     }
 
@@ -104,7 +107,7 @@ public sealed class TrapperTests
         Assert.Equal(hero.Stats().Life * 16 / 100, events[consumed + 1].Amount);
         Assert.Equal(EventKind.Barrier, events[consumed + 1].Kind);
         Assert.True(events.FindIndex(e => e.Kind == EventKind.Reaction) > consumed + 1);
-        Assert.Equal(new Effect(Status.Poison, 4, 4),
+        Assert.Equal(new Effect(Status.Poison, 4, 5),
             Assert.Single(result.Next.Enemies[0].Effects.Active, e => e.Kind == Status.Poison));
         Assert.True(result.Next.Enemies[0].Effects.Has(Status.Burn));
         Assert.Equal(3, start.Enemies[0].Effects.Active.Count(e => e.Kind == Status.Poison));

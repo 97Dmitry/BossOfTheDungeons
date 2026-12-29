@@ -2,11 +2,9 @@ using BossOfTheDungeons.Tests.Simulation;
 
 namespace BossOfTheDungeons.Tests.Interface;
 
-public sealed class GameTests : IDisposable
+public sealed class GameTests
 {
-    private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("botd-ui-");
-    private SaveStore Store => new(Path.Combine(_directory.FullName, "run.v14.json"));
-    public void Dispose() => _directory.Delete(recursive: true);
+    private MemoryCampaignStore Store { get; } = new();
 
     private List<string> Play(params string[] lines)
     {
@@ -31,7 +29,7 @@ public sealed class GameTests : IDisposable
         Assert.Contains("Заряд 0 → 3/6", frames[^2]);
         Assert.Contains("врагам −51", frames[^1]);
 
-        var bytes = File.ReadAllBytes(Store.FilePath);
+        var bytes = Assert.IsType<byte[]>(Store.Journal);
         var resumed = Play("1", "q");
         Assert.Contains("Итог: Огненный шар", resumed[^1]);
         var run = Store.Read()!;
@@ -46,7 +44,7 @@ public sealed class GameTests : IDisposable
         Chronicle.ReadOnly(run, new Menu(terminal));
         Assert.Contains("Вариант: Защита", terminal.Frames[^1]);
         Assert.Contains("Жизнь 60  ·  Барьер 3  ·  Мана 10", terminal.Frames[^1]);
-        Assert.Equal(bytes, File.ReadAllBytes(Store.FilePath));
+        Assert.Same(bytes, Store.Journal);
 
         var finish = Play("1", "2", "f", "2", "1", "q");
         Assert.Contains("Мана 4 → 1", finish[^4]);
@@ -60,7 +58,7 @@ public sealed class GameTests : IDisposable
     [Fact]
     public void ContractCanBePreviewedFromScoutingAndSignedOnlyAfterConfirmation()
     {
-        var run = EchoCheckpoint.BeforeTactical();
+        var run = EchoCheckpoint.Before();
         Store.Write(run);
         var preview = Play("1", "1", "с", "a", "1", "1", "0", "q");
         Assert.Contains(preview, f => f.Contains("Контракты Эха"));
@@ -82,7 +80,7 @@ public sealed class GameTests : IDisposable
     [InlineData(76)]
     public void ContractPromptShowsTheCostAndRiskWithoutScrolling(int width)
     {
-        var run = EchoCheckpoint.BeforeTactical();
+        var run = EchoCheckpoint.Before();
         Store.Write(run);
         var terminal = new ScriptedTerminal("1", "c", "a", "2", "q") { Width = width, Height = 16 };
         Assert.Equal(0, new Game(new Menu(terminal), Store, 37).Run());
@@ -98,10 +96,10 @@ public sealed class GameTests : IDisposable
     [Fact]
     public void RepeatingAPassageNeedsConfirmationAndCancelLeavesTheSignatureIntact()
     {
-        var run = EchoCheckpoint.BeforeTactical();
+        var run = EchoCheckpoint.Before();
         int start = run.History.Count;
         Assert.True(run.Play(new Decision.Sign(ContractKind.Pilgrimage, Slot.Belt)));
-        foreach (var decision in EchoCheckpoint.ThroughTactical(18).Skip(start)) Assert.True(run.Play(decision));
+        foreach (var decision in EchoCheckpoint.Through(18).Skip(start)) Assert.True(run.Play(decision));
         Store.Write(run);
         var canceled = Play("1", "e", "1", "q");
         Assert.Contains("Повтор зала", canceled[^2]);
@@ -114,7 +112,7 @@ public sealed class GameTests : IDisposable
     [Fact]
     public void DrinkingDuringAbstinenceWarnsBeforeTheFreeAction()
     {
-        var run = EchoCheckpoint.BeforeTactical();
+        var run = EchoCheckpoint.Before();
         Assert.True(run.Play(new Decision.Sign(ContractKind.Abstinence, Slot.Gloves)));
         Assert.True(run.Play(new Decision.Infuse(Infusion.Rust)));
         var route = Dungeon.Routes(17).First(r => !run.Scout(r).Hazards.Contains(Hazard.Drought));
@@ -133,7 +131,7 @@ public sealed class GameTests : IDisposable
     [Fact]
     public void ForecastWarnsBeforeFallingBelowTheLifeThresholdAndDecliningDoesNotSpendATurn()
     {
-        var run = EchoCheckpoint.BeforeTactical();
+        var run = EchoCheckpoint.Before();
         // A blood payment can break the oath immediately, without forecasting enemy moves.
         Assert.True(run.Play(new Decision.Refund()));
         foreach (var slot in run.Hero.Inventory.Equipped.Keys.Where(s => s is not (Slot.Gloves or Slot.Boots)).ToArray())
@@ -170,7 +168,7 @@ public sealed class GameTests : IDisposable
     [InlineData(false)]
     public void ReviewingARecordedFlaskSeparatesItFromTheFollowingAction(bool completed)
     {
-        var run = EchoCheckpoint.BeforeTactical();
+        var run = EchoCheckpoint.Before();
         Assert.True(run.Play(new Decision.Sign(ContractKind.Abstinence, Slot.Gloves)));
         Assert.True(run.Play(new Decision.Infuse(Infusion.Rust)));
         var route = Dungeon.Routes(17).First(r => !run.Scout(r).Hazards.Contains(Hazard.Drought));
@@ -238,7 +236,7 @@ public sealed class GameTests : IDisposable
     [Fact]
     public void RetryStartsWithTheFallenHerosSeedAndAllowsChoosingAnotherClass()
     {
-        var dead = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic, tactical: true).Play();
+        var dead = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic).Play();
         Store.Write(dead);
         var frames = Play("1", "3", "2", "3", "Тарра", "q");
         Assert.Contains("Сид подземелья: 7", frames[0]);
@@ -254,24 +252,24 @@ public sealed class GameTests : IDisposable
     [Fact]
     public void PostmortemReviewCannotChangeTheSavedOutcome()
     {
-        var dead = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic, tactical: true).Play();
+        var dead = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic).Play();
         Assert.Equal(CampaignState.Fallen, dead.State);
         Store.Write(dead);
-        var original = File.ReadAllText(Store.FilePath);
+        var original = Assert.IsType<byte[]>(Store.Journal);
         var frames = Play("1", "2", "", "", "1", "0", "0", "0", "0", "q");
         Assert.Contains("Разбор боёв", frames[2]);
         Assert.Contains("Сид: 7", frames[2]);
         Assert.Contains("Сравнение", frames[5]);
         Assert.Contains("Герой пал", frames[^1]);
-        Assert.Equal(original, File.ReadAllText(Store.FilePath));
+        Assert.Same(original, Store.Journal);
     }
 
     [Fact]
     public void DefeatReviewShowsTheFatalHitButDoesNotInventAnEscape()
     {
-        var run = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic, tactical: true).Play();
+        var run = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic).Play();
         Store.Write(run);
-        var original = File.ReadAllBytes(Store.FilePath);
+        var original = Assert.IsType<byte[]>(Store.Journal);
         var frames = Play("1", "1", "1", "", "4", "q");
         Assert.Contains("Время 7,5 · Латник −3", frames[1]);
         Assert.Contains("Латник · Тиски", frames[2]);
@@ -280,7 +278,7 @@ public sealed class GameTests : IDisposable
         Assert.Contains("Вариант: Защита", frames[5]);
         Assert.Contains("Только свои действия", frames[5]);
         Assert.DoesNotContain("Тиски", frames[5]);
-        Assert.Equal(original, File.ReadAllBytes(Store.FilePath));
+        Assert.Same(original, Store.Journal);
         Assert.Equal(CampaignState.Fallen, Store.Read()!.State);
     }
 
@@ -292,7 +290,7 @@ public sealed class GameTests : IDisposable
     public void ComparingRecordedStepsUsesTheActualStartingStateOfEachAction(int width, int height)
     {
         var run = new Expedition(CharacterClassEnum.Mage, 195, Strategy.Tactical,
-            Build.For(Ascendancy.Elementalist), tactical: true).Play();
+            Build.For(Ascendancy.Elementalist)).Play();
         var history = run.History.ToArray();
         var terminal = new ScriptedTerminal("2", "", "w", "", "1", "0", "0", "s", "", "5", "q") { Width = width, Height = height };
         Chronicle.ReadOnly(run, new Menu(terminal));
@@ -324,7 +322,7 @@ public sealed class GameTests : IDisposable
     public void ReviewingAnInterruptShowsTheMarkThenTheSpentChargeWithoutRevealingIntent(int width, int height)
     {
         var expedition = new Expedition(CharacterClassEnum.Mage, 185, Strategy.Tactical,
-            Build.For(Ascendancy.Elementalist), tactical: true).Play();
+            Build.For(Ascendancy.Elementalist)).Play();
         var run = expedition.Restart();
         foreach (var action in expedition.History)
         {
@@ -358,7 +356,7 @@ public sealed class GameTests : IDisposable
     [Fact]
     public void ReadOnlyReviewHasNoRetryAndDrinkingDoesNotAdvanceTime()
     {
-        var run = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic, tactical: true).Play();
+        var run = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic).Play();
         var terminal = new ScriptedTerminal("2", "", "", "5", "q");
         var history = run.History.ToArray();
         Chronicle.ReadOnly(run, new Menu(terminal));
@@ -381,7 +379,7 @@ public sealed class GameTests : IDisposable
     [InlineData(120)]
     public void LastActionAndActualCauseOfDeathRemainVisible(int width)
     {
-        var dead = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic, tactical: true).Play();
+        var dead = new Expedition(CharacterClassEnum.Shadow, 7, Strategy.Basic).Play();
         var page = DefeatScreen.Build(new BattleReview(dead, dead.Depth));
         var frame = Layout.Render(page, 0, 0, width, 16, false);
         Assert.Contains("Время 7,5 · Латник −3", frame.Text);
@@ -395,7 +393,7 @@ public sealed class GameTests : IDisposable
     [Fact]
     public void ComparingDepthsShowsTheLoadoutBeforeEachFightAndPreservesTheSave()
     {
-        var played = new Expedition(CharacterClassEnum.Warrior, 0, Strategy.Tactical, tactical: true).Play();
+        var played = new Expedition(CharacterClassEnum.Warrior, 0, Strategy.Tactical).Play();
         var run = played.Restart();
         foreach (var action in played.History)
         {
@@ -403,7 +401,7 @@ public sealed class GameTests : IDisposable
             if (run.Cleared == 2) break;
         }
         Store.Write(run);
-        string original = File.ReadAllText(Store.FilePath);
+        var original = Assert.IsType<byte[]>(Store.Journal);
         var frames = Play("1", "8", "2", "d", "w", "d", "d", "s", "d", "", "a", "q");
         var first = new BattleReview(run, 1).Hero;
         var second = new BattleReview(run, 2).Hero;
@@ -418,14 +416,14 @@ public sealed class GameTests : IDisposable
         var firstSlot = gear.Keys.Min();
         Assert.Contains(gear[firstSlot].Name, frames[9]);
         Assert.Contains(gear[firstSlot].Name, frames[11]);
-        Assert.Equal(original, File.ReadAllText(Store.FilePath));
+        Assert.Same(original, Store.Journal);
     }
 
     [Fact]
     public void TheSixteenthVictoryEndsTheCampaignUntilThePlayerEntersEcho()
     {
-        var run = EchoCheckpoint.BeforeTactical(16);
-        var fight = EchoCheckpoint.ThroughTactical(17).Skip(run.History.Count)
+        var run = EchoCheckpoint.Before(16);
+        var fight = EchoCheckpoint.Through(17).Skip(run.History.Count)
             .TakeWhile(d => d is Decision.Enter or Decision.Act).ToArray();
         foreach (var action in fight[..^1]) Assert.True(run.Play(action));
         Store.Write(run);
@@ -453,7 +451,7 @@ public sealed class GameTests : IDisposable
     [Fact]
     public void FinalPairCanBeDefeatedFromAResumedSaveThroughTheTerminal()
     {
-        var completed = AtlasCheckpoint.CompletedTactical();
+        var completed = AtlasCheckpoint.Completed();
         Assert.Equal(CampaignState.Completed, completed.State);
         var run = completed.Restart();
         foreach (var action in completed.History)
@@ -536,12 +534,12 @@ public sealed class GameTests : IDisposable
     [Fact]
     public void DecliningReplacementProtectsEvenABrokenSave()
     {
-        const string broken = "{";
-        File.WriteAllText(Store.FilePath, broken);
+        var broken = "{"u8.ToArray();
+        Store.Journal = broken;
         var frames = Play("1", "1", "1", "q");
         Assert.Contains("Не удалось открыть", frames[0]);
         Assert.Contains("перезапишет", frames[2]);
-        Assert.Equal(broken, File.ReadAllText(Store.FilePath));
+        Assert.Same(broken, Store.Journal);
     }
 
     [Fact]
@@ -549,12 +547,13 @@ public sealed class GameTests : IDisposable
     {
         var terminal = new ScriptedTerminal("1", "1", "Грач", "q");
         var menu = new Menu(terminal);
-        File.WriteAllText(Store.FilePath, "Файл вместо каталога");
-        var invalid = new SaveStore(Path.Combine(Store.FilePath, "run.json"));
-        Assert.Equal(1, new Game(menu, invalid, 19).Run());
+        Store.FailJournalWrites = true;
+        Assert.Equal(1, new Game(menu, Store, 19).Run());
         Assert.Contains("Не сохранено", terminal.Frames[^1]);
         Assert.StartsWith("Не сохранено", menu.Warning);
-        Assert.Equal("Файл вместо каталога", File.ReadAllText(Store.FilePath));
+        Assert.Equal(2, Store.CheckpointAttempts);
+        Assert.Null(Store.Journal);
+        Assert.Null(Store.Chronicle);
     }
 
     [Fact]
@@ -692,7 +691,7 @@ public sealed class GameTests : IDisposable
     [Fact]
     public void KeeperGiftsUnlockInOrderAndReplayBeforeTheNextFight()
     {
-        var played = new Expedition(CharacterClassEnum.Warrior, 0, Strategy.Tactical, tactical: true).Play();
+        var played = new Expedition(CharacterClassEnum.Warrior, 0, Strategy.Tactical).Play();
         var run = played.Restart();
         foreach (var decision in played.History)
         {

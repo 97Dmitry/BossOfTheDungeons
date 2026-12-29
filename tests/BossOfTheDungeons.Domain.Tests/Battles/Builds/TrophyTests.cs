@@ -35,7 +35,7 @@ public sealed class TrophyTests
     {
         var hero = Equipped(SkillId.Ram);
         var plain = Fight(hero, Foe());
-        var blocked = Fight(hero, Foe(step: 1) with { Defense = new Defense(300, 0, 0) });
+        var blocked = Fight(hero, Foe(blocking: true) with { Defense = new Defense(300, 0, 0) });
         var attack = Command.Attack(SkillId.Ram);
         Assert.True(Play(hero, plain, attack).DamageTo(0) > Play(hero, blocked, attack).DamageTo(0));
         blocked.Enemies[0].Effects.Apply(Status.Fracture, 0, 3);
@@ -62,7 +62,7 @@ public sealed class TrophyTests
         Assert.True(hero.ActiveSet.Shape(SkillId.Needles, Facet.Tenacity));
         var turn = Play(hero, Fight(hero, Foe()), Command.Attack(SkillId.Needles));
         Assert.Equal(3, turn.Next.Enemies[0].Effects.Active.Count);
-        Assert.All(turn.Next.Enemies[0].Effects.Active, e => Assert.Equal(new Effect(Status.Poison, e.Power, 3), e));
+        Assert.All(turn.Next.Enemies[0].Effects.Active, e => Assert.Equal(new Effect(Status.Poison, e.Power, 3) { NextAt = 2 * Initiative.Tick }, e));
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class TrophyTests
         var state = Fight(hero, Foe(EnemyKind.Viper));
         state.Wounds.Apply(Status.Poison, 8, 3);
         state.Wounds.Apply(Status.Poison, 9, 3);
-        var turn = Play(hero, state, Command.Attack(SkillId.Cauterize));
+        var turn = Face(hero, state, Command.Attack(SkillId.Cauterize), Move.Poison);
         Assert.Equal(2, Assert.Single(turn.Events, e => e.Kind == EventKind.Cleanse).Amount);
         Assert.Equal(Status.Poison, Assert.Single(turn.Next.Wounds.Active).Kind);
         Assert.Equal(2, state.Wounds.Active.Count);

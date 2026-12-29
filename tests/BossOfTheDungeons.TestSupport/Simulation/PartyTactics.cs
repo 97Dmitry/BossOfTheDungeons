@@ -27,7 +27,7 @@ internal static class PartyTactics
             ShadowMage => Ascendancy.Alchemist,
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
-        var pair = BuildPairs.Tactical(kind, path);
+        var pair = BuildPairs.For(kind, path);
         return (kind == Warrior ? pair.B : pair.A).Plan;
     }
 

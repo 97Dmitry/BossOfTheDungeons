@@ -55,7 +55,7 @@ public sealed class ModeReplayTests
     [Fact]
     public void ForbiddenActionInAnOtherwiseValidJournalIsRejectedAtItsOriginalPosition()
     {
-        var run = AtlasCheckpoint.CompletedTactical();
+        var run = AtlasCheckpoint.Completed();
         int flask = run.History.ToList().FindIndex(a => a is Decision.Act { Command.Kind: ActionKind.Flask });
         Assert.InRange(flask, 1, run.History.Count - 2);
         var json = Header(run);
@@ -63,7 +63,7 @@ public sealed class ModeReplayTests
         json["Challenge"] = "NoFlask";
         Assert.Contains($"№{flask + 1}.", Assert.Throws<InvalidDataException>(() => Load(json)).Message);
 
-        run = AtlasCheckpoint.OpenTactical();
+        run = AtlasCheckpoint.Open();
         Assert.True(run.Play(new Decision.Venture(District.Foundry, false)));
         json = Header(run);
         json["Mode"] = "OneLife";
@@ -73,7 +73,7 @@ public sealed class ModeReplayTests
     internal static Campaign Won(ChallengeId challenge = ChallengeId.NoFlask)
     {
         int seed = challenge == ChallengeId.NoFlask ? 78000 : 78002;
-        var plan = BuildPairs.Tactical(CharacterClassEnum.Warrior, Ascendancy.Berserker).A.Plan;
+        var plan = BuildPairs.For(CharacterClassEnum.Warrior, Ascendancy.Berserker).A.Plan;
         var game = new Expedition(CharacterClassEnum.Warrior, seed, Strategy.Tactical, plan,
             rules: new RunRules(RunMode.Challenge, challenge))
         { IgnoreUniques = true, Forge = new ForgeStrategy() };

@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="Polly.Core" />
     <ProjectReference Include="../BossOfTheDungeons.Application/BossOfTheDungeons.Application.csproj" />
     <ProjectReference Include="../BossOfTheDungeons.Transport/BossOfTheDungeons.Transport.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" />

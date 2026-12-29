@@ -32,9 +32,9 @@ public sealed class TacticalScreenTests
         var page = new BattleView(hero, battle, 7, 0, interrupt: true).Build();
         Assert.Contains(page.Details(0), line => line.Text.Contains("Метка срыва"));
         Assert.DoesNotContain(page.Details(0), line => line.Text.Contains("следующем ходу"));
-        // Even a v11 step pointing at a different heavy move must not leak into v12.
         var color = Layout.Render(page, 0, 0, width, height, true).Text;
-        battle.Enemies[0].Step++;
+        // A different AI roll for the same visible encounter must not change the preview.
+        battle.Enemies[0].TurnsTaken++;
         var alternative = new BattleView(hero, battle, 7, 0, interrupt: true).Build();
         Assert.Equal(color, Layout.Render(alternative, 0, 0, width, height, true).Text);
         Assert.Equal(page.Shortcuts, alternative.Shortcuts);
@@ -70,7 +70,6 @@ public sealed class TacticalScreenTests
     {
         var hero = Warrior();
         var battle = Fight(hero, Foe(EnemyKind.Oracle), Foe(EnemyKind.Guard));
-        battle.HeroReadiness = Initiative.Threshold;
         battle.Provoker = 1;
         var view = new BattleView(hero, battle, 7, 0);
         Assert.Equal(1, view.Target);
@@ -117,11 +116,10 @@ public sealed class TacticalScreenTests
     public void SteadyStrideShowsTheAdjustedSlowOnTheHeroAndInTheLog()
     {
         var hero = Hero();
-        hero.Tactical = true;
         hero.GainExperience(1000);
         Assert.True(hero.Learn(Talent.Fleet));
         Assert.True(hero.Learn(Talent.SteadyStride));
-        var initial = Fight(hero, Foe(EnemyKind.Oracle));
+        var initial = Opening(hero, Foe(EnemyKind.Oracle));
         var battle = Enumerable.Range(0, 100).Select(seed => Combat.Open(hero, initial, seed))
             .First(b => b.OpeningEvents.Any(e => e.ExecutedMove == Move.Slow));
         Assert.Equal(20, battle.Slows.Percent);
@@ -145,10 +143,9 @@ public sealed class TacticalScreenTests
     public void SiphonReportsOnlyManaActuallyTaken(bool guarded, int mana, int lost)
     {
         var hero = Hero();
-        hero.Tactical = true;
         // Even at zero mana, a previous resonance makes Siphon worthwhile in phase III.
         var bell = Foe(EnemyKind.Ringer) with { Enraged = true, ThirdPhase = true, Health = 125, Resonated = mana == 0 };
-        var initial = Fight(hero, bell) with { Guarded = guarded, Mana = mana };
+        var initial = Opening(hero, bell) with { Guarded = guarded, Mana = mana };
         var battle = Enumerable.Range(0, 100).Select(seed => Combat.Open(hero, initial, seed))
             .First(b => b.OpeningEvents.Any(e => e.ExecutedMove == Move.Siphon));
         Assert.Equal(mana - lost, battle.Mana);

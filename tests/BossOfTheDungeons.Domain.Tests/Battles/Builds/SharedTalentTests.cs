@@ -10,7 +10,7 @@ public sealed class SharedTalentTests
     public void EverySharedPointChangesAnActionOrAStatOnTheSameClass()
     {
         var missing = new List<Talent>();
-        foreach (var branch in Talents.For(tactical: false))
+        foreach (var branch in Talents.Branches)
             foreach (var node in branch.Nodes)
             {
                 var untrained = Example(branch, node);
@@ -38,6 +38,11 @@ public sealed class SharedTalentTests
         Assert.True(hero.SetSkill(1, SkillId.FireBall));
         Assert.True(hero.SetSkill(2, SkillId.DoubleStrike));
         Assert.True(hero.Link(Support.OnGuard, SkillId.DoubleStrike));
+        if (node == LingeringChill)
+        {
+            hero.Study(SkillId.Slow);
+            Assert.True(hero.SetSkill(1, SkillId.Slow));
+        }
         bool dual = branch.Root == Balance || node == TwinBlades;
         bool shield = branch.Root == IronFrame || node == Shieldcraft;
         var weapon = new Item(ItemTypeEnum.Weapon, dual || shield ? WeaponItemTypeEnum.OneHanded : WeaponItemTypeEnum.TwoHanded,

@@ -14,10 +14,11 @@ namespace BossOfTheDungeons.Relay;
 
 // The relay never opens outbound connections. Every byte travels between
 // two WebSockets already accepted by this server, inside the same room.
-internal sealed class RelayBroker(string token)
+internal sealed class RelayBroker(string token) : IDisposable
 {
     private const int RoomLimit = 32;
-    private const int PairLimit = 8;
+    private readonly RelayCounters _counters = new();
+    private bool _stopping;
     private readonly byte[] _authorization = token is { Length: 64 } && token.All(Uri.IsHexDigit)
         ? Encoding.ASCII.GetBytes("Bearer " + token)
         : throw new ArgumentException("Ключ ретранслятора должен содержать 64 шестнадцатеричные цифры.", nameof(token));
@@ -29,18 +30,40 @@ internal sealed class RelayBroker(string token)
     private long _window = Stopwatch.GetTimestamp();
     private int _requests;
 
+    internal RelayStatistics Snapshot()
+    {
+        lock (_gate)
+        {
+            int active = 0, pending = 0;
+            foreach (var room in _rooms.Values)
+                foreach (var pair in room.Pairs.Values)
+                    if (pair.Bridged) active++; else pending++;
+            return _counters.Snapshot(_rooms.Count, pending, active);
+        }
+    }
+
+    internal void ExportMetrics() => _counters.Export(Snapshot);
+
+    internal void StopAccepting()
+    {
+        lock (_gate) _stopping = true;
+    }
+
+    public void Dispose() => _counters.Dispose();
+
     private sealed class Room(CancellationToken closed)
     {
         public CancellationToken Closed { get; } = closed;
         public Dictionary<string, Pair> Pairs { get; } = [];
         public Channel<byte[]> Requests { get; } = Channel.CreateBounded<byte[]>(
-            new BoundedChannelOptions(PairLimit) { SingleReader = true });
+            new BoundedChannelOptions(RelayWire.PairLimit) { SingleReader = true });
     }
 
     private sealed record Peer(WebSocket Socket, CancellationToken Disconnected);
 
     private sealed class Pair
     {
+        public bool Bridged { get; set; }
         public bool Claimed { get; set; }
         public TaskCompletionSource<Peer> Link { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
         public TaskCompletionSource Finished { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -72,6 +95,18 @@ internal sealed class RelayBroker(string token)
     private static bool Identifier(string text) => text.Length == 32 && text.All(char.IsAsciiHexDigitLower);
 
     public async Task HandleAsync(HttpContext http)
+    {
+        try
+        {
+            await RouteAsync(http);
+        }
+        finally
+        {
+            _counters.Reject(http.Response.StatusCode);
+        }
+    }
+
+    private async Task RouteAsync(HttpContext http)
     {
         var request = http.Request;
         if (http.Connection.RemoteIpAddress is not { } address || !Allow(address))
@@ -111,10 +146,17 @@ internal sealed class RelayBroker(string token)
             else http.Response.StatusCode = StatusCodes.Status404NotFound;
         }
         catch (Exception error) when (error is IOException or WebSocketException or TimeoutException
-            or OperationCanceledException or InvalidOperationException)
+            or OperationCanceledException or InvalidOperationException or InvalidDataException)
         {
-            if (http.Response.HasStarted) http.Abort();
-            else http.Response.StatusCode = StatusCodes.Status400BadRequest;
+            if (!http.Response.HasStarted) http.Response.StatusCode = StatusCodes.Status400BadRequest;
+            else
+            {
+                if (error is TimeoutException) _counters.Stalled();
+                else if (error is InvalidDataException) _counters.Reject(StatusCodes.Status400BadRequest);
+                else if (!http.RequestServices.GetRequiredService<IHostApplicationLifetime>().ApplicationStopping.IsCancellationRequested)
+                    _counters.Disconnected();
+                http.Abort();
+            }
         }
     }
 
@@ -134,6 +176,11 @@ internal sealed class RelayBroker(string token)
         string key = Convert.ToHexStringLower(id);
         lock (_gate)
         {
+            if (_stopping)
+            {
+                http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                return;
+            }
             if (_rooms.Count >= RoomLimit || !_rooms.TryAdd(key, room))
             {
                 http.Response.StatusCode = StatusCodes.Status429TooManyRequests;
@@ -148,9 +195,21 @@ internal sealed class RelayBroker(string token)
             // losing the control connection revokes the room and all its pairs.
             var reader = control.ReceiveAsync(new byte[1].AsMemory(), lifetime.Token).AsTask();
             var writer = AnnounceAsync(control, id, room);
-            await Task.WhenAny(reader, writer);
+            var first = await Task.WhenAny(reader, writer);
             await lifetime.CancelAsync();
-            await Task.WhenAll(reader, writer);
+            try { await Task.WhenAll(reader, writer); }
+            catch (Exception error) when (error is IOException or WebSocketException or OperationCanceledException or TimeoutException)
+            {
+                if (first.IsFaulted) await first;
+                if (!reader.IsCompletedSuccessfully) throw;
+            }
+            if (reader.IsCompletedSuccessfully && (await reader).MessageType != WebSocketMessageType.Close)
+                throw new InvalidDataException("Управляющий канал предназначен только для чтения.");
+            if (control.State == WebSocketState.CloseReceived)
+            {
+                using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+                await control.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, null, deadline.Token);
+            }
         }
         finally
         {
@@ -160,6 +219,7 @@ internal sealed class RelayBroker(string token)
                 _rooms.Remove(key);
                 pending = room.Pairs.Values.Select(pair => pair.Finished.Task).ToArray();
             }
+            room.Requests.Writer.TryComplete();
             await lifetime.CancelAsync();
             await Task.WhenAll(pending);
         }
@@ -167,9 +227,9 @@ internal sealed class RelayBroker(string token)
 
     private static async Task AnnounceAsync(WebSocket control, byte[] id, Room room)
     {
-        await control.SendAsync(id.AsMemory(), WebSocketMessageType.Binary, true, room.Closed);
+        await RelayWire.SendAsync(control, id, room.Closed);
         await foreach (var request in room.Requests.Reader.ReadAllAsync(room.Closed))
-            await control.SendAsync(request.AsMemory(), WebSocketMessageType.Binary, true, room.Closed);
+            await RelayWire.SendAsync(control, request, room.Closed);
     }
 
     private async Task JoinAsync(HttpContext http, string roomId)
@@ -180,12 +240,17 @@ internal sealed class RelayBroker(string token)
         Room? room;
         lock (_gate)
         {
+            if (_stopping)
+            {
+                http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                return;
+            }
             if (!_rooms.TryGetValue(roomId, out room) || room.Closed.IsCancellationRequested)
             {
                 http.Response.StatusCode = StatusCodes.Status404NotFound;
                 return;
             }
-            if (room.Pairs.Count >= PairLimit || !room.Pairs.TryAdd(key, pair))
+            if (room.Pairs.Count >= RelayWire.PairLimit || !room.Pairs.TryAdd(key, pair))
             {
                 http.Response.StatusCode = StatusCodes.Status429TooManyRequests;
                 return;
@@ -196,10 +261,25 @@ internal sealed class RelayBroker(string token)
         {
             using var guest = await Accept(http);
             using var waiting = CancellationTokenSource.CreateLinkedTokenSource(http.RequestAborted, room.Closed);
-            if (!room.Requests.Writer.TryWrite(id)) return;
-            var peer = await pair.Link.Task.WaitAsync(PairTimeout, waiting.Token);
+            if (!room.Requests.Writer.TryWrite(id))
+            {
+                _counters.Reject(StatusCodes.Status429TooManyRequests);
+                return;
+            }
+            Peer peer;
+            try { peer = await pair.Link.Task.WaitAsync(PairTimeout, waiting.Token); }
+            catch (TimeoutException)
+            {
+                _counters.Expired();
+                return;
+            }
+            lock (_gate)
+            {
+                pair.Bridged = true;
+                _counters.Paired();
+            }
             using var stop = CancellationTokenSource.CreateLinkedTokenSource(waiting.Token, peer.Disconnected);
-            await RelayWire.BridgeAsync(guest, peer.Socket, stop.Token);
+            await RelayWire.BridgeAsync(guest, peer.Socket, stop.Token, _counters.Delivered);
         }
         finally
         {
@@ -213,6 +293,11 @@ internal sealed class RelayBroker(string token)
         Pair? pair;
         lock (_gate)
         {
+            if (_stopping)
+            {
+                http.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                return;
+            }
             if (!_rooms.TryGetValue(roomId, out var room) || room.Closed.IsCancellationRequested ||
                 !room.Pairs.TryGetValue(linkId, out pair) || pair.Claimed)
             {

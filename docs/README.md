@@ -6,11 +6,12 @@
 
 | Что хочется сделать | Где искать |
 | --- | --- |
-| Создать отряд, подключиться или передать хост | [Игра по сети · v16](player/network.md) |
-| Разобраться с инициативой, замедлением и срывом | [Тактика v12](player/combat/tactics.md) |
+| Выполнить Дозор и посмотреть общий рейтинг | [Ежедневная экспедиция](development/expeditions.md#как-играть) |
+| Создать отряд, подключиться или передать хост | [Игра по сети](player/network.md) |
+| Разобраться с инициативой, замедлением и срывом | [Тактика](player/combat/tactics.md) |
 | Выбрать зал, понять карту и получить первую награду | [Лагерь и первый этаж](player/journey/README.md) |
 | Выбрать класс и разобраться в ветвях развития | [Классы и 24 подкласса](player/builds/classes.md) |
-| Повторить бой со снимка и попробовать другой ход | [Два этажа за мага](player/journey/playtest.md) |
+| Повторить учебный бой и попробовать другой ход | [Два этажа за мага](player/journey/playtest.md) |
 | Рассчитать смешанный урон и яд, сорвать удар хранителя | [Бой и прогноз](player/combat/README.md) |
 | Купить приём, найти страницу, потратить очки и сравнить вещи | [Умения, таланты и экипировка](player/builds/README.md) |
 | Найти эссенцию, примерить перековку и оценить риск закалки | [Кузня и эссенции](player/builds/forge.md) |
@@ -21,23 +22,14 @@
 | Выбрать испытание, повторить сид и найти источник приёма | [Режимы, рекорды и энциклопедия](player/modes.md) |
 | Выбрать молитву перед боем и сохранить добычу при гибели | [Молитвы](player/prayers.md) |
 | Посмотреть бой трёх героев, поднять союзника или применить Печать | [Отряд и возвращение павших](player/party.md) |
-| Начать поход v15 отдельно от старого или разобрать поражение | [Сохранения и разбор](player/saves.md) |
+| Создать отдельный поход или разобрать поражение | [Сохранения и разбор](player/saves.md) |
 
 ## Команде
 
-- **План развития:** [Совместный поход v15, план v16 и спецификации](design/README.md) ·
-  [правила кузни v11](design/specs/progression/advanced-crafting.md).
-- **Бой v12** · [инициатива](design/specs/combat/initiative.md) ·
-  [как противник принимает решение](design/specs/combat/enemy-ai.md).
-- **Отряд v15** · [бой отряда](design/specs/coop/party-combat.md) ·
-  [молитвы](design/specs/progression/prayers.md) · [Listen Server](design/specs/network/listen-server.md).
-- **Архитектура** · [проекты и схемы C4](development/architecture.md) · [принятые решения](development/decisions.md).
-- **Игровой дизайн v15:** [действующий цикл и экономика](design/game-loop.md).
-- **Баланс:** [тактика, ковка и 48 сборок](balance/README.md) ·
-  [отряды и молитвы v15](balance/party-release-v15.md) · [три режима v14](balance/modes-v14.md) ·
-  [маршруты и правители v13](balance/atlas-v13.md) ·
-  [приёмка v12 для каждого подкласса](balance/tactical-release.md).
-- **Разработка:** [устройство решения и команды](development/README.md) ·
-  [работа по спецификации и обновление документации](development/workflow.md).
-- **Исследования:** [механики RPG и разработка с ИИ](research/gameplay-and-sdd.md) ·
-  [как игровые команды организуют документацию](research/game-documentation.md).
+- [Игровой цикл и экономика](design/game-loop.md) · [Спецификации механик](design/README.md)
+- [Методика проверки баланса](balance/README.md)
+- [Сборка и тестирование](development/README.md) · [Работа по спецификации](development/workflow.md)
+- [Архитектура и схемы C4](development/architecture.md) · [Принятые решения](development/decisions.md)
+- [Ежедневные экспедиции и сервер рейтинга](development/expeditions.md)
+- [Устройство сохранения](development/replays.md) · [Передача хоста](development/handoff.md)
+- [Публикация игры и ретранслятора](development/publishing.md)

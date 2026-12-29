@@ -4,7 +4,6 @@ public sealed partial class Character
 {
     public const int LevelCap = 20;
     public const int MaxFlasks = 3;
-    public bool Tactical { get; internal set; }
     public bool InParty { get; internal set; }
     public RunRules Rules { get; }
     public string Name { get; }
@@ -73,9 +72,8 @@ public sealed partial class Character
     public static bool IsNameCharacter(char c) =>
         c is ' ' or '-' or '_' or '\'' || c <= '\u052F' && char.IsLetterOrDigit(c);
 
-    private Character(string name, CharacterClassEnum heroClass, bool tactical, RunRules rules)
+    private Character(string name, CharacterClassEnum heroClass, RunRules rules)
     {
-        Tactical = tactical;
         Rules = rules;
         Name = name;
         Class = heroClass;
@@ -86,13 +84,10 @@ public sealed partial class Character
         ActiveSet = new SkillSet(1, [Profile.First, Profile.Second]);
     }
 
-    public static Character Create(string name, CharacterClassEnum heroClass) =>
-        Create(name, heroClass, tactical: true);
-
-    internal static Character Create(string name, CharacterClassEnum heroClass, bool tactical, RunRules rules = default)
+    public static Character Create(string name, CharacterClassEnum heroClass, RunRules rules = default)
     {
         if (!ValidName(name)) throw new ArgumentException("Недопустимое имя.", nameof(name));
-        return new Character(name.Trim(), heroClass, tactical, rules);
+        return new Character(name.Trim(), heroClass, rules);
     }
 
     public bool Has(Talent talent) => Learned.Contains(talent);
@@ -129,8 +124,7 @@ public sealed partial class Character
         if (Level == LevelCap) Experience = 0;
     }
 
-    private bool CanLearn(Talent talent) => (Tactical || !Talents.Initiative.Nodes.Contains(talent)) &&
-        Talents.CanReach(talent, Learned);
+    private bool CanLearn(Talent talent) => Talents.CanReach(talent, Learned);
 
     internal bool Learn(Talent talent) => Points > 0 && CanLearn(talent) && _learned.Add(talent);
 

@@ -21,8 +21,8 @@ public sealed class ChronicleParityTests(ITestOutputHelper output) : IDisposable
         Assert.Equal(1, source.Atlas!.Crowns);
         Assert.NotEmpty(source.Atlas.Losses);
 
-        var clean = new SaveStore(Path.Combine(_directory.FullName, "empty.json"));
-        var known = new SaveStore(Path.Combine(_directory.FullName, "known.json"));
+        var clean = new SaveStore(Path.Combine(_directory.FullName, "empty.pglite"));
+        var known = new SaveStore(Path.Combine(_directory.FullName, "known.pglite"));
         using var cleanLock = clean.OpenSession();
         using var knownLock = known.OpenSession();
         clean.WriteChronicle(RunBook.Empty);

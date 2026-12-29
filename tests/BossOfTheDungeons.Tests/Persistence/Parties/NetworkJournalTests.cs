@@ -5,7 +5,7 @@ namespace BossOfTheDungeons.Tests.Persistence;
 public sealed class NetworkJournalTests : IDisposable
 {
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("botd-host-");
-    private SaveStore Store => new(Path.Combine(_folder.FullName, "party.network.json"));
+    private SaveStore Store => new(Path.Combine(_folder.FullName, "party.network.pglite"));
     public void Dispose() => _folder.Delete(true);
 
     private static PartyCampaign Camp() => PartyCampaign.Start(
@@ -24,14 +24,15 @@ public sealed class NetworkJournalTests : IDisposable
     [InlineData(4)]
     public void OnlyTheFinalVoteAdvancesTheRevisionAndTheFileCanBeReviewed(int size)
     {
-        using var session = Store.OpenSession();
-        Assert.Null(Store.ReadNetwork());
+        var store = Store;
+        using var session = store.OpenSession();
+        Assert.Null(store.ReadNetwork());
         var local = PartyReplayTests.Fight(size);
         var run = PartyCampaign.Start(local.Roster, local.Seed, local.AttemptId);
         var start = NetworkJournal.Start(NetworkJournalJson.Instance, run);
         Assert.Equal(0, start.Revision);
-        Store.WriteNetwork(start);
-        var journal = Store.ReadNetwork()!
+        store.WriteNetwork(start);
+        var journal = store.ReadNetwork()!
             .Append(new(0, Guid.NewGuid(), "buy:Cover", [local.History[0]]))
             .Append(new(0, Guid.NewGuid(), "set:1:Cover", [local.History[1]]));
         var vote = new NetworkCommit(size - 1, Guid.NewGuid(), $"yes-{Guid.NewGuid():N}", [.. local.History.Skip(2)]);
@@ -41,10 +42,10 @@ public sealed class NetworkJournalTests : IDisposable
         var guard = new PartyDecision.Act(seat, Command.Guard);
         Assert.True(local.Play(seat, guard));
         journal = journal.Append(new(seat, Guid.NewGuid(), "guard", [guard]));
-        Store.WriteNetwork(journal);
+        store.WriteNetwork(journal);
 
-        var bytes = File.ReadAllBytes(Store.FilePath);
-        var restored = Store.ReadNetwork()!;
+        var bytes = store.ReadNetwork()!.Digest;
+        var restored = store.ReadNetwork()!;
         Assert.Equal(4, restored.Revision);
         Assert.Equal(1, restored.Generation);
         Assert.Equal(local.AttemptId, restored.AttemptId);
@@ -57,11 +58,11 @@ public sealed class NetworkJournalTests : IDisposable
         Assert.Equal(local.Battle.Time, copy.Battle!.Time);
         Assert.Equal(local.Battle.Events, copy.Battle.Events);
         Assert.Equal(local.Heroes[0].Gold, copy.Heroes[0].Gold);
-        Assert.Equal(local.History, Store.ReadForReview()!.Party!.History);
-        Assert.Throws<InvalidDataException>(Store.Read);
-        Assert.Throws<InvalidDataException>(Store.ReadParty);
-        Assert.Equal(bytes, File.ReadAllBytes(Store.FilePath));
-        Assert.Single(_folder.EnumerateFiles());
+        Assert.Equal(local.History, store.ReadForReview()!.Party!.History);
+        Assert.Throws<InvalidDataException>(store.Read);
+        Assert.Throws<InvalidDataException>(store.ReadParty);
+        Assert.Equal(bytes, store.ReadNetwork()!.Digest);
+        Assert.Single(_folder.EnumerateDirectories());
     }
 
     [Fact]
@@ -70,13 +71,13 @@ public sealed class NetworkJournalTests : IDisposable
         var existing = PartyReplayTests.Fight(2);
         Assert.Throws<InvalidDataException>(() => NetworkJournal.Start(NetworkJournalJson.Instance, existing));
         Store.WriteParty(existing);
-        var bytes = File.ReadAllBytes(Store.FilePath);
+        var bytes = Store.Checkpoint();
         Assert.Throws<InvalidDataException>(Store.ReadNetwork);
-        Assert.Equal(bytes, File.ReadAllBytes(Store.FilePath));
+        Assert.Equal(bytes, Store.Checkpoint());
         Store.Write(Campaign.Start("Лис", CharacterClassEnum.Shadow, 37));
-        bytes = File.ReadAllBytes(Store.FilePath);
+        bytes = Store.Checkpoint();
         Assert.Throws<InvalidDataException>(Store.ReadNetwork);
-        Assert.Equal(bytes, File.ReadAllBytes(Store.FilePath));
+        Assert.Equal(bytes, Store.Checkpoint());
     }
 
     [Fact]
@@ -102,11 +103,11 @@ public sealed class NetworkJournalTests : IDisposable
     [Fact]
     public void AnAbortedReplacementNeverPublishesTheTemporaryJournal()
     {
-        Directory.CreateDirectory(Store.FilePath);
+        Directory.CreateDirectory(Store.Location);
         var error = Record.Exception(() => Store.WriteNetwork(NetworkJournal.Start(NetworkJournalJson.Instance, Camp())));
         Assert.True(error is IOException or UnauthorizedAccessException);
         Assert.Empty(_folder.EnumerateFiles());
-        Assert.True(Directory.Exists(Store.FilePath));
+        Assert.True(Directory.Exists(Store.Location));
     }
 
     [Theory]
@@ -115,13 +116,13 @@ public sealed class NetworkJournalTests : IDisposable
     [InlineData("NetworkVersion", "сетевой журнал")]
     public void ChecksTheJournalAndRulesVersionsBeforeParsingRemovedCommands(string field, string expected)
     {
-        Store.WriteNetwork(NetworkJournal.Start(NetworkJournalJson.Instance, Camp()).Append(Enter()));
-        var doc = JsonNode.Parse(File.ReadAllBytes(Store.FilePath))!;
+        var journal = NetworkJournal.Start(NetworkJournalJson.Instance, Camp()).Append(Enter());
+        var doc = JsonNode.Parse(NetworkJournalJson.Instance.Encode(journal))!;
         doc[field] = -1;
         doc["Commits"]![0]!["Decisions"]![0]!["party"] = "removed";
-        File.WriteAllText(Store.FilePath, doc.ToJsonString());
-        Assert.Contains(expected, Assert.Throws<InvalidDataException>(Store.ReadNetwork).Message);
-        Assert.Contains(expected, Assert.Throws<InvalidDataException>(Store.ReadForReview).Message);
+        string broken = doc.ToJsonString();
+        Assert.Contains(expected, Assert.Throws<InvalidDataException>(() => NetworkJournalJson.Read(Projection.Input(broken))).Message);
+        Assert.Contains(expected, Assert.Throws<InvalidDataException>(() => Replay.ReadForReview(Projection.Input(broken))).Message);
     }
 
     [Theory]
@@ -143,10 +144,10 @@ public sealed class NetworkJournalTests : IDisposable
     [InlineData("control")]
     [InlineData("too long")]
     [InlineData("unknown field")]
-    public void InvalidTransactionsAreRejectedWithoutRewritingTheFile(string problem)
+    public void InvalidNetworkEnvelopesAreRejectedForReplayAndReview(string problem)
     {
-        Store.WriteNetwork(NetworkJournal.Start(NetworkJournalJson.Instance, Camp()).Append(Enter()));
-        var doc = JsonNode.Parse(File.ReadAllBytes(Store.FilePath))!;
+        var journal = NetworkJournal.Start(NetworkJournalJson.Instance, Camp()).Append(Enter());
+        var doc = JsonNode.Parse(NetworkJournalJson.Instance.Encode(journal))!;
         var commits = doc["Commits"]!.AsArray();
         var last = commits[0]!;
         var decisions = last["Decisions"]!.AsArray();
@@ -174,9 +175,7 @@ public sealed class NetworkJournalTests : IDisposable
             case "unknown field": last["Ticket"] = "blocked"; break;
         }
         var broken = doc.ToJsonString();
-        File.WriteAllText(Store.FilePath, broken);
-        Assert.Throws<InvalidDataException>(Store.ReadNetwork);
-        Assert.Throws<InvalidDataException>(Store.ReadForReview);
-        Assert.Equal(broken, File.ReadAllText(Store.FilePath));
+        Assert.Throws<InvalidDataException>(() => NetworkJournalJson.Read(Projection.Input(broken)));
+        Assert.Throws<InvalidDataException>(() => Replay.ReadForReview(Projection.Input(broken)));
     }
 }

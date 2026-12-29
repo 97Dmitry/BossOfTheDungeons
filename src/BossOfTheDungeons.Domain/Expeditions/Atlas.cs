@@ -43,8 +43,8 @@ public sealed class Atlas
     // The first seal adds one step, the second two more, and the third three more.
     private static int SealBonus(int seals) => SealStep * seals * (seals + 1) / 2;
     public static int EnemyLifeBonus(int rank, int seals = 0) => rank == LastRank ? 70 + SealBonus(seals) : 32 * (rank - 1);
-    public static int EnemyPowerBonus(int rank, int seals = 0, bool tactical = true) =>
-        (tactical ? 17 : 22) * (rank - 1) + (rank == LastRank ? SealBonus(seals) : 0);
+    public static int EnemyPowerBonus(int rank, int seals = 0) =>
+        17 * (rank - 1) + (rank == LastRank ? SealBonus(seals) : 0);
     private readonly HashSet<AtlasTalent> _talents = [];
     private readonly HashSet<District> _seals = [];
     private readonly HashSet<Keepsake> _unlocked = [];
@@ -133,7 +133,7 @@ public sealed class Atlas
     };
 
     internal Dungeon? Scout(RunRandom random, Decision.Venture venture, IReadOnlySet<SkillId> known,
-        bool tactical = false, Rewards? cargo = null, RunRandom? loot = null)
+        Rewards? cargo = null, RunRandom? loot = null)
     {
         if (InTrial || !Enum.IsDefined(venture.District) ||
             venture.District == District.Heart && (!HeartOpen || venture.Route != null) ||
@@ -145,7 +145,7 @@ public sealed class Atlas
         int stage = Active == null ? 1 : _visits[^1].Stage + 1;
         int alarm = Active == null ? route.StartingAlarm : Alarm;
         var room = AtlasRooms.Generate(random, Encounters + 1, venture with { Route = route }, Rank, stage, alarm,
-            KnownWithCargo(known, cargo), Seals.Count, tactical, loot: loot);
+            KnownWithCargo(known, cargo), Seals.Count, loot: loot);
         if (venture.District == District.Heart) return room;
         var visit = room.Visit!;
         var prize = visit.Prize;
@@ -169,13 +169,13 @@ public sealed class Atlas
     private static IReadOnlySet<SkillId> KnownWithCargo(IReadOnlySet<SkillId> known, Rewards cargo) =>
         cargo.Trophies.IsEmpty ? known : known.Concat(cargo.Trophies).ToHashSet();
 
-    internal Dungeon? Scout(RunRandom random, Decision.Trial order, IReadOnlySet<SkillId> known, bool tactical,
+    internal Dungeon? Scout(RunRandom random, Decision.Trial order, IReadOnlySet<SkillId> known,
         Rewards? cargo = null, RunRandom? loot = null)
     {
         if (!CanChallenge(order.District)) return null;
         // Only this trial's victories increase the difficulty. Ordinary seals stay in the refuge.
         return AtlasRooms.Generate(random, Encounters + 1, new(order.District, true), LastRank,
-            TrialWins.Length + 1, Alarm, KnownWithCargo(known, cargo ?? Cargo), TrialWins.Length, tactical, TrialWins, loot);
+            TrialWins.Length + 1, Alarm, KnownWithCargo(known, cargo ?? Cargo), TrialWins.Length, TrialWins, loot);
     }
 
     // During a fight only departure has touched the map. Rewards, losses and the

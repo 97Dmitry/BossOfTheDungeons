@@ -75,6 +75,38 @@ public sealed class PartyTransportTests
     }
 
     [Fact]
+    public async Task ClosingTheTunnelAndGuestWithAPendingUpdateReleasesEachConnectionExactlyOnce()
+    {
+        var folder = Directory.CreateTempSubdirectory("botd-stop-");
+        try
+        {
+            var token = TestContext.Current.CancellationToken;
+            var config = Path.Combine(folder.FullName, "private");
+            await using var relay = await RelayServer.StartAsync(new(IPAddress.Loopback, 0), new("https://127.0.0.1"), config, token);
+            string key = RelayIdentity.ReadToken(Path.Combine(config, "host.key"));
+            for (int i = 0; i < 4; i++)
+            {
+                var endpoint = new Endpoint();
+                await using var server = await PartyServer.StartAsync(endpoint, IPAddress.Loopback, 0);
+                await using var tunnel = await RelayTunnel.OpenAsync(server.Address, relay.Address, key, token);
+                await using var guest = await PartyClient.ConnectAsync(tunnel.Address, server.Fingerprint, _ => { }, () => { }, token);
+                Assert.True((await guest.JoinAsync(new("Ива", CharacterClassEnum.Mage))).Accepted);
+                var connection = Assert.Single(endpoint.Names).Key;
+                var attempt = Guid.NewGuid();
+                for (int j = 1; j <= 32; j++)
+                    endpoint.Notify(connection, new(attempt, 1, 0, j, 1, ["Конец сеанса"], []));
+                await Task.WhenAll(tunnel.DisposeAsync().AsTask(), guest.DisposeAsync().AsTask(),
+                    tunnel.DisposeAsync().AsTask(), server.DisposeAsync().AsTask(), server.DisposeAsync().AsTask())
+                    .WaitAsync(TimeSpan.FromSeconds(8), token);
+                Assert.True(tunnel.Completion.IsCompletedSuccessfully);
+                Assert.Equal(connection, await Read(endpoint.Left));
+                Assert.False(endpoint.Left.Reader.TryRead(out _));
+            }
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public async Task ANewCertificateRequiresAnExplicitlyUpdatedPin()
     {
         var endpoint = new Endpoint();

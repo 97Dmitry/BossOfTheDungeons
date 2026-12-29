@@ -173,7 +173,7 @@ internal static class GearInfo
             if (diff == 0) return;
             (diff > 0 ? gains : losses).Add($"{stat} {diff:+0;-0}{(percent ? "%" : "")}");
         }
-        if (hero.Tactical && after.Initiative != before.Initiative)
+        if (after.Initiative != before.Initiative)
             (after.Initiative > before.Initiative ? gains : losses).Add(
                 $"инициатива {TacticalInfo.Speed(before.Initiative)} → {TacticalInfo.Speed(after.Initiative)}");
         Change("защита от замедления", after.SlowResistance - before.SlowResistance, true);
@@ -229,8 +229,8 @@ internal static class GearInfo
         Item[] gear, Item[] priorGear, SkillSet set)
     {
         bool shown = false;
-        string perTick = hero.Tactical ? "/такт" : "/ход";
-        string unit = hero.Tactical ? " т." : " х.";
+        string perTick = "/такт";
+        string unit = " т.";
         foreach (var id in set.Skills.Append(SkillId.Basic))
         {
             var links = set.Supports(id);

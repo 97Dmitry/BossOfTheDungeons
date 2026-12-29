@@ -69,8 +69,8 @@ public sealed class WoundJewelryTests
         Assert.Equal(0, turn.Next.Mana);
         Assert.Equal([EventKind.Extend, EventKind.Mana, EventKind.Reaction],
             turn.Events.Where(e => e.Kind is EventKind.Extend or EventKind.Mana or EventKind.Reaction).Select(e => e.Kind));
-        Assert.Equal(1, Assert.Single(turn.Next.Enemies[0].Effects.Active).Turns);
-        Assert.Equal(2, Assert.Single(turn.Next.Enemies[1].Effects.Active).Turns);
+        Assert.Equal(2, Assert.Single(turn.Next.Enemies[0].Effects.Active).Turns);
+        Assert.Equal(3, Assert.Single(turn.Next.Enemies[1].Effects.Active).Turns);
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public sealed class WoundJewelryTests
         Assert.Equal(2, copy.Amount);
         var doses = turn.Next.Enemies[2].Effects.Active;
         Assert.Equal(2, doses.Count);
-        Assert.Equal(doses[0] with { Turns = 1 }, Assert.Single(turn.Next.Enemies[1].Effects.Active));
+        Assert.Equal(doses[0] with { Turns = 2 }, Assert.Single(turn.Next.Enemies[1].Effects.Active));
         Assert.Empty(turn.Next.Enemies[3].Effects.Active);
         Assert.Empty(fight.Enemies[1].Effects.Active);
         Assert.Equal([EventKind.Afflicted, EventKind.CopiedPoison, EventKind.Afflicted],

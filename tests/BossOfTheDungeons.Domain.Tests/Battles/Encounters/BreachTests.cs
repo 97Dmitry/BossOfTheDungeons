@@ -9,6 +9,9 @@ public sealed class BreachTests
         var visit = new Crossing(District.Foundry, 1, 3, peril, 0, new Rewards(0, 0, 0, 0, []));
         var battle = Battle.Begin(hero, new Dungeon(25, Route.Boss, [], [foe]) { Visit = visit });
         battle.Round = round;
+        battle.Time = (round - 1) * Initiative.Tick;
+        battle.TicksFinished = round - 1;
+        battle.HeroReadiness = Initiative.Threshold;
         return battle;
     }
 
@@ -22,7 +25,7 @@ public sealed class BreachTests
     public void TheThirdPaidRoundOfABreachHitsBarrierBeforeLife(int round, bool peril, bool due)
     {
         var hero = Hero();
-        var state = Opening(hero, Foe(EnemyKind.Smelter, step: 3), round, peril);
+        var state = Opening(hero, Foe(EnemyKind.Smelter), round, peril);
         state.Barrier = 18;
         int loss = state.Life * 40 / 100;
         var result = Play(hero, state, Command.Attack(SkillId.Basic));
@@ -37,7 +40,7 @@ public sealed class BreachTests
     public void DrinkingDoesNotSkipTheWaveButGuardInterruptOrVictoryCancelIt()
     {
         var hero = Hero();
-        var state = Opening(hero, Foe(EnemyKind.Smelter, step: 1));
+        var state = Opening(hero, Foe(EnemyKind.Smelter));
         state.Life -= 20;
         var drink = Play(hero, state, Command.Flask);
         Assert.Equal(state.Round, drink.Next.Round);
@@ -46,7 +49,7 @@ public sealed class BreachTests
         Assert.Contains(attack.Events, e => e.Kind == EventKind.Wave);
         foreach (var choice in new[] { Command.Guard, Command.Interrupt(SkillId.Basic) })
         {
-            var turn = Play(hero, drink.Next, choice);
+            var turn = Face(hero, drink.Next, choice, Move.Cast);
             Assert.DoesNotContain(turn.Events, e => e.Kind == EventKind.Wave);
             Assert.Single(turn.Events, e => e.Kind == EventKind.WaveStopped);
         }
@@ -61,14 +64,14 @@ public sealed class BreachTests
         var hero = Hero();
         var state = Opening(hero, Foe(EnemyKind.Smelter, strength: 4));
         state.Life = 30;
-        state.Wounds.Apply(Status.Bleed, 35, 2);
+        state.Wounds.Apply(Status.Bleed, 35, 2, nextAt: state.Time + Initiative.Tick + 200);
         var command = Command.Attack(SkillId.Basic);
-        var result = Play(hero, state, command);
+        var result = Face(hero, state, command, Move.Strike);
         Assert.Equal(0, result.Next.Life);
         Assert.Contains(result.Events, e => e.Kind == EventKind.EnemyStrike);
         Assert.DoesNotContain(result.Events, e => e.Kind == EventKind.WoundDamage);
-        var report = DefeatAnalysis.Analyze(hero, [new PlayedTurn(state, command, result)], 17);
+        var report = DefeatAnalysis.Analyze(new PlayedTurn(state, command, result));
         Assert.Equal(EventKind.Wave, report.Cause.Kind);
-        Assert.Contains(report.Escapes, line => line.First.Move.Command.Kind == ActionKind.Guard);
+        Assert.True(Play(hero, state, Command.Guard).Next.Life > 0);
     }
 }

@@ -6,7 +6,8 @@ namespace BossOfTheDungeons.Server.SignalR;
 
 internal sealed class Mailbox : IAsyncDisposable
 {
-    private readonly HubCallerContext _context;
+    private readonly string _connection;
+    private readonly CancellationTokenSource _closed;
     private readonly CancellationTokenRegistration _stopping;
     private readonly Task _sender;
     private readonly TokenBucketRateLimiter _budget = new(new TokenBucketRateLimiterOptions
@@ -24,51 +25,77 @@ internal sealed class Mailbox : IAsyncDisposable
     {
         FullMode = BoundedChannelFullMode.DropOldest,
         SingleReader = true
-    });
+    }, static _ => PartyMetrics.Replaced.Add(1));
 
     public Mailbox(HubCallerContext context, IClientProxy client, CancellationToken stopping)
     {
-        _context = context;
-        _stopping = stopping.Register(context.Abort);
-        _sender = Deliver(client);
+        _connection = context.ConnectionId;
+        _closed = CancellationTokenSource.CreateLinkedTokenSource(context.ConnectionAborted, stopping);
+        _stopping = stopping.Register(static state => Abort((HubCallerContext)state!), context);
+        _sender = Deliver(context, client);
+        PartyMetrics.Connected.Add(1);
+    }
+
+    private static void Abort(HubCallerContext context)
+    {
+        // Shutdown and the last disconnect can arrive on different threads.
+        // An already disposed connection requires no further cancellation.
+        try { context.Abort(); }
+        catch (ObjectDisposedException) { }
     }
 
     public bool Allow()
     {
         using var lease = _budget.AttemptAcquire();
-        return lease.IsAcquired;
+        if (lease.IsAcquired) return true;
+        PartyMetrics.Limited.Add(1);
+        return false;
     }
 
     public void Post(string connection, RoomView view)
     {
-        if (connection == _context.ConnectionId) _updates.Writer.TryWrite(view);
+        if (connection == _connection) _updates.Writer.TryWrite(view);
     }
 
-    private async Task Deliver(IClientProxy client)
+    private async Task Deliver(HubCallerContext context, IClientProxy client)
     {
         try
         {
-            await foreach (var view in _updates.Reader.ReadAllAsync(_context.ConnectionAborted))
+            await foreach (var view in _updates.Reader.ReadAllAsync(_closed.Token))
             {
                 if (!PartyServer.Fits(view))
                 {
-                    _context.Abort();
+                    PartyMetrics.TooLarge.Add(1);
+                    Abort(context);
                     return;
                 }
-                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_context.ConnectionAborted);
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(_closed.Token);
                 timeout.CancelAfter(TimeSpan.FromSeconds(10));
                 await client.SendAsync("Update", view, timeout.Token);
             }
         }
-        catch (Exception) when (_context.ConnectionAborted.IsCancellationRequested) { }
-        catch (Exception) { _context.Abort(); }
+        catch (Exception) when (_closed.IsCancellationRequested) { }
+        catch (Exception)
+        {
+            PartyMetrics.Failed.Add(1);
+            Abort(context);
+        }
     }
 
     public async ValueTask DisposeAsync()
     {
         _updates.Writer.TryComplete();
-        await _sender;
-        await _stopping.DisposeAsync();
-        await _budget.DisposeAsync();
+        try
+        {
+            await _stopping.DisposeAsync();
+            await _closed.CancelAsync();
+            await _sender;
+        }
+        finally
+        {
+            _closed.Dispose();
+            await _budget.DisposeAsync();
+            PartyMetrics.Connected.Add(-1);
+        }
     }
 }

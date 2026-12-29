@@ -1,14 +1,19 @@
 # Разработка
 
-[Документация](../README.md) → Разработка · [Процесс SDD](workflow.md) · [Совместимость](replays.md)
+[Документация](../README.md) → Разработка · [Процесс SDD](workflow.md) · [Воспроизведение](replays.md)
 
 [Граф проектов и схемы C4](architecture.md) · [Принятые решения](decisions.md) ·
-[Запуск для двух игроков](../player/network.md) · [Поставка](publishing.md)
+[Запуск для двух игроков](../player/network.md) · [Поставка](publishing.md) ·
+[Ежедневные экспедиции и сервер рейтинга](expeditions.md)
 
-Команды запускайте из корня решения. На Linux x64 проверено с SDK 11.0.101
-и C# 15. Для приложения нужны .NET 11 и ASP.NET Core 11. Первый запуск
-восстанавливает из NuGet клиент SignalR и тестовые зависимости. В Domain
-нет зависимостей от ASP.NET Core или сети.
+Команды запускайте из корня решения. Для сборки игры из исходников нужны
+.NET SDK 11 из [global.json](../../global.json), Node.js 24 и npm 11 в `PATH`.
+При первой сборке NuGet восстанавливает [зависимости решения](../../Directory.Packages.props).
+[Цель MSBuild](../../src/BossOfTheDungeons.PGlite/Runtime/PGlite.targets)
+вызывает `npm ci` в каталоге промежуточных файлов `obj` и устанавливает PGlite
+по [зафиксированным версиям](../../src/BossOfTheDungeons.PGlite/Runtime/package-lock.json).
+Для запуска из исходников игра использует системный Node.js.
+[Однофайловая поставка](publishing.md) включает собственный исполняемый файл Node.js.
 
 ```sh
 dotnet build BossOfTheDungeons.sln -c Release
@@ -17,28 +22,37 @@ dotnet format BossOfTheDungeons.sln --verify-no-changes
 git diff --check
 ```
 
+Для полного прогона нужен работающий Docker с Linux-контейнерами. Только
+`Backend.Tests` поднимает временный PostgreSQL. Остальные наборы можно
+запустить по отдельности без Docker.
+
 ## Независимые наборы тестов
 
 | Проект | Что можно проверить отдельно |
 | --- | --- |
-| [Domain.Tests](../../tests/BossOfTheDungeons.Domain.Tests) | Правила и граничные случаи боя, походов и снаряжения без сервера или файлового адаптера |
+| [Domain.Tests](../../tests/BossOfTheDungeons.Domain.Tests) | Правила и граничные случаи боя, походов и снаряжения без сервера и PGlite |
 | [Tests](../../tests/BossOfTheDungeons.Tests) | Границы проектов, сеансы, хранение, терминал, документация и сетевые сценарии |
 | [Simulation.Tests](../../tests/BossOfTheDungeons.Simulation.Tests) | Длинные серии боёв и сравнение сборок без клиентского или серверного проекта |
+| [Backend.Tests](../../tests/BossOfTheDungeons.Backend.Tests) | HTTP, очередь, общее здоровье, рейтинг и конкурирующие транзакции на PostgreSQL |
 | [TestSupport](../../tests/BossOfTheDungeons.TestSupport) | Общие персонажи, тестовые бои и боты. Библиотека для трёх наборов |
 
 ```sh
 dotnet test --project tests/BossOfTheDungeons.Domain.Tests -c Release
 dotnet test --project tests/BossOfTheDungeons.Tests -c Release
 dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release
+dotnet test --project tests/BossOfTheDungeons.Backend.Tests -c Release
 dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-namespace BossOfTheDungeons.Tests.Architecture
 ```
 
 Для фильтра по классу укажите проект с нужным тестом. Иначе Microsoft.Testing.Platform
 может завершить остальные модули с кодом 8 при пустой выборке. [CI](../../.github/workflows/verify.yml)
 разделяет прогоны, проверяет сборку на Windows и Linux, форматирование,
-зависимости и запуск опубликованного ретранслятора на Linux.
+зависимости и запуск опубликованных служб на Linux. Серии полных походов
+для отрядов и всех сборок с кузней и без неё выполняются в задании
+`Campaigns`. Остальные классы автоматически попадают в `Simulations`.
+Сервер Дозора проверяется в Testcontainers и затем из архива с Compose.
 
-## Проверка сетевого режима v16
+## Проверка сетевого режима
 
 [Публикация одним файлом и проверка ретранслятора](publishing.md) ·
 [Безопасная передача и восстановление](handoff.md)
@@ -49,9 +63,9 @@ dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-class Bo
 ```
 
 Тесты открывают временные локальные порты на loopback. Проверка двух
-процессов использует файл во временном каталоге.
+процессов использует отдельную базу PGlite во временном каталоге.
 
-## Правила отряда v15
+## Правила отряда
 
 [PartyLobby](../../src/BossOfTheDungeons.Domain/Parties/PartyLobby.cs) собирает
 подтверждения на одну редакцию состава. После старта передавайте место
@@ -63,8 +77,12 @@ dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-class Bo
 ```sh
 dotnet test --project tests/BossOfTheDungeons.Domain.Tests -c Release --filter-class BossOfTheDungeons.Tests.Battles.PartyBattleTests
 dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-class BossOfTheDungeons.Tests.Progression.PartyCampaignTests BossOfTheDungeons.Tests.Persistence.PartyReplayTests
-dotnet run --project src/BossOfTheDungeons -c Release -- --review docs/development/examples/party.v15.json --plain
+dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-class BossOfTheDungeons.Tests.Interface.PartyReviewTests BossOfTheDungeons.Tests.Interface.PrayerScreenTests
 ```
+
+Тесты интерфейса воспроизводят [четыре контрольные записи](../../tests/BossOfTheDungeons.Tests/Fixtures)
+для проверки голосования о маршруте, подъёма союзника, очищения и передышки.
+Команда игры `--review` открывает каталог действующей базы PGlite.
 
 ## Где искать правило
 
@@ -83,7 +101,9 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --review docs/developme
   [EssencePlan](../../src/BossOfTheDungeons.Domain/Crafting/EssencePlan.cs) задаёт
   общие для примерки и оплаты условия ковки, шансы и границы свойств.
 - [Приложение](../../src/BossOfTheDungeons) соединяет [терминальный интерфейс](../../src/BossOfTheDungeons.Presentation)
-  и [файловое хранилище](../../src/BossOfTheDungeons.Storage).
+  и [хранилище походов и хроники](../../src/BossOfTheDungeons.Storage).
+  [SaveStore](../../src/BossOfTheDungeons.Storage/PGlite/SaveStore.cs) работает
+  с данными игры через [отдельный проект PGlite](../../src/BossOfTheDungeons.PGlite).
   [Layout](../../src/BossOfTheDungeons.Presentation/Rendering/Layout.cs) размещает сцены и меню в сетке
   [Canvas](../../src/BossOfTheDungeons.Presentation/Rendering/Canvas.cs). Цвет добавляется после расчёта
   ширины строк. [Terminal](../../src/BossOfTheDungeons.Presentation/Rendering/Terminal.cs) выводит изменившиеся

@@ -1,0 +1,4 @@
+*
+!app/
+!app/**
+!init-watch.sh

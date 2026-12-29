@@ -233,7 +233,7 @@ public sealed class PrayerReplayTests
     [Fact]
     public void InsufficientJournalSpaceRefusesThePrayerBeforeChargingIt()
     {
-        var run = AtlasCheckpoint.OpenTactical();
+        var run = AtlasCheckpoint.Open();
         Buy(run, Prayer.Respite);
         while (run.DecisionsLeft > 85) Assert.True(run.Play(new Decision.SwitchSkills()));
         Assert.False(run.Play(new Decision.Venture(District.Foundry, false) { Prayer = Prayer.Respite }));
@@ -248,7 +248,7 @@ public sealed class PrayerReplayTests
         var folder = Directory.CreateTempSubdirectory("botd-party-save-");
         try
         {
-            string target = folder.CreateSubdirectory("party.json").FullName;
+            string target = folder.CreateSubdirectory("party.pglite").FullName;
             var store = new SaveStore(target);
             using var handle = store.OpenSession();
             var run = PartyCampaignTests.AtlasStart();
@@ -260,7 +260,7 @@ public sealed class PrayerReplayTests
             Assert.True(session.Unsaved);
             Assert.False(session.Play(0, position, purchase));
             Assert.False(session.Play(1, position + 1, new PartyDecision.Personal(1, new Decision.SwitchSkills())));
-            Assert.False(File.Exists(store.ChroniclePath));
+            Assert.Empty(Directory.GetFileSystemEntries(target));
             Directory.Delete(target);
             Assert.True(session.Play(1, position, purchase));
             Assert.False(session.Unsaved);

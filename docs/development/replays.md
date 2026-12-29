@@ -2,7 +2,12 @@
 
 [Разработка](README.md) → Сохранение · [Инструкция игроку](../player/saves.md)
 
-Оба вида журнала используют **версию 15, редакцию 1**. Журналы v14
+Для одиночной игры действует **v15.1**, для отряда и сети — **v15.2**.
+Редакцию определяет [RulesEdition](../../src/BossOfTheDungeons.Application/Journals/RulesEdition.cs).
+После воскрешения ошибочная награда за сорванный контракт могла менять индексы
+вещей. Поэтому проверка заголовка отвергает групповые журналы v15.1 до чтения
+решений. Сведения о прошлых рекордах остаются в отдельных группах хроники.
+Журналы v14
 и более ранних версий несовместимы. Автоматического преобразования нет.
 По умолчанию игра пишет в `run.v15.json`, поэтому прежние `run.v14.json`,
 `run.v12.json` и `run.json` остаются отдельно. Замена нечитаемого файла
@@ -10,8 +15,8 @@
 
 ## Сетевой файл хоста · v16
 
-[NetworkJournal](../../BossOfTheDungeons/Persistence/NetworkJournal.cs)
-использует собственный формат `NetworkVersion=2` и правила v15, редакция 1.
+[NetworkJournal](../../src/BossOfTheDungeons.Application/Journals/NetworkJournal.cs)
+использует собственный формат `NetworkVersion=2` и правила v15, редакция 2.
 Версия сетевого протокола проверяется при входе и меняется независимо.
 `--host` требует отдельный `--save`. Для [разбора](../player/network.md)
 подходит `--review`. Обычный `--adr` не открывает файл гостя.
@@ -29,12 +34,12 @@
 Если результат замены файла неизвестен, хост перечитывает журнал под
 блокировкой. Прежняя версия означает паузу с отменой действия, новая —
 успешную запись. Если ни одну версию подтвердить нельзя, игра останавливается.
-Проверки охватывают [запись и загрузку](../../BossOfTheDungeons.Tests/Persistence/NetworkJournalTests.cs)
-и [повторы, обрывы и гонки команд](../../BossOfTheDungeons.Tests/Network/PartyRoomTests.cs).
+Проверки охватывают [запись и загрузку](../../tests/BossOfTheDungeons.Tests/Persistence/Parties/NetworkJournalTests.cs)
+и [повторы, обрывы и гонки команд](../../tests/BossOfTheDungeons.Tests/Network/Rooms/PartyRoomTests.cs).
 
 ## Отряд
 
-[PartyReplay](../../BossOfTheDungeons/Persistence/PartyReplay.cs) распознаётся по полю `Roster`. В [примере](examples/party.v15.json)
+[PartyReplay](../../src/BossOfTheDungeons.Storage/Json/PartyReplay.cs) распознаётся по полю `Roster`. В [примере](examples/party.v15.json)
 есть `Version`, `Revision`, `AttemptId`, `Seed`, `Roster` и `Actions`.
 Состав содержит 2–4 имени и класса в порядке мест. Подтверждения до
 начала похода в файл не попадают. Нумерация мест в JSON начинается с нуля.
@@ -48,8 +53,8 @@
 `ReadParty` для продолжения отменяет незакрытое предложение в памяти.
 При следующей записи отказ попадёт в историю. Оплаченный переход или
 начатый бой не требуют нового согласия. Если решение нарушает очередь,
-загрузка сообщает его номер. [Проверки восстановления](../../BossOfTheDungeons.Tests/Persistence/PartyReplayTests.cs)
-сверяют состояние и прогноз на каждом ходе. [Запись боя с Ключником](../../BossOfTheDungeons.Tests/Persistence/PartyOwnershipReplayTests.cs)
+загрузка сообщает его номер. [Проверки восстановления](../../tests/BossOfTheDungeons.Tests/Persistence/Parties/PartyReplayTests.cs)
+сверяют состояние и прогноз на каждом ходе. [Запись боя с Ключником](../../tests/BossOfTheDungeons.Tests/Persistence/Parties/PartyOwnershipReplayTests.cs)
 проверяет авторство шести доз яда и расход общей попытки срыва.
 
 ## Спасение и границы возврата
@@ -59,23 +64,23 @@
 при входе. У группового предложения `Payer` указывает место живого владельца.
 У `revive` плательщик и павший подтверждают применение одного предмета.
 
-[Campaign](../../BossOfTheDungeons.Core/Dungeons/Campaign.Prayers.cs) и
-[PartyCampaign](../../BossOfTheDungeons.Core/Dungeons/PartyCampaign.Prayers.cs)
+[Campaign](../../src/BossOfTheDungeons.Domain/Campaigns/Campaign.Prayers.cs) и
+[PartyCampaign](../../src/BossOfTheDungeons.Domain/Parties/PartyCampaign.Prayers.cs)
 сохраняют перед входом только данные, способные измениться до выдачи награды.
 После полной гибели при оплаченной молитве снимают последнюю запись с карты
 Атласа, восстанавливают подготовку и оставляют все принятые решения
 в истории. Журнал воспроизводится за один проход. `BattleReview` различает
 повторные встречи на одной глубине по позиции входа.
 
-[PartySession](../../BossOfTheDungeons/Persistence/PartySession.cs) получает
+[PartySession](../../src/BossOfTheDungeons.Application/Sessions/PartySession.cs) получает
 номер следующего решения. Повтор прежнего решения в той же позиции только
 подтверждает уже выполненную операцию. После отказа записи следующая команда
-ждёт сохранения текущего состояния. [Проверки](../../BossOfTheDungeons.Tests/Persistence/PrayerReplayTests.cs)
+ждёт сохранения текущего состояния. [Проверки](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/PrayerReplayTests.cs)
 охватывают потерю подтверждения, ошибку записи, развилку и испытание.
 
 ## Одиночный поход · заголовок и восстановление
 
-В [Replay](../../BossOfTheDungeons/Persistence/Replay.cs) девять полей.
+В [Replay](../../src/BossOfTheDungeons.Storage/Json/Replay.cs) девять полей.
 
 | Поля | Что хранится |
 | --- | --- |
@@ -88,7 +93,7 @@
 До десериализации решений проверяем версию и редакцию, имена режима
 и испытания, их сочетание и идентификатор. Так несовместимость видна
 даже при удалённом имени таланта внутри действий. Допустимые сочетания
-задаёт [RunRules](../../BossOfTheDungeons.Core/Dungeons/RunRules.cs).
+задаёт [RunRules](../../src/BossOfTheDungeons.Domain/Campaigns/RunRules.cs).
 
 | `Mode` | `Challenge` | Итог победы |
 | --- | --- | --- |
@@ -109,23 +114,23 @@
 недопустимы и при чтении журнала. После `Victory` и `Fallen` новые решения
 запрещены. В режиме одной жизни поражение в Атласе завершает попытку.
 
-[ModeReplayTests](../../BossOfTheDungeons.Tests/Persistence/ModeReplayTests.cs)
+[ModeReplayTests](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ModeReplayTests.cs)
 проверяют заголовок, отказы и итог.
-[Тесты выпуска](../../BossOfTheDungeons.Tests/Persistence/ReleaseReplayTests.cs)
+[Тесты выпуска](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReleaseReplayTests.cs)
 охватывают продолжение похода, отказ от замены и разбор без записи.
 В архивных замерах баланса старые бои воспроизводятся в памяти по решениям.
 Сохранить их в журнал текущей игры нельзя.
 
 ## Хроника рядом с журналом
 
-[SaveStore](../../BossOfTheDungeons/Persistence/SaveStore.cs) добавляет
+[SaveStore](../../src/BossOfTheDungeons.Storage/Files/SaveStore.cs) добавляет
 к полному пути журнала суффикс `.chronicle.json`. Например, у `run.v15.json`
 своя хроника `run.v15.json.chronicle.json`. При `--no-save` хранилища нет.
 При `--review` из файлов игры читается только указанный журнал.
 
 В игровой сессии обе записи защищены одной блокировкой. Сначала
-[Game.Checkpoint](../../BossOfTheDungeons/Game.cs) сохраняет поход.
-После успешной записи [RunArchive](../../BossOfTheDungeons/Persistence/RunArchive.cs)
+[CampaignSession.Checkpoint](../../src/BossOfTheDungeons.Application/Sessions/CampaignSession.cs) сохраняет поход.
+После успешной записи [RunArchive](../../src/BossOfTheDungeons.Application/Chronicle/RunArchive.cs)
 читает последнюю хронику, вызывает `RunBook.Record` и при изменении
 записывает результат. Каждый файл заменяется целиком через временный файл
 в той же папке. Сбой второй записи оставляет сохранённый поход доступным.
@@ -133,14 +138,14 @@
 обновлении. После подтверждения очистки `Clear` записывает пустую хронику,
 оставляя журнал похода в покое.
 
-[RunBook](../../BossOfTheDungeons/Persistence/RunBook.cs) использует отдельную
+[RunBook](../../src/BossOfTheDungeons.Application/Chronicle/RunBook.cs) использует отдельную
 версию формата 1. В нём до 50 последних попыток, рекорды, достижения
 и открытия. Загрузка сама по себе не добавляет строку. Для известного
 `AttemptId` обновляется только запись с большим числом решений.
 Вытеснение старой строки не стирает достижения, открытия и рекорды.
 В хронике нет массива действий. Для полного разбора требуется исходный журнал.
 
-- [Campaign.Observe](../../BossOfTheDungeons.Core/Dungeons/Campaign.Progress.cs)
+- [Campaign.Observe](../../src/BossOfTheDungeons.Domain/Campaigns/Campaign.Progress.cs)
   отмечает встреченных врагов при входе и события сыгранных действий.
   У отряда одна хроника для всех участников, в неё попадают находки каждого героя.
   При возможном возврате открытия ждут исхода. Возврат их отменяет.
@@ -153,8 +158,8 @@
   ставка, прямой путь и факт возврата к моменту коронации.
   Меньшее время заменяет рекорд, одинаковое сохраняет первого победителя.
 
-Проверки [RunBookTests](../../BossOfTheDungeons.Tests/Persistence/RunBookTests.cs)
-и [ChronicleParityTests](../../BossOfTheDungeons.Tests/Persistence/ChronicleParityTests.cs)
+Проверки [RunBookTests](../../tests/BossOfTheDungeons.Tests/Persistence/RunBookTests.cs)
+и [ChronicleParityTests](../../tests/BossOfTheDungeons.Tests/Persistence/ChronicleParityTests.cs)
 охватывают счёт, открытия и совпадение игры при разных историях.
 См. [замер режимов и хроники](../balance/modes-v14.md).
 
@@ -169,7 +174,7 @@
 В `BattleReview` по этому же пути восстанавливаются реальные события.
 Альтернативы в разборе ограничены прогнозом.
 
-[Часы боя](../../BossOfTheDungeons.Core/Dungeons/TurnResolver.Time.cs)
+[Часы боя](../../src/BossOfTheDungeons.Domain/Battles/Resolution/TurnResolver.Time.cs)
 учитывают остатки готовности и недоигранную часть равной группы.
 `RunRandom.BattleEvent` использует номер встречи и отдельные пары координат.
 Для жребия это время и номер группы, для выбора ИИ — позиция и номер
@@ -177,7 +182,7 @@
 основных действий. Фляга сохраняет очередь и счётчики. В файл по-прежнему
 попадают только принятые решения. Если герой погиб до первого ввода,
 в истории есть вход без `act`. В Атласе он занимает номер встречи
-и попадает в `Losses`. См. [проверки воспроизведения](../../BossOfTheDungeons.Tests/Persistence/TacticalReplayTests.cs).
+и попадает в `Losses`. См. [проверки воспроизведения](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/TacticalReplayTests.cs).
 
 ## Что восстанавливается из решений
 
@@ -192,7 +197,7 @@
   решений не создают.
 - `refine` хранит индексы вещи в сумке и свойства в списке, а также выбранный
   тип урона. Для `temper` достаточно двух индексов, тип уже задан свойством.
-  [План ковки](../../BossOfTheDungeons.Core/Dungeons/EssencePlan.cs) заново
+  [План ковки](../../src/BossOfTheDungeons.Domain/Crafting/EssencePlan.cs) заново
   проверяет допустимость операции. Ранг, значение и запрет дальнейшей ковки
   восстанавливаются при применении решения.
 
@@ -209,14 +214,14 @@
 - `trial` хранит район выбранного правителя. В журнале встреч
   `Crossing.TrialOrder` содержит порядок побед до этого входа. Именник
   повторяет добавки в обратном порядке. Срыв и защита сдвигают очередь.
-  Порядок, добычу и ход боя восстанавливает [разбор](../../BossOfTheDungeons.Core/Dungeons/BattleReview.cs).
+  Порядок, добычу и ход боя восстанавливает [разбор](../../src/BossOfTheDungeons.Domain/Battles/BattleReview.cs).
   Первые три боя дают только фиксированную выплату и вещь района. Генератор
   дополнительных находок вызывается только для Сердца.
 - `extract` вывозит уже полученные награды. После возвращения начинается
   новая вылазка со следующим номером встречи. Рекорды и печати обычного
   круга сохраняются отдельно от отметки испытания.
 
-[AtlasReplayTests](../../BossOfTheDungeons.Tests/Persistence/AtlasReplayTests.cs)
+[AtlasReplayTests](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/AtlasReplayTests.cs)
 проверяют формат карты, поражение, следующий круг, каждый переход
 испытания и повторную загрузку после победы.
 
@@ -229,16 +234,16 @@
 Старые интервалы сохраняются. Часть пустых бросков теперь даёт украшение.
 В Атласе бросок уже учтён в `Crossing.Prize` при разведке обеих ставок.
 Повторная разведка, прогноз, фляга и загрузка не дают нового броска.
-См. [ReplayTests](../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs)
-и [MonsterLootTests](../../BossOfTheDungeons.Tests/Progression/MonsterLootTests.cs).
+См. [ReplayTests](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs)
+и [MonsterLootTests](../../tests/BossOfTheDungeons.Domain.Tests/Progression/Campaigns/MonsterLootTests.cs).
 
-[Grimoire.Roll](../../BossOfTheDungeons.Core/Skills/Grimoire.cs) проверяет
+[Grimoire.Roll](../../src/BossOfTheDungeons.Domain/Abilities/Grimoire.cs) проверяет
 каждую позицию противника в отдельном потоке `Grimoire` или `AtlasPage`.
 Из списка этого вида врагов исключаются уже изученные страницы, предыдущие
 находки в том же бою и страницы в добыче вылазки. Порядок кандидатов фиксирован.
 Ставка в Атласе не меняет бросок страницы.
 
-[Эссенции](../../BossOfTheDungeons.Core/Dungeons/Essence.cs) используют `Essence`
+[Эссенции](../../src/BossOfTheDungeons.Domain/Crafting/Essence.cs) используют `Essence`
 с ключом «этаж, зал» и `AtlasEssence` с ключом «район, номер встречи».
 Каждая позиция расходует бросок, даже если этот вид врага не даёт материала.
 В Атласе обе ставки показывают один результат. Содержимое вылазки входит
@@ -249,7 +254,7 @@
 изменит номер второй закалки. Изучение границ, отказ в оплате и обычная ковка
 его не изменят. Старый `Forge` сохраняет собственный счётчик. Общая статистика
 `Crafts` не подходит для выбора следующего броска. Это проверяют
-[EssenceForgeTests](../../BossOfTheDungeons.Tests/Progression/EssenceForgeTests.cs).
+[EssenceForgeTests](../../tests/BossOfTheDungeons.Domain.Tests/Progression/Equipment/EssenceForgeTests.cs).
 
 В Атласе номер боя равен `Dungeon.FinalDepth + Atlas.Encounters`.
 Вход в бой занимает номер навсегда, в том числе при поражении. Поэтому разбор
@@ -264,11 +269,11 @@
 `Campaign.DecisionLimit` разрешает до 16 384 решений включительно
 при игре и загрузке. `SaveStore` проверяет предел в 4 МиБ при чтении
 и перед заменой файла. За 30 тактов герой успевает сделать до 42 личных ходов.
-`Session.Play` перед боем резервирует `1 + 2 × Initiative.MaxActions` записей
+`CampaignSession.Play` перед боем резервирует `1 + 2 × Initiative.MaxActions` записей
 и ещё одну для выхода из вылазки, включая каждый бой испытания. При воспроизведении действует
 только абсолютный предел истории.
-Граничные сценарии проверяют [TacticalReplayTests](../../BossOfTheDungeons.Tests/Persistence/TacticalReplayTests.cs)
-и [JournalLimitTests](../../BossOfTheDungeons.Tests/Persistence/JournalLimitTests.cs).
+Граничные сценарии проверяют [TacticalReplayTests](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/TacticalReplayTests.cs)
+и [JournalLimitTests](../../tests/BossOfTheDungeons.Tests/Persistence/JournalLimitTests.cs).
 
 Новое решение регистрируйте в `Replay.ConfigureDecisions`. Проверяйте запись
 до и после него, перестановку независимых решений, отказ без изменения истории
@@ -276,5 +281,5 @@
 случайных бросков или контракта, нарушающее воспроизведение выпущенных
 журналов, требует новой версии формата.
 
-[Проверки чтения и записи](../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs)
+[Проверки чтения и записи](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs)
 охватывают и восстановление незавершённого боя.

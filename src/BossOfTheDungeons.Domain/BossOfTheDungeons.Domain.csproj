@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="BossOfTheDungeons.Tests" />
+    <InternalsVisibleTo Include="BossOfTheDungeons.Domain.Tests" />
+    <InternalsVisibleTo Include="BossOfTheDungeons.Simulation.Tests" />
+    <InternalsVisibleTo Include="BossOfTheDungeons.TestSupport" />
+  </ItemGroup>
+</Project>

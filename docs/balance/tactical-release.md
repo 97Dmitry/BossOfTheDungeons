@@ -11,7 +11,7 @@
 
 ## Что влияет на результат
 
-У каждого из 24 подклассов есть [два плана](../../BossOfTheDungeons.Tests/Simulation/BuildPairs.cs)
+У каждого из 24 подклассов есть [два плана](../../tests/BossOfTheDungeons.TestSupport/Simulation/BuildPairs.cs)
 с разными ключевыми талантами. В каждой серии по 32 старта на план.
 [Бот](initiative.md) начинает на первом этаже, выбирает приём по прогнозу
 своего действия и не использует уникальные вещи или редкие умения.
@@ -211,7 +211,7 @@
 по этим числам определить нельзя.
 
 Первая контрольная серия на сидах 71000–71031 дала 751 третью корону без
-кузни и 845 с ней. Затем [проверка одновременных поджогов](../../BossOfTheDungeons.Tests/Battles/TacticalClockTests.cs)
+кузни и 845 с ней. Затем [проверка одновременных поджогов](../../tests/BossOfTheDungeons.Domain.Tests/Battles/Timing/TacticalClockTests.cs)
 выявила потерю уже назначенного урона при переносе огня. После исправления
 все раны врагов, назначенные на один момент, наносят урон до переноса.
 На тех же сидах повтор дал 752 третьи короны без кузни и 845 с ней.
@@ -265,11 +265,14 @@
 Для воспроизведения версии 12 редакции 1 используйте коммит `89e21cb`. Контрольная сумма ядра и симуляций приведена в [замере инициативы](initiative.md).
 Из корня решения с .NET SDK 11 выполните
 
+Для текущего расположения проектов используйте команды ниже.
+В историческом коммите уберите `--project` вместе с путём проекта.
+
 ```sh
-dotnet test -c Release --output Detailed --filter-class BossOfTheDungeons.Tests.Simulation.TacticalReleaseTests BossOfTheDungeons.Tests.Simulation.TacticalForgeReleaseTests
+dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --output Detailed --filter-class BossOfTheDungeons.Tests.Simulation.TacticalReleaseTests BossOfTheDungeons.Tests.Simulation.TacticalForgeReleaseTests
 ```
 
-[Тест](../../BossOfTheDungeons.Tests/Simulation/BuildDiversityTests.cs)
+[Тест](../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/BuildDiversityTests.cs)
 выводит результаты по плану и ключевому таланту. Сиды общие для всех
 подклассов. Повторные попытки в одном походе зависимы. Числа описывают
 тактику бота и не предсказывают шанс победы конкретного игрока.

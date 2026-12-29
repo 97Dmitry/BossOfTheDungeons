@@ -14,7 +14,7 @@
 короны — **74000–74031**. Для испытания после настройки жизни и силы
 правителей заранее выделили **77000–77031**.
 На каждом сиде проверяем все 48 планов
-[BuildPairs.Tactical](../../BossOfTheDungeons.Tests/Simulation/BuildPairs.cs).
+[BuildPairs.Tactical](../../tests/BossOfTheDungeons.TestSupport/Simulation/BuildPairs.cs).
 Сиды 40000 и 40001 отведены для отладки. Контрольный порядок испытания —
 **Литейная → Сады → Обсерватория → Сердце**. Критерий для этого порядка —
 хотя бы одна победа, максимум три четверти от числа полных побед в обычном
@@ -25,7 +25,7 @@
 вещи и редкие умения. В бою выбираем действие по собственному прогнозу.
 Прошедшим Эхо открываем Атлас и даём первую грань каждого умения.
 Копии получаем повторением решений похода. В отдельной проверке первой
-короны, как в [№ 15](../../BossOfTheDungeons.Tests/Simulation/BuildDiversityTests.cs),
+короны, как в [№ 15](../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/BuildDiversityTests.cs),
 оставляем умения без граней.
 
 - Сначала берём печать Литейной обычной дорогой в Дозоре на чистой
@@ -246,7 +246,7 @@
 Слева в каждой паре обычная охота в Проломе, справа первый бой испытания.
 На каждый вариант приходится ровно 800 боёв, включая поражения.
 Считаем годной заменой неуникальную вещь, которая сама по себе улучшает
-хотя бы один доступный слот по [оценке бота](../../BossOfTheDungeons.Tests/Simulation/Expedition.cs)
+хотя бы один доступный слот по [оценке бота](../../tests/BossOfTheDungeons.TestSupport/Simulation/Expedition.cs)
 более чем на 0,01. Каждую вещь проверяем один раз на исходном комплекте.
 
 | Район | Победы | Золото | Осколки | Замены |
@@ -271,14 +271,17 @@
 git ls-files -co --exclude-standard -- 'BossOfTheDungeons.Core/*.cs' 'BossOfTheDungeons.Tests/Simulation/*.cs' | LC_ALL=C sort | xargs sha256sum | sha256sum
 ```
 
-[Маршруты и пороги](../../BossOfTheDungeons.Tests/Simulation/AtlasRouteComparisonTests.cs)
-и [испытание](../../BossOfTheDungeons.Tests/Simulation/AtlasTrialComparisonTests.cs)
-используют [один набор планов](../../BossOfTheDungeons.Tests/Simulation/AtlasSample.cs).
+[Маршруты и пороги](../../tests/BossOfTheDungeons.Simulation.Tests/Expeditions/AtlasRouteComparisonTests.cs)
+и [испытание](../../tests/BossOfTheDungeons.Simulation.Tests/Expeditions/AtlasTrialComparisonTests.cs)
+используют [один набор планов](../../tests/BossOfTheDungeons.TestSupport/Simulation/AtlasSample.cs).
 Для запуска из корня решения нужны SDK .NET 11 и восстановленные зависимости.
 
+Для текущего расположения проектов используйте команды ниже.
+В историческом коммите уберите `--project` вместе с путём проекта.
+
 ```sh
-dotnet test -c Release --no-restore --filter-class BossOfTheDungeons.Tests.Simulation.AtlasRouteComparisonTests --output Detailed
-dotnet test -c Release --no-restore --filter-class BossOfTheDungeons.Tests.Simulation.AtlasTrialComparisonTests --output Detailed
+dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --no-restore --filter-class BossOfTheDungeons.Tests.Simulation.AtlasRouteComparisonTests --output Detailed
+dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --no-restore --filter-class BossOfTheDungeons.Tests.Simulation.AtlasTrialComparisonTests --output Detailed
 ```
 
 Выводы относятся к тактике бота с фиксированным порядком развития.

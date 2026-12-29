@@ -102,14 +102,14 @@
 
 ## Реализация и проверки
 
-- [Все шесть порядков](../../../../BossOfTheDungeons.Tests/Progression/AtlasTrialTests.cs),
+- [Все шесть порядков](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Expeditions/AtlasTrialTests.cs),
   возврат с каждого перехода и сохранение наград обычного круга.
-- [Эффекты тяжёлых приёмов](../../../../BossOfTheDungeons.Tests/Battles/TrialBossTests.cs)
-  и [прогноз с разбором](../../../../BossOfTheDungeons.Tests/Interface/TrialBattleLogTests.cs).
+- [Эффекты тяжёлых приёмов](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Encounters/TrialBossTests.cs)
+  и [прогноз с разбором](../../../../tests/BossOfTheDungeons.Tests/Interface/Battles/TrialBattleLogTests.cs).
   ИИ учитывает потерю заряда фляги по той же цене, что и потерю единицы маны.
-- [Развилка](../../../../BossOfTheDungeons.Tests/Interface/AtlasScreenTests.cs),
-  [восстановление боя и наград](../../../../BossOfTheDungeons.Tests/Persistence/AtlasReplayTests.cs)
-  и [резерв для выхода](../../../../BossOfTheDungeons.Tests/Persistence/JournalLimitTests.cs).
-- [Сравнение порядков](../../../../BossOfTheDungeons.Tests/Simulation/AtlasTrialComparisonTests.cs)
+- [Развилка](../../../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/AtlasScreenTests.cs),
+  [восстановление боя и наград](../../../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/AtlasReplayTests.cs)
+  и [резерв для выхода](../../../../tests/BossOfTheDungeons.Tests/Persistence/JournalLimitTests.cs).
+- [Сравнение порядков](../../../../tests/BossOfTheDungeons.Simulation.Tests/Expeditions/AtlasTrialComparisonTests.cs)
   и [отчёт](../../../balance/atlas-v13.md) включают контрольный круг
   и парные вылазки за добычей.

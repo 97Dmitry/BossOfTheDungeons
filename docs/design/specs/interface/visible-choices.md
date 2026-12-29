@@ -34,6 +34,6 @@
 В широкой сцене отдать место деталям, в узкой сохранить подписи и прокрутку.
 Правила боя, случайные потоки и формат журнала на этом этапе неизменны.
 
-Проверки: [ChoiceTests](../../../../BossOfTheDungeons.Tests/Interface/ChoiceTests.cs),
-[ImpactTests](../../../../BossOfTheDungeons.Tests/Interface/ImpactTests.cs).
+Проверки: [ChoiceTests](../../../../tests/BossOfTheDungeons.Tests/Interface/ChoiceTests.cs),
+[ImpactTests](../../../../tests/BossOfTheDungeons.Tests/Interface/Battles/ImpactTests.cs).
 Для игрока: [клавиши в лавке, сумке и лагере](../../../player/controls.md).

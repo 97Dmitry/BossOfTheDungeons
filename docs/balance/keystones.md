@@ -59,9 +59,9 @@
 негорящей цели. Проверка показывает, что бот действительно меняет решение.
 Она не отделяет действие одной команды от всех последующих ходов.
 
-[KeystoneBalanceTests](../../BossOfTheDungeons.Tests/Simulation/KeystoneBalanceTests.cs)
+[KeystoneBalanceTests](../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/KeystoneBalanceTests.cs)
 берёт достигнутые комнаты с маршрута нового плана. Атаки выбирает
-[одна тактика](../../BossOfTheDungeons.Tests/Simulation/Expedition.cs).
+[одна тактика](../../tests/BossOfTheDungeons.TestSupport/Simulation/Expedition.cs).
 Уникальные вещи и редкие умения не использованы. Копии не платят за сброс
 и не влияют на следующие встречи. [Целые походы](diversity.md) проверены
 отдельно на 48 фиксированных сборках.

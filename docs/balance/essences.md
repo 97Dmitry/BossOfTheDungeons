@@ -9,8 +9,8 @@
 
 ## Два маршрута
 
-В [EssenceRouteTests](../../BossOfTheDungeons.Tests/Simulation/EssenceRouteTests.cs)
-для каждого материала взят вариант A из [пар сборок](../../BossOfTheDungeons.Tests/Simulation/BuildPairs.cs).
+В [EssenceRouteTests](../../tests/BossOfTheDungeons.Simulation.Tests/Economy/EssenceRouteTests.cs)
+для каждого материала взят вариант A из [пар сборок](../../tests/BossOfTheDungeons.TestSupport/Simulation/BuildPairs.cs).
 На каждом сиде 60000–60127 герой начинает заново дважды с одним планом.
 Обычный маршрут — Сокровищница до 14-го этажа, затем первый доступный зал.
 Второй маршрут с этажа 9 до первого получения нужного материала меняет
@@ -44,7 +44,7 @@
 
 ## Расходы и потери
 
-[Стратегия кузни](../../BossOfTheDungeons.Tests/Simulation/ForgeStrategy.cs)
+[Стратегия кузни](../../tests/BossOfTheDungeons.TestSupport/Simulation/ForgeStrategy.cs)
 рассматривает надетые вещи после обновления экипировки. Для каждого ранга
 она усредняет оценку комплекта при минимальном и максимальном значениях,
 затем учитывает вероятность ранга. Это приближение: округление урона
@@ -73,7 +73,7 @@
 
 ## Проверка вероятностей
 
-[EssenceRateTests](../../BossOfTheDungeons.Tests/Simulation/EssenceRateTests.cs)
+[EssenceRateTests](../../tests/BossOfTheDungeons.Simulation.Tests/Economy/EssenceRateTests.cs)
 использует сиды 50000–59999. В каждой ячейке — выпадения / позиции
 данного врага. В Сокровищнице состав меняется. В Атласе во второй встрече
 первой вылазки нужного района проверены обе ставки: материалы совпали
@@ -99,5 +99,5 @@
 
 Тест допускает отклонение до пяти стандартных отклонений биномиального
 распределения. Это проверка на грубую ошибку. Отдельно проверены границы
-всех 100 значений процентного броска для [эссенций](../../BossOfTheDungeons.Tests/Progression/EssenceDropTests.cs)
-и [ковки](../../BossOfTheDungeons.Tests/Progression/EssenceForgeTests.cs).
+всех 100 значений процентного броска для [эссенций](../../tests/BossOfTheDungeons.Domain.Tests/Progression/Equipment/EssenceDropTests.cs)
+и [ковки](../../tests/BossOfTheDungeons.Domain.Tests/Progression/Equipment/EssenceForgeTests.cs).

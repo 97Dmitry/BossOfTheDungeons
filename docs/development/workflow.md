@@ -41,6 +41,6 @@
 - Исследования и гипотезы хранить в `research/`, действующие правила — в
   `design/`. [Основания для разделения](../research/game-documentation.md).
 
-Проверка [DocumentationTests](../../BossOfTheDungeons.Tests/DocumentationTests.cs)
+Проверка [DocumentationTests](../../tests/BossOfTheDungeons.Tests/DocumentationTests.cs)
 обходит локальные ссылки от оглавления и проверяет, что все страницы и кадры
 доступны. Она работает без сети и не проверяет адреса внешних сайтов и якоря.

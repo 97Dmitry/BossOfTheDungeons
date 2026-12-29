@@ -25,7 +25,7 @@
 
 На этих сидах большее снижение силы врагов для дуэтов не дало дополнительной победы,
 а при +5% почти все четвёрки по-прежнему брали третью корону.
-[Итоговая поправка](../../BossOfTheDungeons.Core/Dungeons/PartyBattle.cs)
+[Итоговая поправка](../../src/BossOfTheDungeons.Domain/Battles/PartyBattle.cs)
 меняет силу врагов после генерации на втором круге на −3 / 0 / +8%,
 на третьем и в испытании на −6 / 0 / +16%. Округление до ближайшего
 целого, половина вверх. Размер определяется начальным составом,
@@ -44,12 +44,15 @@
 
 ## Как повторить
 
-Использованы правила v15, редакция 1. [Походы](../../BossOfTheDungeons.Tests/Simulation/PartyReleaseTests.cs)
-и [молитвы](../../BossOfTheDungeons.Tests/Simulation/PrayerComparisonTests.cs)
+Использованы правила v15, редакция 1. [Походы](../../tests/BossOfTheDungeons.Simulation.Tests/Parties/PartyReleaseTests.cs)
+и [молитвы](../../tests/BossOfTheDungeons.Simulation.Tests/Parties/PrayerComparisonTests.cs)
 можно воспроизвести из корня решения.
 
+Для текущего расположения проектов используйте команды ниже.
+В историческом коммите уберите `--project` вместе с путём проекта.
+
 ```sh
-dotnet test -c Release --filter-class BossOfTheDungeons.Tests.Simulation.PartyReleaseTests BossOfTheDungeons.Tests.Simulation.PrayerComparisonTests --output Detailed
+dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --filter-class BossOfTheDungeons.Tests.Simulation.PartyReleaseTests BossOfTheDungeons.Tests.Simulation.PrayerComparisonTests --output Detailed
 ```
 
 Контрольную серию зафиксировали до старта. Сиды **79400–79431**,
@@ -70,14 +73,14 @@ dotnet test -c Release --filter-class BossOfTheDungeons.Tests.Simulation.PartyRe
 | Воин, Воин, Воин, Воин | 6/5 | 15/12 | 16/5 |
 | Паладин, Вор, Теневой маг, Воин | 13/9 | 19/8 | 23/16 |
 
-[Бот](../../BossOfTheDungeons.Tests/Simulation/PartyRelease.cs) принимает решения через
+[Бот](../../tests/BossOfTheDungeons.TestSupport/Simulation/PartyRelease.cs) принимает решения через
 игровые команды с отдельным согласием каждого требуемого участника.
 Он выбирает Сокровищницу до этажа 14, затем Тихий ход. На каждом четвёртом
 этаже идёт во Врата. Все круги идут по обычной дороге Пролома в порядке
 Литейная → Сады → Обсерватория → Сердце. После Обсерватории носит Линзу.
 Досрочных выходов нет. При полной гибели игра за этот отряд заканчивается.
 
-Бот берёт классовые планы и [выбор хода из первого замера](../../BossOfTheDungeons.Tests/Simulation/PartyCampaignComparisonTests.cs).
+Бот берёт классовые планы и [выбор хода из первого замера](../../tests/BossOfTheDungeons.Simulation.Tests/Parties/PartyCampaignComparisonTests.cs).
 Он пьёт флягу ниже 60% жизни и защищается перед волной. В прогнозе
 оценивает личные ресурсы, жизнь и раны противников. Бот не знает
 будущих решений врагов. Он примеряет обе руки и оба кольца, после
@@ -192,7 +195,7 @@ dotnet test -c Release --filter-class BossOfTheDungeons.Tests.Simulation.PartyRe
 У каждого варианта 32 старта. Берём те же четыре состава. В одиночном
 походе берём Воина, Разбойника, Мага и Паладина по очереди на каждом
 сиде. Одиночный герой выбирает действие через
-[Expedition.Move](../../BossOfTheDungeons.Tests/Simulation/Expedition.cs).
+[Expedition.Move](../../tests/BossOfTheDungeons.TestSupport/Simulation/Expedition.cs).
 Во всех вариантах останавливаемся при первом поражении без возврата или
 после третьей короны. В обычной одиночной игре после поражения в Атласе
 можно продолжить из убежища.

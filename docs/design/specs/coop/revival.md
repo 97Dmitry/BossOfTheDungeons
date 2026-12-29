@@ -2,7 +2,7 @@
 
 [План развития](../../README.md) → Совместный поход · **В игре** · v15 · После [№ 25](expedition.md)
 
-[Правила для игрока](../../../player/party.md) · [Проверки подъёма](../../../../BossOfTheDungeons.Tests/Progression/RevivalTests.cs) · [Частоты и штрафы](../../../balance/revival-v15.md)
+[Правила для игрока](../../../player/party.md) · [Проверки подъёма](../../../../tests/BossOfTheDungeons.Tests/Progression/RevivalTests.cs) · [Частоты и штрафы](../../../balance/revival-v15.md)
 
 ## Задача игрока
 
@@ -67,7 +67,7 @@
 
 ### Откуда берутся предметы
 
-В совместном походе с пятого этажа при обычном обновлении [лавки](../../../../BossOfTheDungeons.Core/Shopping/Shop.cs)
+В совместном походе с пятого этажа при обычном обновлении [лавки](../../../../src/BossOfTheDungeons.Domain/Trading/Shop.cs)
 один независимый от снаряжения бросок даёт один из двух предметов или
 пустое место. Покупка, просмотр и загрузка не обновляют запас. В бою
 отдельный бросок на каждого получателя и каждую подходящую позицию врага
@@ -76,15 +76,15 @@
 В [финальном испытании](../endgame/atlas-trials.md) не добавлять новые броски за трёх
 промежуточных правителей. В Атласе находка доступна только после вывоза.
 
-[Пул уникальных вещей](../../../../BossOfTheDungeons.Core/Dungeons/MonsterLoot.cs)
-и [страницы](../../../../BossOfTheDungeons.Core/Skills/Grimoire.cs) уже
+[Пул уникальных вещей](../../../../src/BossOfTheDungeons.Domain/Campaigns/MonsterLoot.cs)
+и [страницы](../../../../src/BossOfTheDungeons.Domain/Abilities/Grimoire.cs) уже
 зависят от противника. Использовать ту же привязку к позиции, сохраняя
 раздельные потоки. Добавление расходника в общий пул снизило бы шансы
 собрать героя. В одиночном режиме оба предмета отсутствуют.
 
 ## Цена воскрешения
 
-В [v11](../../../../BossOfTheDungeons.Core/Units/Characters/HeroStats.cs) половина
+В [v11](../../../../src/BossOfTheDungeons.Domain/Heroes/HeroStats.cs) половина
 наибольшей характеристики входит в общую силу атак. К физической базе
 добавляется ещё половина большей из Силы и Ловкости, к магии и огню —
 половина Интеллекта. Для света берётся четверть суммы Силы и Интеллекта,
@@ -136,6 +136,6 @@
    средства. Отдельно измерить потери урона, выживаемости и маны по классам
    после первой, второй и четвёртой Печати.
 
-Расширить [характеристики](../../../../BossOfTheDungeons.Tests/Progression/CharacterTests.cs),
-[добычу](../../../../BossOfTheDungeons.Tests/Progression/MonsterLootTests.cs)
-и [воспроизведение](../../../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs).
+Расширить [характеристики](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Heroes/CharacterTests.cs),
+[добычу](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Campaigns/MonsterLootTests.cs)
+и [воспроизведение](../../../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs).

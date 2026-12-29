@@ -10,11 +10,11 @@
 
 ## Кому досталась находка
 
-[FoundBuildTests](../../BossOfTheDungeons.Tests/Simulation/FoundBuildTests.cs)
+[FoundBuildTests](../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/FoundBuildTests.cs)
 проводит по 256 походов каждого подкласса на сидах 43000–43255.
 Стихийник и Поджигатель ищут «Пепельный заслон» и «Кольцо углей»,
 Плут и Алхимик — «Перегон яда» и «Парные клыки». Исходные
-[планы](../../BossOfTheDungeons.Tests/Simulation/ClassBuilds.cs) проходят
+[планы](../../tests/BossOfTheDungeons.TestSupport/Simulation/ClassBuilds.cs) проходят
 кампанию и Эхо без использования уникальных предметов и редких умений.
 Поджигатель покупает «Огненный шар» в третью ячейку.
 На следующих развилках используются только уже полученные награды.
@@ -195,7 +195,7 @@
 
 ## Частота добычи
 
-[ReleaseVerificationTests](../../BossOfTheDungeons.Tests/Simulation/ReleaseVerificationTests.cs)
+[ReleaseVerificationTests](../../tests/BossOfTheDungeons.Simulation.Tests/Balance/ReleaseVerificationTests.cs)
 проверяют первую позицию при пустой книге на сидах 20000–29999. На 10 000
 встреч получили 383 страницы у обычных врагов (4%), 774 с чертой (8%),
 1227 у охотников (12%), 2475 у хранителей кампании (25%), 3024 у хранителей
@@ -210,7 +210,7 @@
 Для конкретной страницы ожидаемая доля составляет `25% / 4` в кампании
 и `(25% + 30%) / 4` к концу Эха: вторая находка не повторяет первую.
 
-[LootRouteTests](../../BossOfTheDungeons.Tests/Simulation/LootRouteTests.cs)
+[LootRouteTests](../../tests/BossOfTheDungeons.Simulation.Tests/Economy/LootRouteTests.cs)
 на сидах 30000–39999 учитывают врагов во всех доступных залах этажей 4–24
 и на одном круге районов Атласа при условии победы. Один бросок на врага,
 учтены все вещи из его списка. Одинаковые суммарные шансы 42% в двух

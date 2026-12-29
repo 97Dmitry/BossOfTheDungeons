@@ -10,7 +10,7 @@
 
 ## Этажи 4–24 без уникальной добычи
 
-[GrowthTests](../../BossOfTheDungeons.Tests/Simulation/GrowthTests.cs) запускает каждый
+[GrowthTests](../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/GrowthTests.cs) запускает каждый
 вариант на одних 64 зёрнах `2500…2563`. Герой не надевает и не продаёт ни
 одну из 30 уникальных вещей. Обычные вещи и реликвии разрешены. В таблице
 число побед на каждом этаже с учётом всех выбывших ранее. Последние два
@@ -62,7 +62,7 @@
 
 ## Тихий ход или Алтарь
 
-[HuntBalanceTests](../../BossOfTheDungeons.Tests/Simulation/HuntBalanceTests.cs):
+[HuntBalanceTests](../../tests/BossOfTheDungeons.Simulation.Tests/Economy/HuntBalanceTests.cs):
 24 сборки × 24 зерна `2200…2223`. На каждом достигнутом этаже охоты из одного
 лагеря разыграны Тихий ход, Алтарь и копия того же Алтаря без ауры. В двух
 первых вариантах отличаются также враги и опасности. Только сравнение

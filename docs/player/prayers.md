@@ -70,7 +70,7 @@
 флягу выпить нельзя.
 
 ```sh
-dotnet run -c Release --project BossOfTheDungeons -- --review docs/development/examples/cleansing.v15.json
+dotnet run -c Release --project src/BossOfTheDungeons -- --review docs/development/examples/cleansing.v15.json
 ```
 
 Нажмите **Enter**, затем дважды **↑**. Прокрутите журнал клавишей
@@ -83,7 +83,7 @@ dotnet run -c Release --project BossOfTheDungeons -- --review docs/development/e
 Берсерк выпивает третий заряд перед завершающим «Разломом».
 
 ```sh
-dotnet run -c Release --project BossOfTheDungeons -- --review docs/development/examples/respite.v15.json
+dotnet run -c Release --project src/BossOfTheDungeons -- --review docs/development/examples/respite.v15.json
 ```
 
 Нажмите **Enter**. Журнал последнего действия покажет срабатывание

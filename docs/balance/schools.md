@@ -30,12 +30,12 @@
 
 ## Как повторить сравнение на правилах версии 9
 
-Теперь [проверка](../../BossOfTheDungeons.Tests/Simulation/PathComparisonTests.cs)
+Теперь [проверка](../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/PathComparisonTests.cs)
 сравнивает 24 подкласса с контролем без вложенных очков на тех же сидах.
 Перед этажом 16 доступны три очка, перед этажами 20 и 24 — четыре.
 Для каждого распределения выводятся победы, спасённые и потерянные бои и
 сумма раундов. Таблица выше описывает прежние правила.
 
 ```sh
-dotnet test -c Release --output Detailed --filter-class 'BossOfTheDungeons.Tests.Simulation.PathComparisonTests'
+dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --output Detailed --filter-class 'BossOfTheDungeons.Tests.Simulation.PathComparisonTests'
 ```

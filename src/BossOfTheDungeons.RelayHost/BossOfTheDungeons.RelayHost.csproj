@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../BossOfTheDungeons.Relay/BossOfTheDungeons.Relay.csproj" />
+    <EmbeddedResource Include="$(NetCoreRoot)LICENSE.txt" LogicalName="Runtime.License" />
+    <EmbeddedResource Include="$(NetCoreRoot)ThirdPartyNotices.txt" LogicalName="Runtime.Notices" />
+  </ItemGroup>
+</Project>

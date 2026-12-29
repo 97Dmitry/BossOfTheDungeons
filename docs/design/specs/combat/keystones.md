@@ -80,10 +80,10 @@
 
 ## Проверка
 
-[KeystoneTests](../../../../BossOfTheDungeons.Tests/Battles/KeystoneTests.cs)
+[KeystoneTests](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Builds/KeystoneTests.cs)
 проверяет превращения, повторные удары, возврат маны и состояния,
-[SharedTreeScreenTests](../../../../BossOfTheDungeons.Tests/Interface/SharedTreeScreenTests.cs) —
+[SharedTreeScreenTests](../../../../tests/BossOfTheDungeons.Tests/Interface/Heroes/SharedTreeScreenTests.cs) —
 переходы и [пример Мага](../../../player/builds/README.md),
-[ReplayTests](../../../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs) —
-восстановление героя. В [KeystoneBalanceTests](../../../../BossOfTheDungeons.Tests/Simulation/KeystoneBalanceTests.cs)
+[ReplayTests](../../../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs) —
+восстановление героя. В [KeystoneBalanceTests](../../../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/KeystoneBalanceTests.cs)
 цена четырёх очков и действие финала измерены отдельно: [результаты и примеры](../../../balance/keystones.md).

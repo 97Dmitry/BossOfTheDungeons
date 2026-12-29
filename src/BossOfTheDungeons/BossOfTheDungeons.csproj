@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../BossOfTheDungeons.Application/BossOfTheDungeons.Application.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.Client/BossOfTheDungeons.Client.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.Domain/BossOfTheDungeons.Domain.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.Presentation/BossOfTheDungeons.Presentation.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.Relay/BossOfTheDungeons.Relay.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.Server/BossOfTheDungeons.Server.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.Storage/BossOfTheDungeons.Storage.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.Transport/BossOfTheDungeons.Transport.csproj" />
+    <InternalsVisibleTo Include="BossOfTheDungeons.Tests" />
+    <EmbeddedResource Include="$(NetCoreRoot)LICENSE.txt" LogicalName="Runtime.License" />
+    <EmbeddedResource Include="$(NetCoreRoot)ThirdPartyNotices.txt" LogicalName="Runtime.Notices" />
+  </ItemGroup>
+</Project>

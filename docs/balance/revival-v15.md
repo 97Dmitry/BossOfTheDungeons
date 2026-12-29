@@ -1,6 +1,6 @@
 # Искра жизни и Печать воскрешения в v15
 
-[Баланс](README.md) · [Правила спасения](../design/specs/coop/revival.md) · [Контрольная серия](../../BossOfTheDungeons.Tests/Simulation/RescueComparisonTests.cs)
+[Баланс](README.md) · [Правила спасения](../design/specs/coop/revival.md) · [Контрольная серия](../../tests/BossOfTheDungeons.Simulation.Tests/Parties/RescueComparisonTests.cs)
 
 ## Доступность
 
@@ -29,7 +29,7 @@
 Эти частоты относятся к одной подходящей позиции. В походе покупка
 зависит от запаса золота и от того, дошёл ли герой до обновления лавки.
 Находки из Атласа становятся доступны при успешном возвращении.
-[Тесты добычи](../../BossOfTheDungeons.Tests/Progression/RescueItemTests.cs)
+[Тесты добычи](../../tests/BossOfTheDungeons.Domain.Tests/Progression/Campaigns/RescueItemTests.cs)
 отдельно проверяют парные врата, перенос в личную сумку, отказ при нехватке
 золота и независимость ассортимента снаряжения.
 
@@ -60,7 +60,7 @@
 У Мага первая Печать убирает 5 единиц базового удара и одну ману. Воин
 при первом воскрешении сохраняет ману, теряя 3 единицы удара и 8 жизни.
 Начиная с четвёртой Печати действует нижняя граница в половину каждой
-характеристики с округлением вверх. [Тесты похода](../../BossOfTheDungeons.Tests/Progression/RevivalTests.cs)
+характеристики с округлением вверх. [Тесты похода](../../tests/BossOfTheDungeons.Tests/Progression/RevivalTests.cs)
 воспроизводят покупку Искры на сиде 7 и получение Печати от Ключника на
 сиде 142. В обоих случаях для спасения нужны два согласия.
 
@@ -72,5 +72,5 @@
 ## Как повторить
 
 ```sh
-dotnet test -c Release --filter-class BossOfTheDungeons.Tests.Simulation.RescueComparisonTests --output Detailed
+dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --filter-class BossOfTheDungeons.Tests.Simulation.RescueComparisonTests --output Detailed
 ```

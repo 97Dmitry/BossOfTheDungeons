@@ -1,6 +1,8 @@
 # Ретранслятор Boss of the Dungeons для Linux x64
 
-В комплекте игра с режимом `--relay`, пример конфигурации и служба systemd.
+В комплекте отдельная программа `BossOfTheDungeons.RelayHost`, пример
+конфигурации и служба systemd. Игровые сборки на сервере не нужны.
+Уведомления о лицензиях доступны через `./BossOfTheDungeons.RelayHost --licenses`.
 Нужен Linux x64 с glibc и системными библиотеками .NET 11, включая OpenSSL,
 ICU и zlib. Среда .NET входит в файл. Для работы через интернет подготовьте
 сервер с постоянным публичным IP или DNS-именем и входящим TCP-портом.
@@ -17,14 +19,16 @@ ICU и zlib. Среда .NET входит в файл. Для работы че�
 sha256sum botd-relay-linux-x64.tar.gz
 tar -xzf botd-relay-linux-x64.tar.gz
 cd botd-relay
-./BossOfTheDungeons --relay 127.0.0.1:7443 --public https://127.0.0.1:7443 --config ./local-identity
+./BossOfTheDungeons.RelayHost --relay 127.0.0.1:7443 --public https://127.0.0.1:7443 --config ./local-identity
 ```
 
-Во втором терминале из того же каталога выполните команду ниже, заменив
+Для локальной проверки откройте второй терминал в каталоге `botd-relay`.
+Укажите путь к **игре** из отдельной поставки Linux x64. Если каталог игры
+находится рядом с `botd-relay`, используйте команду ниже, заменив
 `АДРЕС` всей строкой после «Адрес ретранслятора», включая `/relay/` и 64 знака.
 
 ```sh
-./BossOfTheDungeons --check-relay 'АДРЕС' --key-file ./local-identity/host.key
+../linux-x64/BossOfTheDungeons --check-relay 'АДРЕС' --key-file ./local-identity/host.key
 ```
 
 Код выхода 0 означает, что временная комната приняла подключение, игровой
@@ -45,7 +49,7 @@ cd botd-relay
 
 ```sh
 sudo install -d -m 755 /opt/botd
-sudo install -m 755 BossOfTheDungeons /opt/botd/
+sudo install -m 755 BossOfTheDungeons.RelayHost /opt/botd/
 sudo install -m 644 botd-relay.service /etc/systemd/system/
 sudo install -m 644 botd-relay.conf.example /etc/botd-relay.conf
 sudoedit /etc/botd-relay.conf
@@ -90,7 +94,9 @@ sudo journalctl -u botd-relay -n 15 --no-pager
   свободный порт, права, часы, имя и срок действия сертификата. После исправления
   выполните `sudo systemctl restart botd-relay`.
 - Для обновления предупредите игроков, остановите службу, установите новый
-  проверенный файл в `/opt/botd/` и запустите службу. Сохраните конфигурацию
+  проверенный файл в `/opt/botd/` и запустите службу. При переходе
+  с комплекта, где службу запускал файл игры, также установите новый
+  `botd-relay.service` и выполните `sudo systemctl daemon-reload`. Сохраните конфигурацию
   и каталог `identity`. Комнаты живут в памяти. После остановки хост создаёт
   новую комнату из своего файла и рассылает новое приглашение.
 - При утечке ключа, смене имени или до истечения годового сертификата

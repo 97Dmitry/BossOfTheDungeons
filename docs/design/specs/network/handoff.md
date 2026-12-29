@@ -2,7 +2,7 @@
 
 [План развития](../../README.md) → Сеть · **Реализовано** · v16 · После [№ 29](connection.md)
 
-[Сценарий передачи](../../../player/network.md) · [Состояния журнала](../../../development/handoff.md) · [Тесты с остановкой процессов](../../../../BossOfTheDungeons.Tests/Network/PartyProcessTests.Handoff.cs)
+[Сценарий передачи](../../../player/network.md) · [Состояния журнала](../../../development/handoff.md) · [Тесты с остановкой процессов](../../../../tests/BossOfTheDungeons.Tests/Network/Processes/PartyProcessTests.Handoff.cs)
 
 ## Задача игрока
 
@@ -117,7 +117,7 @@
    числе при равной инициативе, после фляги, перед волной и вывозом добычи.
    Игровые события, затраты, время, награды и результат должны совпасть.
 
-Основа проверок: [хранилище](../../../../BossOfTheDungeons.Tests/Persistence/SaveStoreTests.cs),
-[журнал](../../../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs)
-и [сценарии управления](../../../../BossOfTheDungeons.Tests/Interface/GameTests.cs).
+Основа проверок: [хранилище](../../../../tests/BossOfTheDungeons.Tests/Persistence/SaveStoreTests.cs),
+[журнал](../../../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs)
+и [сценарии управления](../../../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/GameTests.cs).
 Проверки передачи требуют отдельных процессов и принудительных разрывов связи.

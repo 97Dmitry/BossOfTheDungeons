@@ -1,6 +1,6 @@
 # Первые бои отряда в v15
 
-[Баланс](README.md) · [Правила боя № 24](../design/specs/coop/party-combat.md) · [Симуляция](../../BossOfTheDungeons.Tests/Simulation/PartyBattleComparisonTests.cs)
+[Баланс](README.md) · [Правила боя № 24](../design/specs/coop/party-combat.md) · [Симуляция](../../tests/BossOfTheDungeons.Simulation.Tests/Parties/PartyBattleComparisonTests.cs)
 
 ## Что меняется в бою
 
@@ -28,7 +28,7 @@
 Проверяем первые два, три и четыре места в указанном порядке.
 Для каждого героя воспроизводим обычный одиночный поход до входа на
 нужный этаж. Берём первый план его подкласса из
-[BuildPairs.Tactical](../../BossOfTheDungeons.Tests/Simulation/BuildPairs.cs)
+[BuildPairs.Tactical](../../tests/BossOfTheDungeons.TestSupport/Simulation/BuildPairs.cs)
 с кузней, развитием подкласса и без уникальных вещей на герое.
 
 | Место | Класс | План развития | Сид похода |
@@ -117,5 +117,5 @@
 ## Повторение
 
 ```sh
-dotnet test -c Release --filter-class BossOfTheDungeons.Tests.Simulation.PartyBattleComparisonTests --output Detailed
+dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --filter-class BossOfTheDungeons.Tests.Simulation.PartyBattleComparisonTests --output Detailed
 ```

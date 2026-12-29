@@ -1,0 +1,10 @@
+global using System.Collections.Immutable;
+global using System.Collections.ObjectModel;
+global using BossOfTheDungeons.Domain.Abilities;
+global using BossOfTheDungeons.Domain.Battles;
+global using BossOfTheDungeons.Domain.Campaigns;
+global using BossOfTheDungeons.Domain.Enemies;
+global using BossOfTheDungeons.Domain.Equipment;
+global using BossOfTheDungeons.Domain.Expeditions;
+global using BossOfTheDungeons.Domain.Heroes;
+global using BossOfTheDungeons.Domain.Randomness;

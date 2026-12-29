@@ -83,10 +83,10 @@
 
 ## Как получены пары
 
-[TacticalChoiceTests](../../BossOfTheDungeons.Tests/Simulation/TacticalChoiceTests.cs)
+[TacticalChoiceTests](../../tests/BossOfTheDungeons.Simulation.Tests/Combat/TacticalChoiceTests.cs)
 воспроизводит историю A до лагеря перед боем в Эхе. Если хватает заработанного
 золота, обе копии покупают недостающее умение B, оплачивают оба сброса и
-тратят все доступные очки по [своему плану](../../BossOfTheDungeons.Tests/Simulation/BuildPairs.cs).
+тратят все доступные очки по [своему плану](../../tests/BossOfTheDungeons.TestSupport/Simulation/BuildPairs.cs).
 У них совпадают вещи, доля жизни, заряды фляги, остаток золота и противники.
 
 Бот выбирает действия независимо до первого расхождения. Если расходится

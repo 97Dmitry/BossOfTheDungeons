@@ -47,8 +47,8 @@
 - Баланс: у каждого из 24 подклассов проверить на одних встречах все семь
   распределений трёх очков перед 16-м этажом и шесть распределений четырёх в Эхе.
 
-Проверки: [обучение](../../../../BossOfTheDungeons.Tests/Progression/PathTalentTests.cs),
-[эффекты](../../../../BossOfTheDungeons.Tests/Battles/AdvancedPathTests.cs),
-[руны](../../../../BossOfTheDungeons.Tests/Progression/SigilTests.cs),
-[интерфейс](../../../../BossOfTheDungeons.Tests/Interface/PathScreenTests.cs)
-и [сравнение ветвей](../../../../BossOfTheDungeons.Tests/Simulation/PathComparisonTests.cs).
+Проверки: [обучение](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Heroes/PathTalentTests.cs),
+[эффекты](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Builds/AdvancedPathTests.cs),
+[руны](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Equipment/SigilTests.cs),
+[интерфейс](../../../../tests/BossOfTheDungeons.Tests/Interface/Heroes/PathScreenTests.cs)
+и [сравнение ветвей](../../../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/PathComparisonTests.cs).

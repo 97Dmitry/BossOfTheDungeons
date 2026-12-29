@@ -96,17 +96,17 @@
 
 ## Реализация и проверки
 
-- [Модель вылазки](../../../../BossOfTheDungeons.Core/Dungeons/Atlas.cs)
+- [Модель вылазки](../../../../src/BossOfTheDungeons.Domain/Expeditions/Atlas.cs)
   хранит узлы отдельно от боевых талантов. Первую победу в районе
   отмечает открытие его оберега. Обол за Сердце очков не даёт.
   Выбор пути хранится в принятом входе. Примерка не меняет номер встречи.
-- [Проверки маршрутов](../../../../BossOfTheDungeons.Tests/Progression/AtlasRouteTests.cs)
+- [Проверки маршрутов](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Expeditions/AtlasRouteTests.cs)
   перебирают допустимые вложения, обе ставки, награды, повторы,
-  поражения и рекорды. [Проверки экрана](../../../../BossOfTheDungeons.Tests/Interface/AtlasScreenTests.cs)
+  поражения и рекорды. [Проверки экрана](../../../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/AtlasScreenTests.cs)
   охватывают отмену, вывоз и смену ставки перед правителем.
 - [Журнал v13](../../../development/replays.md) восстанавливает путь и
-  вложения по решениям. [Проверки загрузки](../../../../BossOfTheDungeons.Tests/Persistence/AtlasReplayTests.cs)
+  вложения по решениям. [Проверки загрузки](../../../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/AtlasReplayTests.cs)
   включают возврат очков, развилку, поражение и новый круг.
-- [Сравнение маршрутов](../../../../BossOfTheDungeons.Tests/Simulation/AtlasRouteComparisonTests.cs)
+- [Сравнение маршрутов](../../../../tests/BossOfTheDungeons.Simulation.Tests/Expeditions/AtlasRouteComparisonTests.cs)
   и [результаты замеров](../../../balance/atlas-v13.md) используют
   копии одних и тех же походов.

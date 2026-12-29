@@ -31,7 +31,7 @@
   [как противник принимает решение](design/specs/combat/enemy-ai.md).
 - **Отряд v15** · [бой отряда](design/specs/coop/party-combat.md) ·
   [молитвы](design/specs/progression/prayers.md) · [Listen Server](design/specs/network/listen-server.md).
-- **Архитектура C4:** [устройство v15 и сетевой режим v16](development/architecture.md).
+- **Архитектура** · [проекты и схемы C4](development/architecture.md) · [принятые решения](development/decisions.md).
 - **Игровой дизайн v15:** [действующий цикл и экономика](design/game-loop.md).
 - **Баланс:** [тактика, ковка и 48 сборок](balance/README.md) ·
   [отряды и молитвы v15](balance/party-release-v15.md) · [три режима v14](balance/modes-v14.md) ·

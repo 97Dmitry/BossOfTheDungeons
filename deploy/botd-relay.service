@@ -6,7 +6,7 @@ After=network-online.target
 [Service]
 Type=exec
 EnvironmentFile=/etc/botd-relay.conf
-ExecStart=/opt/botd/BossOfTheDungeons --relay 0.0.0.0:7443 --public ${BOTD_PUBLIC_URL} --config /var/lib/botd-relay/identity --service
+ExecStart=/opt/botd/BossOfTheDungeons.RelayHost --relay 0.0.0.0:7443 --public ${BOTD_PUBLIC_URL} --config /var/lib/botd-relay/identity --service
 Restart=on-failure
 RestartSec=5s
 RestartPreventExitStatus=2

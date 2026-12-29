@@ -9,12 +9,12 @@
 
 ## Как повторить
 
-[CoordinatedEnemyTests](../../BossOfTheDungeons.Tests/Battles/CoordinatedEnemyTests.cs)
+[CoordinatedEnemyTests](../../tests/BossOfTheDungeons.Domain.Tests/Battles/Encounters/CoordinatedEnemyTests.cs)
 на основе `a9abdaa` с изменениями v12. Из корня решения с .NET SDK 11.0.101
 под Linux x64 выполните
 
 ```sh
-dotnet test -c Release --filter-class BossOfTheDungeons.Tests.Battles.CoordinatedEnemyTests --output Detailed
+dotnet test --project tests/BossOfTheDungeons.Domain.Tests -c Release --filter-class BossOfTheDungeons.Tests.Battles.CoordinatedEnemyTests --output Detailed
 ```
 
 В четырёх опытах у героев первый уровень, нет вещей и талантов.
@@ -101,7 +101,7 @@ dotnet test -c Release --filter-class BossOfTheDungeons.Tests.Battles.Coordinate
   Звонарь с половиной жизни — из первой во вторую. Гибель от отражения
   отменяет переход Горна. Звонарь наследует поджог без жара.
 
-[TacticsTests](../../BossOfTheDungeons.Tests/Battles/TacticsTests.cs)
+[TacticsTests](../../tests/BossOfTheDungeons.Domain.Tests/Battles/Timing/TacticsTests.cs)
 дополнительно проверяют пересечение двух порогов за один удар, лечение
 без возврата фазы, сохранение жара после фляги, перерыв между действиями
 поддержки и отсутствие потери маны при полном поглощении удара барьером.

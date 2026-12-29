@@ -78,12 +78,12 @@
 
 ## Как проверено
 
-- [Три уровня подготовки и тактика](../../../../BossOfTheDungeons.Tests/Simulation/EndgameTests.cs)
-  проверяют пороги пунктов 1–2, [серия без уникальных вещей](../../../../BossOfTheDungeons.Tests/Simulation/SignatureBalanceTests.cs)
-  проверяет каждый путь отдельно. [Реальные страницы](../../../../BossOfTheDungeons.Tests/Simulation/ReleaseVerificationTests.cs)
-  и [три круга с обновлением вещей и без него](../../../../BossOfTheDungeons.Tests/Simulation/AtlasComparisonTests.cs)
+- [Три уровня подготовки и тактика](../../../../tests/BossOfTheDungeons.Simulation.Tests/Expeditions/EndgameTests.cs)
+  проверяют пороги пунктов 1–2, [серия без уникальных вещей](../../../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/SignatureBalanceTests.cs)
+  проверяет каждый путь отдельно. [Реальные страницы](../../../../tests/BossOfTheDungeons.Simulation.Tests/Balance/ReleaseVerificationTests.cs)
+  и [три круга с обновлением вещей и без него](../../../../tests/BossOfTheDungeons.Simulation.Tests/Expeditions/AtlasComparisonTests.cs)
    покрывают пункты 3–5. [Отчёт и ограничения](../../../balance/README.md).
-- [Рост силы обеих ставок и сохранность добычи](../../../../BossOfTheDungeons.Tests/Progression/AtlasTests.cs),
-  [разведка и развилка](../../../../BossOfTheDungeons.Tests/Interface/AtlasScreenTests.cs),
-  [разбор и повтор после поражения](../../../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs).
+- [Рост силы обеих ставок и сохранность добычи](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Expeditions/AtlasTests.cs),
+  [разведка и развилка](../../../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/AtlasScreenTests.cs),
+  [разбор и повтор после поражения](../../../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs).
   [Поход игрока](../../../player/atlas/README.md).

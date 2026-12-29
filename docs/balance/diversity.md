@@ -17,7 +17,7 @@
 
 ## Результаты по сборкам
 
-В каждой строке одна из [двух тактик](../../BossOfTheDungeons.Tests/Simulation/BuildPairs.cs).
+В каждой строке одна из [двух тактик](../../tests/BossOfTheDungeons.TestSupport/Simulation/BuildPairs.cs).
 Буквы A и B связывают её с [разбором решений](decisions.md). «16/24» — число
 побед над хранителями на этих этажах. В тройках слева направо идут короны
 I, II, III. «Дозор» и «Пролом» сохраняют комплект после Эха, «Обновление» —
@@ -151,7 +151,7 @@ I, II, III. «Дозор» и «Пролом» сохраняют комплек
 
 ## Как воспроизвести
 
-[BuildDiversityTests](../../BossOfTheDungeons.Tests/Simulation/BuildDiversityTests.cs)
+[BuildDiversityTests](../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/BuildDiversityTests.cs)
 проверяет обе серии окончательных правил. Сборки задают 20 общих и 4 личных
 очка, третье обычное умение за 30 золотых, ауру и связи. Покупки идут
 из заработанного золота. Уникальные вещи не надевали, не продавали и
@@ -159,10 +159,10 @@ I, II, III. «Дозор» и «Пролом» сохраняют комплек
 запрещено. Реликвии, руны и обереги доступны.
 
 Маршрут и оценка снаряжения описаны в [методике](README.md).
-[Бот](../../BossOfTheDungeons.Tests/Simulation/Expedition.cs) сравнивает
+[Бот](../../tests/BossOfTheDungeons.TestSupport/Simulation/Expedition.cs) сравнивает
 прогнозы приёмов в порядке ячеек и целей, затем Удар, защиту, срыв и усиление.
 При равной оценке берёт первый вариант. Для каждого победителя Эха
-[три прохождения Атласа](../../BossOfTheDungeons.Tests/Simulation/AtlasComparisonTests.cs)
+[три прохождения Атласа](../../tests/BossOfTheDungeons.Simulation.Tests/Expeditions/AtlasComparisonTests.cs)
 начинаются с одного состояния. Районы идут в порядке таблицы, до четырёх
 попыток на район за круг, без добровольного выхода. Обновление перед
 вылазкой включает доступные покупки, смену вещей, руны и выбор Линзы.

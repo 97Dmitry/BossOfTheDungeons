@@ -10,12 +10,12 @@
 
 ## Условия
 
-[EnemyChoiceTests](../../BossOfTheDungeons.Tests/Simulation/EnemyChoiceTests.cs)
+[EnemyChoiceTests](../../tests/BossOfTheDungeons.Simulation.Tests/Combat/EnemyChoiceTests.cs)
 на основе `a9abdaa` с изменениями v12. Из корня решения с .NET SDK 11.0.101
 под Linux x64 выполните
 
 ```sh
-dotnet test -c Release --filter-class BossOfTheDungeons.Tests.Simulation.EnemyChoiceTests --output Detailed
+dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --filter-class BossOfTheDungeons.Tests.Simulation.EnemyChoiceTests --output Detailed
 ```
 
 Берём по две искусственные позиции на каждый из 22 видов. В каждой позиции
@@ -32,7 +32,7 @@ dotnet test -c Release --filter-class BossOfTheDungeons.Tests.Simulation.EnemyCh
 
 На копиях поля сравнили выбор из таблицы v11 по остатку от деления сида
 на длину очереди, равномерный выбор из законных пар «приём и цель» и
-[тактическую оценку](../../BossOfTheDungeons.Core/Dungeons/EnemyTactics.cs).
+[тактическую оценку](../../src/BossOfTheDungeons.Domain/Battles/EnemyTactics.cs).
 У всех трёх одинаковый расчёт непосредственного эффекта по правилам v12.
 Пустым считаем действие без урона, изменения ресурсов героя, статуса,
 блока, лечения или связи. Дальнейшие ходы, включая действия героя,
@@ -89,7 +89,7 @@ dotnet test -c Release --filter-class BossOfTheDungeons.Tests.Simulation.EnemyCh
 Если же у цели остался один такт кровотечения силой 4, его можно продлить,
 и «Рваная рана» снова участвует в выборе.
 
-[Проверка](../../BossOfTheDungeons.Tests/Battles/TacticsTests.cs)
+[Проверка](../../tests/BossOfTheDungeons.Domain.Tests/Battles/Timing/TacticsTests.cs)
 сравнивает оба состояния. В расчёте также учитываются поглощение,
 потеря маны, отражение, лечение атакующего и жар Горна. Это оценка
 ближайшего действия. ИИ не рассчитывает весь остаток боя.
@@ -106,7 +106,7 @@ dotnet test -c Release --filter-class BossOfTheDungeons.Tests.Simulation.EnemyCh
 | Равномерный | 2511 | 39 | 0 | 12432 |
 | ИИ v12 | 2396 | 154 | 2 | 12391 |
 
-[EnemyPolicyTests](../../BossOfTheDungeons.Tests/Simulation/EnemyPolicyTests.cs)
+[EnemyPolicyTests](../../tests/BossOfTheDungeons.Simulation.Tests/Combat/EnemyPolicyTests.cs)
 берёт по одному походу для каждого из [48 планов](tactical-release.md).
 Сиды 40000–40003 повторяются по кругу в порядке планов. Кузня доступна.
 Когда герой проходит Эхо, он продолжает Пролом с обновлением вещей.
@@ -123,5 +123,5 @@ dotnet test -c Release --filter-class BossOfTheDungeons.Tests.Simulation.EnemyCh
 описывают отдельные бои на пути героя.
 
 ```sh
-dotnet test -c Release --filter-class BossOfTheDungeons.Tests.Simulation.EnemyPolicyTests --output Detailed
+dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --filter-class BossOfTheDungeons.Tests.Simulation.EnemyPolicyTests --output Detailed
 ```

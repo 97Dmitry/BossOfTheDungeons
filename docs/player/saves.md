@@ -10,13 +10,13 @@
 
 ```sh
 # Потренироваться без доступа к основному сохранению
-dotnet run --project BossOfTheDungeons -c Release -- --seed 37 --no-save
+dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --no-save
 
 # Начать или продолжить отдельный поход
-dotnet run --project BossOfTheDungeons -c Release -- --save ./second.json --plain
+dotnet run --project src/BossOfTheDungeons -c Release -- --save ./second.json --plain
 
 # Открыть файл только для чтения
-dotnet run --project BossOfTheDungeons -c Release -- --review ./second.json
+dotnet run --project src/BossOfTheDungeons -c Release -- --review ./second.json
 ```
 
 **Сид подземелья** — число, от которого зависят встречи и добыча. Его можно
@@ -28,6 +28,10 @@ dotnet run --project BossOfTheDungeons -c Release -- --review ./second.json
 `--seed` действует только при старте **нового** похода. При загрузке игра берёт
 сид и решения из файла. Повреждённый или несовместимый файл остаётся
 на месте. До подтверждения замены скопируйте его, если хотите разобраться в ошибке.
+
+Для отряда и сетевой игры нужна **v15.2** у всех участников. В ней исправлен
+учёт проваленных контрактов после воскрешения. Групповой поход из v15.1
+придётся начать заново. Прежние рекорды в хронике сохранятся.
 
 **Старые походы.** Для продолжения одиночной игры подходят только [журналы v15, редакция 1](../development/replays.md).
 Файлы `run.v14.json` и предыдущих версий хранятся отдельно. Продолжить прежний поход
@@ -58,6 +62,10 @@ dotnet run --project BossOfTheDungeons -c Release -- --review ./second.json
 хроники. В разборе через `--review` энциклопедия показывает только открытия
 из выбранного журнала.
 
+При передаче хоста прежний владелец видит в хронике отметку **Передано**.
+У нового владельца попытка появляется сразу после активации проверенной копии.
+Записи кругов Атласа показывают подкласс его героя на момент победы.
+
 Сначала игра сохраняет поход. Если запись хроники не удалась, откройте
 **Хроника → Обновить из сохранения**. Повторное обновление сохраняет одну
 строку попытки. Если файл хроники повреждён, его можно скопировать и
@@ -86,7 +94,7 @@ dotnet run --project BossOfTheDungeons -c Release -- --review ./second.json
 Запустите из корня репозитория
 
 ```sh
-dotnet run --project BossOfTheDungeons -c Release -- --review docs/development/examples/party.v15.json
+dotnet run --project src/BossOfTheDungeons -c Release -- --review docs/development/examples/party.v15.json
 ```
 
 Открывается последнее решение. Клавишами **↑↓** перейдите к составу

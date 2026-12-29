@@ -8,7 +8,7 @@
 заклинанием. Хочу понимать, успею ли действовать первым и сколько приёмов
 получу за время боя. Это правило действует уже в одиночном походе.
 
-В v11 [один расчёт](../../../../BossOfTheDungeons.Core/Dungeons/TurnResolver.cs)
+В v11 [один расчёт](../../../../src/BossOfTheDungeons.Domain/Battles/Resolution/TurnResolver.cs)
 включает действие героя и ответы всех врагов. С v12 ход принадлежит **одному**
 участнику. Отдельные часы боя задают сроки ран, волн и обвала. Максимум
 один ход на раунд обесценил бы скорость после первого обгона.
@@ -102,7 +102,7 @@
    действий врагов. Проиграть начало, где пёс успевает ударить до первого ввода.
 3. **Сохранение.** Новая [версия журнала](../../../development/replays.md).
    Восстановить время, остатки, жребий и владельца хода после фляги и внутри
-   равной группы. В [RunRandom](../../../../BossOfTheDungeons.Core/Dungeons/RunRandom.cs)
+   равной группы. В [RunRandom](../../../../src/BossOfTheDungeons.Domain/Randomness/RunRandom.cs)
    не упаковывать число действий в байт раунда Атласа. Проверить переход
    255 → 256 без повторения ключей и влияния на добычу. Пересчитать резерв:
    до 42 личных ходов за 30 тактов на героя, плюс бесплатные действия и выход.
@@ -113,19 +113,19 @@
    штрафов в контрольной серии не допускать гибели до первого решения.
    Для каждого подкласса проверить прохождение и без прибавок к инициативе.
 
-Расширить [порядок боя](../../../../BossOfTheDungeons.Tests/Battles/TurnTests.cs),
-[пределы восстановления](../../../../BossOfTheDungeons.Tests/Battles/RecoveryTests.cs),
-[контракты](../../../../BossOfTheDungeons.Tests/Progression/ContractTests.cs)
-и [резерв журнала](../../../../BossOfTheDungeons.Tests/Persistence/JournalLimitTests.cs).
+Расширить [порядок боя](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Timing/TurnTests.cs),
+[пределы восстановления](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Resolution/RecoveryTests.cs),
+[контракты](../../../../tests/BossOfTheDungeons.Domain.Tests/Progression/Campaigns/ContractTests.cs)
+и [резерв журнала](../../../../tests/BossOfTheDungeons.Tests/Persistence/JournalLimitTests.cs).
 Ориентир для сравнения частоты ходов:
 [обзор шкалы ATB в Heroes V](https://heroesworld.ru/topic/1184/rukovodstvo-atb-shkala/).
 Здесь заданы свои начальные условия, точность, пределы и сроки.
 
 ## Проверка v12
 
-[Порядок ходов и жребий](../../../../BossOfTheDungeons.Tests/Battles/InitiativeTests.cs),
-[границы тактов, одновременные поджоги и контракты](../../../../BossOfTheDungeons.Tests/Battles/TacticalClockTests.cs),
-[свойства экипировки и талантов](../../../../BossOfTheDungeons.Tests/Progression/InitiativeSourceTests.cs).
+[Порядок ходов и жребий](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Timing/InitiativeTests.cs),
+[границы тактов, одновременные поджоги и контракты](../../../../tests/BossOfTheDungeons.Domain.Tests/Battles/Timing/TacticalClockTests.cs),
+[свойства экипировки и талантов](../../../../tests/BossOfTheDungeons.Tests/Progression/InitiativeSourceTests.cs).
 В [проверке первых четырёх этажей](../../../balance/initiative.md) герой
 получил ход во всех 2560 случаях. [Сравнение источников инициативы](../../../balance/speed.md)
 включает полные походы всех подклассов с базовой скоростью.

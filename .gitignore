@@ -5,6 +5,7 @@ riderModule.iml
 /_ReSharper.Caches/
 .idea
 .vs
+*.csproj.user
 TestResults/
 
 /party.local.json
@@ -15,3 +16,5 @@ TestResults/
 # Private relay credentials
 host.key
 relay.pfx
+
+/artifacts/

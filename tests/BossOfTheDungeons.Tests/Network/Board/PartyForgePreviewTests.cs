@@ -1,0 +1,116 @@
+using BossOfTheDungeons.Tests.Progression;
+
+namespace BossOfTheDungeons.Tests.Network;
+
+public sealed class PartyForgePreviewTests
+{
+    private static readonly PartyBoard Board = new();
+    private static PartyCampaign Camp() => PartyCampaign.Start(
+        [new("Лис", CharacterClassEnum.Warrior), new("Ива", CharacterClassEnum.Mage)], 37);
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PaymentForecastComparesEveryFittingSlotBeforeTheIrreversibleChoice(bool ring)
+    {
+        var run = Camp();
+        var hero = run.Heroes[1];
+        var item = ring ? ForgeItems.Ring : ForgeItems.Blade;
+        int index = hero.Inventory.Bag.Count;
+        hero.Inventory.Backpack.Add(item);
+        hero.Shards = 12;
+        hero.AddEssence(DamageType.FireDamage, 2);
+        var section = $"forge.{index}";
+        var option = Assert.Single(Board.Choices(run, 1, section: section),
+            c => c.Decision is PartyDecision.Personal { Action: Decision.Temper });
+        var preview = Board.Preview(run, 1, option, section: section)!;
+        foreach (var slot in Inventory.Slots(item))
+            Assert.Contains(preview, line => line.Contains($"Примерка · {Labels.SlotName(slot)} ·"));
+        Assert.Same(item, hero.Inventory.Bag[index]);
+        Assert.Equal(12, hero.Shards);
+        Assert.Equal(2, hero.EssenceCount(DamageType.FireDamage));
+        Assert.Empty(run.History);
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void FittingWithoutMaterialsUsesTheChosenSlotAndBothSetsAtEveryBoundary(bool ring, bool temper)
+    {
+        var run = Camp();
+        var hero = run.Heroes[1];
+        hero.GainExperience(10000);
+        Assert.True(hero.SwitchSkills());
+        Assert.True(hero.ActiveSet.Attune(Aura.Miasma));
+        var active = hero.ActiveSet;
+        var reserve = hero.ReserveSet;
+        hero.Shards = 0;
+        var item = ring ? ForgeItems.Ring : ForgeItems.Blade;
+        int affix = ring ? 1 : 0;
+        var plan = EssencePlan.Create(item, affix, temper ? null : DamageType.HolyDamage)!;
+        var bag = hero.Inventory.Backpack;
+        bag.Add(item);
+        var slots = Inventory.Slots(item);
+        Assert.True(hero.Inventory.Equip(bag.Count - 1, slots[0]));
+        var equipped = hero.Inventory.Equipped.ToArray();
+        int index = bag.Count;
+        bag.Add(item);
+        string section = $"forge.{index}";
+        var options = Board.Fittings(run, 1, section);
+        Assert.Distinct(options.Select(c => c.Id));
+        var payable = Board.Choices(run, 1, section: section);
+        Assert.DoesNotContain(payable, c => c.Decision == new PartyDecision.Personal(1, plan.Order(index)));
+        foreach (var slot in slots)
+        {
+            string target = temper ? "temper" : plan.Material.Type.ToString();
+            var choice = Assert.Single(options, c => c.Id == $"fit:{index}:{affix}:{target}:{slot}");
+            Assert.True(choice.PreviewOnly());
+            Assert.DoesNotContain(payable, c => c.Id == choice.Id);
+            var lines = Board.FittingPreview(run, 1, section, choice.Id)!;
+            Assert.Contains(lines, line => line.Contains("Не хватает"));
+            Assert.Contains(lines, line => line.Contains(temper ? "20%" : "75%"));
+            Assert.Contains(lines, line => line.Contains(temper ? "Особое" : "25%"));
+            var expected = new Panel();
+            for (int i = 0; i < plan.Bands.Length; i++)
+            {
+                Add(plan.Preview(i, false));
+                if (plan.Bands[i].Minimum != plan.Bands[i].Maximum) Add(plan.Preview(i, true));
+            }
+            void Add(Item result)
+            {
+                expected.Add($"Примерка · {Labels.SlotName(slot)} · {result.Affixes[affix]}");
+                GearInfo.CompareForge(expected, hero, item, result, slot);
+            }
+            Assert.Equal(expected.Select(l => l.Text), lines.TakeLast(expected.Count));
+            Assert.Contains(lines, line => line.Contains("Набор I ·"));
+            Assert.Contains(lines, line => line.Contains("Набор II ·"));
+            Assert.Null(Board.FittingPreview(run, 0, section, choice.Id));
+            Assert.Null(Board.FittingPreview(run, 1, null, choice.Id));
+            Assert.Null(Board.FittingPreview(run, 1, section, choice.Id + "x"));
+            Assert.Null(Board.FittingPreview(run, 1, section, $"fit:{index}:{affix}:{target}:Helmet"));
+            var view = new RoomView(run.AttemptId, 1, 0, 3, 1, Board.Describe(run, 1, section: section), [.. options]);
+            Assert.True(PartyServer.Fits(new Reply(true, "Примерка", view, Guid.NewGuid(), lines)));
+        }
+        Assert.Equal(equipped, hero.Inventory.Equipped);
+        Assert.Same(active, hero.ActiveSet);
+        Assert.Same(reserve, hero.ReserveSet);
+        Assert.Same(item, bag[index]);
+        Assert.Equal(0, hero.Shards);
+        Assert.Equal(0, hero.EssenceCount(plan.Material.Type));
+        Assert.Empty(run.History);
+        bag[index] = item with { TemperedAffix = affix };
+        Assert.Empty(Board.Fittings(run, 1, section));
+        Assert.Null(Board.FittingPreview(run, 1, section, options[0].Id));
+    }
+
+    [Fact]
+    public void SelectingAFittingWithoutTheQuestionMarkStillOnlyRequestsAPreview()
+    {
+        var view = new RoomView(Guid.NewGuid(), 1, 0, 3, 1, [],
+            [new("fit:5:1:temper:Ring2", "Примерка · Кольцо II")]);
+        Assert.True(PartyTerminal.Parse(view, "3.1")!.Preview);
+        Assert.True(PartyTerminal.Parse(view, "?3.1")!.Preview);
+    }
+}

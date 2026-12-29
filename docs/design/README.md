@@ -19,10 +19,10 @@
 
 | Этап | Реализация и проверки |
 | --- | --- |
-| [24. Бой отряда](specs/coop/party-combat.md) | [Время и помощь](../../BossOfTheDungeons.Tests/Battles/PartyBattleTests.cs) · [Авторство ран после загрузки](../../BossOfTheDungeons.Tests/Persistence/PartyOwnershipReplayTests.cs) · [Сравнение встреч](../balance/party-battle-v15.md) |
-| [25. Поход и добыча](specs/coop/expedition.md) | [Лагерь и подарки](../../BossOfTheDungeons.Tests/Progression/PartyCampaignTests.cs) · [Кампания и Атлас](../../BossOfTheDungeons.Tests/Progression/PartyCampaignTests.Progress.cs) · [Три круга Пролома и шесть порядков испытания](../balance/party-release-v15.md) |
-| [26. Гибель и воскрешение](specs/coop/revival.md) | [Искра и Печать](../../BossOfTheDungeons.Tests/Progression/RevivalTests.cs) · [Частоты и штрафы](../balance/revival-v15.md) |
-| [27. Молитвы](specs/progression/prayers.md) | [Срабатывания](../../BossOfTheDungeons.Tests/Battles/PrayerTests.cs) · [Возврат и повторная запись](../../BossOfTheDungeons.Tests/Persistence/PrayerReplayTests.cs) · [Интерфейс](../../BossOfTheDungeons.Tests/Interface/PrayerScreenTests.cs) · [Расходы и исходы](../balance/party-release-v15.md) |
+| [24. Бой отряда](specs/coop/party-combat.md) | [Время и помощь](../../tests/BossOfTheDungeons.Domain.Tests/Battles/Encounters/PartyBattleTests.cs) · [Авторство ран после загрузки](../../tests/BossOfTheDungeons.Tests/Persistence/Parties/PartyOwnershipReplayTests.cs) · [Сравнение встреч](../balance/party-battle-v15.md) |
+| [25. Поход и добыча](specs/coop/expedition.md) | [Лагерь и подарки](../../tests/BossOfTheDungeons.Tests/Progression/PartyCampaignTests.cs) · [Кампания и Атлас](../../tests/BossOfTheDungeons.Tests/Progression/PartyCampaignTests.Progress.cs) · [Три круга Пролома и шесть порядков испытания](../balance/party-release-v15.md) |
+| [26. Гибель и воскрешение](specs/coop/revival.md) | [Искра и Печать](../../tests/BossOfTheDungeons.Tests/Progression/RevivalTests.cs) · [Частоты и штрафы](../balance/revival-v15.md) |
+| [27. Молитвы](specs/progression/prayers.md) | [Срабатывания](../../tests/BossOfTheDungeons.Domain.Tests/Battles/Encounters/PrayerTests.cs) · [Возврат и повторная запись](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/PrayerReplayTests.cs) · [Интерфейс](../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/PrayerScreenTests.cs) · [Расходы и исходы](../balance/party-release-v15.md) |
 
 В [контрольной серии](../balance/party-release-v15.md) без молитв третью корону
 взяли 51 пара, 80 троек и 91 четвёрка из 128 стартов каждого размера.
@@ -38,8 +38,8 @@
 
 | Этап | Правила и проверки |
 | --- | --- |
-| [22. Режимы и испытания](specs/modes/challenges.md) | [Ограничения](../../BossOfTheDungeons.Tests/Progression/ChallengeTests.cs) · [Интерфейс](../../BossOfTheDungeons.Tests/Interface/RunModeScreenTests.cs) · [Формат журнала](../development/replays.md) |
-| [23. Хроника и энциклопедия](specs/interface/chronicle.md) | [Рекорды и открытия](../../BossOfTheDungeons.Tests/Persistence/RunBookTests.cs) · [Хранение и меню](../../BossOfTheDungeons.Tests/Interface/ArchiveScreenTests.cs) · [Сравнение с игрой без записи](../../BossOfTheDungeons.Tests/Persistence/ChronicleParityTests.cs) |
+| [22. Режимы и испытания](specs/modes/challenges.md) | [Ограничения](../../tests/BossOfTheDungeons.Domain.Tests/Progression/Campaigns/ChallengeTests.cs) · [Интерфейс](../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/RunModeScreenTests.cs) · [Формат журнала](../development/replays.md) |
+| [23. Хроника и энциклопедия](specs/interface/chronicle.md) | [Рекорды и открытия](../../tests/BossOfTheDungeons.Tests/Persistence/RunBookTests.cs) · [Хранение и меню](../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/ArchiveScreenTests.cs) · [Сравнение с игрой без записи](../../tests/BossOfTheDungeons.Tests/Persistence/ChronicleParityTests.cs) |
 
 В [сравнении на 384 стартах для каждого режима](../balance/modes-v14.md)
 все восемь классов достигли каждой цели. Воспроизведение с пустой
@@ -55,8 +55,8 @@
 
 | Этап | Правила и проверки |
 | --- | --- |
-| [20. Дерево и маршруты](specs/endgame/atlas-routes.md) | [Вложения, добыча и рекорды](../../BossOfTheDungeons.Tests/Progression/AtlasRouteTests.cs) · [Карта](../../BossOfTheDungeons.Tests/Interface/AtlasScreenTests.cs) |
-| [21. Испытание](specs/endgame/atlas-trials.md) | [Шесть порядков](../../BossOfTheDungeons.Tests/Progression/AtlasTrialTests.cs) · [Бои правителей](../../BossOfTheDungeons.Tests/Battles/TrialBossTests.cs) · [Проверки загрузки](../../BossOfTheDungeons.Tests/Persistence/AtlasReplayTests.cs) |
+| [20. Дерево и маршруты](specs/endgame/atlas-routes.md) | [Вложения, добыча и рекорды](../../tests/BossOfTheDungeons.Domain.Tests/Progression/Expeditions/AtlasRouteTests.cs) · [Карта](../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/AtlasScreenTests.cs) |
+| [21. Испытание](specs/endgame/atlas-trials.md) | [Шесть порядков](../../tests/BossOfTheDungeons.Domain.Tests/Progression/Expeditions/AtlasTrialTests.cs) · [Бои правителей](../../tests/BossOfTheDungeons.Domain.Tests/Battles/Encounters/TrialBossTests.cs) · [Проверки загрузки](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/AtlasReplayTests.cs) |
 
 В [контрольных походах](../balance/atlas-v13.md) из 800 героев с третьей
 короной 237 прошли ещё один обычный круг, 110 победили в испытании
@@ -72,9 +72,9 @@
 
 | Этап | Что проверили | Результаты |
 | --- | --- | --- |
-| [19.1. Инициатива](specs/combat/initiative.md) | [Жребий и готовность](../../BossOfTheDungeons.Tests/Battles/InitiativeTests.cs), [время и контракты](../../BossOfTheDungeons.Tests/Battles/TacticalClockTests.cs) | [Темп боя](../balance/initiative.md) и [цена ускорения](../balance/speed.md) |
-| [19.2. Тактический ИИ](specs/combat/enemy-ai.md) | [Выбор приёма](../../BossOfTheDungeons.Tests/Battles/TacticsTests.cs) и [скрытые ответы](../../BossOfTheDungeons.Tests/Interface/TacticalScreenTests.cs) | [Решения 22 видов врагов](../balance/tactics.md), [цена срыва](../balance/interrupts.md) |
-| [19.3. Взаимодействия врагов и фазы](specs/combat/coordinated-enemies.md) | [Связи, фазы и гибель участников](../../BossOfTheDungeons.Tests/Battles/CoordinatedEnemyTests.cs), [воспроизведение](../../BossOfTheDungeons.Tests/Persistence/TacticalReplayTests.cs) | [Ответы на четыре угрозы](../balance/coordination.md) и [48 сборок до третьей короны](../balance/tactical-release.md) |
+| [19.1. Инициатива](specs/combat/initiative.md) | [Жребий и готовность](../../tests/BossOfTheDungeons.Domain.Tests/Battles/Timing/InitiativeTests.cs), [время и контракты](../../tests/BossOfTheDungeons.Domain.Tests/Battles/Timing/TacticalClockTests.cs) | [Темп боя](../balance/initiative.md) и [цена ускорения](../balance/speed.md) |
+| [19.2. Тактический ИИ](specs/combat/enemy-ai.md) | [Выбор приёма](../../tests/BossOfTheDungeons.Domain.Tests/Battles/Timing/TacticsTests.cs) и [скрытые ответы](../../tests/BossOfTheDungeons.Tests/Interface/Battles/TacticalScreenTests.cs) | [Решения 22 видов врагов](../balance/tactics.md), [цена срыва](../balance/interrupts.md) |
+| [19.3. Взаимодействия врагов и фазы](specs/combat/coordinated-enemies.md) | [Связи, фазы и гибель участников](../../tests/BossOfTheDungeons.Domain.Tests/Battles/Encounters/CoordinatedEnemyTests.cs), [воспроизведение](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/TacticalReplayTests.cs) | [Ответы на четыре угрозы](../balance/coordination.md) и [48 сборок до третьей короны](../balance/tactical-release.md) |
 
 В [контрольных походах](../balance/tactical-release.md) все 48 сборок взяли
 третью корону Пролома хотя бы четыре раза за 32 старта без кузни эссенций

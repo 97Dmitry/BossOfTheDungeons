@@ -10,7 +10,7 @@
 
 ## Что сравнивали
 
-Каждый из [48 планов `BuildPairs.Tactical`](../../BossOfTheDungeons.Tests/Simulation/BuildPairs.cs)
+Каждый из [48 планов `BuildPairs.Tactical`](../../tests/BossOfTheDungeons.TestSupport/Simulation/BuildPairs.cs)
 проверили на сидах 40000–40007 против двух правителей первого круга.
 Звездочёт встречает героя в третьем зале Обсерватории с повышенной ставкой
 и волнами. Именник — в Сердце с обычной ставкой. Номера встреч 3 и 10,
@@ -20,7 +20,7 @@
 и сидом. У героя 20-й уровень, все 20 талантов и четыре таланта подкласса,
 полная жизнь, три фляги и штраф за три печати кампании. У всех одинаковые
 редкие вещи 24-го уровня с тремя свойствами T1, два кольца и двуручное
-оружие. В бою бот [выбирает действие](../../BossOfTheDungeons.Tests/Simulation/Expedition.cs)
+оружие. В бою бот [выбирает действие](../../tests/BossOfTheDungeons.TestSupport/Simulation/Expedition.cs)
 по собственному прогнозу, может усилить удар и защищается от волн.
 Срыв отключён. Прогноз не включает будущие действия врага.
 
@@ -175,9 +175,9 @@
 
 ## Воспроизведение
 
-[Тест](../../BossOfTheDungeons.Tests/Simulation/SpeedComparisonTests.cs)
+[Тест](../../tests/BossOfTheDungeons.Simulation.Tests/Combat/SpeedComparisonTests.cs)
 выводит числа по классам, итоги по каждому варианту и прямое сравнение суффиксов.
 
 ```sh
-dotnet test -c Release --filter-class BossOfTheDungeons.Tests.Simulation.SpeedComparisonTests --output Detailed
+dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --filter-class BossOfTheDungeons.Tests.Simulation.SpeedComparisonTests --output Detailed
 ```

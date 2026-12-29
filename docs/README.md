@@ -18,20 +18,22 @@
 | Выбрать путь, развить дерево Атласа и пройти испытание правителей | [Атлас Изнанки](player/atlas/README.md) |
 | Найти клавишу, включить текстовый режим | [Управление и терминал](player/controls.md) |
 | Выбрать испытание, повторить сид и найти источник приёма | [Режимы, рекорды и энциклопедия](player/modes.md) |
-| Начать поход v14 отдельно от старого или разобрать поражение | [Сохранения и разбор](player/saves.md) |
+| Выбрать молитву перед боем и сохранить добычу при гибели | [Молитвы](player/prayers.md) |
+| Посмотреть бой трёх героев, поднять союзника или применить Печать | [Отряд и возвращение павших](player/party.md) |
+| Начать поход v15 отдельно от старого или разобрать поражение | [Сохранения и разбор](player/saves.md) |
 
 ## Команде
 
-- **План развития:** [Режимы v14, план v15–v16 и спецификации](design/README.md) ·
+- **План развития:** [Совместный поход v15, план v16 и спецификации](design/README.md) ·
   [правила кузни v11](design/specs/progression/advanced-crafting.md).
 - **Бой v12** · [инициатива](design/specs/combat/initiative.md) ·
   [как противник принимает решение](design/specs/combat/enemy-ai.md).
-- **Кооператив в проекте:** [бой отряда](design/specs/coop/party-combat.md) ·
+- **Отряд v15** · [бой отряда](design/specs/coop/party-combat.md) ·
   [молитвы](design/specs/progression/prayers.md) · [Listen Server](design/specs/network/listen-server.md).
-- **Архитектура C4:** [устройство v14 и проект сетевого режима](development/architecture.md).
-- **Игровой дизайн v14:** [действующий цикл и экономика](design/game-loop.md).
+- **Архитектура C4:** [устройство v15 и проект сетевого режима](development/architecture.md).
+- **Игровой дизайн v15:** [действующий цикл и экономика](design/game-loop.md).
 - **Баланс:** [тактика, ковка и 48 сборок](balance/README.md) ·
-  [три режима v14](balance/modes-v14.md) ·
+  [отряды и молитвы v15](balance/party-release-v15.md) · [три режима v14](balance/modes-v14.md) ·
   [маршруты и правители v13](balance/atlas-v13.md) ·
   [приёмка v12 для каждого подкласса](balance/tactical-release.md).
 - **Разработка:** [устройство решения и команды](development/README.md) ·

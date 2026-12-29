@@ -111,6 +111,14 @@ internal static class BattleLog
                 EventKind.WoundSpent or EventKind.CopiedPoison => (Exchange(e, name), Tone.Teal),
                 EventKind.Extend when e.Status == Status.Burn => (Exchange(e, name), Tone.Teal),
                 EventKind.Extend => ($"{name}: продлено состояний: {n}", Tone.Violet),
+                EventKind.Prayer => (e.Prayer switch
+                {
+                    Prayer.Protection => $"Молитва о защите · барьер +{n}",
+                    Prayer.Cleansing => $"Молитва об очищении сняла яд, кровь и поджог. Всего снято ран — {n}.",
+                    Prayer.Respite => "Молитва о передышке · фляга +1",
+                    Prayer.Return => "Молитва о возврате вернула к выбору боя.",
+                    _ => throw new ArgumentOutOfRangeException(nameof(events))
+                }, Tone.Violet),
                 EventKind.Collapse => ("Свод обрушился. Вы погребены под камнями.", Tone.Red),
                 _ => throw new ArgumentOutOfRangeException(nameof(events))
             };

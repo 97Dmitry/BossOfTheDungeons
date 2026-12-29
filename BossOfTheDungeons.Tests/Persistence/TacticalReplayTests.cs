@@ -179,8 +179,7 @@ public sealed class TacticalReplayTests
         Assert.Equal(review.Turns[1].Before.Time, alternative.Next.Time);
     }
 
-    [Fact]
-    public void DefeatBeforeInputStillHasAnEncounterAndRestoresTheHeroInTheRefuge()
+    internal static Campaign AmbushInTheBreach()
     {
         const CharacterClassEnum kind = CharacterClassEnum.Warrior;
         var build = BuildPairs.Tactical(kind, Ascendancy.Berserker).A.Plan;
@@ -191,6 +190,13 @@ public sealed class TacticalReplayTests
         };
         var source = game.Play(training: Training.Path);
         AtlasComparisonTests.Sail(source, new(), peril: true, refit: game.Refit);
+        return source;
+    }
+
+    [Fact]
+    public void DefeatBeforeInputStillHasAnEncounterAndRestoresTheHeroInTheRefuge()
+    {
+        var source = AmbushInTheBreach();
         var run = source.Restart();
         foreach (var choice in source.History)
         {

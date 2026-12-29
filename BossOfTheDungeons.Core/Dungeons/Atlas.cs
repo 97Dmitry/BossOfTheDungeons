@@ -24,7 +24,7 @@ public sealed record ReturnTrip(ReturnKind Kind, Crossing Visit, Rewards Cargo, 
 
 public enum Stake { Patrol, Breach, Mixed }
 public sealed record CircleResult(int Rank, int Ticks, Stake Stake, AtlasRoute Map,
-    Ascendancy Path, ImmutableArray<AtlasTalent> Talents);
+    Ascendancy Path, ImmutableArray<AtlasTalent> Talents, bool Returned = false);
 
 // The bank, the current stake and the encounter counter have separate lifetimes.
 // Only returning to the refuge can move items into the hero's inventory.
@@ -45,7 +45,6 @@ public sealed class Atlas
     public static int EnemyLifeBonus(int rank, int seals = 0) => rank == LastRank ? 70 + SealBonus(seals) : 32 * (rank - 1);
     public static int EnemyPowerBonus(int rank, int seals = 0, bool tactical = true) =>
         (tactical ? 17 : 22) * (rank - 1) + (rank == LastRank ? SealBonus(seals) : 0);
-    private static readonly Rewards Empty = new(0, 0, 0, 0, []);
     private readonly HashSet<AtlasTalent> _talents = [];
     private readonly HashSet<District> _seals = [];
     private readonly HashSet<Keepsake> _unlocked = [];
@@ -76,7 +75,7 @@ public sealed class Atlas
     public IReadOnlySet<AtlasTalent> Talents { get; }
     public int Points => 1 + _unlocked.Count(k => k != Keepsake.Coin) - _talents.Count;
     public int TripTurns { get; private set; }
-    public Rewards Cargo { get; private set; } = Empty;
+    public Rewards Cargo { get; private set; } = Rewards.Empty;
     public District? Active { get; private set; }
     public ReturnTrip? LastReturn { get; private set; }
 
@@ -134,18 +133,19 @@ public sealed class Atlas
     };
 
     internal Dungeon? Scout(RunRandom random, Decision.Venture venture, IReadOnlySet<SkillId> known,
-        bool tactical = false)
+        bool tactical = false, Rewards? cargo = null, RunRandom? loot = null)
     {
         if (InTrial || !Enum.IsDefined(venture.District) ||
             venture.District == District.Heart && (!HeartOpen || venture.Route != null) ||
             Active != null && (Active != venture.District || venture.Route != null)) return null;
 
+        cargo ??= Cargo;
         var route = venture.Route ?? CurrentRoute;
         if (route.Siege && route.RaisedAlarm && !Has(AtlasTalent.DoubleHazard)) return null;
         int stage = Active == null ? 1 : _visits[^1].Stage + 1;
         int alarm = Active == null ? route.StartingAlarm : Alarm;
         var room = AtlasRooms.Generate(random, Encounters + 1, venture with { Route = route }, Rank, stage, alarm,
-            KnownWithCargo(known), Seals.Count, tactical);
+            KnownWithCargo(known, cargo), Seals.Count, tactical, loot: loot);
         if (venture.District == District.Heart) return room;
         var visit = room.Visit!;
         var prize = visit.Prize;
@@ -161,20 +161,34 @@ public sealed class Atlas
                 Shards = prize.Shards + (Has(AtlasTalent.Supplies) ? 1 : 0),
                 HealPercent = route.Direct ? 0 : Recovery
             };
-        if (Has(AtlasTalent.Essences) && Cargo.Essences.IsEmpty && !prize.Essences.IsEmpty)
+        if (Has(AtlasTalent.Essences) && cargo.Essences.IsEmpty && !prize.Essences.IsEmpty)
             prize = prize with { Essences = prize.Essences.Insert(0, prize.Essences[0]) };
         return room with { Visit = visit with { Prize = prize } };
     }
 
-    private IReadOnlySet<SkillId> KnownWithCargo(IReadOnlySet<SkillId> known) =>
-        Cargo.Trophies.IsEmpty ? known : known.Concat(Cargo.Trophies).ToHashSet();
+    private static IReadOnlySet<SkillId> KnownWithCargo(IReadOnlySet<SkillId> known, Rewards cargo) =>
+        cargo.Trophies.IsEmpty ? known : known.Concat(cargo.Trophies).ToHashSet();
 
-    internal Dungeon? Scout(RunRandom random, Decision.Trial order, IReadOnlySet<SkillId> known, bool tactical)
+    internal Dungeon? Scout(RunRandom random, Decision.Trial order, IReadOnlySet<SkillId> known, bool tactical,
+        Rewards? cargo = null, RunRandom? loot = null)
     {
         if (!CanChallenge(order.District)) return null;
         // Only this trial's victories increase the difficulty. Ordinary seals stay in the refuge.
         return AtlasRooms.Generate(random, Encounters + 1, new(order.District, true), LastRank,
-            TrialWins.Length + 1, Alarm, KnownWithCargo(known), TrialWins.Length, tactical, TrialWins);
+            TrialWins.Length + 1, Alarm, KnownWithCargo(known, cargo ?? Cargo), TrialWins.Length, tactical, TrialWins, loot);
+    }
+
+    // During a fight only departure has touched the map. Rewards, losses and the
+    // circle clock are applied afterwards, so no reroll or replay is needed.
+    internal readonly record struct Entrance(District? Active, int Alarm, bool UsedShortcut, ReturnTrip? LastReturn);
+    internal Entrance BeforeDeparture() => new(Active, Alarm, UsedShortcut, LastReturn);
+    internal void UndoDeparture(Entrance previous)
+    {
+        _visits.RemoveAt(_visits.Count - 1);
+        Active = previous.Active;
+        Alarm = previous.Alarm;
+        UsedShortcut = previous.UsedShortcut;
+        LastReturn = previous.LastReturn;
     }
 
     internal void Depart(Crossing visit)
@@ -194,39 +208,45 @@ public sealed class Atlas
         return Has(AtlasTalent.Guides) ? Math.Max(0, alarm - 1) : alarm;
     }
 
-    internal Rewards? Finish(Battle battle, Character hero)
+    internal Rewards? Finish(Battle battle, Character hero, bool returned = false)
+    {
+        var prize = battle.Won ? _visits[^1].Prize : null;
+        if (prize != null) Cargo = Cargo.Pack(prize);
+        Advance(battle.Round, battle.Room.Depth, battle.Won, hero.Path, returned);
+        if (LastReturn is { } trip)
+        {
+            if (trip.Kind != ReturnKind.Lost) trip.Cargo.Grant(hero);
+            else if (!hero.Rules.OneLife) hero.EndFight(hero.Stats().Life, Character.MaxFlasks, 3);
+        }
+        else prize!.Recover(hero);
+        return prize;
+    }
+
+    // Shared progress advances once per encounter. A party banks its personal
+    // cargo separately and never uses the solo recovery on defeat.
+    internal void Advance(int rounds, int depth, bool won, Ascendancy path, bool returned = false)
     {
         var visit = _visits[^1];
-        TripTurns += battle.Round;
-        if (!visit.Trial) CircleTurns += battle.Round;
-        if (!battle.Won)
+        TripTurns += rounds;
+        if (!visit.Trial) CircleTurns += rounds;
+        if (!won)
         {
-            _losses.Add(battle.Room.Depth);
-            Return(hero, ReturnKind.Lost);
-            return null;
+            _losses.Add(depth);
+            Return(ReturnKind.Lost);
+            return;
         }
-
-        var prize = visit.Prize;
-        Cargo = new Rewards(Cargo.Gold + prize.Gold, 0, Cargo.Shards + prize.Shards, 100,
-            [.. Cargo.Drops, .. prize.Drops])
-        {
-            Trophies = [.. Cargo.Trophies, .. prize.Trophies],
-            Essences = [.. Cargo.Essences, .. prize.Essences]
-        };
         if (!visit.Final)
         {
             if (visit.Trial) TrialWins = TrialWins.Add(visit.District);
-            Alarm = AlarmAfter(battle.Round);
-            int max = hero.Stats().Life;
-            hero.ChangeHealth(max * prize.HealPercent / 100, max);
-            return prize;
+            Alarm = AlarmAfter(rounds);
+            return;
         }
 
         if (visit.Trial)
         {
             TrialComplete = true;
-            Return(hero, ReturnKind.TrialWon);
-            return prize;
+            Return(ReturnKind.TrialWon);
+            return;
         }
 
         bool heart = visit.District == District.Heart;
@@ -236,7 +256,7 @@ public sealed class Atlas
             var visits = _visits.Skip(_circleStart).Where(v => !v.Trial).ToArray();
             var stake = visits.All(v => v.Peril) ? Stake.Breach : visits.Any(v => v.Peril) ? Stake.Mixed : Stake.Patrol;
             var map = new AtlasRoute(UsedShortcut, visits.Any(v => v.Route.Siege), visits.Any(v => v.Route.RaisedAlarm));
-            _circles.Add(new(Rank, CircleTurns, stake, map, hero.Path, [.. Talents.Order()]));
+            _circles.Add(new(Rank, CircleTurns, stake, map, path, [.. Talents.Order()], returned));
             _circleStart = Encounters;
             _seals.Clear();
             if (Rank == LastRank)
@@ -250,22 +270,23 @@ public sealed class Atlas
         }
         else _seals.Add(visit.District);
         var keepsake = Keepsakes.From(visit.District);
-        Return(hero, heart ? ReturnKind.Crowned : ReturnKind.Conquered,
+        Return(heart ? ReturnKind.Crowned : ReturnKind.Conquered,
             _unlocked.Add(keepsake) ? keepsake : Keepsake.None);
-        return prize;
     }
 
-    internal void Extract(Character hero) => Return(hero, ReturnKind.Extracted);
+    internal void Extract(Character? hero = null)
+    {
+        Return(ReturnKind.Extracted);
+        if (hero != null) LastReturn!.Cargo.Grant(hero);
+    }
 
-    private void Return(Character hero, ReturnKind kind, Keepsake unlocked = Keepsake.None)
+    private void Return(ReturnKind kind, Keepsake unlocked = Keepsake.None)
     {
         LastReturn = new ReturnTrip(kind, _visits[^1], Cargo, TripTurns, unlocked);
-        if (kind != ReturnKind.Lost) Cargo.Grant(hero);
-        else if (!hero.Rules.OneLife) hero.EndFight(hero.Stats().Life, Character.MaxFlasks, 3);
         TrialWins = [];
         Active = null;
         Alarm = 0;
         TripTurns = 0;
-        Cargo = Empty;
+        Cargo = Rewards.Empty;
     }
 }

@@ -9,15 +9,19 @@ internal sealed class RunArchive(SaveStore store)
 
     public void Load() => Try(() => Book = store.ReadChronicle());
 
-    public void Update(Campaign saved) => Try(() => Record(saved));
+    public void Update(Campaign saved) => Try(() => Record(book => book.Record(saved)));
+    public void Update(PartyCampaign saved) => Try(() => Record(book => book.Record(saved)));
 
-    public void Retry() => Try(() => Record(store.Read() ??
-        throw new InvalidDataException("Нет сохранённого похода.")));
+    public void Retry() => Try(() =>
+    {
+        var saved = store.ReadForReview() ?? throw new InvalidDataException("Нет сохранённого похода.");
+        Record(book => saved.Party is { } party ? book.Record(party) : book.Record(saved.Solo!));
+    });
 
-    private void Record(Campaign saved)
+    private void Record(Func<RunBook, RunBook> update)
     {
         var before = store.ReadChronicle();
-        var next = before.Record(saved);
+        var next = update(before);
         if (next != before) store.WriteChronicle(next);
         Book = next;
     }

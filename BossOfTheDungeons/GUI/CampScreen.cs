@@ -81,7 +81,7 @@ internal sealed class CampScreen(Session session)
             new("Таланты", Hero.Points > 0 ? $"+{Hero.Points}" : "", Hero.Points > 0 ? Tone.Teal : Tone.Paper),
             new("Сумка и кузня", $"{bag.Count}"),
             new("Снаряжение", $"{equipped.Count}/10"),
-            new("Лавка", "вещи и умения"),
+            new("Лавка", PrayerScreen.Unlocked(Run) ? "молитвы" : "вещи и умения"),
             Run.Atlas == null ? new("Отдых", $"{Run.RestPrice} з.", Tone.Green, rest)
                 : new("Оберег", Hero.Keepsake == Keepsake.None ? "—" : Keepsakes.Describe(Hero.Keepsake).Name, Tone.Violet),
             new("Персонаж"),
@@ -125,6 +125,7 @@ internal sealed class CampScreen(Session session)
                     break;
                 case 5:
                     panel.Title("Лавка у спуска");
+                    if (PrayerScreen.Unlocked(Run)) PrayerScreen.Stock(panel, Hero);
                     panel.Add($"Все обычные умения · по {Shopping.Shop.SkillPrice} з.", Tone.Teal);
                     foreach (var item in Run.Shop.Products)
                         panel.Add($"{item.Name}  ·  {item.Price} з.", GearInfo.Color(item));
@@ -273,6 +274,7 @@ internal sealed class CampScreen(Session session)
         if (room.LeavesSeal)
             panel.Add($"Печать: −{Dungeon.SealPenalty} п. п. к обоим сопротивлениям.", Tone.Red);
         panel.AddRange(Labels.Prize(room));
+        if (PrayerScreen.Unlocked(Run)) PrayerScreen.Stock(panel, Hero);
         panel.Space();
         if (PathScreen.Available(Hero) is { } gift)
             panel.Add($"◆ Новый дар: {gift} [9]", Tone.Violet);
@@ -289,6 +291,8 @@ internal sealed class CampScreen(Session session)
         panel.Space();
         panel.Hint($"{Labels.Seed(Run.Seed)} · Ходов {Run.Turns} · Убито {Run.Kills}");
         panel.Space();
+        if (PrayerScreen.Unlocked(Run)) PrayerScreen.Stock(panel, Hero);
+        if (Run.Returns > 0) panel.Add($"Возвратов по молитве · {Run.Returns}", Tone.Violet);
         panel.AddRange(CharacterSheet.Learned(Hero));
         return panel;
     }
@@ -324,7 +328,7 @@ internal sealed class CampScreen(Session session)
         if (Run.Contract?.BreaksOn(route) == true &&
             !Menu.Confirm("Повтор зала", "Вы уже выбирали этот зал в рамках контракта. Войти в бой и потерять награду за контракт?",
                 "Войти и сорвать контракт")) return;
-        session.Play(new Decision.Enter(route));
+        PrayerScreen.Enter(session, new Decision.Enter(route));
     }
 
     private Panel Threats(Dungeon room)
@@ -333,6 +337,7 @@ internal sealed class CampScreen(Session session)
         ContractScreen.RouteHint(panel, Run, room.Route);
         if (room.LeavesSeal)
             panel.Add($"После победы оба сопротивления навсегда снизятся на {Dungeon.SealPenalty} п. п.", Tone.Red);
+        if (PrayerScreen.Unlocked(Run)) PrayerScreen.Stock(panel, Hero);
         AppendThreats(panel, Hero, room);
         return panel;
     }

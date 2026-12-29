@@ -51,7 +51,7 @@ internal sealed partial class AtlasScreen(Session session)
         panel.Hint("Один или два отряда, затем хозяин. После каждого отряда можно вернуться с добычей.");
         if (!oneLife)
         {
-            panel.Hint("Поражение лишит только добычи этой вылазки.");
+            panel.Hint("Без молитвы о возврате при поражении пропадёт только добыча этой вылазки.");
             panel.Hint("В Сердце ждёт один бой с Именником. Победите трижды, чтобы покорить Изнанку.");
         }
         return panel;
@@ -186,7 +186,12 @@ internal sealed partial class AtlasScreen(Session session)
 
     private bool Enter(Decision order)
     {
-        if (!session.Play(order)) return false;
+        if (order is Decision.Encounter entry)
+        {
+            if (!PrayerScreen.Enter(session, entry)) return false;
+            if (Run.LastReturned) return true;
+        }
+        else if (!session.Play(order)) return false;
         if (City.LastReturn is { } result) Returned(result);
         return true;
     }
@@ -238,6 +243,7 @@ internal sealed partial class AtlasScreen(Session session)
             { main.Name, GearInfo.Color(main) },
             { visit.Peril ? $"Волна −{Crossing.WaveDamage(session.Hero.Stats().Life)} каждый {Crossing.WaveInterval}-й такт" : "Обычный риск · 3 свойства", visit.Peril ? Tone.Ember : Tone.Dim }
         };
+        if (PrayerScreen.Unlocked(Run)) PrayerScreen.Stock(panel, session.Hero);
         foreach (var extra in prize.Drops.Skip(1)) panel.Add($"+ {extra.Name}", GearInfo.Color(extra));
         if (visit.Peril)
         {
@@ -253,6 +259,7 @@ internal sealed partial class AtlasScreen(Session session)
             panel.Add(Run.Rules.OneLife && visit.District == District.Heart ? "Победа принесёт корону и завершит поход."
                 : "Победа вернёт вас с добычей.", Tone.Teal);
         panel.Add(Run.Rules.OneLife ? "Одна жизнь · поражение завершит поход."
+            : session.Hero.Count(Prayer.Return) > 0 ? "Без молитвы о возврате при поражении пропадёт добыча вылазки."
             : "Поражение: потеря всей добычи вылазки.", Tone.Red);
         panel.Space();
         CampScreen.AppendThreats(panel, session.Hero, room);
@@ -271,7 +278,13 @@ internal sealed partial class AtlasScreen(Session session)
         if (index == 2)
         {
             panel.Title("Последний бой");
-            if (Run.LastTurn is { } turn) BattleLog.Append(panel, turn);
+            if (Run.LastReturned) panel.Add("Возврат · потрачена одна молитва", Tone.Violet);
+            if (Run.LastTurn is { } turn)
+            {
+                if (!Run.LastReturned)
+                    PrayerScreen.Status(panel, turn.Next.Prayer, turn.Next.PrayerTriggered, turn.Next.Over);
+                BattleLog.Append(panel, turn);
+            }
             panel.Hint("Enter — проверить каждый ход.");
             return panel;
         }
@@ -361,6 +374,8 @@ internal sealed partial class AtlasScreen(Session session)
             { $"{trip.Visit.Name} · Круг {trip.Visit.Rank} · Тактов: {trip.Rounds}", Tone.Copper },
             { $"{(lost ? "Потеряно" : "Получено")}: {Amounts(trip.Cargo)}", lost ? Tone.Red : Tone.Gold }
         };
+        if (trip.Kind != ReturnKind.Extracted && Run.LastTurn?.Next is { } last)
+            PrayerScreen.Status(panel, last.Prayer, last.PrayerTriggered, last.Over);
         foreach (var item in trip.Cargo.Drops) panel.Add(item.Name, lost ? Tone.Dim : GearInfo.Color(item));
         foreach (var skill in trip.Cargo.Trophies)
             panel.Add($"{(lost ? "Утрачена страница" : "Новый приём")}: {Skill.Get(skill).Name}", lost ? Tone.Dim : Tone.Violet);

@@ -2,7 +2,7 @@
 
 [Документация](../README.md) → Разработка · [Процесс SDD](workflow.md) · [Совместимость](replays.md)
 
-[Архитектура C4](architecture.md) связывает работающий путь команды в v14
+[Архитектура C4](architecture.md) связывает работающий путь команды в v15
 с исходным кодом и проверками. Там же отдельно разобран проект Listen Server
 на ASP.NET Core. Ниже приведены команды для текущей одиночной версии.
 
@@ -15,6 +15,20 @@ dotnet build BossOfTheDungeons.sln -c Release
 dotnet test -c Release
 dotnet format BossOfTheDungeons.sln --verify-no-changes
 git diff --check
+```
+
+## Правила отряда v15
+
+[PartyLobby](../../BossOfTheDungeons.Core/Dungeons/PartyLobby.cs) собирает
+подтверждения на одну редакцию состава. После старта передавайте место
+отправителя и его решение в [PartyCampaign.Play](../../BossOfTheDungeons.Core/Dungeons/PartyCampaign.cs).
+[PartyBattle](../../BossOfTheDungeons.Core/Dungeons/PartyBattle.cs) останавливает
+общие часы на одном герое. [Групповой журнал](replays.md) хранит состав
+и принятые решения. Для проверки не нужны сеть или второй терминал.
+
+```sh
+dotnet test -c Release --filter-class BossOfTheDungeons.Tests.Battles.PartyBattleTests BossOfTheDungeons.Tests.Progression.PartyCampaignTests BossOfTheDungeons.Tests.Persistence.PartyReplayTests
+dotnet run --project BossOfTheDungeons -c Release -- --review docs/development/examples/party.v15.json --plain
 ```
 
 ## Где искать правило

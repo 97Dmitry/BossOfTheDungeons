@@ -1,6 +1,10 @@
 # 25. Поход и добыча
 
-[План развития](../../README.md) → Совместный поход · **Проект** · v15 · После [№ 24](party-combat.md)
+[План развития](../../README.md) → Совместный поход · **В игре** · v15 · После [№ 24](party-combat.md)
+
+[Поход](../../../../BossOfTheDungeons.Core/Dungeons/PartyCampaign.cs) · [Состав](../../../../BossOfTheDungeons.Tests/Progression/PartyLobbyTests.cs) · [Голосование и добыча](../../../../BossOfTheDungeons.Tests/Progression/PartyCampaignTests.cs) · [Переход в Атлас](../../../../BossOfTheDungeons.Tests/Progression/PartyCampaignTests.Progress.cs)
+
+[Контрольные походы до третьей короны и испытания](../../../balance/party-release-v15.md)
 
 ## Задача игрока
 

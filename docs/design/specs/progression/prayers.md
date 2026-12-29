@@ -1,6 +1,8 @@
 # 27. Молитвы перед боем
 
-[План развития](../../README.md) → Прогрессия · **Проект** · v15 · После [№ 26](../coop/revival.md)
+[План развития](../../README.md) → Прогрессия · **В игре** · v15 · После [№ 26](../coop/revival.md)
+
+[Как выбрать молитву](../../../player/prayers.md) · [Проверки возврата](../../../../BossOfTheDungeons.Tests/Persistence/PrayerReplayTests.cs) · [Сравнение расходов](../../../balance/party-release-v15.md)
 
 ## Задача игрока
 

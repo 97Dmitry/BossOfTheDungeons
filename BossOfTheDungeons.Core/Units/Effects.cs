@@ -6,6 +6,8 @@ public enum Status { Bleed, Burn, Poison, Shock, Fracture }
 
 public sealed record Effect(Status Kind, int Power, int Turns)
 {
+    public int? Owner { get; init; }
+    public int Id { get; init; }
     public int NextAt { get; init; } = Initiative.Tick;
     public bool Explosive { get; init; }
     public bool ChaosBurn { get; init; }
@@ -32,32 +34,37 @@ public sealed class Effects
         Active = active.AsReadOnly();
     }
     internal int Time { get; set; }
+    // Only the actual party (or an independent preview) can allocate party-wide IDs.
+    internal Func<int>? NextId { get; set; }
     internal int NextEvent => _active.Count == 0 ? int.MaxValue : _active.Min(e => e.NextAt);
     internal Effects Copy() => new([.. _active]) { Time = Time };
     internal void Cleanse() => _active.Clear();
     internal void ConsumeDamage() => _active.RemoveAll(e => e.Damaging);
     internal void Remove(Status kind) => _active.RemoveAll(e => e.Kind == kind);
 
-    internal int? ConsumeBurnTurn()
+    internal Effect? ConsumeBurnTurn()
     {
         int index = _active.FindIndex(e => e.Kind == Status.Burn);
         if (index < 0) return null;
         var burn = _active[index];
         if (burn.Turns == 1) _active.RemoveAt(index);
         else _active[index] = burn with { Turns = burn.Turns - 1 };
-        return burn.Power;
+        return burn;
     }
 
-    internal int ConsumeWeakestDoses(int limit, bool requireAll = false)
+    internal int ConsumeWeakestDoses(int limit, bool requireAll = false) => TakeDoses(limit, requireAll).Length;
+
+    internal Effect[] TakeDoses(int limit, bool requireAll = false)
     {
         var doses = _active.Where(e => e.Kind == Status.Poison)
             .OrderBy(e => e.Power * e.Turns).Take(limit).ToArray();
-        if (requireAll && doses.Length < limit) return 0;
+        if (requireAll && doses.Length < limit) return [];
         foreach (var dose in doses) _active.Remove(dose);
-        return doses.Length;
+        return doses;
     }
 
-    internal bool Apply(Status kind, int power, int turns, bool explosive = false, bool chaosBurn = false, int? nextAt = null)
+    internal bool Apply(Status kind, int power, int turns, bool explosive = false, bool chaosBurn = false,
+        int? nextAt = null, int? owner = null)
     {
         if (turns <= 0) return false;
         int due = nextAt ?? Time + Initiative.Tick;
@@ -73,11 +80,19 @@ public sealed class Effects
         {
             var old = existing[0];
             if (old.Damaging && old.Power == power) due = Math.Min(due, old.NextAt);
-            if (old.Power > power || old.Power == power && (old.Turns > turns ||
+            bool newAuthor = old.Damaging && owner != null && old.Owner != owner;
+            if (old.Power > power || old.Power == power && !newAuthor && (old.Turns > turns ||
                 old.Turns == turns && (old.Explosive || !explosive) && (old.Damaging || old.NextAt >= due))) return false;
             _active.Remove(old);
         }
-        _active.Add(new Effect(kind, power, turns) { NextAt = due, Explosive = explosive, ChaosBurn = kind == Status.Burn && chaosBurn });
+        _active.Add(new Effect(kind, power, turns)
+        {
+            Owner = owner,
+            Id = NextId?.Invoke() ?? 0,
+            NextAt = due,
+            Explosive = explosive,
+            ChaosBurn = kind == Status.Burn && chaosBurn
+        });
         return true;
     }
 

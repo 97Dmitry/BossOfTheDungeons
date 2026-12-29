@@ -6,7 +6,8 @@ public enum SkillId
 {
     Basic, SteelStrike, DoubleStrike, FireBall, Sunder, Storm, Harvest, Drain, Lance, Plague,
     Bulwark, Ram, Fetters, Needles, Bloodletting, Web, Crucible, Sparks, Cauterize, Overtone, Vespers, Requiem,
-    Hex, Nightfall, Hook, Sweep, Filch, Smoke, Smite, Sanctuary, Pin, Volley, EmberWard, DistillVenom, Slow, HeavyAir
+    Hex, Nightfall, Hook, Sweep, Filch, Smoke, Smite, Sanctuary, Pin, Volley, EmberWard, DistillVenom, Slow, HeavyAir,
+    Shout, Bandage, Cover
 }
 public enum Support
 {
@@ -89,14 +90,26 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
         SkillId.Slow => new("Замедление", "Снижает инициативу цели на 20% на 2 такта.", MagicalDamage, 90, 3),
         SkillId.HeavyAir => new("Тяжёлый воздух", "Снижает инициативу всех целей на 10% на 2 такта.",
             MagicalDamage, 60, 5, Area: true),
+        SkillId.Shout => new("Окрик", "Провоцирует одного восприимчивого врага на одно его действие. Перерыв — один свой ход.",
+            PhysicalDamage, 0, 2, Hits: 0),
+        SkillId.Bandage => new("Перевязка", "Лечит другого живого союзника на 12% его максимума жизни с учётом ран и предела лечения.",
+            PhysicalDamage, 0, 4, Hits: 0),
+        SkillId.Cover => new("Прикрытие", "Даёт другому живому союзнику барьер на 18% его максимума жизни. От волны не защищает.",
+            PhysicalDamage, 0, 3, Hits: 0),
         _ => throw new ArgumentOutOfRangeException(nameof(id))
     };
 
-    public static readonly ImmutableArray<SkillId> Ordinary =
+    public static bool IsPartyOnly(SkillId id) => id is SkillId.Shout or SkillId.Bandage or SkillId.Cover;
+
+    private static readonly ImmutableArray<SkillId> PartyOrdinary =
         [.. Enum.GetValues<SkillId>().Where(id => id != SkillId.Basic && Get(id).Source == null)];
+    public static readonly ImmutableArray<SkillId> Ordinary = [.. PartyOrdinary.Where(id => !IsPartyOnly(id))];
     private static readonly ImmutableArray<SkillId> ClassicOrdinary =
         [.. Ordinary.Where(id => id is not (SkillId.Slow or SkillId.HeavyAir))];
     public static ImmutableArray<SkillId> OrdinaryFor(bool tactical) => tactical ? Ordinary : ClassicOrdinary;
+
+    public static ImmutableArray<SkillId> OrdinaryFor(Character hero) =>
+        hero.InParty ? PartyOrdinary : OrdinaryFor(hero.Tactical);
 
     public static Node Describe(Support support) => support switch
     {
@@ -147,6 +160,7 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
     public static string? LinkBlock(Support support, SkillId id, Support[] current, int level)
     {
         if (!Enum.IsDefined(support) || !Enum.IsDefined(id) || id == SkillId.Basic) return "Невозможно связать.";
+        if (IsPartyOnly(id)) return "Приёмы отряда применяются вручную без поддержек.";
         if (current.Contains(support)) return "Уже связано.";
         if (Unlock(support) > level) return $"Требуется уровень {Unlock(support)}.";
         if (IsReaction(support) && current.Any(IsReaction)) return "У умения уже есть реакция.";

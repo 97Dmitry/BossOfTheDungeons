@@ -35,7 +35,10 @@ internal sealed class BattleScreen(Session session)
                 continue;
             if (next?.Life == 0)
             {
-                bool proceed = Run.Atlas is { } trip && !Run.Rules.OneLife
+                bool proceed = battle.Prayer == Prayer.Return
+                    ? session.Menu.Confirm("Возврат по молитве",
+                        "Герой погибнет. Молитва вернёт вас к выбору боя. Выполнить действие?", "Принять возврат")
+                    : Run.Atlas is { } trip && !Run.Rules.OneLife
                     ? session.Menu.Confirm("Поражение в Изнанке", new Panel
                     {
                         { AtlasScreen.AtRisk(trip), Tone.Gold },
@@ -48,7 +51,8 @@ internal sealed class BattleScreen(Session session)
             int level = Hero.Level;
             if (!session.Play(new Decision.Act(command))) continue;
             fresh = true;
-            if (Run.Atlas?.LastReturn is { } tripResult) new AtlasScreen(session).Returned(tripResult);
+            if (Run.LastReturned) PrayerScreen.Returned(session);
+            else if (Run.Atlas?.LastReturn is { } tripResult) new AtlasScreen(session).Returned(tripResult);
             else if (Run.Atlas == null && Run.LastRewards is { } rewards) Victory(rewards, level);
             if (!command.TargetsEnemy()) selected = 0;
         }
@@ -73,6 +77,10 @@ internal sealed class BattleScreen(Session session)
             { $"+{reward.Experience} опыта   +{reward.Gold} золота   +{reward.Shards} оск.", Tone.Gold },
             { $"Лечение {reward.HealPercent}% · Жизнь {Hero.Health}/{Hero.Stats().Life}", Tone.Green }
         };
+        var last = Run.LastTurn!.Next;
+        PrayerScreen.Status(summary, last.Prayer, last.PrayerTriggered, last.Over);
+        if (Run.Depth == Prayers.UnlockDepth && PrayerScreen.Unlocked(Run))
+            summary.Add("В лавке [6] открылись молитвы. Выберите одну перед боем.", Tone.Violet);
         foreach (var id in reward.Trophies) summary.Add($"Новый приём: {Skill.Get(id).Name}", Tone.Gold);
         EssenceScreen.Drops(summary, reward);
         if (Run.Cleared == 8)

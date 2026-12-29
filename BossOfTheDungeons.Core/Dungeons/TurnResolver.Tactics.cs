@@ -28,12 +28,13 @@ internal sealed partial class TurnResolver
         return copy;
     }
 
-    internal IReadOnlyList<EnemyOption> Evaluate(int index)
+    internal IReadOnlyList<EnemyOption> Evaluate(int index, bool allowAttack = true)
     {
         var options = new List<EnemyOption>();
         Battle? strike = null;
         foreach (var action in EnemyAction.Legal(hero, state, index))
         {
+            if (!allowAttack && action.Attacks) continue;
             var copy = ProjectEnemyAction(index, action);
             // Strike is first in the stable move order. Reuse its projection, including reflection.
             if (action.Kind == Move.Strike) strike = copy;
@@ -44,7 +45,7 @@ internal sealed partial class TurnResolver
         return options;
     }
 
-    private void EnemyTurn(int index, EnemyAction action)
+    internal void EnemyTurn(int index, EnemyAction action)
     {
         var actor = state.Enemies[index];
         actor.Blocking = false;

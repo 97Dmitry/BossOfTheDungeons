@@ -1,6 +1,6 @@
 namespace BossOfTheDungeons.Dungeons;
 
-public enum ActionKind { Attack, Guard, Flask, Interrupt, Empower }
+public enum ActionKind { Attack, Guard, Flask, Interrupt, Empower, Revive }
 
 public readonly record struct Command(ActionKind Kind, SkillId Skill = SkillId.Basic, int Target = 0)
 {
@@ -10,7 +10,8 @@ public readonly record struct Command(ActionKind Kind, SkillId Skill = SkillId.B
     public static Command Guard => new(ActionKind.Guard);
     public static Command Flask => new(ActionKind.Flask);
 
-    public bool TargetsEnemy() => Kind is ActionKind.Attack or ActionKind.Interrupt or ActionKind.Empower;
+    public bool TargetsEnemy() => Skill is not (SkillId.Bandage or SkillId.Cover) &&
+        Kind is ActionKind.Attack or ActionKind.Interrupt or ActionKind.Empower;
     public int ManaCost(SkillPlan plan) => plan.Cost + (Kind == ActionKind.Interrupt ? Battle.InterruptCost : 0);
 }
 
@@ -21,13 +22,36 @@ public enum EventKind
     Reaction, ReactionMissed, Inherit, Cleanse, Mana, Extinguish, Extend, Interrupted, Empowered, Forget, DrainMana,
     Wave, WaveStopped, Purge, Antidote, WoundSpent, CopiedPoison,
     EnemyMove, Provoked, Marked, MissedInterrupt, ThirdPhase, Boost, Slowed, AidDrain, AidPower, AllyCleanse,
-    TrialBarrier, TrialFlask, TrialPower
+    TrialBarrier, TrialFlask, TrialPower, Prayer, Revived
 }
 
 // The subject is the index in the encounter roster. Defeated enemies keep their indices.
 public readonly record struct BattleEvent(EventKind Kind, int Subject = -1, int Amount = 0,
     Status? Status = null, bool Critical = false, SkillId Skill = SkillId.Basic, Move? InterruptedMove = null,
-    Move? ExecutedMove = null);
+    Move? ExecutedMove = null)
+{
+    public Prayer Prayer { get; init; }
+    public int? Owner { get; init; }
+    public IReadOnlyList<Effect> Spent { get; init; } = [];
+
+    internal BattleEvent By(int? owner, params ReadOnlySpan<Effect> spent) => this with
+    {
+        Owner = owner,
+        Spent = owner == null || spent.IsEmpty ? [] : new SpentEffects(spent.ToArray())
+    };
+
+    // Replayed and previewed turns build separate snapshots of the same doses.
+    private sealed class SpentEffects(Effect[] effects) : ReadOnlyCollection<Effect>(effects)
+    {
+        public override bool Equals(object? obj) => obj is SpentEffects other && this.SequenceEqual(other);
+        public override int GetHashCode()
+        {
+            HashCode hash = new();
+            foreach (var effect in this) hash.Add(effect);
+            return hash.ToHashCode();
+        }
+    }
+}
 
 public sealed record Forecast(Battle Next, IReadOnlyList<BattleEvent> Events)
 {
@@ -43,6 +67,18 @@ public sealed record Battle
     public const int HealingPercentPerTurn = 15;
     public const int BarrierPercentPerTurn = 20;
     public required Dungeon Room { get; init; }
+    internal int? Seat { get; init; }
+    internal PartyBattle? Party { get; set; }
+    public Prayer Prayer { get; internal init; }
+    public bool PrayerTriggered { get; internal set; }
+    internal bool DrankLastFlask { get; set; }
+    internal BattleEvent InvokePrayer(int amount = 0)
+    {
+        if (Party == null) PrayerTriggered = true;
+        else foreach (var member in Party.Members) member.PrayerTriggered = true;
+        return new BattleEvent(EventKind.Prayer, Amount: amount) { Prayer = Prayer, Owner = Seat };
+    }
+
     public EchoContract? Contract { get; internal set; }
     public int Life { get; internal set; }
     public int Barrier { get; internal set; }
@@ -69,6 +105,7 @@ public sealed record Battle
     internal ImmutableArray<BattleEvent> SinceLastAction { get; set; } = [];
     public int Round { get; internal set; } = 1;
     public int? NextWave => Room.Visit?.NextWave(Round);
+    public bool Raised { get; internal set; }
     public bool Guarded { get; internal set; }
     public bool Drank { get; internal set; }
     public bool InterruptSpent { get; internal set; }
@@ -122,7 +159,7 @@ public sealed record Battle
     }
 
     // Only clone the mutable part of a battle, never the hero, stash or world.
-    internal Battle Copy() => this with
+    internal Battle Copy() => Party != null ? Party.CopyMember(Seat!.Value) : this with
     {
         Room = Room with { Enemies = Array.AsReadOnly(Enemies.Select(e => e.Copy()).ToArray()) },
         Wounds = Wounds.Copy(),

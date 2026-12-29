@@ -8,10 +8,10 @@ namespace BossOfTheDungeons.Persistence;
 internal sealed record Replay(int Version, int Revision, string Name, CharacterClassEnum Class, int Seed,
     RunMode Mode, ChallengeId Challenge, Guid AttemptId, Decision[] Actions)
 {
-    internal const int CurrentVersion = 14;
+    internal const int CurrentVersion = 15;
     internal const int CurrentRevision = 1;
 
-    private static readonly JsonSerializerOptions Options = new()
+    internal static readonly JsonSerializerOptions Options = new()
     {
         MaxDepth = 8,
         AllowDuplicateProperties = false,
@@ -19,13 +19,16 @@ internal sealed record Replay(int Version, int Revision, string Name, CharacterC
         RespectNullableAnnotations = true,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         Converters = { new JsonStringEnumConverter(allowIntegerValues: false) },
-        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { ConfigureDecisions } }
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { ConfigureDecisions, PartyReplay.ConfigureDecisions } }
     };
 
     private static void ConfigureDecisions(JsonTypeInfo contract)
     {
         // Persist only inputs. A missing flag must not silently change a route or an attack.
-        if (contract.Type == typeof(Command) || contract.Type == typeof(AtlasRoute) || contract.Type == typeof(Decision.Venture))
+        if (typeof(Decision).IsAssignableFrom(contract.Type))
+            foreach (var property in contract.Properties.Where(p => p.Name == nameof(Decision.ChosenPrayer)).ToArray())
+                contract.Properties.Remove(property);
+        if (contract.Type == typeof(Command) || contract.Type == typeof(AtlasRoute) || typeof(Decision.Encounter).IsAssignableFrom(contract.Type))
         {
             foreach (var property in contract.Properties.ToArray())
                 if (property.Set == null) contract.Properties.Remove(property);
@@ -64,6 +67,8 @@ internal sealed record Replay(int Version, int Revision, string Name, CharacterC
                 new(typeof(Decision.Unlink), "unlink"),
                 new(typeof(Decision.Buy), "buy"),
                 new(typeof(Decision.BuySkill), "buySkill"),
+                new(typeof(Decision.BuyPrayer), "buyPrayer"),
+                new(typeof(Decision.BuyRescue), "buyRescue"),
                 new(typeof(Decision.Trade), "trade"),
                 new(typeof(Decision.Equip), "equip"),
                 new(typeof(Decision.Unequip), "unequip"),
@@ -91,40 +96,60 @@ internal sealed record Replay(int Version, int Revision, string Name, CharacterC
         throw new InvalidDataException("Неизвестный режим или испытание.");
     }
 
-    public static Campaign Read(Stream input)
+    internal static T ReadDocument<T>(Stream input, Func<JsonElement, T> read)
     {
-        Replay? replay;
         try
         {
-            // Check the envelope first: old talent names and decisions may no longer exist.
             using var document = JsonDocument.Parse(input, new JsonDocumentOptions
             {
                 MaxDepth = Options.MaxDepth,
                 AllowDuplicateProperties = false
             });
-            var root = document.RootElement;
-            if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(nameof(Version), out var field) ||
-                field.ValueKind != JsonValueKind.Number || !field.TryGetInt32(out int version))
-                throw new InvalidDataException("Неверный заголовок журнала.");
-            if (version != CurrentVersion)
-                throw new InvalidDataException($"Версия журнала {version} несовместима с игрой. Нужна версия {CurrentVersion}.");
-
-            if (!root.TryGetProperty(nameof(Revision), out var edition) ||
-                edition.ValueKind != JsonValueKind.Number || !edition.TryGetInt32(out int revision))
-                throw new InvalidDataException("Некорректная редакция журнала.");
-            if (revision != CurrentRevision)
-                throw new InvalidDataException($"Редакция журнала v{version} несовместима с игрой. Нужна редакция {CurrentRevision}.");
-            var rules = new RunRules(HeaderEnum<RunMode>(root, nameof(Mode)), HeaderEnum<ChallengeId>(root, nameof(Challenge)));
-            if (!rules.Valid) throw new InvalidDataException("Несовместимые режим и испытание.");
-            if (!root.TryGetProperty(nameof(AttemptId), out var id) || id.ValueKind != JsonValueKind.String ||
-                !id.TryGetGuid(out var attempt) || attempt == Guid.Empty)
-                throw new InvalidDataException("Некорректный идентификатор попытки.");
-            replay = JsonSerializer.Deserialize<Replay>(root, Options);
+            return read(document.RootElement);
         }
         catch (Exception error) when (error is JsonException or NotSupportedException)
         {
             throw new InvalidDataException("Неверный формат журнала.", error);
         }
+    }
+
+    // Old actions may not exist in this edition. Inspect the header before deserializing them.
+    internal static int ReadVersion(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(nameof(Version), out var field) ||
+            field.ValueKind != JsonValueKind.Number || !field.TryGetInt32(out int version))
+            throw new InvalidDataException("Неверный заголовок журнала.");
+        return version;
+    }
+
+    internal static void CheckHeader(JsonElement root, int expectedVersion, int expectedRevision)
+    {
+        int version = ReadVersion(root);
+        if (version != expectedVersion)
+            throw new InvalidDataException($"Версия журнала {version} несовместима с игрой. Нужна версия {expectedVersion}.");
+        if (!root.TryGetProperty(nameof(Revision), out var edition) ||
+            edition.ValueKind != JsonValueKind.Number || !edition.TryGetInt32(out int revision))
+            throw new InvalidDataException("Некорректная редакция журнала.");
+        if (revision != expectedRevision)
+            throw new InvalidDataException($"Редакция журнала v{version} несовместима с игрой. Нужна редакция {expectedRevision}.");
+    }
+
+    internal static void CheckIdentity(JsonElement root)
+    {
+        if (!root.TryGetProperty(nameof(AttemptId), out var id) || id.ValueKind != JsonValueKind.String ||
+            !id.TryGetGuid(out var attempt) || attempt == Guid.Empty)
+            throw new InvalidDataException("Некорректный идентификатор попытки.");
+    }
+
+    public static Campaign Read(Stream input) => ReadDocument(input, Restore);
+
+    internal static Campaign Restore(JsonElement root)
+    {
+        CheckHeader(root, CurrentVersion, CurrentRevision);
+        var rules = new RunRules(HeaderEnum<RunMode>(root, nameof(Mode)), HeaderEnum<ChallengeId>(root, nameof(Challenge)));
+        if (!rules.Valid) throw new InvalidDataException("Несовместимые режим и испытание.");
+        CheckIdentity(root);
+        var replay = JsonSerializer.Deserialize<Replay>(root, Options);
         if (replay == null) throw new InvalidDataException("Пустой журнал.");
         if (!Character.ValidName(replay.Name) || !Enum.IsDefined(replay.Class) || replay.Actions.Length > Campaign.DecisionLimit)
             throw new InvalidDataException("Некорректные параметры похода.");

@@ -39,7 +39,7 @@ internal static class Chronicle
     }
 
     public static void OpenCurrent(Campaign run, Menu menu) =>
-        ShowTurns(new BattleReview(run, run.Depth), menu, run);
+        ShowTurns(new BattleReview(run, run.Encounters[^1]), menu, run);
 
     public static void ReadOnly(Campaign run, Menu menu)
     {
@@ -62,8 +62,8 @@ internal static class Chronicle
 
     public static void Open(Campaign run, Menu menu, BattleReview? last = null)
     {
-        var battles = run.History.OfType<Decision.Enter>().ToArray();
-        if (battles.Length == 0)
+        var battles = run.Encounters;
+        if (battles.Count == 0)
         {
             var empty = new Page("Разбор боёв", [new("Назад"), new("Энциклопедия")],
                 _ => new Panel { "В этом походе ещё нет боёв." })
@@ -73,24 +73,24 @@ internal static class Chronicle
             return;
         }
         var options = new List<Option>();
-        void Add(string name, bool lost)
+        // A prayer can return the player to the same floor or crossing. Each
+        // attempt keeps its own row and points to its original decision.
+        foreach (var entry in battles)
         {
-            int number = options.Count + 1;
-            bool active = run.Battle?.Room.Depth == number && !lost;
-            options.Add(new Option($"{number:00}  {name}", active ? "в бою" : lost ? "×" : "✓",
-                active ? Tone.Gold : lost ? Tone.Red : Tone.Teal));
+            var room = entry.Room;
+            string name = room.Visit is not { } visit ? Dungeon.Describe(room.Route, room.Depth).Name :
+                visit.Trial ? $"Испытание {visit.Position}" : $"{visit.Name} {visit.Position}";
+            bool lastEntry = options.Count == battles.Count - 1;
+            bool active = lastEntry && run.Battle != null;
+            bool lost = lastEntry && run.State == CampaignState.Fallen || run.Atlas?.Losses.Contains(room.Depth) == true;
+            options.Add(new Option($"{room.Depth:00}  {name}",
+                entry.Returned ? "Возврат" : active ? "в бою" : lost ? "×" : "✓",
+                entry.Returned ? Tone.Violet : active ? Tone.Gold : lost ? Tone.Red : Tone.Teal));
         }
-        foreach (var battle in battles)
-            Add(Dungeon.Describe(battle.Route, options.Count + 1).Name,
-                run.State == CampaignState.Fallen && options.Count == run.Cleared);
-        if (run.Atlas is { } city)
-            foreach (var visit in city.Visits)
-                Add(visit.Trial ? $"Испытание {visit.Position}" : $"{visit.Name} {visit.Position}",
-                    city.Losses.Contains(options.Count + 1));
         int selected = options.Count - 1;
         var reviews = new BattleReview?[options.Count];
         reviews[^1] = last;
-        BattleReview Review(int i) => reviews[i] ??= new BattleReview(run, i + 1);
+        BattleReview Review(int i) => reviews[i] ??= new BattleReview(run, battles[i]);
         Panel Details(int i)
         {
             var review = Review(i);
@@ -99,17 +99,23 @@ internal static class Chronicle
             panel.Title(room.Visit is { } visit
                 ? $"{Labels.Encounter(room)} · Круг {visit.Rank} · {(visit.Peril ? "Пролом" : "Дозор")}"
                 : $"{Labels.Floor(room.Depth)} · {Dungeon.Region(room.Depth)}");
+            var lastState = review.Turns.Count == 0 ? review.Opening : review.Turns[^1].Result.Next;
+            if (review.Returned)
+            {
+                panel.Add("Возврат · потрачена одна молитва", Tone.Violet);
+                panel.Hint("Восстановлено состояние до входа в этот бой.");
+            }
+            else PrayerScreen.Status(panel, lastState.Prayer, lastState.PrayerTriggered, lastState.Over);
             if (room.Visit is { } crossing)
             {
-                if (review.Defeat != null || review.Opening.Life == 0) panel.Add("Поражение · добыча вылазки утрачена", Tone.Red);
+                if (!review.Returned && lastState.Life == 0) panel.Add("Поражение · добыча вылазки утрачена", Tone.Red);
                 if (crossing.Trial && !crossing.TrialOrder.IsEmpty)
                     panel.Add("Побеждены: " + string.Join(" → ", crossing.TrialOrder.Select(id => Bestiary.Get(Atlas.Ruler(id)).Name)));
                 if (!crossing.Trial && crossing.District != District.Heart)
                     panel.Add(Labels.AtlasRoute(crossing.Route), Tone.Copper);
                 panel.Hint($"Тревога {crossing.Alarm}/{Atlas.MaxAlarm} · Оберег: {Keepsakes.Describe(review.Hero.Keepsake).Name}");
             }
-            var lastState = review.Turns.Count == 0 ? review.Opening : review.Turns[^1].Result.Next;
-            if (lastState.Contract is { } contract)
+            if (!review.Returned && lastState.Contract is { } contract)
                 panel.Add($"{ContractScreen.Status(contract)} · {contract.Reward.Name}", contract.Broken ? Tone.Red : Tone.Violet);
             panel.Add(Labels.Identity(review.Hero));
             panel.Hint(string.Join(" · ", review.Hero.Skills.Select(id => Skill.Get(id).Name)));
@@ -159,7 +165,8 @@ internal static class Chronicle
             int change = t.Result.Next.Life - t.Before.Life;
             string time = TacticalInfo.Time(t.Before.Time);
             return new Option($"{time}  {Labels.ActionName(t.Command)}", $"{change:+0;-0;·}",
-                change < 0 ? Tone.Red : change > 0 ? Tone.Green : Tone.Paper);
+                change < 0 ? Tone.Red : change > 0 ? Tone.Green : Tone.Paper,
+                Marker: t.Result.Events.Any(e => e.Kind == EventKind.Prayer) ? "◆" : null);
         }).ToArray();
         Panel Details(int i)
         {
@@ -175,7 +182,13 @@ internal static class Chronicle
             panel.Add($"Жизнь {before.Life} → {after.Life}  ·  Барьер {before.Barrier} → {after.Barrier}");
             panel.Add($"Мана {before.Mana} → {after.Mana}  ·  Фляги {before.Flasks} → {after.Flasks}");
             panel.Add($"{Rhythm.For(review.Hero.Class).Resource} {before.Charge} → {after.Charge}  ·  Усиление {after.BuffTurns} х.", Tone.Gold);
-            ContractScreen.AppendStatus(panel, after);
+            if (review.Returned && i == turns.Count - 1)
+                panel.Add("Возврат · потеряна только молитва", Tone.Violet);
+            else
+            {
+                ContractScreen.AppendStatus(panel, after);
+                PrayerScreen.Status(panel, after.Prayer, after.PrayerTriggered, after.Over);
+            }
             panel.Hint("Enter — сравнить только свои действия.");
             panel.Space();
             var own = new Combat(review.Hero, before, review.Seed).Preview(turn.Command)!;

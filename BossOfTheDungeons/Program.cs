@@ -11,7 +11,7 @@ internal static class Program
         dotnet run --project BossOfTheDungeons -- [параметры]
           --seed N       сид подземелья для новых походов (целое 32-битное число)
           --save ПУТЬ    другой файл для автосохранения
-          --review ПУТЬ  разобрать журнал без игры и записи
+          --review ПУТЬ  разобрать одиночный или групповой журнал без записи
           --no-save      играть без чтения и записи журнала
           --plain        построчный ввод без управления терминалом
           --ascii        простые символы вместо псевдографики, без анимации
@@ -60,9 +60,11 @@ internal static class Program
             var store = save ? new SaveStore(path ?? SaveStore.DefaultPath) : null;
             if (review)
             {
-                var run = store!.Read() ?? throw new InvalidDataException("Файл журнала не найден.");
+                var run = store!.ReadForReview() ?? throw new InvalidDataException("Файл журнала не найден.");
                 using var reader = new Terminal(plain, ascii, still);
-                Chronicle.ReadOnly(run, new Menu(reader));
+                var observer = new Menu(reader);
+                if (run.Party is { } party) PartyReview.Open(party, observer);
+                else Chronicle.ReadOnly(run.Solo!, observer);
                 return 0;
             }
             Menu menu;

@@ -14,7 +14,7 @@ public sealed class RhythmComparisonTests(ITestOutputHelper output)
             .SelectMany(run => Enumerable.Range(1, run.Depth / Dungeon.BossInterval)
                 .Select(n => new BattleReview(run, n * Dungeon.BossInterval))).ToArray();
         Assert.NotEmpty(openings);
-        foreach (var aura in Enum.GetValues<Aura>())
+        foreach (var aura in Auras.For(inParty: false))
         {
             int won = 0, baseWon = 0, saved = 0, lost = 0, casts = 0, missed = 0;
             foreach (var opening in openings)

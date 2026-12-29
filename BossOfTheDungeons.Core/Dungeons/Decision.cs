@@ -3,14 +3,25 @@ namespace BossOfTheDungeons.Dungeons;
 // All state transitions go through Campaign.Play. Only successful decisions become history.
 public abstract record Decision
 {
-    public sealed record Enter(Route Route) : Decision;
+    public abstract record Encounter : Decision
+    {
+        public Prayer Prayer { get; init; }
+    }
+
+    public Prayer ChosenPrayer => this is Encounter entry ? entry.Prayer : Prayer.None;
+    public Decision WithPrayer(Prayer prayer) => this is Encounter entry
+        ? entry with { Prayer = prayer }
+        : throw new InvalidOperationException("Молитву выбирают при входе в бой.");
+
+    public sealed record BuyPrayer(Prayer Prayer) : Decision;
+    public sealed record Enter(Route Route) : Encounter;
     public sealed record Act(Command Command) : Decision;
     public sealed record EnterEcho : Decision;
     public sealed record OpenAtlas : Decision;
-    public sealed record Venture(District District, bool Peril, AtlasRoute? Route = null) : Decision;
+    public sealed record Venture(District District, bool Peril, AtlasRoute? Route = null) : Encounter;
     public sealed record LearnAtlas(AtlasTalent Talent) : Decision;
     public sealed record RefundAtlas : Decision;
-    public sealed record Trial(District District) : Decision;
+    public sealed record Trial(District District) : Encounter;
     public sealed record Extract : Decision;
     public sealed record Carry(Keepsake Keepsake) : Decision;
     public sealed record Sign(ContractKind Kind, Slot Slot, WeaponItemTypeEnum? Weapon = null) : Decision;
@@ -28,6 +39,7 @@ public abstract record Decision
     public sealed record Attune(Aura Aura) : Decision;
     public sealed record Link(Support Support, SkillId Skill) : Decision;
     public sealed record Unlink(Support Support) : Decision;
+    public sealed record BuyRescue(Rescue Item) : Decision;
     public sealed record Buy(int Index) : Decision;
     public sealed record BuySkill(SkillId Skill) : Decision;
     public sealed record Trade(int Index, bool Salvage) : Decision;

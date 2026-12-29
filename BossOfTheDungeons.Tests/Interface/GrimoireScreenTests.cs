@@ -70,9 +70,9 @@ public sealed class GrimoireScreenTests
     }
 
     [Fact]
-    public void EveryActiveSkillHasAnEmblemAndTwoDifferentPassives()
+    public void EverySoloSkillHasAnEmblemAndTwoDifferentPassives()
     {
-        foreach (var id in Enum.GetValues<SkillId>().Where(id => id != SkillId.Basic))
+        foreach (var id in Skill.Ordinary.Concat(Grimoire.All))
         {
             var (a, b) = Facets.For(id);
             Assert.NotEqual(Facet.None, a);

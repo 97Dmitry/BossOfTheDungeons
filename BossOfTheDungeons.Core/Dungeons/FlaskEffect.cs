@@ -3,9 +3,9 @@ namespace BossOfTheDungeons.Dungeons;
 // Drinking is a free action: no random rolls, enemy moves, elapsed effects or lost riposte.
 internal static class FlaskEffect
 {
-    public static Forecast? Preview(Character hero, HeroStats stats, Battle state)
+    public static Forecast? Preview(Character hero, HeroStats stats, Battle state, bool copy = true)
     {
-        var after = state.Copy();
+        var after = copy ? state.Copy() : state;
         var events = new List<BattleEvent>();
         int power = stats.Life * hero.FlaskPercent / 100;
         bool convert = hero.Has(Talent.Transfusion);
@@ -22,6 +22,7 @@ internal static class FlaskEffect
         if (life == 0 && events.Count == 0) return null;
 
         after.Flasks--;
+        if (after.Flasks == 0) after.DrankLastFlask = true;
         after.Drank = true;
         after.Wounds.Cleanse();
         after.Slows.Cleanse();
@@ -45,20 +46,20 @@ internal static class FlaskEffect
             switch (infusion)
             {
                 case Infusion.Rust:
-                    if (effects.Apply(Status.Fracture, 0, 3))
-                        events.Add(new(EventKind.Afflicted, i, Status: Status.Fracture));
+                    if (effects.Apply(Status.Fracture, 0, 3, owner: after.Seat))
+                        events.Add(new(EventKind.Afflicted, i, Status: Status.Fracture) { Owner = after.Seat });
                     break;
                 case Infusion.Mirror:
                     foreach (var wound in after.Wounds.Active)
-                        if (effects.Apply(wound.Kind, wound.Power, wound.Turns, nextAt: wound.NextAt))
-                            events.Add(new(EventKind.Afflicted, i, Status: wound.Kind));
+                        if (effects.Apply(wound.Kind, wound.Power, wound.Turns, nextAt: wound.NextAt, owner: after.Seat))
+                            events.Add(new(EventKind.Afflicted, i, Status: wound.Kind) { Owner = after.Seat });
                     break;
                 case Infusion.Ash:
                     var burn = effects.Active.FirstOrDefault(e => e.Kind == Status.Burn);
                     if (burn == null) break;
                     shield += effects.DamagePerTurn(burn, enemy.Defense) * burn.Turns;
                     effects.Remove(Status.Burn);
-                    events.Add(new(EventKind.Extinguish, i));
+                    events.Add(new BattleEvent(EventKind.Extinguish, i).By(after.Seat, burn));
                     break;
                 case Infusion.Chime:
                     int count = effects.ExtendDamage(2, Infusions.ExtensionLimit);

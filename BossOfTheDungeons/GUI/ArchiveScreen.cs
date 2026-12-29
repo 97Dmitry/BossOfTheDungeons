@@ -89,6 +89,11 @@ internal static class ArchiveScreen
         {
             var row = rows[selected];
             var panel = describe(row);
+            if (start(row).PartySize > 1)
+            {
+                menu.Show("Совместный поход", panel);
+                continue;
+            }
             panel.Hint("Новый герой начнёт с первого этажа. Добыча и умения остаются у прежнего героя.");
             if (menu.Confirm("Повторить условия", panel, "Выбрать героя")) return start(row);
         }
@@ -120,6 +125,8 @@ internal static class ArchiveScreen
     private static Panel Describe(Attempt attempt)
     {
         var panel = Profile(attempt.Start, attempt.Name, attempt.Path, attempt.Ticks);
+        if (attempt.Start.PartySize > 1) panel.Add($"Мест в отряде · {attempt.Start.PartySize}");
+        if (attempt.Returns > 0) panel.Add($"Возвратов · {attempt.Returns}", Tone.Violet);
         panel.Add(attempt.Start.Rules.Goal);
         panel.Add($"{Outcome(attempt.State)} · Побед в боях {attempt.Cleared}");
         if (attempt.Cleared >= Dungeon.FinalDepth) panel.Add($"Корон Атласа {attempt.Crowns} · Печатей {attempt.Seals}/3");
@@ -131,6 +138,8 @@ internal static class ArchiveScreen
         var group = result.Group;
         var panel = Profile(group.Start, result.Name, result.Path, result.Ticks);
         panel.Add(group.Rank == 0 ? group.Start.Rules.Goal : $"Круг Атласа · сложность {group.Rank}");
+        if (group.Start.PartySize > 1) panel.Add($"Мест в отряде · {group.Start.PartySize}");
+        if (group.Returned) panel.Add("С возвратом", Tone.Violet);
         if (group.Rank > 0 || group.Start.Rules.OneLife)
         {
             panel.Add(group.Stake switch

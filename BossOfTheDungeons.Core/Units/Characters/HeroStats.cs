@@ -36,7 +36,21 @@ public sealed record HeroStats(
         _ => throw new ArgumentOutOfRangeException(nameof(type))
     };
 
-    public static HeroStats Calculate(Character hero, IEnumerable<Item> equipment, Aura? selected = null)
+    // 0.8^n applied once to the complete attribute. The fourth seal reaches
+    // the floor, including the round-up required for odd base values.
+    internal static int AfterSeals(int value, int count) => count switch
+    {
+        0 => value,
+        1 => Math.Max((value + 1) / 2, value * 4 / 5),
+        2 => Math.Max((value + 1) / 2, value * 16 / 25),
+        3 => Math.Max((value + 1) / 2, value * 64 / 125),
+        _ => (value + 1) / 2
+    };
+
+    public static HeroStats Calculate(Character hero, IEnumerable<Item> equipment, Aura? selected = null) =>
+        Calculate(hero, equipment, selected, hero.Resurrections);
+
+    internal static HeroStats Calculate(Character hero, IEnumerable<Item> equipment, Aura? selected, int resurrections)
     {
         var aura = selected ?? hero.ActiveSet.Aura;
         var items = equipment.ToArray();
@@ -62,7 +76,10 @@ public sealed record HeroStats(
             + Bonus(Talent.Nimble, 4) + Bonus(Talent.Balance, 3) + Bonus(Talent.Archer, 5);
         intelligence += Sum(ItemPropertyType.Intelligence) + Bonus(Talent.Insight, 6)
             + Bonus(Talent.Scholar, 4);
-        hp += (hero.Level - 1) * 8 + addedStrength * 2 + Sum(ItemPropertyType.Life)
+        str = AfterSeals(str, resurrections);
+        dex = AfterSeals(dex, resurrections);
+        intelligence = AfterSeals(intelligence, resurrections);
+        hp += (hero.Level - 1) * 8 + Math.Max(0, str - profile.Strength) * 2 + Sum(ItemPropertyType.Life)
             + Bonus(Talent.Vigor, 20) + Bonus(Talent.Blood, 10) + Bonus(Talent.Resolve, 16);
         if (hero.Has(Talent.Bastion)) hp = hp * 125 / 100;
         if (hero.Has(Talent.Needle)) hp = hp * 85 / 100;

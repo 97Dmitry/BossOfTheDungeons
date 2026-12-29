@@ -124,7 +124,7 @@ internal static class TitleScreen
 
         return new Page("B O S S   O F   T H E   D U N G E O N S", choices, Intro)
         {
-            Tag = "v14 · " + (save ? "АВТОСОХРАНЕНИЕ" : "БЕЗ СОХРАНЕНИЯ"),
+            Tag = "v15 · " + (save ? "АВТОСОХРАНЕНИЕ" : "БЕЗ СОХРАНЕНИЯ"),
             Draw = Sanctuary.Title,
             Animated = true
         };
@@ -214,7 +214,7 @@ internal static class TitleScreen
             actions.Add((EndAction.OpenAtlas, new("Открыть Атлас", "Изнанка", Tone.Gold)));
             panel.Insert(0, new Line(run.Rules.OneLife
                 ? "В Атласе только Пролом. При поражении поход завершится."
-                : "Изнанка · Три района и Сердце города. При поражении вы вернётесь в убежище без добычи вылазки. Герой и победа в Эхе сохранятся.", Tone.Teal));
+                : "Изнанка · Три района и Сердце города. При поражении без молитвы о возврате вы вернётесь в убежище без добычи вылазки. Герой и победа в Эхе сохранятся.", Tone.Teal));
         }
         actions.Add((EndAction.Review, new("Разбор боёв", Color: Tone.Teal)));
         if ((fallen || victory) && !readOnly) actions.Add((EndAction.Retry, new("Повторить поход")));

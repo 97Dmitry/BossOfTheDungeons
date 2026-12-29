@@ -1,0 +1,158 @@
+using System.Text;
+using System.Text.Json.Nodes;
+using BossOfTheDungeons.Persistence;
+
+namespace BossOfTheDungeons.Tests.Persistence;
+
+public sealed class PartyReplayTests : IDisposable
+{
+    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("botd-party-");
+    private SaveStore Store => new(Path.Combine(_folder.FullName, "party.json"));
+    public void Dispose() => _folder.Delete(true);
+
+    private static PartyCampaign Camp(int size) => PartyCampaign.Start(
+        Enumerable.Range(0, size).Select(i => new PartyMember("Лис", CharacterClassEnum.Shadow)).ToArray(), 37);
+
+    internal static PartyCampaign Fight(int size)
+    {
+        var run = Camp(size);
+        Assert.True(run.Play(0, new PartyDecision.Personal(0, new Decision.BuySkill(SkillId.Cover))));
+        Assert.True(run.Play(0, new PartyDecision.Personal(0, new Decision.SetSkill(1, SkillId.Cover))));
+        Assert.True(run.Play(0, new PartyDecision.Propose(0, new Decision.Enter(Route.Treasury))));
+        int proposal = run.Pending!.Number;
+        for (int i = 0; i < size; i++) Assert.True(run.Play(i, new PartyDecision.Confirm(i, proposal)));
+        return run;
+    }
+
+    private static byte[] Save(PartyCampaign run)
+    {
+        using var buffer = new MemoryStream();
+        PartyReplay.Write(buffer, run);
+        return buffer.ToArray();
+    }
+
+    private static PartyCampaign Reload(PartyCampaign run) => PartyReplay.Read(new MemoryStream(Save(run)));
+
+    private static void Compare(PartyCampaign expected, PartyCampaign restored)
+    {
+        Assert.Equal(expected.AttemptId, restored.AttemptId);
+        Assert.Equal(expected.Roster, restored.Roster);
+        Assert.Equal(expected.History, restored.History);
+        Assert.Equal(expected.Leader, restored.Leader);
+        Assert.Equal(Save(expected), Save(restored));
+        var left = expected.Battle!;
+        var right = restored.Battle!;
+        Assert.Equal((left.Time, left.ActiveSeat, left.Round), (right.Time, right.ActiveSeat, right.Round));
+        Assert.Equal(left.Events, right.Events);
+        for (int i = 0; i < left.Members.Count; i++)
+        {
+            var a = left.Members[i];
+            var b = right.Members[i];
+            Assert.Equal((a.Life, a.Barrier, a.Mana, a.Flasks, a.HeroReadiness, a.InterruptSpent, a.SinceLastAction.Length),
+                (b.Life, b.Barrier, b.Mana, b.Flasks, b.HeroReadiness, b.InterruptSpent, b.SinceLastAction.Length));
+            Assert.Equal(a.Wounds.Active, b.Wounds.Active);
+            Assert.Same(right.Room, b.Room);
+        }
+        for (int i = 0; i < left.Enemies.Count; i++)
+        {
+            var a = left.Enemies[i];
+            var b = right.Enemies[i];
+            Assert.Equal((a.Kind, a.Health, a.Readiness, a.TurnsTaken, a.Marked), (b.Kind, b.Health, b.Readiness, b.TurnsTaken, b.Marked));
+            Assert.Equal(a.Effects.Active, b.Effects.Active);
+        }
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    public void EveryPauseRestoresTheSameQueueAndPersonalState(int size)
+    {
+        var run = Fight(size);
+        Assert.NotNull(run.Battle);
+        int pauses = 0;
+        while (run.Battle is { } battle)
+        {
+            var copy = Reload(run);
+            Compare(run, copy);
+            int i = battle.ActiveSeat!.Value;
+            int target = battle.Members[i].Provoker ?? Enumerable.Range(0, battle.Enemies.Count).First(j => battle.Enemies[j].Alive);
+            var order = new PartyCommand(i, Command.Attack(SkillId.DoubleStrike, target));
+            if (battle.Blocked(order) != null) order = new(i, Command.Attack(SkillId.Basic, target));
+            var forecast = battle.Preview(order)!;
+            Assert.Equal(forecast.Events, copy.Battle!.Preview(order)!.Events);
+            Assert.True(run.Play(i, new PartyDecision.Act(i, order.Action)));
+            Assert.True(copy.Play(i, new PartyDecision.Act(i, order.Action)));
+            Assert.Equal(run.State, copy.State);
+            if (run.Battle != null) Compare(run, copy);
+            pauses++;
+        }
+        Assert.True(pauses >= size);
+        Assert.Equal(1, run.Cleared);
+        Assert.Equal(run.LastRewards.Select(r => r?.Gold), Reload(run).LastRewards.Select(r => r?.Gold));
+    }
+
+    [Fact]
+    public void ReloadInvalidatesPartialConsentWithoutModifyingTheFile()
+    {
+        var run = Camp(3);
+        Assert.True(run.Play(0, new PartyDecision.Propose(0, new Decision.Enter(Route.Shelter))));
+        Assert.True(run.Play(1, new PartyDecision.Confirm(1, 1)));
+        using var session = Store.OpenSession();
+        Store.WriteParty(run);
+        var before = File.ReadAllBytes(Store.FilePath);
+        var inspected = Store.ReadForReview()!;
+        Assert.Null(inspected.Solo);
+        Assert.Equal(run.History, inspected.Party!.History);
+        Assert.Equal([1], inspected.Party.Pending!.Confirmed);
+        var copy = Store.ReadParty()!;
+        Assert.Null(copy.Pending);
+        Assert.False(copy.Play(0, new PartyDecision.Confirm(0, 1)));
+        Assert.Null(copy.Battle);
+        Assert.Equal(before, File.ReadAllBytes(Store.FilePath));
+        Assert.Equal(copy.History, Reload(copy).History);
+        Assert.True(copy.Play(0, new PartyDecision.Propose(0, new Decision.Enter(Route.Treasury))));
+        Assert.True(copy.Pending!.Number > 1);
+        Assert.Equal(3, copy.Pending.Waiting.Count());
+    }
+
+    [Theory]
+    [InlineData("version", "Версия")]
+    [InlineData("revision", "Редакция")]
+    [InlineData("roster", "отряд")]
+    [InlineData("class", "класс")]
+    [InlineData("identity", "идентификатор")]
+    public void BadHeaderIsDiagnosedBeforeObsoleteDecisions(string error, string expected)
+    {
+        var json = JsonNode.Parse(Save(Camp(2)))!.AsObject();
+        switch (error)
+        {
+            case "version": json["Version"] = Replay.CurrentVersion - 1; break;
+            case "revision": json["Revision"] = -1; break;
+            case "roster": json["Roster"]!.AsArray().RemoveAt(1); break;
+            case "class": json["Roster"]![0]!["Class"] = "Shadow, Shadow"; break;
+            case "identity": json.Remove("AttemptId"); break;
+        }
+        json["Actions"] = JsonNode.Parse("""[{"party":"obsolete"}]""");
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(json.ToJsonString()));
+        Assert.Contains(expected, Assert.Throws<InvalidDataException>(() => PartyReplay.Read(stream)).Message);
+    }
+
+    [Fact]
+    public void ASeatIsRequiredAndCannotActForSomeoneElse()
+    {
+        var run = Fight(3);
+        int seat = run.Battle!.ActiveSeat!.Value;
+        Assert.True(run.Play(seat, new PartyDecision.Act(seat, Command.Guard)));
+        var json = JsonNode.Parse(Save(run))!.AsObject();
+        var last = json["Actions"]!.AsArray()[^1]!.AsObject();
+        void Reject() => PartyReplay.Read(new MemoryStream(Encoding.UTF8.GetBytes(json.ToJsonString())));
+        last["Seat"] = (seat + 1) % 3;
+        Assert.Contains($"№{run.History.Count}", Assert.Throws<InvalidDataException>(Reject).Message);
+        last.Remove("Seat");
+        Assert.Throws<InvalidDataException>(Reject);
+        Assert.Throws<InvalidDataException>(() => Replay.Read(new MemoryStream(Save(run))));
+        Store.Write(Campaign.Start("Лис", CharacterClassEnum.Shadow, 37));
+        Assert.Throws<InvalidDataException>(Store.ReadParty);
+    }
+}

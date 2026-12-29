@@ -1,0 +1,23 @@
+<Project>
+  <!-- Offline builds never download or launch an agent. The publisher supplies
+       an explicit directory with the two verified release assets. -->
+  <PropertyGroup Condition="'$(QuickTunnelDirectory)' != ''">
+    <_AgentFile Condition="'$(RuntimeIdentifier)' == 'linux-x64'">cloudflared-linux-amd64</_AgentFile>
+    <_AgentFile Condition="'$(RuntimeIdentifier)' == 'win-x64'">cloudflared-windows-amd64.exe</_AgentFile>
+    <_AgentSHA256 Condition="'$(RuntimeIdentifier)' == 'linux-x64'">758796d8fdea3c095a6899865e50a7a80b99d12d63a6e0e881ac14dcb1da51c2</_AgentSHA256>
+    <_AgentSHA256 Condition="'$(RuntimeIdentifier)' == 'win-x64'">6957105acaf646bd45a85f651057bde93738a7124dc41d6324f8abfe530a7264</_AgentSHA256>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(_AgentFile)' != ''">
+    <EmbeddedResource Include="$(QuickTunnelDirectory)/$(_AgentFile)" LogicalName="QuickTunnel.Agent" />
+    <EmbeddedResource Include="../scripts/cloudflared-notices.txt" LogicalName="QuickTunnel.Notices" />
+    <EmbeddedResource Include="$(NetCoreRoot)LICENSE.txt" LogicalName="QuickTunnel.RuntimeLicense" />
+    <EmbeddedResource Include="$(NetCoreRoot)ThirdPartyNotices.txt" LogicalName="QuickTunnel.RuntimeNotices" />
+  </ItemGroup>
+  <Target Name="VerifyCloudflared" BeforeTargets="PrepareForBuild" Condition="'$(QuickTunnelDirectory)' != ''">
+    <Error Condition="'$(_AgentFile)' == ''" Text="Для Quick Tunnel укажите win-x64 или linux-x64." />
+    <GetFileHash Files="$(QuickTunnelDirectory)/$(_AgentFile)" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="_AgentActual" />
+    </GetFileHash>
+    <Error Condition="'$(_AgentActual)' != '$(_AgentSHA256)'" Text="Контрольная сумма cloudflared не совпала. Публикация отменена." />
+  </Target>
+</Project>

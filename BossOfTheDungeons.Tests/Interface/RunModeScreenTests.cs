@@ -27,7 +27,7 @@ public sealed class RunModeScreenTests : IDisposable
     [Fact]
     public void MainMenuOffersTheThreeStartsWithoutChangingTheUsualPath()
     {
-        Assert.Equal(["Новый поход", "Полевой справочник", "Испытания", "Одна жизнь", "Хроника", "Выйти"],
+        Assert.Equal(["Новый поход", "Полевой справочник", "Испытания", "Одна жизнь", "Хроника", "Создать игру", "Подключиться", "Выйти"],
             TitleScreen.Start(null, 37, true).Options.Select(o => o.Label));
         Assert.DoesNotContain(TitleScreen.Start(null, 37, false).Options, o => o.Label == "Хроника");
         Play(42, 16, "3", "0", "4", "0", "q");

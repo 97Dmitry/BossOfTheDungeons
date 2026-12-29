@@ -110,7 +110,7 @@ internal static class PartyBattleView
         return panel;
     }
 
-    private static Panel Preview(PartyBattle battle, PartyCommand order, PartyForecast? turn)
+    internal static Panel Preview(PartyBattle battle, PartyCommand order, PartyForecast? turn)
     {
         var (seat, action) = order;
         var panel = new Panel();
@@ -151,7 +151,7 @@ internal static class PartyBattleView
         return panel;
     }
 
-    private static void Events(Panel panel, PartyBattle battle, IReadOnlyList<PartyEvent> events)
+    internal static void Events(Panel panel, PartyBattle battle, IReadOnlyList<PartyEvent> events)
     {
         foreach (var (time, seat, e) in events)
         {

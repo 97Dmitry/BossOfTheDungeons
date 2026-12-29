@@ -70,7 +70,10 @@ internal sealed class Terminal : ITerminal, IDisposable
         Console.Write("\u001b[?1049h\u001b[?25l");
     }
 
-    public Input Read(Page page, int selected, int scroll, bool editing = false)
+    public Input Read(Page page, int selected, int scroll, bool editing = false) =>
+        ReadUntil(page, selected, scroll, editing, null);
+
+    internal Input ReadUntil(Page page, int selected, int scroll, bool editing, Func<bool>? interrupted)
     {
         if (!_interactive) return ReadLine(page, selected, scroll, editing);
         bool impact = !_still && page.PlayImpact;
@@ -90,7 +93,10 @@ internal sealed class Terminal : ITerminal, IDisposable
 
             while (!Console.KeyAvailable && size == (Console.WindowWidth, Console.WindowHeight)
                 && (!animate || small || Environment.TickCount64 < next))
+            {
+                if (interrupted?.Invoke() == true) return new Input(Key.Ignore);
                 Thread.Sleep(burst == 0 ? 25 : 10);
+            }
             if (!Console.KeyAvailable) continue;
             var key = Console.ReadKey(intercept: true);
             if (key.KeyChar is '\u0003' or '\u0004') return new Input(Key.Quit);

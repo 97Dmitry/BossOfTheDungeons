@@ -8,6 +8,7 @@ internal sealed class Game(Menu menu, SaveStore? store, int? seed)
     private Campaign? _current;
     private string? _loadError;
     private bool _unsaved;
+    public bool? NetworkHost { get; private set; }
 
     public int Run()
     {
@@ -52,6 +53,9 @@ internal sealed class Game(Menu menu, SaveStore? store, int? seed)
                     var repeat = ArchiveScreen.Open(menu, _archive, UpdateNotice);
                     if (repeat is { } start && NewRun(start.Seed, start.Rules, start.Class)) Explore();
                     break;
+                case 6 or 7 when store != null:
+                    NetworkHost = choice == 6;
+                    return Finish();
                 default: return Finish();
             }
         }

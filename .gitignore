@@ -6,3 +6,8 @@ riderModule.iml
 .idea
 .vs
 TestResults/
+
+/party.local.json
+/party.local.json.chronicle.json
+/party.v16.json
+/party.v16.json.chronicle.json

@@ -1,6 +1,6 @@
 # Редкие умения и уникальные вещи
 
-[Баланс](README.md) → Версия 9 · [Источники страниц](../design/specs/progression/skill-drops.md)
+[Баланс](README.md) → Архив v9 · [Проверка v10](discoveries.md)
 · [Добыча противников](../design/specs/progression/monster-loot.md)
 
 Бот применил найденное умение в 474 из 575 походов, где смог поставить его

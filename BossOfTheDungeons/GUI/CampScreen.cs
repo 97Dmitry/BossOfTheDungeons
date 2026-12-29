@@ -104,6 +104,7 @@ internal sealed class CampScreen(Session session)
                         panel.Add($"{item.Name}  ·  ур. {item.Level}", GearInfo.Color(item));
                     panel.Space();
                     panel.Hint("Примеряйте вещи, меняйте свойства, продавайте или разбирайте находки на осколки.");
+                    if (Run.Depth >= Essence.FirstFloor) EssenceScreen.Stock(panel, Hero);
                     break;
                 case 4:
                     panel.Title("На герое");
@@ -337,6 +338,8 @@ internal sealed class CampScreen(Session session)
             BattleLog.EnemyDetails(panel, enemy, battle, defense);
             if (room.Visit == null)
             {
+                if (Essence.From(room, enemy) is { } material)
+                    panel.Add($"Эссенция «{material.Name}» · шанс {Essence.Chance}%", Tone.Copper);
                 var pages = Grimoire.Pages(enemy.Kind).Where(id => !hero.Knows(id)).Select(id => Skill.Get(id).Name).ToArray();
                 if (pages.Length > 0)
                     panel.Add($"Шанс на страницу {Grimoire.Chance(room, enemy)}% · {string.Join(" / ", pages)}", Tone.Violet);

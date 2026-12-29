@@ -40,9 +40,9 @@ public sealed class ReplayTests
     {
         var run = Campaign.Start("Сова", kind, 37);
         var initial = Save(run);
-        Assert.Contains("\"Version\":10", initial);
+        Assert.Contains("\"Version\":11", initial);
         Assert.DoesNotContain("Encounters", initial);
-        Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Version\":10", "\"Version\":10,\"Encounters\":\"Hunts\"")));
+        Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Version\":11", "\"Version\":11,\"Encounters\":\"Hunts\"")));
         Assert.Equal(kind, Load(initial).Hero.Class);
         Assert.True(run.Play(new Decision.Learn(Talent.Vigor)));
         Assert.True(run.Play(new Decision.Enter(Route.Altar)));
@@ -149,6 +149,7 @@ public sealed class ReplayTests
     [InlineData(7)]
     [InlineData(8)]
     [InlineData(9)]
+    [InlineData(10)]
     public void IncompatibleVersionIsExplainedBeforeReadingObsoleteActions(int version)
     {
         string field = version == 8 ? "\"Encounters\":\"Hunts\"," : "";
@@ -232,6 +233,83 @@ public sealed class ReplayTests
         if (unique == UniqueId.None) Assert.True(home.Play(new Decision.SetSkill(3, page)));
         else Assert.Equal(inBag + 1, home.Hero.Inventory.Bag.Count(i => i.Unique == unique));
         Assert.False(home.Play(new Decision.Extract()));
+    }
+
+    [Fact]
+    public void AScoutedEssenceIsBankedOnceOnExtractionOrLostWithoutTouchingEarlierStock()
+    {
+        var run = AtlasCheckpoint.OpenWithoutUniques(47001);
+        var order = new Decision.Venture(District.Foundry, false);
+        var type = Assert.Single(run.Scout(order)!.Visit!.Prize.Essences);
+        Assert.Equal(DamageType.PhysicalDamage, type);
+        Assert.Equal(type, Assert.Single(Reload(run).Scout(order with { Peril = true })!.Visit!.Prize.Essences));
+        int stock = run.Hero.EssenceCount(type);
+        Assert.True(stock > 0);
+        Assert.True(run.Play(order));
+        AtlasCheckpoint.Finish(run);
+        var take = Reload(run);
+        Assert.Equal(type, Assert.Single(take.Atlas!.Cargo.Essences));
+        Assert.Equal(stock, take.Hero.EssenceCount(type));
+        Assert.True(take.Play(new Decision.Extract()));
+        Assert.Empty(take.Atlas.Cargo.Essences);
+        Assert.False(take.Play(new Decision.Extract()));
+        Assert.Equal(stock + 1, Reload(take).Hero.EssenceCount(type));
+        Assert.True(run.Play(order with { Peril = true }));
+        AtlasCheckpoint.Lose(run);
+        var lost = Reload(run);
+        Assert.Empty(lost.Atlas!.Cargo.Essences);
+        Assert.Equal(type, Assert.Single(lost.Atlas.LastReturn!.Cargo.Essences));
+        Assert.Equal(stock, lost.Hero.EssenceCount(type));
+    }
+
+    [Theory]
+    [InlineData(47006, 11, 1, DamageType.HolyDamage, 2)]
+    [InlineData(47003, 16, 1, DamageType.FireDamage, 4)]
+    [InlineData(47052, 11, 1, DamageType.PhysicalDamage, 1)]
+    [InlineData(47134, 4, 0, DamageType.MagicalDamage, Modifier.ExceptionalTier)]
+    public void BothCraftsReplayFromActualRewardsBeforeAndAfterEachPayment(
+        int seed, int index, int affix, DamageType type, int finalTier)
+    {
+        var run = AtlasCheckpoint.OpenWithoutUniques(seed);
+        foreach (var slot in run.Hero.Inventory.Equipped.Keys.ToArray())
+            Assert.True(run.Play(new Decision.Unequip(slot)));
+        var before = Reload(run);
+        int stock = run.Hero.EssenceCount(type), shards = run.Hero.Shards;
+        var refine = new Decision.Refine(index, affix, type);
+        var temper = new Decision.Temper(index, affix);
+        Assert.True(run.Play(refine));
+        Assert.False(run.Play(refine));
+        Assert.True(before.Play(refine));
+        var after = Reload(run);
+        Assert.Equal(1, after.EssenceCrafts);
+        Assert.Equal(stock - 1, after.Hero.EssenceCount(type));
+        Assert.Equal(shards - 4, after.Hero.Shards);
+        var edited = after.Hero.Inventory.Bag[index];
+        Assert.True(edited.Refined);
+        Assert.All(DamageParts.Types, damage => Assert.Null(EssencePlan.Create(edited, affix, damage)));
+        Assert.Equal(edited.Affixes.ToArray(), before.Hero.Inventory.Bag[index].Affixes.ToArray());
+        Assert.Equal(edited.Affixes.ToArray(), run.Hero.Inventory.Bag[index].Affixes.ToArray());
+        Assert.False(edited.Sealed);
+        Assert.Equal(finalTier == 2 ? 2 : 1, edited.Affixes[affix].Tier);
+        if (finalTier == 2)
+        {
+            Assert.False(after.Play(temper));
+            Assert.Equal(Save(run), Save(after));
+            return;
+        }
+        Assert.True(run.Play(temper));
+        Assert.True(after.Play(temper));
+        var copy = Reload(after);
+        var result = copy.Hero.Inventory.Bag[index];
+        Assert.Equal(finalTier, result.Affixes[affix].Tier);
+        Assert.Equal(affix, result.TemperedAffix);
+        Assert.Equal(run.Hero.Inventory.Bag[index].Affixes.ToArray(), result.Affixes.ToArray());
+        Assert.Equal(2, copy.EssenceCrafts);
+        Assert.Equal(stock - 3, copy.Hero.EssenceCount(type));
+        Assert.Equal(shards - 16, copy.Hero.Shards);
+        Assert.False(copy.Play(temper));
+        Assert.False(copy.Play(new Decision.Forge(index, affix)));
+        Assert.Equal(Save(run), Save(copy));
     }
 
     [Fact]
@@ -509,7 +587,7 @@ public sealed class ReplayTests
     {
         // A recorded playthrough, independent of the current writer and simulation strategy.
         var run = Load("""
-            {"Version":10,"Name":"Тарра","Class":"Mage","Seed":6557,"Actions":[
+            {"Version":11,"Name":"Тарра","Class":"Mage","Seed":6557,"Actions":[
               {"action":"equip","Index":0,"Slot":"Weapon1"},
               {"action":"equip","Index":0,"Slot":"Weapon2"},
               {"action":"enter","Route":"Treasury"},
@@ -594,18 +672,18 @@ public sealed class ReplayTests
     [Theory]
     [InlineData("")]
     [InlineData("null")]
-    [InlineData("{\"Version\":10}")]
-    [InlineData("""{"Version":10,"Name":null,"Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":10,"Name":"a","Class":"Mage","Seed":9,"Actions":null}""")]
-    [InlineData("""{"Version":10,"Name":"a","Class":"Mage","Seed":9,"Actions":[null]}""")]
-    [InlineData("""{"Version":10,"Name":"a","Class":"Mage","Actions":[]}""")]
-    [InlineData("""{"Version":10,"Name":"a","Class":"Other","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":10,"Name":"a","Class":1,"Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":10,"Name":"a","Class":"Mage","Seed":9,"Seed":7,"Actions":[]}""")]
-    [InlineData("""{"Version":10,"Name":"\u001b[H","Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":10,"Name":"a","Class":"Mage","Seed":9,"Gold":999,"Actions":[]}""")]
-    [InlineData("""{"Version":10,"Version":10,"Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":"10","Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData("{\"Version\":11}")]
+    [InlineData("""{"Version":11,"Name":null,"Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":11,"Name":"a","Class":"Mage","Seed":9,"Actions":null}""")]
+    [InlineData("""{"Version":11,"Name":"a","Class":"Mage","Seed":9,"Actions":[null]}""")]
+    [InlineData("""{"Version":11,"Name":"a","Class":"Mage","Actions":[]}""")]
+    [InlineData("""{"Version":11,"Name":"a","Class":"Other","Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":11,"Name":"a","Class":1,"Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":11,"Name":"a","Class":"Mage","Seed":9,"Seed":7,"Actions":[]}""")]
+    [InlineData("""{"Version":11,"Name":"\u001b[H","Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":11,"Name":"a","Class":"Mage","Seed":9,"Gold":999,"Actions":[]}""")]
+    [InlineData("""{"Version":11,"Version":11,"Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":"11","Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
     public void MalformedOrAmbiguousHeaderIsRejected(string json) =>
         Assert.Throws<InvalidDataException>(() => Load(json));
 

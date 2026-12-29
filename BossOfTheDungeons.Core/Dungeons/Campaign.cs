@@ -14,7 +14,9 @@ public sealed class Campaign
     public Character Hero { get; }
     public Shop Shop { get; } = new();
     public int Cleared { get; private set; }
-    public int Crafts { get; private set; }
+    private int _ordinaryCrafts;
+    public int EssenceCrafts { get; private set; }
+    public int Crafts => _ordinaryCrafts + EssenceCrafts;
     public int Turns { get; private set; }
     public int Kills { get; private set; }
     public bool EnteredEcho { get; private set; }
@@ -101,6 +103,8 @@ public sealed class Campaign
         Decision.Equip d => Hero.Inventory.Equip(d.Index, d.Slot),
         Decision.Unequip d => Hero.Inventory.Unequip(d.Slot),
         Decision.Forge d => Forge(d.Index, d.Replace),
+        Decision.Refine d => WorkEssence(d.Index, d.Affix, d.Damage),
+        Decision.Temper d => WorkEssence(d.Index, d.Affix, null),
         Decision.Transfer d => Transfer(d),
         _ => false
     };
@@ -190,8 +194,7 @@ public sealed class Campaign
         if (Battle.Won)
         {
             LastRewards = Rewards.Roll(Random.For(StreamId.Loot, Depth, (int)Battle.Room.Route), Battle.Room);
-            LastRewards = MonsterLoot.Include(Random, Battle.Room, LastRewards);
-            LastRewards = LastRewards with { Trophies = Grimoire.Roll(Random, Battle.Room, Hero.Trophies) };
+            LastRewards = LastRewards.WithEnemyDrops(Random, Battle.Room, Hero.Trophies);
             if (Contract is { Fulfilled: true })
                 LastRewards = LastRewards with { Drops = [.. LastRewards.Drops, Contract.Reward] };
             LastRewards.Grant(Hero);
@@ -224,6 +227,19 @@ public sealed class Campaign
         return true;
     }
 
+    private bool WorkEssence(int index, int affix, DamageType? type)
+    {
+        var bag = Hero.Inventory.Backpack;
+        if (index < 0 || index >= bag.Count) return false;
+        var plan = EssencePlan.Create(bag[index], affix, type);
+        if (plan == null || !plan.CanPay(Hero)) return false;
+        bag[index] = plan.Roll(Random.For(StreamId.EssenceForge, step: EssenceCrafts));
+        Hero.Shards -= plan.Shards;
+        Hero.AddEssence(plan.Material.Type, -plan.Units);
+        EssenceCrafts++;
+        return true;
+    }
+
     private bool Forge(int index, int? replace)
     {
         var bag = Hero.Inventory.Backpack;
@@ -231,7 +247,7 @@ public sealed class Campaign
         var item = bag[index];
         int cost = replace == null ? item.UpgradeCost : ItemGenerator.ReforgeCost;
         if (item.Sealed || Hero.Shards < cost) return false;
-        var dice = Random.For(StreamId.Forge, Math.Min(Depth, Dungeon.FinalDepth), Crafts);
+        var dice = Random.For(StreamId.Forge, Math.Min(Depth, Dungeon.FinalDepth), _ordinaryCrafts);
         if (replace is int affix)
         {
             if (affix < 0 || affix >= item.Affixes.Length || item.Affixes[affix].Bound) return false;
@@ -243,7 +259,7 @@ public sealed class Campaign
             bag[index] = ItemGenerator.Upgrade(dice, item);
         }
         Hero.Shards -= cost;
-        Crafts++;
+        _ordinaryCrafts++;
         return true;
     }
 
@@ -259,7 +275,7 @@ public sealed class Campaign
         bag[action.Index] = plan.Result;
         bag.RemoveAt(action.Donor);
         Hero.Shards -= TransferPlan.Cost;
-        Crafts++;
+        _ordinaryCrafts++;
         return true;
     }
 }

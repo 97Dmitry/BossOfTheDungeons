@@ -44,7 +44,7 @@ internal static class GearInfo
                 continue;
             }
             string label = m.IsPrefix ? "П" : "С";
-            panel.Add($"{label} · T{m.Tier}  {m}{(m.Bound ? " ◆" : "")}",
+            panel.Add($"{label} · {Tier(m.Tier)}  {m}{(m.Bound ? " ◆" : "")}",
                 i == highlight ? Tone.Red : m.Bound ? Tone.Teal : Tone.Paper);
         }
         if (item.HasImprint) panel.Hint("◆ Закреплено навсегда.");
@@ -54,9 +54,14 @@ internal static class GearInfo
             panel.Add($"Руна: {rune.Name} · {rune.Condition}", Tone.Violet);
             panel.Hint(rune.Bonus);
         }
-        if (item.Sealed) panel.Add(item.Effect, Color(item));
+        if (item.TemperedAffix is int tempered)
+            panel.Add($"Закалка №{tempered + 1} · Кузня, перенос и руны закрыты навсегда.", Tone.Copper);
+        else if (item.Refined) panel.Hint("Тип урона уже выбирали. Для закалки нужен урон T1.");
+        else if (item.Sealed) panel.Add(item.Effect, Color(item));
         return panel;
     }
+
+    public static string Tier(int tier) => tier == Modifier.ExceptionalTier ? "Особое" : $"T{tier}";
 
     public static Panel Compare(Character hero, Item item, Slot slot)
     {
@@ -139,9 +144,28 @@ internal static class GearInfo
         CompareBuild(panel, hero, hero, before, after, gear);
     }
 
-    internal static void CompareBuild(Panel panel, Character hero, Character candidate, HeroStats before,
-        HeroStats after, Item[] gear)
+    public static void CompareForge(Panel panel, Character hero, Item original, Item result, Slot slot)
     {
+        var priorGear = hero.Inventory.Preview(original, slot).ToArray();
+        var gear = hero.Inventory.Preview(result, slot).ToArray();
+        Compare(hero.ActiveSet);
+        if (hero.ReserveSet is { } reserve) Compare(reserve);
+
+        void Compare(SkillSet set)
+        {
+            var before = HeroStats.Calculate(hero, priorGear, set.Aura);
+            var after = HeroStats.Calculate(hero, gear, set.Aura);
+            panel.Space();
+            panel.Title($"{SkillSets.Name(set)} · {Auras.Describe(set.Aura).Name}");
+            RuneChanges(panel, before, after);
+            CompareBuild(panel, hero, hero, before, after, gear, priorGear, set);
+        }
+    }
+
+    internal static void CompareBuild(Panel panel, Character hero, Character candidate, HeroStats before,
+        HeroStats after, Item[] gear, Item[]? priorGear = null, SkillSet? set = null)
+    {
+        priorGear ??= [.. hero.Inventory.Equipped.Values];
         var gains = new List<string>();
         var losses = new List<string>();
         void Change(string stat, int diff, bool percent = false)
@@ -152,8 +176,8 @@ internal static class GearInfo
         Change("жизнь", after.Life - before.Life);
         Change("барьер", after.Barrier - before.Barrier);
         Change("мана", after.Mana - before.Mana);
-        Change("мана за Удар", candidate.ManaGainWith(gear) - hero.ManaGain);
-        Change("мана за защиту", candidate.GuardManaGainWith(gear) - hero.GuardManaGain);
+        Change("мана за Удар", candidate.ManaGainWith(gear) - hero.ManaGainWith(priorGear));
+        Change("мана за защиту", candidate.GuardManaGainWith(gear) - hero.GuardManaGainWith(priorGear));
         Change("Строй: барьер", after.ShieldLineBarrier - before.ShieldLineBarrier);
         Change("Рассечение по крови", after.GreatCutBonus - before.GreatCutBonus, true);
         Change("экономия маны", before.SkillCostModifier - after.SkillCostModifier);
@@ -180,7 +204,7 @@ internal static class GearInfo
         if (before.Blast != after.Blast) CompareBlasts(panel, before.Blast, after.Blast);
         if (before.Has(UniqueId.AshSeal) != after.Has(UniqueId.AshSeal))
             panel.Add(after.Has(UniqueId.AshSeal) ? "Поджог: огонь → хаос" : "Поджог: хаос → огонь", Tone.Violet);
-        CompareSkills(panel, hero, candidate, before, after, gear);
+        CompareSkills(panel, hero, candidate, before, after, gear, priorGear, set ?? hero.ActiveSet);
     }
 
     private static void CompareBlasts(Panel panel, DeathBlast before, DeathBlast after)
@@ -198,13 +222,15 @@ internal static class GearInfo
     }
 
     private static void CompareSkills(Panel panel, Character hero, Character candidate, HeroStats before, HeroStats after,
-        Item[] gear)
+        Item[] gear, Item[] priorGear, SkillSet set)
     {
         bool shown = false;
-        foreach (var id in hero.Skills.Append(SkillId.Basic))
+        foreach (var id in set.Skills.Append(SkillId.Basic))
         {
-            var old = SkillPlan.Build(hero, before, id);
-            var plan = SkillPlan.Build(candidate, after, id);
+            var links = set.Supports(id);
+            var facet = set.FacetOf(id);
+            var old = SkillPlan.Preview(hero, before, id, links, facet);
+            var plan = SkillPlan.Preview(candidate, after, id, links, facet);
             var changes = new List<string>();
             if (old.Type != plan.Type) changes.Add($"{Labels.Damage(old.Type)} → {Labels.Damage(plan.Type)}");
             if (old.Hit != plan.Hit) changes.Add($"{old.Hit} → {plan.Hit}");
@@ -223,7 +249,7 @@ internal static class GearInfo
             Change("барьер", old.TalentBarrierPercent, plan.TalentBarrierPercent, "%");
             if (after.CriticalChance > 0) Change("крит", old.ExtraCriticalChance, plan.ExtraCriticalChance, " п. п.");
             if (old.Cull != plan.Cull) changes.Add(plan.Cull ? "+казнь" : "−казнь");
-            var prior = SkillInfo.Conditions(hero, old, before.CriticalChance).ToArray();
+            var prior = SkillInfo.Conditions(hero, old, before.CriticalChance, priorGear).ToArray();
             var next = SkillInfo.Conditions(candidate, plan, after.CriticalChance, gear).ToArray();
             if (prior.Length + next.Length > 0) Change("срок", old.Duration, plan.Duration, " х.");
             foreach (var key in prior.Union(next))

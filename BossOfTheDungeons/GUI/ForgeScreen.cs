@@ -28,9 +28,18 @@ internal sealed class ForgeScreen(Session session)
             if (Sigils.Accepts(item))
                 choices.Add(new(item.Sigil == Sigil.None ? "Нанести руну" : "Заменить руну", $"{Sigils.Cost} оск.", Tone.Violet,
                     session.Run.Cleared < Sigils.UnlockFloor ? $"Победите хранителя на этаже {Sigils.UnlockFloor}." : Cost(Sigils.Cost)));
-            selected = Menu.Choose(new Page("Кузня", choices, i => Describe(item, i))
+            int essence = choices.Count;
+            choices.Add(new("Эссенции", "примерка", Tone.Copper,
+                EssencePlan.Accepts(item) ? null : "Нужен редкий клинок, секира, амулет или кольцо ур. 15–24."));
+            selected = Menu.Choose(new Page("Кузня", choices, i => Describe(item, i, essence))
             { Tag = $"ОСКОЛКИ  {Hero.Shards}" }, selected);
             if (selected < 0) break;
+            if (selected == essence)
+            {
+                new EssenceScreen(session).Open(index, slot);
+                if (Bag[index].Sealed) return index;
+                continue;
+            }
             if (selected > transfer)
             {
                 Inscribe(index, slot);
@@ -49,14 +58,21 @@ internal sealed class ForgeScreen(Session session)
         return index;
     }
 
-    private static Panel Describe(Item item, int choice)
+    private Panel Describe(Item item, int choice, int essence)
     {
         var info = GearInfo.Describe(item, choice - 1);
         info.Space();
         if (choice == 0)
         {
             info.Hint($"Случайное свойство, лучший ранг на этой основе — T{item.BestTier}. Третье свойство сделает предмет редким.");
-            info.Hint("П — префикс · С — суффикс · T1 — лучший ранг.");
+            info.Hint("П — префикс · С — суффикс · T1 — лучший обычный ранг.");
+        }
+        else if (choice == essence)
+        {
+            if (!item.Refined) info.Add("Раз на вещь можно заменить одно свойство на урон выбранного типа.", Tone.Teal);
+            info.Add("Закалка свойства T1 может ослабить вещь и всегда закрывает кузню.", Tone.Red);
+            info.Hint("Примерка бесплатна, даже если запас пуст.");
+            EssenceScreen.Stock(info, Hero);
         }
         else if (choice == item.Affixes.Length + 2)
         {

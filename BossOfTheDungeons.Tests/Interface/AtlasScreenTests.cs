@@ -163,6 +163,27 @@ public sealed class AtlasScreenTests : IDisposable
     }
 
     [Fact]
+    public void ThirdCircleMapShowsTheCurrentEnemiesAndTheCostOfTakingANewSeal()
+    {
+        var run = AtlasCheckpoint.Open();
+        for (int i = 0; i < 2; i++)
+        {
+            foreach (var district in new[] { District.Gardens, District.Observatory, District.Foundry, District.Heart })
+                AtlasCheckpoint.Conquer(run, district);
+            if (i == 0) Assert.True(run.Play(new Decision.Carry(Keepsake.Lens)));
+        }
+        Assert.Contains(AtlasScreen.Overview(run.Atlas!), l => l.Text.Contains("жизнь +70% · сила +44%"));
+        AtlasCheckpoint.Conquer(run, District.Gardens);
+        Store.Write(run);
+        var frames = Play(120, 36, "1", "1", "s", "q");
+        Assert.Contains("Враги: жизнь +75% · сила +49%", frames[^2]);
+        Assert.Contains("После победы над хозяином: жизнь +85% · сила +59%", frames[^2]);
+        Assert.Contains("Печать получена", frames[^1]);
+        Assert.DoesNotContain("После победы над хозяином", frames[^1]);
+        Assert.Single(Store.Read()!.Atlas!.Seals);
+    }
+
+    [Fact]
     public void SealsOpenTheHeartAndTheRefugeLetsYouEquipOneKeepsake()
     {
         var run = AtlasCheckpoint.Open();

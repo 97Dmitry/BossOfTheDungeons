@@ -7,7 +7,7 @@ namespace BossOfTheDungeons.Persistence;
 // Changing the rules, the random sequence or the contract requires a version bump.
 internal sealed record Replay(int Version, string Name, CharacterClassEnum Class, int Seed, Decision[] Actions)
 {
-    internal const int CurrentVersion = 10;
+    internal const int CurrentVersion = 11;
     private static readonly JsonSerializerOptions Options = new()
     {
         MaxDepth = 8,
@@ -58,6 +58,8 @@ internal sealed record Replay(int Version, string Name, CharacterClassEnum Class
                 new(typeof(Decision.Equip), "equip"),
                 new(typeof(Decision.Unequip), "unequip"),
                 new(typeof(Decision.Forge), "forge"),
+                new(typeof(Decision.Refine), "refine"),
+                new(typeof(Decision.Temper), "temper"),
                 new(typeof(Decision.Transfer), "transfer")
             }
         };

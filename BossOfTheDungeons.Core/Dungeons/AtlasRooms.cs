@@ -3,7 +3,7 @@ namespace BossOfTheDungeons.Dungeons;
 internal static class AtlasRooms
 {
     internal static Dungeon Generate(RunRandom random, int encounter, Decision.Venture order, int rank,
-        int stage, int alarm, IReadOnlySet<SkillId> known)
+        int stage, int alarm, IReadOnlySet<SkillId> known, int seals = 0)
     {
         var district = order.District;
         var dice = random.For(StreamId.AtlasRoom, (int)district, encounter);
@@ -19,13 +19,13 @@ internal static class AtlasRooms
         for (int i = 0; i < kinds.Length; i++)
         {
             var trait = !final && i == 0 && stage == 2 ? (Trait)dice.Next(1, 5) : Trait.None;
-            enemies.Add(Spawn(kinds[i], trait, i, visit, hazards));
+            enemies.Add(Spawn(kinds[i], trait, i, visit, hazards, seals));
         }
         Hunt.Protect(enemies, random.For(StreamId.AtlasAura, (int)district, encounter));
         var room = new Dungeon(Dungeon.FinalDepth + encounter, final ? Route.Boss : Route.Treasury,
             Array.AsReadOnly(hazards), enemies.AsReadOnly())
         { Visit = visit };
-        prize = MonsterLoot.Include(random, room, prize) with { Trophies = Grimoire.Roll(random, room, known) };
+        prize = prize.WithEnemyDrops(random, room, known);
         return room with { Visit = visit with { Prize = prize } };
     }
 
@@ -43,7 +43,7 @@ internal static class AtlasRooms
         return stage == 1 ? [captain, left] : [captain, left, right];
     }
 
-    private static Enemy Spawn(EnemyKind kind, Trait trait, int position, Crossing visit, Hazard[] hazards)
+    private static Enemy Spawn(EnemyKind kind, Trait trait, int position, Crossing visit, Hazard[] hazards, int seals)
     {
         var type = Bestiary.Get(kind);
         var (life, power) = visit.District == District.Heart ? (11500.0, 256.0) : visit.Stage switch
@@ -52,8 +52,8 @@ internal static class AtlasRooms
             2 => (1700.0, 112.0),
             _ => (8200.0, 232.0)
         };
-        life *= type.LifePercent / 100.0 * (1 + Atlas.EnemyLifeBonus(visit.Rank) / 100.0);
-        power *= (1 + Atlas.EnemyPowerBonus(visit.Rank) / 100.0) * (1 + .01 * Atlas.AlarmPower * visit.Alarm);
+        life *= type.LifePercent / 100.0 * (1 + Atlas.EnemyLifeBonus(visit.Rank, seals) / 100.0);
+        power *= (1 + Atlas.EnemyPowerBonus(visit.Rank, seals) / 100.0) * (1 + .01 * Atlas.AlarmPower * visit.Alarm);
         if (hazards.Contains(Hazard.Fury)) power *= 1.25;
         if (hazards.Contains(Hazard.Vitality)) life *= 1.3;
         if (trait != Trait.None) life *= 1.25;

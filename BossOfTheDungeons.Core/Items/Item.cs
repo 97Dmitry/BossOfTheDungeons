@@ -4,7 +4,15 @@ public enum Relic { None, Bell, Salt, Rod, Furnace, Ink, Cinder }
 
 public sealed record Modifier(ItemPropertyType Stat, int Value, int Tier = 0, bool Bound = false)
 {
+    public const int ExceptionalTier = -1;
     public bool IsPrefix => IsPrefixStat(Stat);
+
+    // Flat weapon damage and percentage jewelry damage share these rolls with the forge.
+    internal static (int Min, int Max) DamageRange(bool prefix, int tier)
+    {
+        int rank = 5 - tier;
+        return prefix ? (rank * 2 + 1, rank * 2 + 3) : (rank * 10 + 6, rank * 10 + 10);
+    }
 
     public static bool IsPrefixStat(ItemPropertyType stat) => stat is ItemPropertyType.Life
         or ItemPropertyType.Armor or ItemPropertyType.Power or ItemPropertyType.HitDamage
@@ -52,7 +60,9 @@ public sealed record Modifier(ItemPropertyType Stat, int Value, int Tier = 0, bo
 public sealed record Item(ItemTypeEnum Type, WeaponItemTypeEnum? Weapon, int Level, ItemRate Rarity,
     ImmutableArray<Modifier> Affixes, Relic Relic = Relic.None, Sigil Sigil = Sigil.None, UniqueId Unique = UniqueId.None)
 {
-    public bool Sealed => Relic != Relic.None || Unique != UniqueId.None;
+    public bool Refined { get; init; }
+    public int? TemperedAffix { get; init; }
+    public bool Sealed => TemperedAffix != null || Relic != Relic.None || Unique != UniqueId.None;
     public Ascendancy RequiredPath => Unique == UniqueId.None ? Ascendancy.None : Uniques.RequiredPath(Unique);
     public string Name => Unique != UniqueId.None ? Uniques.Name(Unique) : Relic switch
     {

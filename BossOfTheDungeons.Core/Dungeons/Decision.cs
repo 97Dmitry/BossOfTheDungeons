@@ -31,5 +31,7 @@ public abstract record Decision
     public sealed record Equip(int Index, Slot Slot) : Decision;
     public sealed record Unequip(Slot Slot) : Decision;
     public sealed record Forge(int Index, int? Replace = null) : Decision;
+    public sealed record Refine(int Index, int Affix, DamageType Damage) : Decision;
+    public sealed record Temper(int Index, int Affix) : Decision;
     public sealed record Transfer(int Index, int Donor, int Source, int? Replace) : Decision;
 }

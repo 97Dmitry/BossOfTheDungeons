@@ -72,6 +72,7 @@ internal sealed class BattleScreen(Session session)
             { $"Лечение {reward.HealPercent}% · Жизнь {Hero.Health}/{Hero.Stats().Life}", Tone.Green }
         };
         foreach (var id in reward.Trophies) summary.Add($"Новый приём: {Skill.Get(id).Name}", Tone.Gold);
+        EssenceScreen.Drops(summary, reward);
         if (Run.Cleared == 8)
             summary.Add("Открыта четвёртая ячейка умений.", Tone.Teal);
         if (previousLevel < Facets.UnlockLevel && Hero.Level >= Facets.UnlockLevel)
@@ -95,6 +96,7 @@ internal sealed class BattleScreen(Session session)
                 ? "Дары [9]: выберите подкласс и первый талант."
                 : $"Дары [9]: +1 очко подкласса. Свободно: {Hero.PathPoints}.", Tone.Violet);
         if (Run.Cleared == Sigils.UnlockFloor) summary.Add("Кузня: открыты руны.", Tone.Violet);
+        if (Run.Depth == Essence.FirstFloor) summary.Add("В разведке теперь видны источники эссенций.", Tone.Copper);
         foreach (var infusion in Enum.GetValues<Infusion>())
             if (Infusions.Unlock(infusion) == Run.Cleared)
                 summary.Add($"Открыт настой «{Infusions.Describe(infusion).Name}» · Дары хранителей [9].", Tone.Teal);

@@ -68,6 +68,11 @@ public static class ItemGenerator
             .ToArray();
         var stat = choices[random.Next(choices.Length)];
         var rank = random.Next(1, 6 - item.BestTier);
+        int Damage()
+        {
+            var (min, max) = Modifier.DamageRange(usePrefix, 5 - rank);
+            return random.Next(min, max + 1);
+        }
         int roll = stat switch
         {
             ItemPropertyType.Life => 7 * rank + random.Next(3, 9),
@@ -78,8 +83,8 @@ public static class ItemGenerator
             ItemPropertyType.CriticalChance => rank + random.Next(2, 5),
             ItemPropertyType.Mana => rank > 2 ? 2 : 1,
             ItemPropertyType.Power => 1 + rank,
-            >= ItemPropertyType.AddedPhysical and <= ItemPropertyType.AddedHoly => rank * 2 + random.Next(1, 4),
-            >= ItemPropertyType.PhysicalDamage and <= ItemPropertyType.HolyDamage => rank * 10 + random.Next(6, 11),
+            >= ItemPropertyType.AddedPhysical and <= ItemPropertyType.AddedHoly or
+                >= ItemPropertyType.PhysicalDamage and <= ItemPropertyType.HolyDamage => Damage(),
             ItemPropertyType.PoisonOnHit => rank * 4 + random.Next(3, 7),
             _ => rank + random.Next(1, 4)
         };

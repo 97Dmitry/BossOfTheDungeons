@@ -65,7 +65,7 @@ public sealed class EndgameTests(ITestOutputHelper output)
         Assert.True(100 * (breach - Math.Max(frozenCrowns, scatteredCrowns)) >= 15 * starts);
     }
 
-    private static Talent[] RandomGroups(int seed)
+    internal static Talent[] RandomGroups(int seed)
     {
         var dice = new Dice((ulong)seed);
         var groups = Talents.Branches.ToArray();
@@ -77,7 +77,7 @@ public sealed class EndgameTests(ITestOutputHelper output)
     }
 
     // Same health, flasks, reactions and opponents as in the real run.
-    private static bool BasicWins(BattleReview fight, bool alternate)
+    internal static bool BasicWins(BattleReview fight, bool alternate)
     {
         var battle = fight.Opening;
         while (!battle.Over)

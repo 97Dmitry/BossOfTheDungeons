@@ -40,9 +40,9 @@ public sealed class ReplayTests
     {
         var run = Campaign.Start("Сова", kind, 37);
         var initial = Save(run);
-        Assert.Contains("\"Version\":9", initial);
+        Assert.Contains("\"Version\":10", initial);
         Assert.DoesNotContain("Encounters", initial);
-        Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Version\":9", "\"Version\":9,\"Encounters\":\"Hunts\"")));
+        Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Version\":10", "\"Version\":10,\"Encounters\":\"Hunts\"")));
         Assert.Equal(kind, Load(initial).Hero.Class);
         Assert.True(run.Play(new Decision.Learn(Talent.Vigor)));
         Assert.True(run.Play(new Decision.Enter(Route.Altar)));
@@ -80,7 +80,7 @@ public sealed class ReplayTests
             var room = run.Scout(Route.Boss);
             var keeper = Assert.Single(room.Enemies);
             Assert.Equal(EnemyKind.Keeper, keeper.Kind);
-            Assert.Contains(Ascendancy.Inquisitor, MonsterLoot.For(room, keeper)!.Value.Paths);
+            Assert.Contains(Uniques.For(Ascendancy.Inquisitor), MonsterLoot.For(room, keeper)!.Value.Items);
         }
         Assert.Equal(baseline.History, run.History);
         foreach (var copy in new[] { baseline, run })
@@ -148,6 +148,7 @@ public sealed class ReplayTests
     [InlineData(6)]
     [InlineData(7)]
     [InlineData(8)]
+    [InlineData(9)]
     public void IncompatibleVersionIsExplainedBeforeReadingObsoleteActions(int version)
     {
         string field = version == 8 ? "\"Encounters\":\"Hunts\"," : "";
@@ -161,14 +162,14 @@ public sealed class ReplayTests
     public void AtlasCheckpointsPreserveTheStakeAndNeverDepositItTwice()
     {
         var run = AtlasCheckpoint.Completed();
-        Assert.Contains("\"Version\":9", Save(run));
+        Assert.Contains($"\"Version\":{Replay.CurrentVersion}", Save(run));
         Assert.True(run.Play(new Decision.OpenAtlas()));
         var order = new Decision.Venture(District.Foundry, false);
         Assert.True(run.Play(order));
         var turn = new Decision.Act(Command.Guard);
         Assert.True(run.Play(turn));
         string save = Save(run);
-        Assert.Contains("\"Version\":9", save);
+        Assert.Contains($"\"Version\":{Replay.CurrentVersion}", save);
         var revived = Load(save);
         Assert.Equal(run.LastTurn!.Events, revived.LastTurn!.Events);
         Assert.Equal(run.Battle!.Room.Visit!.Prize.Drops[0].Affixes.ToArray(),
@@ -187,6 +188,49 @@ public sealed class ReplayTests
         Assert.Equal(items + cargo.Drops.Length, home.Hero.Inventory.Bag.Count);
         Assert.Equal(fork.History, home.History);
         Assert.Equal(ReturnKind.Extracted, home.Atlas!.LastReturn!.Kind);
+        Assert.False(home.Play(new Decision.Extract()));
+    }
+
+    [Theory]
+    [InlineData(45143, District.Foundry, SkillId.EmberWard, UniqueId.None)]
+    [InlineData(45975, District.Foundry, SkillId.Basic, UniqueId.EmberRing)]
+    [InlineData(45081, District.Gardens, SkillId.DistillVenom, UniqueId.None)]
+    [InlineData(45186, District.Gardens, SkillId.Basic, UniqueId.TwinFangs)]
+    public void NewFindsSurviveASaveAtTheForkButRequireExtraction(int seed, District district, SkillId page, UniqueId unique)
+    {
+        var build = ClassBuilds.For(CharacterClassEnum.Warrior, Ascendancy.Berserker);
+        var game = new Expedition(CharacterClassEnum.Warrior, seed, Strategy.Tactical, build) { IgnoreUniques = true };
+        var run = game.Play(training: Training.Path);
+        Assert.True(run.Play(new Decision.OpenAtlas()));
+        var order = new Decision.Venture(district, false);
+        var ordinary = run.Scout(order)!.Visit!.Prize;
+        var breach = Reload(run).Scout(order with { Peril = true })!.Visit!.Prize;
+        Assert.Equal(ordinary.Trophies.ToArray(), breach.Trophies.ToArray());
+        Assert.Equal(ordinary.Drops.Where(i => i.Unique != UniqueId.None), breach.Drops.Where(i => i.Unique != UniqueId.None));
+        var bar = run.Hero.Skills.ToArray();
+        int inBag = run.Hero.Inventory.Bag.Count(i => i.Unique == unique);
+        Assert.True(run.Play(order));
+        AtlasCheckpoint.Finish(run);
+        var fork = Reload(run);
+        Assert.Equal(CampaignState.Crossroads, fork.State);
+        var cargo = fork.Atlas!.Cargo;
+        Assert.Equal(ordinary.Trophies.ToArray(), cargo.Trophies.ToArray());
+        Assert.Equal(ordinary.Drops.Select(i => i.Unique), cargo.Drops.Select(i => i.Unique));
+        if (unique == UniqueId.None)
+        {
+            Assert.Contains(page, cargo.Trophies);
+            Assert.False(fork.Hero.Knows(page));
+        }
+        else
+        {
+            Assert.Contains(Uniques.Get(unique), cargo.Drops);
+            Assert.Equal(inBag, fork.Hero.Inventory.Bag.Count(i => i.Unique == unique));
+        }
+        Assert.True(fork.Play(new Decision.Extract()));
+        var home = Reload(fork);
+        Assert.Equal(bar, home.Hero.Skills);
+        if (unique == UniqueId.None) Assert.True(home.Play(new Decision.SetSkill(3, page)));
+        else Assert.Equal(inBag + 1, home.Hero.Inventory.Bag.Count(i => i.Unique == unique));
         Assert.False(home.Play(new Decision.Extract()));
     }
 
@@ -243,6 +287,33 @@ public sealed class ReplayTests
         Assert.Equal(loaded.Hero.Stats().Mana, loaded.Battle!.Mana);
     }
 
+    [Theory]
+    [InlineData(Talent.MagicToFire)]
+    [InlineData(Talent.BurnToPoison)]
+    public void FireAndPoisonSurviveSwitchingLoadoutsAndReviewingTheResult(Talent final)
+    {
+        var run = EchoCheckpoint.Before(17);
+        var fresh = Reload(run);
+        Assert.True(fresh.Play(new Decision.Refund()));
+        var reset = Reload(fresh);
+        Assert.Empty(reset.Hero.Learned);
+        foreach (var id in new[] { Talent.WeaponSparks, Talent.PotentWounds, Talent.FractureIgnition, final })
+            Assert.True(reset.Play(new Decision.Learn(id)));
+        var ready = Reload(reset);
+        Assert.True(ready.Play(new Decision.SwitchSkills()));
+        Assert.True(ready.Play(new Decision.Enter(Route.Shelter)));
+        var command = Command.Attack(SkillId.Sunder);
+        var preview = new Combat(ready.Hero, ready.Battle!, ready.Seed).Preview(command);
+        Assert.NotNull(preview);
+        Assert.True(ready.Play(new Decision.Act(command)));
+        var loaded = Reload(ready);
+        Assert.Equal(2, loaded.Hero.ActiveSet.Number);
+        Assert.True(loaded.Hero.Has(final));
+        Assert.Equal(preview.Events, ready.LastTurn!.Events);
+        Assert.Equal(preview.Events, loaded.LastTurn!.Events);
+        Assert.Equal(preview.Events, new BattleReview(loaded, 17).Turns[^1].Result.Events);
+    }
+
     [Fact]
     public void ARefundAndNewBranchAreReplayedBeforeTheNextFight()
     {
@@ -285,7 +356,7 @@ public sealed class ReplayTests
         Assert.Equal(preview.Events, charged.LastTurn!.Events);
         Assert.True(charged.Play(new Decision.Act(Command.Flask)));
         var json = Save(charged);
-        Assert.Contains("\"Version\":9", json);
+        Assert.Contains($"\"Version\":{Replay.CurrentVersion}", json);
         var restored = Load(json);
         var review = new BattleReview(restored, 4);
         Assert.Equal(preview.Events, review.Turns[^2].Result.Events);
@@ -438,7 +509,7 @@ public sealed class ReplayTests
     {
         // A recorded playthrough, independent of the current writer and simulation strategy.
         var run = Load("""
-            {"Version":9,"Name":"Тарра","Class":"Mage","Seed":6557,"Actions":[
+            {"Version":10,"Name":"Тарра","Class":"Mage","Seed":6557,"Actions":[
               {"action":"equip","Index":0,"Slot":"Weapon1"},
               {"action":"equip","Index":0,"Slot":"Weapon2"},
               {"action":"enter","Route":"Treasury"},
@@ -523,18 +594,18 @@ public sealed class ReplayTests
     [Theory]
     [InlineData("")]
     [InlineData("null")]
-    [InlineData("{\"Version\":9}")]
-    [InlineData("""{"Version":9,"Name":null,"Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":9,"Name":"a","Class":"Mage","Seed":9,"Actions":null}""")]
-    [InlineData("""{"Version":9,"Name":"a","Class":"Mage","Seed":9,"Actions":[null]}""")]
-    [InlineData("""{"Version":9,"Name":"a","Class":"Mage","Actions":[]}""")]
-    [InlineData("""{"Version":9,"Name":"a","Class":"Other","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":9,"Name":"a","Class":1,"Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":9,"Name":"a","Class":"Mage","Seed":9,"Seed":7,"Actions":[]}""")]
-    [InlineData("""{"Version":9,"Name":"\u001b[H","Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":9,"Name":"a","Class":"Mage","Seed":9,"Gold":999,"Actions":[]}""")]
-    [InlineData("""{"Version":9,"Version":9,"Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":"9","Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData("{\"Version\":10}")]
+    [InlineData("""{"Version":10,"Name":null,"Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":10,"Name":"a","Class":"Mage","Seed":9,"Actions":null}""")]
+    [InlineData("""{"Version":10,"Name":"a","Class":"Mage","Seed":9,"Actions":[null]}""")]
+    [InlineData("""{"Version":10,"Name":"a","Class":"Mage","Actions":[]}""")]
+    [InlineData("""{"Version":10,"Name":"a","Class":"Other","Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":10,"Name":"a","Class":1,"Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":10,"Name":"a","Class":"Mage","Seed":9,"Seed":7,"Actions":[]}""")]
+    [InlineData("""{"Version":10,"Name":"\u001b[H","Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":10,"Name":"a","Class":"Mage","Seed":9,"Gold":999,"Actions":[]}""")]
+    [InlineData("""{"Version":10,"Version":10,"Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
+    [InlineData("""{"Version":"10","Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
     public void MalformedOrAmbiguousHeaderIsRejected(string json) =>
         Assert.Throws<InvalidDataException>(() => Load(json));
 
@@ -551,7 +622,7 @@ public sealed class ReplayTests
     [InlineData("""{"action":"enter","Route":"Shelter"},{"action":"act","Command":{"Kind":"Guard","Skill":"Basic","Target":2}}""")]
     public void InvalidHistoryNeverReturnsAPartialRun(string actions)
     {
-        var json = $$"""{"Version":9,"Name":"a","Class":"Mage","Seed":9,"Actions":[{{actions}}]}""";
+        var json = $$"""{"Version":{{Replay.CurrentVersion}},"Name":"a","Class":"Mage","Seed":9,"Actions":[{{actions}}]}""";
         Assert.Throws<InvalidDataException>(() => Load(json));
     }
 

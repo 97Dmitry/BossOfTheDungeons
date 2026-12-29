@@ -18,7 +18,7 @@ public sealed class TalentTests
     public void EveryBranchHasFourDistinctPathsWithSymmetricExclusions()
     {
         var nodes = Talents.Branches.SelectMany(b => b.Nodes).Order().ToArray();
-        Assert.Equal(180, nodes.Length);
+        Assert.Equal(186, nodes.Length);
         Assert.Equal(Enum.GetValues<Talent>(), nodes);
         foreach (var branch in Talents.Branches)
             foreach (var focus in new[] { branch.Focus, branch.OtherFocus })

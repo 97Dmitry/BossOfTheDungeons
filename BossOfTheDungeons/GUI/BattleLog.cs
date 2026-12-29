@@ -29,6 +29,15 @@ internal static class BattleLog
         return string.Join(brief ? " " : " · ", changes);
     }
 
+    public static string Exchange(BattleEvent e, string name) => e.Kind switch
+    {
+        EventKind.WoundSpent when e.Status == Status.Burn => $"поджог −1 х. → барьер +{e.Amount} · {name}",
+        EventKind.WoundSpent => $"−2 дозы яда → мана +{e.Amount} · {name}: первый удар сквозь блок",
+        EventKind.CopiedPoison => $"Парные клыки: {name} · яд на {e.Amount} х.",
+        EventKind.Extend => $"Кольцо углей: {name} · поджог +1 х.",
+        _ => throw new ArgumentOutOfRangeException(nameof(e))
+    };
+
     public static void Append(Panel panel, Forecast turn)
     {
         foreach (var e in turn.Events)
@@ -74,6 +83,8 @@ internal static class BattleLog
                 EventKind.Forget => ($"Забвение: шкала класса −{n}", Tone.Red),
                 EventKind.Empowered => ($"Усиление класса · {n} х.", Tone.Gold),
                 EventKind.Extinguish => ($"{name}: поджог погашен", Tone.Teal),
+                EventKind.WoundSpent or EventKind.CopiedPoison => (Exchange(e, name), Tone.Teal),
+                EventKind.Extend when e.Status == Status.Burn => (Exchange(e, name), Tone.Teal),
                 EventKind.Extend => ($"{name}: продлено состояний: {n}", Tone.Violet),
                 EventKind.Collapse => ("Свод обрушился. Вы погребены под камнями.", Tone.Red),
                 _ => throw new ArgumentOutOfRangeException(nameof(turn))

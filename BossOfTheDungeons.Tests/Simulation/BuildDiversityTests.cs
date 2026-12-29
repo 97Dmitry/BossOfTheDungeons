@@ -1,0 +1,166 @@
+using static BossOfTheDungeons.Tests.Simulation.AtlasComparisonTests;
+
+namespace BossOfTheDungeons.Tests.Simulation;
+
+public sealed class BuildDiversityTests(ITestOutputHelper output)
+{
+    private const int Count = 32;
+
+    [Fact]
+    public void BothPlansCanSpendAllTwentyPointsInOrder()
+    {
+        foreach (var kind in Enum.GetValues<CharacterClassEnum>())
+            foreach (var path in Talents.Paths(kind))
+            {
+                var (a, b) = BuildPairs.For(kind, path);
+                foreach (var tactic in new[] { a, b })
+                {
+                    var learned = new HashSet<Talent>();
+                    foreach (var talent in tactic.Plan.Priorities)
+                    {
+                        Assert.True(Talents.CanReach(talent, learned), $"{path} {tactic.Key} → {talent}");
+                        learned.Add(talent);
+                    }
+                    Assert.Equal(Character.LevelCap, learned.Count);
+                    Assert.Equal(PathTalents.PointLimit, tactic.Plan.PathOrder!.Length);
+                }
+            }
+    }
+
+    private sealed record Result(Ascendancy Path, Discipline Key, int Echo, int Basic, int Alternating, int Safe,
+        int Risk, int OldGear, int OldCrowns, int Random, int RandomCrowns, int FrozenThird, int RefitFirst, int RefitThird);
+
+    [Theory]
+    [InlineData(40000)]
+    [InlineData(46000)]
+    public void BothPlansCanClearThreeBreachesWhilePreparationAndTacticsStillMatter(int start)
+    {
+        var results = new List<Result>();
+        foreach (var kind in Enum.GetValues<CharacterClassEnum>())
+            foreach (var path in Talents.Paths(kind))
+            {
+                var (a, b) = BuildPairs.For(kind, path);
+                var first = Measure(kind, a, start);
+                var second = Measure(kind, b, start);
+                results.Add(first);
+                results.Add(second);
+                if (Math.Max(first.RefitThird, second.RefitThird) == Count &&
+                    Math.Min(first.RefitThird, second.RefitThird) < Count / 2)
+                    foreach (var tactic in new[] { a, b })
+                        CompareRefunds(output, kind, tactic.Plan, ClassBuilds.Shared(kind),
+                            start, Count, $"{path} {tactic.Key}");
+            }
+
+        int starts = Count * results.Count;
+        int echo = results.Sum(r => r.Echo), risk = results.Sum(r => r.Risk);
+        int firstUpgraded = results.Sum(r => r.RefitFirst), thirdUpgraded = results.Sum(r => r.RefitThird);
+        output.WriteLine($"Seeds {start}–{start + Count - 1}: {starts} starts, {echo} Echo, {risk} first Breach, " +
+            $"refitted {thirdUpgraded}/{firstUpgraded} III/I");
+        Assert.Equal(48, results.Count);
+        Assert.All(results, r => Assert.True(r.RefitThird >= 4, $"{r.Path}/{r.Key}: {r.RefitThird}/{Count}"));
+        Assert.True(echo >= 2 * results.Sum(r => r.OldGear));
+        Assert.True(100 * (echo - results.Sum(r => r.Random)) >= 15 * starts);
+        Assert.True(2 * results.Sum(r => r.Basic) < echo);
+        Assert.True(2 * results.Sum(r => r.Alternating) < echo);
+        Assert.True(risk < results.Sum(r => r.Safe));
+        Assert.True(5 * risk < 4 * echo);
+        int weak = Math.Max(results.Sum(r => r.OldCrowns), results.Sum(r => r.RandomCrowns));
+        Assert.True(100 * (risk - weak) >= 15 * starts);
+        Assert.True(thirdUpgraded > results.Sum(r => r.FrozenThird));
+        Assert.True(5 * thirdUpgraded < 4 * firstUpgraded);
+    }
+
+    private Result Measure(CharacterClassEnum kind, Tactic tactic, int first)
+    {
+        var plan = tactic.Plan;
+        Assert.Contains(tactic.Key, plan.PathOrder!);
+        int campaign = 0, echo = 0, last = 0, basic = 0, alternating = 0, unbeaten = 0;
+        int oldGear = 0, random = 0, oldCrowns = 0, randomCrowns = 0, safe = 0, risk = 0;
+        var uses = new EffectCount(tactic.Key);
+        var patrol = new Voyage();
+        var breach = new Voyage();
+        var refit = new Voyage();
+        foreach (int seed in Enumerable.Range(first, Count))
+        {
+            void Control(Build build, int gearFloor, ref int cleared, ref int crowns)
+            {
+                var control = new Expedition(kind, seed, Strategy.Tactical, build)
+                {
+                    IgnoreUniques = true,
+                    LastGearFloor = gearFloor
+                }.Play(training: Training.Path);
+                if (control.State != CampaignState.Completed) return;
+                cleared++;
+                if (AtlasCheckpoint.FirstCrown(control, true)) crowns++;
+            }
+
+            Control(plan, 9, ref oldGear, ref oldCrowns);
+            Control(plan with { Priorities = EndgameTests.RandomGroups(seed) }, Dungeon.FinalDepth, ref random, ref randomCrowns);
+            var game = new Expedition(kind, seed, Strategy.Tactical, plan) { IgnoreUniques = true };
+            var run = game.Play(training: Training.Path);
+            Assert.DoesNotContain(run.History, d => d is Decision.SetSkill skill && Grimoire.All.Contains(skill.Skill));
+            if (run.Cleared >= Dungeon.CampaignDepth) campaign++;
+            var replay = uses.Replay(run);
+            if (run.Depth >= Dungeon.FinalDepth)
+            {
+                last++;
+                var fight = new BattleReview(run, Dungeon.FinalDepth);
+                if (EndgameTests.BasicWins(fight, alternate: false)) basic++;
+                if (EndgameTests.BasicWins(fight, alternate: true)) alternating++;
+            }
+            if (run.State != CampaignState.Completed) continue;
+            Assert.Equal(0, run.Hero.Points);
+            Assert.Equal(0, run.Hero.PathPoints);
+            echo++;
+            if (AtlasCheckpoint.FirstCrown(run, false)) safe++;
+            if (AtlasCheckpoint.FirstCrown(run, true)) risk++;
+            Sail(replay, patrol, peril: false);
+            Sail(Copy(run), breach, peril: true);
+            int defeats = refit.Lost;
+            Sail(run, refit, peril: true, refit: game.Refit);
+            if (defeats == refit.Lost) unbeaten++;
+        }
+        Assert.Equal(refit.Lost, refit.Defeats.Sum());
+        Assert.True(unbeaten <= refit.Finished[^1]);
+        output.WriteLine($"Series {plan.Path} {tactic.Key}: {campaign}/{echo} patrol {string.Join('/', patrol.Finished)}" +
+            $" breach {string.Join('/', breach.Finished)} refit {string.Join('/', refit.Finished)}" +
+            $" losses {string.Join('/', refit.Defeats)} simple {basic}/{alternating}/{last}" +
+            $" first {safe}/{risk} old {oldGear}/{oldCrowns} random {random}/{randomCrowns} unbeaten {unbeaten}");
+        output.WriteLine($"Effect {plan.Path} {tactic.Key}: {uses.Changed}/{uses.Turns} turns in {uses.Runs}/{campaign} runs");
+        Assert.True(uses.Runs > 0, $"{plan.Path}: no effect of {tactic.Key} in the Echo");
+        return new(plan.Path, tactic.Key, echo, basic, alternating, safe, risk, oldGear, oldCrowns, random,
+            randomCrowns, breach.Finished[^1], refit.Finished[0], refit.Finished[^1]);
+    }
+
+    // Count changes on turns the hero actually played. A trigger which restores
+    // mana at the cap, for instance, contributes nothing to this measurement.
+    private sealed class EffectCount(Discipline key)
+    {
+        public int Turns { get; private set; }
+        public int Changed { get; private set; }
+        public int Runs { get; private set; }
+
+        public Campaign Replay(Campaign source)
+        {
+            int initial = Changed;
+            var copy = source.Restart();
+            Character? without = null;
+            foreach (var decision in source.History)
+            {
+                var before = copy.Battle;
+                if (copy.EnteredEcho && decision is Decision.Enter)
+                {
+                    Assert.True(copy.Hero.Has(key));
+                    without = copy.Hero.PreviewDisciplines(copy.Hero.Disciplines.Where(d => d != key));
+                }
+                Assert.True(copy.Play(decision));
+                if (without == null || decision is not Decision.Act action || action.Command == Command.Flask) continue;
+                Turns++;
+                var alternative = new Combat(without, before!, copy.Seed).Preview(action.Command);
+                if (TalentUseTests.Changed(copy.LastTurn!.Next, alternative?.Next)) Changed++;
+            }
+            if (Changed > initial) Runs++;
+            return copy;
+        }
+    }
+}

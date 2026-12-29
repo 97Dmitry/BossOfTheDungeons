@@ -27,6 +27,15 @@ internal static class AtlasCheckpoint
         var run = source.Restart();
         foreach (var decision in source.History) Assert.True(run.Play(decision));
         Assert.True(run.Play(new Decision.OpenAtlas()));
+        bool won = PlayFirstCircle(run, peril);
+        Assert.True(source.Hero.Trophies.IsSubsetOf(run.Hero.Trophies));
+        return won;
+    }
+
+    // The caller may change gear or the skill bar in the refuge before the first trip.
+    internal static bool PlayFirstCircle(Campaign run, bool peril)
+    {
+        Assert.Equal(0, run.Atlas!.Encounters);
         foreach (var district in Enum.GetValues<District>())
         {
             for (int attempt = 1; attempt <= 4; attempt++)
@@ -41,7 +50,6 @@ internal static class AtlasCheckpoint
             }
         }
         Assert.Equal(1, run.Atlas!.Crowns);
-        Assert.True(source.Hero.Trophies.IsSubsetOf(run.Hero.Trophies));
         return true;
     }
 

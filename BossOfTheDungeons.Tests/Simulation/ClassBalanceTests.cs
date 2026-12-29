@@ -7,7 +7,7 @@ public sealed class ClassBalanceTests(ITestOutputHelper output)
     private const int Count = 32;
 
     [Fact]
-    public void TheBuildsExerciseAllThirtyGroupsAndSpendTwentyPointsLegally()
+    public void TheBuildsExerciseEveryGroupAndSpendTwentyPointsLegally()
     {
         var learned = new HashSet<Talent>();
         var paths = new HashSet<Ascendancy>();
@@ -39,6 +39,15 @@ public sealed class ClassBalanceTests(ITestOutputHelper output)
                 }
             }
         Assert.Equal(24, paths.Count);
+        foreach (var (kind, path, final) in KeystoneBalanceTests.Cases)
+        {
+            var build = KeystoneBalanceTests.WithKeystone(ClassBuilds.For(kind, path), final);
+            var hero = Campaign.Start("Сокол", kind, Start).Hero;
+            hero.GainExperience(10000);
+            foreach (var talent in build.Priorities) Assert.True(hero.Learn(talent), $"{path}: {talent}");
+            Assert.Equal(0, hero.Points);
+            learned.UnionWith(build.Priorities);
+        }
         Assert.All(Talents.Branches, group => Assert.Contains(group.Root, learned.Union(ClassBuilds.Shared(CharacterClassEnum.Warrior))));
     }
 

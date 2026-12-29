@@ -20,6 +20,8 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
     public int RewardsForged { get; private set; }
     public int LastGearFloor { get; init; } = Dungeon.FinalDepth;
     public bool IgnoreUniques { get; init; }
+    // A drop experiment can keep one earned jewel for the rest of the run.
+    public UniqueId KeptJewel { get; init; }
 
     public Campaign Play(EchoPlan? echo = null, Training training = Training.Standard)
     {
@@ -174,7 +176,8 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
 
     private void TradeSpareGear(bool saveForRunes)
     {
-        if (IgnoreUniques) Assert.All(Inventory.Equipped.Values, item => Assert.Equal(UniqueId.None, item.Unique));
+        if (IgnoreUniques)
+            Assert.All(Inventory.Equipped.Values, item => Assert.True(item.Unique == UniqueId.None || item.Unique == KeptJewel));
         for (int i = Inventory.Bag.Count - 1; i >= 0; i--)
         {
             if (IgnoreUniques && Inventory.Bag[i].Unique != UniqueId.None) continue;
@@ -273,6 +276,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
                 if (buy && item.Price > Hero.Gold - reserve) continue;
                 foreach (var slot in Inventory.Slots(item))
                 {
+                    if (KeptJewel != UniqueId.None && Inventory.Equipped.GetValueOrDefault(slot)?.Unique == KeptJewel) continue;
                     double score = Value(Inventory.Preview(item, slot));
                     if (score <= best + .01) continue;
                     candidate = (i, slot, buy);

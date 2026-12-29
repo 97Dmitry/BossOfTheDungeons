@@ -354,13 +354,13 @@ internal sealed class CampScreen(Session session)
             if (MonsterLoot.For(room, enemy) is not { } pool) continue;
             panel.Space();
             panel.Title($"Добыча · {enemy.Name}");
-            panel.Add($"Одна вещь: по {Chance(pool.PerThousand)}, всего {Chance(pool.PerThousand * pool.Paths.Length)}.", Tone.Gold);
+            panel.Add($"Одна вещь: по {Chance(pool.PerThousand)}, всего {Chance(pool.PerThousand * pool.Items.Length)}.", Tone.Gold);
             panel.Hint(room.Visit == null ? "Только за победу над всем отрядом."
-                : "Бросок уже учтён в ставке. Вывезите поклажу.");
-            foreach (var path in pool.Paths.OrderByDescending(p => p == hero.Path))
+                : "Бросок уже учтён в ставке. Заберите добычу вылазки.");
+            bool Matches(Item item) => hero.Path != Ascendancy.None && item.RequiredPath == hero.Path;
+            foreach (var item in pool.Items.OrderByDescending(Matches))
             {
-                var item = Uniques.For(path);
-                panel.Add(item.Name, path == hero.Path ? Tone.Green : GearInfo.Color(item));
+                panel.Add(item.Name, Matches(item) ? Tone.Green : GearInfo.Color(item));
                 panel.Add(item.Effect);
             }
         }

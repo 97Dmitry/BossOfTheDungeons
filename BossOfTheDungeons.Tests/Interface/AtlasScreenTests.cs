@@ -153,9 +153,9 @@ public sealed class AtlasScreenTests : IDisposable
         var cargo = run.Atlas!.Cargo;
         Store.Write(run);
         var frames = Play(width, height, "1", "4", "0", "3", "1", "q");
-        Assert.Contains(frames, f => f.Contains("Поклажа") && f.Contains($"{cargo.Gold} з.") && f.Contains("Тревога"));
+        Assert.Contains(frames, f => f.Contains("Добыча вылазки") && f.Contains($"{cargo.Gold} з.") && f.Contains("Тревога"));
         Assert.Contains(frames, f => f.Contains(cargo.Drops.Single().Name));
-        Assert.Contains("Забрать поклажу", frames[^1]);
+        Assert.Contains("Забрать добычу", frames[^1]);
         Assert.Equal(run.History, Store.Read()!.History);
         var saved = Play(width, height, "1", "3", "2", "1", "q");
         Assert.Contains("Убежище", saved[^1]);

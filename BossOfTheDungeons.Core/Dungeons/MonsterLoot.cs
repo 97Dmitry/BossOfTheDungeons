@@ -2,51 +2,57 @@ using static BossOfTheDungeons.Units.Ascendancy;
 
 namespace BossOfTheDungeons.Dungeons;
 
-public readonly record struct LootPool(ImmutableArray<Ascendancy> Paths, int PerThousand)
+public readonly record struct LootPool(ImmutableArray<Item> Items, int PerThousand)
 {
     // Equal, disjoint intervals; the rest of the roll yields no extra item.
     internal Item? At(int roll)
     {
         if (roll is < 0 or >= 1000) throw new ArgumentOutOfRangeException(nameof(roll));
         int index = roll / PerThousand;
-        return index < Paths.Length ? Uniques.For(Paths[index]) : null;
+        return index < Items.Length ? Items[index] : null;
     }
 }
 
 public static class MonsterLoot
 {
     // Pool order is part of the replay format. Every path has one source in each group.
-    private static readonly Dictionary<EnemyKind, ImmutableArray<Ascendancy>> Sources = new()
+    private static readonly Dictionary<EnemyKind, ImmutableArray<Item>> Sources = new()
     {
-        [EnemyKind.Guard] = [Guardian, Templar, Cantor],
-        [EnemyKind.Hound] = [Raider, Swashbuckler, Necromancer],
-        [EnemyKind.Viper] = [Trapper, Trickster, Alchemist],
-        [EnemyKind.Chimera] = [Elementalist, Arsonist, Justicar],
-        [EnemyKind.Revenant] = [Breaker, Inquisitor, VoidCaller],
-        [EnemyKind.Oracle] = [Marksman, Assassin, Falconer],
-        [EnemyKind.Leech] = [Occultist, Pickpocket, EclipseWeaver],
-        [EnemyKind.Bear] = [Berserker, Acrobat, Corsair],
+        [EnemyKind.Guard] = Pool([Guardian, Templar, Cantor]),
+        [EnemyKind.Hound] = Pool([Raider, Swashbuckler, Necromancer]),
+        [EnemyKind.Viper] = Pool([Trapper, Trickster, Alchemist], UniqueId.TwinFangs),
+        [EnemyKind.Chimera] = Pool([Elementalist, Arsonist, Justicar], UniqueId.EmberRing),
+        [EnemyKind.Revenant] = Pool([Breaker, Inquisitor, VoidCaller]),
+        [EnemyKind.Oracle] = Pool([Marksman, Assassin, Falconer]),
+        [EnemyKind.Leech] = Pool([Occultist, Pickpocket, EclipseWeaver]),
+        [EnemyKind.Bear] = Pool([Berserker, Acrobat, Corsair]),
 
-        [EnemyKind.Keeper] = [Guardian, Templar, Breaker, Raider, Inquisitor, Swashbuckler],
-        [EnemyKind.Widow] = [Trapper, Trickster, Alchemist, Corsair, Assassin, Acrobat],
-        [EnemyKind.Kiln] = [Elementalist, Arsonist, Justicar, Berserker, Falconer, Marksman],
-        [EnemyKind.Ringer] = [Cantor, Necromancer, Occultist, EclipseWeaver, Pickpocket, VoidCaller],
+        [EnemyKind.Keeper] = Pool([Guardian, Templar, Breaker, Raider, Inquisitor, Swashbuckler]),
+        [EnemyKind.Widow] = Pool([Trapper, Trickster, Alchemist, Corsair, Assassin, Acrobat], UniqueId.TwinFangs),
+        [EnemyKind.Kiln] = Pool([Elementalist, Arsonist, Justicar, Berserker, Falconer, Marksman], UniqueId.EmberRing),
+        [EnemyKind.Ringer] = Pool([Cantor, Necromancer, Occultist, EclipseWeaver, Pickpocket, VoidCaller]),
 
-        [EnemyKind.Smelter] = [Berserker, Guardian, Breaker, Templar, Arsonist, Raider],
-        [EnemyKind.Gardener] = [Alchemist, Trapper, Trickster, Corsair, Occultist, Necromancer],
-        [EnemyKind.Astronomer] = [Marksman, Falconer, Assassin, Elementalist, EclipseWeaver, Justicar],
-        [EnemyKind.Namesake] = [Swashbuckler, Inquisitor, Acrobat, Pickpocket, VoidCaller, Cantor]
+        [EnemyKind.Smelter] = Pool([Berserker, Guardian, Breaker, Templar, Arsonist, Raider], UniqueId.EmberRing),
+        [EnemyKind.Gardener] = Pool([Alchemist, Trapper, Trickster, Corsair, Occultist, Necromancer], UniqueId.TwinFangs),
+        [EnemyKind.Astronomer] = Pool([Marksman, Falconer, Assassin, Elementalist, EclipseWeaver, Justicar]),
+        [EnemyKind.Namesake] = Pool([Swashbuckler, Inquisitor, Acrobat, Pickpocket, VoidCaller, Cantor])
     };
 
+    private static ImmutableArray<Item> Pool(Ascendancy[] paths, UniqueId extra = UniqueId.None)
+    {
+        ImmutableArray<Item> items = [.. paths.Select(Uniques.For)];
+        return extra == UniqueId.None ? items : items.Add(Uniques.Get(extra));
+    }
+
     public static IEnumerable<EnemyKind> SourcesFor(Ascendancy path) =>
-        Sources.Where(pair => pair.Value.Contains(path)).Select(pair => pair.Key);
+        Sources.Where(pair => path != None && pair.Value.Any(item => item.RequiredPath == path)).Select(pair => pair.Key);
 
     public static LootPool? For(Dungeon room, Enemy enemy)
     {
         if (room.Depth < (enemy.Boss ? 4 : 5) ||
-            !Sources.TryGetValue(enemy.Kind, out var paths)) return null;
-        if (!enemy.Boss) return new(paths, enemy.Trait == Trait.None ? 6 : 12);
-        return new(paths, room.Visit != null ? 70 : room.TwinGate ? 60 : 40);
+            !Sources.TryGetValue(enemy.Kind, out var items)) return null;
+        if (!enemy.Boss) return new(items, enemy.Trait == Trait.None ? 6 : 12);
+        return new(items, room.Visit != null ? 70 : room.TwinGate ? 60 : 40);
     }
 
     internal static Rewards Include(RunRandom random, Dungeon room, Rewards prize)

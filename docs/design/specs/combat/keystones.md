@@ -1,6 +1,6 @@
 # 16. Ключевые таланты: огонь и яд
 
-[План развития](../../README.md) → Бой · **Проект** · v10 · После исходного замера [№ 15](../release/build-diversity.md)
+[План развития](../../README.md) → Бой · **В игре** · v10 · После исходного замера [№ 15](../release/build-diversity.md)
 
 ## Задача игрока
 
@@ -10,8 +10,8 @@
 
 ## Одна группа, два решения
 
-Добавить группу «Огонь и яд» в конец раздела «Состояния». Она доступна
-всем классам. В пяти разделах станет соответственно 6, 6, 7, 6 и 6 групп.
+Группа «Огонь и яд» находится в конце раздела «Состояния». Она доступна
+всем классам. В пяти разделах соответственно 6, 6, 7, 6 и 6 групп.
 Сохраняются [20 очков и порядок](../progression/free-builds.md)
 `1 → 2 → один из 3/4 → один из 5/6`. Получить оба финала вместе нельзя.
 Отдельные очки ослабили бы выбор между новой группой и уже освоенной защитой.
@@ -78,6 +78,12 @@
   Сравнить с четырьмя очками в другой группе на тех же стартах. Проверить
   одиночную цель, пару и группу. Повторить [№ 15](../release/build-diversity.md).
 
-Расширить проверки [смешанного урона](../../../../BossOfTheDungeons.Tests/Battles/MixedDamageTests.cs),
-[общих талантов](../../../../BossOfTheDungeons.Tests/Battles/SharedTalentTests.cs)
-и [предпросмотра дерева](../../../../BossOfTheDungeons.Tests/Interface/SharedTreeScreenTests.cs).
+## Проверка
+
+[KeystoneTests](../../../../BossOfTheDungeons.Tests/Battles/KeystoneTests.cs)
+проверяет превращения, повторные удары, возврат маны и состояния,
+[SharedTreeScreenTests](../../../../BossOfTheDungeons.Tests/Interface/SharedTreeScreenTests.cs) —
+переходы и [пример Мага](../../../player/builds/README.md),
+[ReplayTests](../../../../BossOfTheDungeons.Tests/Persistence/ReplayTests.cs) —
+восстановление героя. В [KeystoneBalanceTests](../../../../BossOfTheDungeons.Tests/Simulation/KeystoneBalanceTests.cs)
+цена четырёх очков и действие финала измерены отдельно: [результаты и примеры](../../../balance/keystones.md).

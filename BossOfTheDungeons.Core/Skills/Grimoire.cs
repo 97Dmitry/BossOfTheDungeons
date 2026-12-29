@@ -13,8 +13,8 @@ public static class Grimoire
     {
         EnemyKind.Guard => [Bulwark, Fetters],
         EnemyKind.Hound => [Bloodletting, Ram],
-        EnemyKind.Viper => [Needles, Web],
-        EnemyKind.Chimera => [Crucible, Cauterize],
+        EnemyKind.Viper => [Needles, Web, DistillVenom],
+        EnemyKind.Chimera => [Crucible, Cauterize, EmberWard],
         EnemyKind.Revenant => [Fetters, Ram],
         EnemyKind.Oracle => [Sparks, Vespers],
         EnemyKind.Leech => [Overtone, Requiem],
@@ -25,8 +25,8 @@ public static class Grimoire
         EnemyKind.Cinderling => [Sparks, Crucible],
         EnemyKind.Briar => [Web, Bloodletting],
         EnemyKind.Wisp => [Overtone, Vespers],
-        EnemyKind.Smelter => [Ram, Crucible, Cauterize],
-        EnemyKind.Gardener => [Needles, Web, Bloodletting],
+        EnemyKind.Smelter => [Ram, Crucible, Cauterize, EmberWard],
+        EnemyKind.Gardener => [Needles, Web, Bloodletting, DistillVenom],
         EnemyKind.Astronomer => [Sparks, Overtone, Vespers],
         EnemyKind.Namesake => [Requiem, Bulwark, Fetters],
         _ => [.. All.Where(id => Skill.Get(id).Source == kind)]

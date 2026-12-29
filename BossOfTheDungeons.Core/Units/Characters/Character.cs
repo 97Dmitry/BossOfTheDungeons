@@ -52,7 +52,9 @@ public sealed class Character
     public int ManaGain => ManaGainWith(Inventory.Equipped.Values);
     public int ManaGainWith(IEnumerable<Item> gear) =>
         (Path == Ascendancy.Raider || Has(Discipline.Feint) ? 5 : 3) - (gear.Any(i => i.Unique == UniqueId.Reaper) ? 1 : 0);
-    public int GuardManaGain => Has(Talent.Riposte) ? 0 : Path == Ascendancy.Raider || Has(Discipline.Balance) ? 5 : 3;
+    public int GuardManaGain => GuardManaGainWith(Inventory.Equipped.Values);
+    public int GuardManaGainWith(IEnumerable<Item> gear) => Has(Talent.Riposte) ? 0 :
+        (gear.Any(i => i.Unique == UniqueId.EmberRing) ? 0 : 3) + (Path == Ascendancy.Raider || Has(Discipline.Balance) ? 2 : 0);
     public int FlaskPercent => HealingWith(Infusion);
 
     public int HealingWith(Infusion infusion) => Has(Talent.Pact) ? 0 :
@@ -147,11 +149,13 @@ public sealed class Character
         return true;
     }
 
-    public Character? PreviewLearning(Discipline choice)
+    public Character? PreviewLearning(Discipline choice) =>
+        PathTalents.Blocked(this, choice) == null ? PreviewDisciplines(Disciplines.Append(choice)) : null;
+
+    internal Character PreviewDisciplines(IEnumerable<Discipline> choices)
     {
-        if (PathTalents.Blocked(this, choice) != null) return null;
         var preview = (Character)MemberwiseClone();
-        preview._disciplines = [.. Disciplines, choice];
+        preview._disciplines = [.. choices];
         preview.Disciplines = new ReadOnlySet<Discipline>(preview._disciplines);
         return preview;
     }

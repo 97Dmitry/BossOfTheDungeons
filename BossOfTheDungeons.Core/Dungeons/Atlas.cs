@@ -28,7 +28,7 @@ public sealed class Atlas
     public const int MaxAlarm = 4;
     public const int AlarmPower = 5;
     public const int Recovery = 15;
-    public static int EnemyLifeBonus(int rank) => 32 * (rank - 1);
+    public static int EnemyLifeBonus(int rank) => rank == LastRank ? 70 : 32 * (rank - 1);
     public static int EnemyPowerBonus(int rank) => 22 * (rank - 1);
     private static readonly Rewards Empty = new(0, 0, 0, 0, []);
     private readonly HashSet<District> _seals = [];

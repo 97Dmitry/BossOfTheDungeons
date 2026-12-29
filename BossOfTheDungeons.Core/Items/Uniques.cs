@@ -14,7 +14,8 @@ public enum UniqueId : long
     Lockpick = 1L << 18, BlackSail = 1L << 19, TwinStep = 1L << 20,
     Purse = 1L << 21, Firefly = 1L << 22, RedSilk = 1L << 23,
     ShieldBell = 1L << 24, Censer = 1L << 25, ChoirRing = 1L << 26,
-    Longbow = 1L << 27, Talon = 1L << 28, Barbs = 1L << 29
+    Longbow = 1L << 27, Talon = 1L << 28, Barbs = 1L << 29,
+    EmberRing = 1L << 30, TwinFangs = 1L << 31
 }
 
 public static class Uniques
@@ -46,6 +47,12 @@ public static class Uniques
         new(new(ItemTypeEnum.Ring, null, 21, ItemRate.Unique,
             [new(HitDamage, 20), new(ChaosResistance, -20)], Unique: UniqueId.WindAsh),
             "Зола ветров", "Смерть под шоком накладывает шок на остальных врагов на 2 хода."),
+        new(new(ItemTypeEnum.Ring, null, 14, ItemRate.Unique,
+            [new(Intelligence, 4), new(MagicResistance, -15)], Unique: UniqueId.EmberRing),
+            "Кольцо углей", "Защита продлевает поджоги врагов на ход (до 5) перед реакцией, но теряет базовые 3 маны."),
+        new(new(ItemTypeEnum.Amulet, null, 14, ItemRate.Unique,
+            [new(Mana, 2), new(ChaosResistance, -15)], Unique: UniqueId.TwinFangs),
+            "Парные клыки", "Ручная атака по одной цели копирует первую дозу яда на первого другого живого врага. Копия длится на ход меньше."),
 
         Signature(Ascendancy.Berserker, UniqueId.RedOath, "Красная клятва", ItemTypeEnum.Belt,
             new(Strength, 6), new(HitDamage, 15), "При здоровье до 50% включительно приём с затратой маны возвращает 2 маны."),

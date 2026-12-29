@@ -2,7 +2,7 @@ namespace BossOfTheDungeons.Tests.Simulation;
 
 public sealed class AtlasComparisonTests(ITestOutputHelper output)
 {
-    private sealed class Voyage
+    internal sealed class Voyage
     {
         public int Attempts;
         public int Lost;
@@ -12,9 +12,10 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
         public int Shards;
         public int LostGear;
         public int[] Finished { get; } = new int[Atlas.LastRank];
+        public int[] Defeats { get; } = new int[Enum.GetValues<District>().Length];
     }
 
-    private sealed class Pair
+    internal sealed class Pair
     {
         public int Fights;
         public int SafeWins;
@@ -111,11 +112,16 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
     public void CompareTalentRefundsAfterTheSameEchoHistory(CharacterClassEnum kind, Ascendancy path)
     {
         var plan = ClassBuilds.For(kind, path);
-        var general = ClassBuilds.Shared(kind);
+        CompareRefunds(output, kind, plan, ClassBuilds.Shared(kind), 7200, 24, path.ToString());
+    }
+
+    internal static void CompareRefunds(ITestOutputHelper output, CharacterClassEnum kind, Build plan,
+        Talent[] general, int first, int count, string label)
+    {
         var focused = new Voyage();
         var shared = new Voyage();
         int entrants = 0, gained = 0, lost = 0;
-        foreach (int seed in Enumerable.Range(7200, 24))
+        foreach (int seed in Enumerable.Range(first, count))
         {
             Expedition Start() => new(kind, seed, Strategy.Tactical, plan) { IgnoreUniques = true };
             var original = Start().Play(training: Training.Path);
@@ -139,9 +145,8 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
             if (!before && after) gained++;
             if (before && !after) lost++;
         }
-        output.WriteLine($"{path} refund: {entrants}/24 entered, shared third crowns +{gained} -{lost}");
-        Report("Focused", focused);
-        Report("Shared", shared);
+        output.WriteLine($"{label} refund: {entrants}/{count} entered, third crowns " +
+            $"{focused.Finished[^1]} → {shared.Finished[^1]} (+{gained} -{lost})");
         Assert.True(entrants > 0);
         Assert.Equal(focused.Finished[^1] + gained - lost, shared.Finished[^1]);
     }
@@ -189,7 +194,7 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
         Assert.True(voyages.Select(v => v.Finished[^1]).Distinct().Count() > 1);
     }
 
-    private static Campaign Copy(Campaign source)
+    internal static Campaign Copy(Campaign source)
     {
         var copy = source.Restart();
         foreach (var decision in source.History) Assert.True(copy.Play(decision));
@@ -202,7 +207,7 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
             $" gold {voyage.Gold}, shards {voyage.Shards}, items lost {voyage.LostGear}");
 
     // Only refit at the refuge. Optional paired fights follow the frozen patrol branch.
-    private static void Sail(Campaign run, Voyage totals, bool peril, Pair[]? pairs = null,
+    internal static void Sail(Campaign run, Voyage totals, bool peril, Pair[]? pairs = null,
         Action? refit = null, Action<Campaign>? retrain = null)
     {
         Assert.True(run.Play(new Decision.OpenAtlas()));
@@ -235,6 +240,7 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
                         break;
                     }
                     totals.Lost++;
+                    totals.Defeats[(int)district]++;
                     totals.LostGear += trip.Cargo.Drops.Length;
                     if (attempt == 4) return;
                 }

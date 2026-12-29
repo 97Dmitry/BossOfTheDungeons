@@ -23,7 +23,7 @@ internal static class HitRules
         if (hero.Has(Discipline.FanKnives) && skill.Area) critChance += 20;
         bool crit = stats.CriticalChance > 0 && (forceCritical || ambush || dice.Next(100) < critChance);
 
-        double damage = actionMultiplier;
+        double damage = actionMultiplier * skill.HitMultiplier(burning);
         damage *= skill.Facet switch
         {
             Facet.Ambush when enemy.Health == enemy.MaxHealth => 1.35,

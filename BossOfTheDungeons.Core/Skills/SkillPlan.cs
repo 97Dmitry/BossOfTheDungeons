@@ -17,6 +17,13 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
     public bool OpensWounds { get; private init; }
     public int ExtraCriticalChance { get; private init; }
     public int TalentBarrierPercent { get; private init; }
+    public bool MagicToFire { get; private init; }
+    public bool BurnToPoison { get; private init; }
+    public double HitMultiplier(bool burning) => MagicToFire ? burning ? 1.35 : .75 : 1;
+
+    public int HitPower(bool burning) => MagicToFire
+        ? DamageParts.Types.Where(t => Parts[t] > 0).Sum(t => DamageCalculation.Round(Parts[t] * HitMultiplier(burning)))
+        : Hit;
 
     public static SkillPlan Build(Character hero, HeroStats stats, SkillId id) =>
         Preview(hero, stats, id, hero.Supports(id));
@@ -30,14 +37,17 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
         bool Has(Support support) => links.Contains(support);
         var source = id == SkillId.Basic ? hero.Profile.BasicType : skill.Type;
         bool kindling = Has(Support.Kindling);
-        var type = kindling ? DamageType.FireDamage : source;
+        bool magicToFire = hero.Has(Talent.MagicToFire);
+        bool burnToPoison = hero.Has(Talent.BurnToPoison);
+        var type = kindling || magicToFire && source == DamageType.MagicalDamage ? DamageType.FireDamage : source;
         bool seal = stats.Has(UniqueId.AshSeal);
         bool trail = hero.Has(Talent.FireTrail);
         if (type == DamageType.FireDamage && (seal || trail)) type = DamageType.ChaosDamage;
         bool physical = !kindling && (source == DamageType.PhysicalDamage || stats.Added.Physical > 0);
-        bool magic = source == DamageType.MagicalDamage || stats.Added.Magic > 0;
+        bool sourceMagic = source == DamageType.MagicalDamage || stats.Added.Magic > 0;
+        bool magic = sourceMagic && !magicToFire;
         bool holy = source == DamageType.HolyDamage || stats.Added.Holy > 0;
-        bool fire = kindling || source == DamageType.FireDamage || stats.Added.Fire > 0;
+        bool fire = kindling || source == DamageType.FireDamage || stats.Added.Fire > 0 || magicToFire && sourceMagic;
         bool chaos = source == DamageType.ChaosDamage || stats.Added.Chaos > 0 || fire && (seal || trail);
         int kinds = (physical ? 1 : 0) + (magic ? 1 : 0) + (holy ? 1 : 0) + (chaos ? 1 : 0)
             + (fire && !seal && !trail ? 1 : 0);
@@ -55,7 +65,7 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
         bool area = skill.Area || Has(Support.Fan);
         int hits = Has(Support.Echo) ? 2 : skill.Hits;
         if (physical) cost -= Bonus(Talent.SteelGrip, 1);
-        if (magic) cost -= Bonus(Talent.Capacitor, 1);
+        if (sourceMagic) cost -= Bonus(Talent.Capacitor, 1);
         if (fire) cost -= Bonus(Talent.FireWick, 1);
         if (holy) cost -= Bonus(Talent.Prayer, 1);
         if (chaos) cost -= Bonus(Talent.Whisper, 1);
@@ -110,8 +120,9 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
         if (hero.Has(Discipline.BloodOath) && lifeCost > 0) hit *= 1.35;
         if (hero.Has(Discipline.Torment)) hit *= .9;
         if (hero.Has(Discipline.Broadside) && area) hit *= 1.22;
+        if (burnToPoison) hit *= .8;
         double fireScale = (trail ? .8 : 1) * (hero.Has(Talent.FireLance) ? 1.4 : 1);
-        var parts = DamageParts.Build(stats, source, hit, kindling, seal || trail, fireScale);
+        var parts = DamageParts.Build(stats, source, hit, kindling, magicToFire, seal || trail, fireScale);
         if (hero.Has(Discipline.Concentrate) && parts.Chaos > 0) dot *= 1.35;
         int leech = (Has(Support.Leech) ? 16 : 0) + (hero.Has(Talent.Pact) ? 15 : 0);
         if (physical) leech += Bonus(Talent.DeepBite, 9);
@@ -138,6 +149,8 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
                 + (cost >= 3 && lifeCost == 0 ? Bonus(Talent.GlassShell, 8) : 0),
             Uniques = stats.Uniques,
             ChaosBurn = seal,
+            MagicToFire = magicToFire,
+            BurnToPoison = burnToPoison,
             OpensWounds = stats.Has(UniqueId.Spindle) && !Has(Support.Brutality),
             HasFireSource = fire,
             DualWield = stats.DualWield,
@@ -180,6 +193,7 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
             critical && (hero.Has(Discipline.Incision) || Area && hero.Has(Discipline.Boarding)) ||
             secondary && Area && hero.Has(Discipline.Talons);
         bool burn = Effect == Status.Burn || bleeding && Aura == Aura.Ember ||
+            fractured && hero.Has(Talent.FractureIgnition) ||
             poisoned && hero.Has(Talent.Tar) || HasFireSource && hero.Has(Talent.Scorch) ||
             shocked && hero.Has(Talent.ChainBolt) ||
             poisoned && (hero.Path == Ascendancy.Arsonist || hero.Has(Discipline.Oblivion)) ||
@@ -211,7 +225,7 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
         if (hero.Path == Ascendancy.Elementalist && (burn || shock)) burn = shock = true;
         if (hero.Has(Discipline.NightSun) && shock) burn = true;
         if (bleed) yield return Status.Bleed;
-        if (burn) yield return Status.Burn;
+        if (burn && !BurnToPoison) yield return Status.Burn;
         if (shock) yield return Status.Shock;
         if (opening || Effect == Status.Fracture || blocking && hero.Has(Talent.Rust) ||
             bleeding && hero.Has(Talent.BloodTrail) || burn && hero.Has(Talent.BurnThrough) ||
@@ -225,5 +239,6 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
         if (poison && bleeding && hero.Has(Talent.Twinsign)) yield return Status.Poison;
         if (poison && chaos && burning && Has(UniqueId.ToxicStar)) yield return Status.Poison;
         if (Id == SkillId.Plague && fractured) yield return Status.Poison;
+        if (burn && BurnToPoison) yield return Status.Poison;
     }
 }

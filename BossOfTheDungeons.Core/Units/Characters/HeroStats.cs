@@ -109,7 +109,7 @@ public sealed record HeroStats(
         int cost = Bonus(Talent.Overload, 1);
         if (dual) cost += Bonus(Talent.TwinBlades, -1);
         int dot = Sum(ItemPropertyType.Affliction) + Bonus(Talent.Blight, 25) + Bonus(Talent.Venom, 15)
-            + Bonus(Talent.Spores, 12) + (dual ? Bonus(Talent.PairedFangs, 16) : 0);
+            + Bonus(Talent.Spores, 12) + Bonus(Talent.PotentWounds, 10) + (dual ? Bonus(Talent.PairedFangs, 16) : 0);
         if (aura == Aura.Miasma) dot += 30;
         if (Has(Sigil.Marrow)) dot += 40;
         if (hero.Keepsake == Keepsake.Seed)
@@ -131,9 +131,9 @@ public sealed record HeroStats(
             TwoHanded = heavy,
             DualWield = dual,
             Added = new(Sum(ItemPropertyType.AddedPhysical) + Bonus(Talent.SawEdge, 2) + Bonus(Talent.Alloy, 1),
-                Sum(ItemPropertyType.AddedMagic) + Bonus(Talent.Scholar, 2) + Bonus(Talent.Alloy, 1),
+                Sum(ItemPropertyType.AddedMagic) + Bonus(Talent.Scholar, 2) + Bonus(Talent.Alloy, 1) + Bonus(Talent.WeaponSparks, 1),
                 Sum(ItemPropertyType.AddedChaos) + Bonus(Talent.Nocturne, 2),
-                Sum(ItemPropertyType.AddedFire) + Bonus(Talent.HotCore, 2) +
+                Sum(ItemPropertyType.AddedFire) + Bonus(Talent.HotCore, 2) + Bonus(Talent.WeaponSparks, 1) +
                     (aura != Aura.None && hero.Has(Discipline.FireHymn) ? 4 : 0),
                 Sum(ItemPropertyType.AddedHoly) + Bonus(Talent.Blessing, 2)),
             Increased = new(Sum(ItemPropertyType.PhysicalDamage) + Bonus(Talent.Temper, 16),

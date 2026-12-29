@@ -39,7 +39,9 @@ public enum Talent
     Balance, PairedFangs, Parry, OpenVeins, TwinFocus, TwinDrain,
     Resolve, Halo, GlassShell, WardFocus, Beacon, LastBastion,
     DeepWell, WarCry, Ionize, Meditation, HighTide, SecondWind,
-    Pockets, Frugality, Bread, Scoundrel, Smokescreen, EmptyWell
+    Pockets, Frugality, Bread, Scoundrel, Smokescreen, EmptyWell,
+
+    WeaponSparks, PotentWounds, FractureIgnition, VenomFocus, MagicToFire, BurnToPoison
 }
 
 public enum Ascendancy
@@ -90,6 +92,7 @@ public static class Talents
         new("Шок", Static, Insulation, ChargedEdge, Mercy, Grounding, ChainBolt),
         new("Излом брони", Fault, RivetBreaker, Rust, Scavenger, Board, Splinter),
         new("Сочетания состояний", CrossCut, Saturation, BlackVeil, VeinTap, Solstice, DarkSustenance),
+        new("Огонь и яд", WeaponSparks, PotentWounds, FractureIgnition, VenomFocus, MagicToFire, BurnToPoison),
 
         new("Одиночная цель", Bodkin, Tension, Economy, QuickCut, Executioner, Isolation),
         new("Удары по площади", Gust, WideArc, CheapSweep, BroadGuard, Chasm, WindTunnel),
@@ -274,6 +277,13 @@ public static class Talents
         Solstice => new("Солнцестояние", "Удары по целям с двумя разными состояниями ×1,3."),
         DarkSustenance => new("Тёмная пища", "Восстанавливает 14% нанесённого ранами урона."),
 
+        WeaponSparks => new("Искры на оружии", "+1 урона магией и +1 огнём ко всем атакам."),
+        PotentWounds => new("Усиление ран", "+10% урона ядом, поджогом и кровотечением."),
+        FractureIgnition => new("Поджог при изломе", "Попадания по цели с изломом поджигают её."),
+        VenomFocus => new("Мана за отравление", "Если основная цель уже отравлена, умение возвращает 1 ману один раз за применение."),
+        MagicToFire => new("Магия в огонь", "Магическая часть удара становится огненной. Все удары по горящей цели ×1,35, по остальным ×0,75."),
+        BurnToPoison => new("Яд вместо поджога", "Вместо поджога попадание даёт ещё одну дозу яда. Урон ударов ×0,8."),
+
         Bodkin => new("Остриё", "Удары по одной цели ×1,14."),
         Tension => new("Натяжение", "+9 п. п. к шансу крита атак по одной цели."),
         Economy => new("Бережный расход", "Умения по одной цели стоят на 1 ману меньше."),
@@ -331,7 +341,7 @@ public static class Talents
         GiantSlayer => new("Убийца великанов", "С двуручным оружием удары по боссам ×1,35."),
 
         Balance => new("Равновесие", "+3 к ловкости. С двумя клинками +6 п. п. к шансу крита."),
-        PairedFangs => new("Парные клыки", "С двумя клинками +16% урона ударами и состояниями."),
+        PairedFangs => new("Урон двумя клинками", "С двумя клинками +16% урона ударами и состояниями."),
         Parry => new("Парирование", "С двумя клинками +30 к броне."),
         OpenVeins => new("Открытые раны", "С двумя клинками удары по отравленным целям открывают кровотечение."),
         TwinFocus => new("Двойная точность", "С двумя клинками +65% к множителю критического удара."),

@@ -6,6 +6,92 @@ namespace BossOfTheDungeons.Tests.Interface;
 public sealed class BuildTests
 {
     [Fact]
+    public void WoundDescriptionsReflectTheActualAilmentAndPayment()
+    {
+        var hero = TrainingExamples.Veteran(CharacterClassEnum.Mage);
+        foreach (var talent in new[] { Talent.WeaponSparks, Talent.PotentWounds, Talent.FractureIgnition, Talent.BurnToPoison })
+            Assert.True(hero.Learn(talent));
+
+        var panel = new Panel();
+        var cauterize = SkillPlan.Build(hero, hero.Stats(), SkillId.Cauterize);
+        SkillInfo.Append(panel, hero, cauterize);
+        Assert.Contains(panel, line => line.Text.Contains("Снимает с героя весь яд"));
+        Assert.Contains(panel, line => line.Text.Contains($"яд {cauterize.Power(Status.Poison)}/ход"));
+        Assert.DoesNotContain(panel, line => line.Text.Contains("поджигает цель"));
+
+        var paidWithLife = SkillPlan.Preview(hero, hero.Stats(), SkillId.DistillVenom, [Support.BloodPrice]);
+        panel = new Panel();
+        SkillInfo.Append(panel, hero, paidWithLife, [Support.BloodPrice]);
+        Assert.Contains(panel, line => line.Text.Contains("При оплате жизнью обмена нет"));
+        Assert.DoesNotContain(panel, line => line.Text.Contains("пробивает блок"));
+    }
+
+    [Theory]
+    [InlineData(42, 16)]
+    [InlineData(75, 24)]
+    [InlineData(76, 16)]
+    [InlineData(120, 36)]
+    public void SpendingAWoundShowsTheFullPriceAndTheActualRefundBeforeConfirming(int width, int height)
+    {
+        foreach (var skill in new[] { SkillId.EmberWard, SkillId.DistillVenom })
+        {
+            bool fire = skill == SkillId.EmberWard;
+            var hero = TrainingExamples.Veteran(CharacterClassEnum.Mage);
+            hero.Study(skill);
+            Assert.True(hero.SetSkill(2, skill));
+            var enemy = Arena.Foe(life: 5000);
+            if (fire) enemy.Effects.Apply(Status.Burn, 7, 1);
+            else for (int i = 0; i < Effects.PoisonCap; i++) enemy.Effects.Apply(Status.Poison, i + 1, 3);
+            var battle = Arena.Fight(hero, enemy);
+            var before = battle.Enemies[0].Effects.Active.ToArray();
+            var view = new BattleView(hero, battle, 12, 0);
+            var command = Command.Attack(skill);
+            int choice = view.IndexOfAction(command);
+            var page = view.Build();
+            Assert.Equal(fire ? "−3 м." : "−4 м.", page.Options[choice].Value);
+            string spent = fire ? "поджог −1 х." : "−2 дозы яда";
+            string gained = fire ? "барьер +7" : "мана +3";
+            var summary = page.Details(choice).TakeWhile(l => l.Text != "Прогноз по событиям");
+            var line = Assert.Single(summary, l => l.Text.Contains(spent));
+            Assert.Contains(gained, line.Text);
+            var frame = Layout.Render(page, choice, 0, width, height, false);
+            var frames = Enumerable.Range(0, frame.MaxScroll + 1)
+                .Select(scroll => Layout.Render(page, choice, scroll, width, height, false).Text).ToArray();
+            Assert.Contains(frames, text => text.Contains(spent));
+            Assert.Contains(frames, text => text.Contains(gained));
+            var log = new Panel();
+            var result = view.Combat.Preview(command)!;
+            BattleLog.Append(log, result);
+            Assert.Single(log, l => l.Text == line.Text);
+            Assert.Equal(fire ? 0 : 4, result.Next.Enemies[0].Effects.Active.Count);
+            Assert.Equal(before, battle.Enemies[0].Effects.Active);
+        }
+    }
+
+    [Fact]
+    public void FittingTheRingAndSwitchingSetsShowGuardManaWithoutPromisingARiposte()
+    {
+        var hero = TrainingExamples.Veteran(CharacterClassEnum.Mage);
+        var ring = Uniques.Get(UniqueId.EmberRing);
+        Assert.Contains(GearInfo.Compare(hero, ring, Slot.Ring1), l => l.Text.Contains("мана за защиту -3"));
+        Arena.Wear(hero, ring);
+        foreach (bool reserve in new[] { false, true })
+        {
+            if (reserve) Assert.True(hero.SwitchSkills());
+            var enemy = Arena.Foe(life: 5000);
+            enemy.Effects.Apply(Status.Burn, 7, 1);
+            var view = new BattleView(hero, Arena.Fight(hero, enemy), 12, 0);
+            int guard = view.IndexOfAction(Command.Guard);
+            var page = view.Build();
+            Assert.Equal("+0 м.", page.Options[guard].Value);
+            Assert.Contains(page.Details(guard), l => l.Text.Contains("Кольцо углей:") && l.Text.Contains("поджог +1 х."));
+        }
+        var change = new Panel();
+        GearInfo.Changes(change, hero, []);
+        Assert.Contains(change, l => l.Text.Contains("мана за защиту +3"));
+    }
+
+    [Fact]
     public void FittingAnEnvenomedFireBladePredictsThePartsAndPoisonOfTheEquippedSkill()
     {
         var hero = Arena.Hero();

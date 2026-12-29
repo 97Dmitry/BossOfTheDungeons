@@ -64,9 +64,14 @@ public sealed class ReleaseVerificationTests(ITestOutputHelper output)
         foreach (var id in Grimoire.All)
         {
             output.WriteLine($"{id}: first {first[id]}, through Echo {both[id]} / {samples}");
-            // 25% and 30% for one of three pages, without replacement.
-            Assert.InRange(first[id], samples * 6 / 100, samples * 11 / 100);
-            Assert.InRange(both[id], samples * 15 / 100, samples * 22 / 100);
+            // Every guardian appears once in each region. The second draw skips
+            // known pages, so the expected number of distinct pages is .25 + .30.
+            int pool = Grimoire.Pages(Skill.Get(id).Source!.Value).Length;
+            Check(first[id], .25 / pool);
+            Check(both[id], .55 / pool);
+
+            void Check(int observed, double p) =>
+                Assert.True(Math.Abs(observed - samples * p) <= 4 * Math.Sqrt(samples * p * (1 - p)), id.ToString());
         }
     }
 

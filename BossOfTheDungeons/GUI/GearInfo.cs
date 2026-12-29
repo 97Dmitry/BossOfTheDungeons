@@ -153,7 +153,7 @@ internal static class GearInfo
         Change("барьер", after.Barrier - before.Barrier);
         Change("мана", after.Mana - before.Mana);
         Change("мана за Удар", candidate.ManaGainWith(gear) - hero.ManaGain);
-        Change("мана за защиту", candidate.GuardManaGain - hero.GuardManaGain);
+        Change("мана за защиту", candidate.GuardManaGainWith(gear) - hero.GuardManaGain);
         Change("Строй: барьер", after.ShieldLineBarrier - before.ShieldLineBarrier);
         Change("Рассечение по крови", after.GreatCutBonus - before.GreatCutBonus, true);
         Change("экономия маны", before.SkillCostModifier - after.SkillCostModifier);
@@ -208,6 +208,8 @@ internal static class GearInfo
             var changes = new List<string>();
             if (old.Type != plan.Type) changes.Add($"{Labels.Damage(old.Type)} → {Labels.Damage(plan.Type)}");
             if (old.Hit != plan.Hit) changes.Add($"{old.Hit} → {plan.Hit}");
+            if (plan.MagicToFire && (!old.MagicToFire || old.Parts != plan.Parts)) changes.Add(SkillInfo.Heat(plan));
+            if (plan.BurnToPoison && !old.BurnToPoison && !plan.NoEffects) changes.Add("вместо поджога — яд");
             if (old.Parts[old.Type] != old.Hit || plan.Parts[plan.Type] != plan.Hit)
                 foreach (var type in DamageParts.Types)
                     if (old.Parts[type] != plan.Parts[type])

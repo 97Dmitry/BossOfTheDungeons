@@ -16,6 +16,15 @@ internal static class SkillInfo
                 .Select(t => $"{plan.Parts[t]} {Labels.Damage(t)}"));
         panel.Add($"Сила удара: {damage} ({composition})");
         if (plan.Parts[plan.Type] != plan.Hit) panel.Hint($"Основной тип: {Labels.Damage(plan.Type)}");
+        if (plan.MagicToFire)
+        {
+            panel.Add(Heat(plan), Tone.Copper);
+            panel.Hint("Проверка перед каждым попаданием. Поджог нужен отдельно.");
+        }
+        if (plan.BurnToPoison)
+            panel.Add(plan.NoEffects ? "Удары ×0,8. Замена поджога отключена." : "Удары ×0,8. Вместо поджога — доза яда.", Tone.Red);
+        if (plan.Id != SkillId.Basic && hero.Has(Talent.VenomFocus))
+            panel.Hint("Если основная цель уже отравлена, после приёма +1 мана.");
         if (plan.Facet != Facet.None)
         {
             var node = Facets.Describe(plan.Facet);
@@ -26,7 +35,9 @@ internal static class SkillInfo
             panel.Add($"С этим оружием по кровоточащей цели: +{stats.GreatCutBonus}% к удару.", Tone.Copper);
         if (plan.NoEffects) panel.Add("Наложение состояний отключено.", Tone.Red);
         else Effects(panel, hero, plan, stats.CriticalChance);
-        if (skill.Source != null || plan.Id >= SkillId.Hex || plan.Id is SkillId.Lance or SkillId.Harvest or SkillId.Drain ||
+        if (plan.Id == SkillId.DistillVenom && plan.LifeCost > 0)
+            panel.Add("При оплате жизнью обмена нет. Дозы остаются на цели, бонусы за их расход не действуют.", Tone.Red);
+        else if (skill.Source != null || plan.Id >= SkillId.Hex || plan.Id is SkillId.Lance or SkillId.Harvest or SkillId.Drain ||
             !plan.NoEffects && (plan.Id is SkillId.Plague or SkillId.Storm || plan.Effect == Status.Fracture))
             panel.Add(skill.Description);
         if (plan.Leech > 0) panel.Add($"Похищение здоровья {plan.Leech}%", Tone.Green);
@@ -42,6 +53,9 @@ internal static class SkillInfo
         if (plan.ExtraCriticalChance > 0 && !hero.Has(Talent.Meteor))
             panel.Add($"Шанс крита этого умения: +{plan.ExtraCriticalChance} п. п.");
     }
+
+    internal static string Heat(SkillPlan plan) =>
+        $"Магия → огонь{(plan.Parts.Fire == 0 ? " → хаос" : "")}. Без поджога {plan.HitPower(false)}, по горящей цели {plan.HitPower(true)}";
 
     private static void Effects(Panel panel, Character hero, SkillPlan plan, int criticalChance)
     {

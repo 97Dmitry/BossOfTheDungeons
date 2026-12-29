@@ -4,12 +4,60 @@ namespace BossOfTheDungeons.Tests.Interface;
 
 public sealed class SharedTreeScreenTests
 {
+    [Fact]
+    public void HandbookMageCanCompareBothKeystonesBeforeSpendingTheFourthPoint()
+    {
+        const string first = "1 3 Искра 1 1 2 1 4 2 2 1";
+        const string second = "1 1 2 2 5 2 1";
+        const string third = "1 1 2 4 2 5 f 2 5 2 5 2 1";
+        const string tree = "3 d d 7 1 2 3 2 s q";
+        var terminal = new ScriptedTerminal($"{first} {second} {third} {tree}".Split(' ')) { Width = 120, Height = 36 };
+        Assert.Equal(0, new Game(new Menu(terminal), null, 37).Run());
+        Assert.Equal(0, terminal.Remaining);
+        Assert.Contains("Огонь и яд", terminal.Frames[^2]);
+        Assert.Contains("Без поджога 17, по горящей цели 31", terminal.Frames[^2]);
+        Assert.Contains("вместо поджога — яд", terminal.Frames[^1]);
+        Assert.Contains("Очки: 1", terminal.Frames[^1]);
+    }
+
+    [Theory]
+    [InlineData(Talent.MagicToFire)]
+    [InlineData(Talent.BurnToPoison)]
+    public void ComparingAFinalShowsItsCostAndMatchesBothSkillSheets(Talent final)
+    {
+        var hero = Battles.TrainingExamples.Veteran(CharacterClassEnum.Mage);
+        foreach (var talent in new[] { Talent.WeaponSparks, Talent.PotentWounds, Talent.FractureIgnition })
+            Assert.True(hero.Learn(talent));
+        var before = hero.Stats();
+        var candidate = hero.PreviewTalents(hero.Learned.Append(final));
+        var preview = new Panel();
+        GearInfo.CompareBuild(preview, hero, candidate, before, candidate.Stats(), []);
+        Assert.False(hero.Has(final));
+        Assert.True(hero.Learn(final));
+        var fire = SkillPlan.Build(hero, hero.Stats(), SkillId.FireBall);
+        var panel = new Panel();
+        SkillInfo.Append(panel, hero, fire);
+        if (final == Talent.MagicToFire)
+        {
+            string ranges = $"Магия → огонь. Без поджога {fire.HitPower(false)}, по горящей цели {fire.HitPower(true)}";
+            Assert.Contains(preview, line => line.Text.Contains(ranges));
+            Assert.Contains(panel, line => line.Text == ranges);
+        }
+        else
+        {
+            Assert.Contains(preview, line => line.Text.Contains("вместо поджога — яд"));
+            Assert.Contains(panel, line => line.Text.Contains("Удары ×0,8. Вместо поджога — доза яда."));
+            Assert.Contains(panel, line => line.Text.Contains($"яд {fire.Power(Status.Poison)}/ход"));
+        }
+        Assert.Equal(before, hero.Stats());
+    }
+
     [Theory]
     [InlineData(42, 16)]
     [InlineData(75, 16)]
     [InlineData(76, 16)]
     [InlineData(120, 36)]
-    public void EveryHeroCanBrowseAllThirtyGroupsFromLevelOne(int width, int height)
+    public void EveryHeroCanBrowseEveryGroupFromLevelOne(int width, int height)
     {
         foreach (var kind in Enum.GetValues<CharacterClassEnum>())
         {
@@ -18,11 +66,15 @@ public sealed class SharedTreeScreenTests
             Assert.Contains("Общие таланты", terminal.Frames[0]);
             Assert.Contains("←→ раздел", terminal.Frames[0]);
             Assert.Contains("R сброс", terminal.Frames[0]);
-            for (int i = 0; i < Talents.Branches.Length; i++)
+            int index = 0, section = 0;
+            foreach (int count in new[] { 6, 6, 7, 6, 6 })
             {
-                var branch = Talents.Branches[i];
-                Assert.Contains($"{i % 6 + 1} {branch.Name}", terminal.Frames[i / 6]);
+                Assert.Contains($"1–{count}", terminal.Frames[section]);
+                for (int number = 1; number <= count; number++)
+                    Assert.Contains($"{number} {Talents.Branches[index++].Name}", terminal.Frames[section]);
+                section++;
             }
+            Assert.Equal(Talents.Branches.Length, index);
             Assert.Contains(Talents.Branches[^1].Name, terminal.Frames[5]);
             Assert.Contains(Talents.Branches[0].Name, terminal.Frames[6]);
             Assert.Contains("1/5", terminal.Frames[7]);
@@ -34,6 +86,25 @@ public sealed class SharedTreeScreenTests
             string preview = Layout.Render(camp, 2, 0, width, height, false).Text;
             Assert.Contains($"{first.Name} · 1/4", preview);
         }
+    }
+
+    [Theory]
+    [InlineData(42, 16)]
+    [InlineData(75, 24)]
+    [InlineData(76, 16)]
+    [InlineData(120, 36)]
+    public void SeventhGroupKeepsItsPlaceAcrossBothSectionBoundaries(int width, int height)
+    {
+        var run = Campaign.Start("Искра", CharacterClassEnum.Mage, 7);
+        var terminal = Open(run, width, height, "d", "d", "7", "a", "d", "d", "a", "0", "enter", "1", "q");
+        var frames = terminal.Frames;
+        Assert.Contains("Состояния · 7/7", frames[3]);
+        Assert.Contains("Сочетания состояний", frames[4]);
+        Assert.Contains("Огонь и яд", frames[5]);
+        Assert.Contains("Способы атаки · 1/6", frames[6]);
+        Assert.Contains("Огонь и яд", frames[9]);
+        Assert.True(run.Hero.Has(Talent.WeaponSparks));
+        Assert.Single(run.History);
     }
 
     [Theory]

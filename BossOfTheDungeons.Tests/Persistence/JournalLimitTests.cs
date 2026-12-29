@@ -77,7 +77,7 @@ public sealed class JournalLimitTests
         int saves = 0;
         var session = new Session(run, new Menu(terminal), () => saves++);
         Assert.False(session.Play(new Decision.SwitchSkills()));
-        Assert.Contains("поклаж", Assert.Single(terminal.Frames));
+        Assert.Contains("добыч", Assert.Single(terminal.Frames));
         Assert.True(session.Play(new Decision.Extract()));
         Assert.Equal(gold + prize.Gold, run.Hero.Gold);
         Assert.Equal(1, saves);

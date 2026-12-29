@@ -15,19 +15,20 @@
 | Узнать, что откроется после коронации | [Эхо и контракты](player/journey/echo.md) |
 | Продолжить после 24-го этажа, унести добычу, добыть печати | [Атлас Изнанки](player/atlas/README.md) |
 | Найти клавишу, включить текстовый режим | [Управление и терминал](player/controls.md) |
-| Начать поход v9 отдельно от старого или разобрать поражение | [Сохранения и разбор](player/saves.md) |
+| Начать поход v10 отдельно от старого или разобрать поражение | [Сохранения и разбор](player/saves.md) |
 
 ## Команде
 
-- **План развития:** [v10–v16 и спецификации по системам](design/README.md) ·
-  [первая задача: две сборки для каждого подкласса](design/specs/release/build-diversity.md).
+- **План развития:** [v11–v16 и спецификации по системам](design/README.md) ·
+  [следующая задача: свойства и закалка вещей](design/specs/progression/advanced-crafting.md).
 - **Тактика v12:** [инициатива](design/specs/combat/initiative.md) ·
   [как противник принимает решение](design/specs/combat/enemy-ai.md).
 - **Кооператив в проекте:** [бой отряда](design/specs/coop/party-combat.md) ·
   [молитвы](design/specs/progression/prayers.md) · [Listen Server](design/specs/network/listen-server.md).
-- **Архитектура C4:** [устройство v9 и проект сетевого режима](development/architecture.md).
-- **Игровой дизайн v9:** [действующий цикл и экономика](design/game-loop.md).
-- **Баланс:** [испытания 24 подклассов и архив замеров](balance/README.md).
+- **Архитектура C4:** [устройство v10 и проект сетевого режима](development/architecture.md).
+- **Игровой дизайн v10:** [действующий цикл и экономика](design/game-loop.md).
+- **Баланс:** [две сборки каждого подкласса](balance/diversity.md) ·
+  [таланты, находки и архив замеров](balance/README.md).
 - **Разработка:** [устройство решения и команды](development/README.md) ·
   [работа по спецификации и обновление документации](development/workflow.md).
 - **Исследования:** [механики RPG и разработка с ИИ](research/gameplay-and-sdd.md) ·

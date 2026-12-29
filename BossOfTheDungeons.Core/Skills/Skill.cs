@@ -6,7 +6,7 @@ public enum SkillId
 {
     Basic, SteelStrike, DoubleStrike, FireBall, Sunder, Storm, Harvest, Drain, Lance, Plague,
     Bulwark, Ram, Fetters, Needles, Bloodletting, Web, Crucible, Sparks, Cauterize, Overtone, Vespers, Requiem,
-    Hex, Nightfall, Hook, Sweep, Filch, Smoke, Smite, Sanctuary, Pin, Volley
+    Hex, Nightfall, Hook, Sweep, Filch, Smoke, Smite, Sanctuary, Pin, Volley, EmberWard, DistillVenom
 }
 public enum Support
 {
@@ -36,7 +36,7 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
             140, 4),
         SkillId.Lance => new("Грозовая пика", "Расходует шок цели: урон этого удара ×1,8.", MagicalDamage,
             155, 4),
-        SkillId.Plague => new("Споровый дождь", "Яд по всем. Цели с изломом получают две дозы.", ChaosDamage,
+        SkillId.Plague => new("Споровый дождь", "По целям с изломом — ещё одна доза яда.", ChaosDamage,
             90, 4, Status.Poison, Area: true),
         SkillId.Bulwark => new("Заслон", "Даёт барьер на 12% здоровья перед ответом врагов.",
             PhysicalDamage, 125, 4, Source: EnemyKind.Keeper),
@@ -54,7 +54,7 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
             FireDamage, 145, 4, Source: EnemyKind.Kiln),
         SkillId.Sparks => new("Сноп искр", "Шок по всем. Удары по кровоточащим целям ×1,7.",
             MagicalDamage, 95, 4, Status.Shock, Area: true, Source: EnemyKind.Kiln),
-        SkillId.Cauterize => new("Прижигание", "Снимает с героя весь яд и поджигает цель.",
+        SkillId.Cauterize => new("Прижигание", "Снимает с героя весь яд до ответа врагов.",
             FireDamage, 135, 4, Status.Burn, Source: EnemyKind.Kiln),
         SkillId.Overtone => new("Обертон", "Накладывает шок и обходит резонанс Звонаря.",
             ChaosDamage, 140, 4, Status.Shock, Source: EnemyKind.Ringer),
@@ -82,6 +82,10 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
             PhysicalDamage, 145, 4, Status.Bleed),
         SkillId.Volley => new("Залп", "По всем. Удары по предыдущей цели ×1,6, если выбрали её снова.",
             PhysicalDamage, 101, 4, Area: true),
+        SkillId.EmberWard => new("Пепельный заслон", "До удара тратит ход поджога цели на барьер по силе поджога, до 18% здоровья.",
+            MagicalDamage, 105, 3, Source: EnemyKind.Kiln),
+        SkillId.DistillVenom => new("Перегон яда", "При оплате маной тратит две слабейшие дозы: возвращает до 3 маны из цены и пробивает блок первым ударом по выбранной цели.",
+            PhysicalDamage, 120, 4, Source: EnemyKind.Widow),
         _ => throw new ArgumentOutOfRangeException(nameof(id))
     };
 

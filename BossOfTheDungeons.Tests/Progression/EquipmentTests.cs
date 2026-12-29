@@ -75,7 +75,7 @@ public sealed class EquipmentTests
             Assert.Equal(preview, hero.Stats());
             Assert.Equal(item, Uniques.Get(id));
         }
-        Assert.Equal(30, names.Count);
+        Assert.Equal(32, names.Count);
     }
 
     [Fact]

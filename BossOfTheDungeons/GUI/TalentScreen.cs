@@ -4,8 +4,20 @@ internal sealed class TalentScreen(Session session)
 {
     private Character Hero => session.Hero;
     private Menu Menu => session.Menu;
-    private const int GroupCount = 6;
-    private static readonly string[] Sections = ["Основы", "Типы урона", "Состояния", "Способы атаки", "Снаряжение и ресурсы"];
+    private static readonly (string Name, int Start)[] Sections =
+    [
+        ("Основы", 0), ("Типы урона", 6), ("Состояния", 12), ("Способы атаки", 19), ("Снаряжение и ресурсы", 25)
+    ];
+
+    private static int SectionOf(int group)
+    {
+        int section = Sections.Length - 1;
+        while (Sections[section].Start > group) section--;
+        return section;
+    }
+
+    private static int GroupCount(int section) =>
+        (section + 1 < Sections.Length ? Sections[section + 1].Start : Talents.Branches.Length) - Sections[section].Start;
 
     public void Open()
     {
@@ -19,17 +31,17 @@ internal sealed class TalentScreen(Session session)
             if (key == Key.R) Refund();
             else
             {
-                int group = Learn(section * GroupCount + index);
-                selected = group % GroupCount;
-                section = group / GroupCount;
+                int group = Learn(Sections[section].Start + index);
+                section = SectionOf(group);
+                selected = group - Sections[section].Start;
             }
         }
     }
 
     private Page Overview(int section)
     {
-        int start = section * GroupCount;
-        var choices = Talents.Branches.Skip(start).Take(GroupCount).Select(branch =>
+        int start = Sections[section].Start;
+        var choices = Talents.Branches.Skip(start).Take(GroupCount(section)).Select(branch =>
         {
             int spent = branch.Nodes.Count(Hero.Has);
             return new Option(branch.Name, $"{spent}/{Talents.PointsPerBranch}", spent > 0 ? Tone.Teal : Tone.Paper);
@@ -52,8 +64,8 @@ internal sealed class TalentScreen(Session session)
             int spent = group.Nodes.Count(hero.Has);
             if (spent > 0) panel.Add($"{group.Name} · {spent}/{Talents.PointsPerBranch}", Tone.Teal);
         }
-        panel.Add("30 групп для всех классов. Начните с любой.");
-        panel.Hint("←→ разделы: " + string.Join(", ", Sections) + ".");
+        panel.Add($"Групп для всех классов: {Talents.Branches.Length}. Начните с любой.");
+        panel.Hint("←→ разделы: " + string.Join(", ", Sections.Select(s => s.Name)) + ".");
         panel.Hint("Каждый уровень даёт одно очко. R — сброс общих талантов.");
     }
 
@@ -77,15 +89,15 @@ internal sealed class TalentScreen(Session session)
     private static void DrawOverview(Layout view, int section)
     {
         view.Heading();
-        string groups = $"← {Sections[section]} →";
+        string groups = $"← {Sections[section].Name} →";
+        int count = view.Page.Options.Count;
         view.Controls = view.Width >= 68
-            ? "←→ раздел   ↑↓ выбор   Enter / 1–6   R сброс   [ ] текст   Esc назад"
-            : "←→ раздел  1–6  R сброс  [ ] Esc ?";
+            ? $"←→ раздел   ↑↓ выбор   Enter / 1–{count}   R сброс   [ ] текст   Esc назад"
+            : $"←→ раздел  1–{count}  R сброс  [ ] Esc ?";
         if (view.Wide) view.ListAndDetails(view.Bottom >= 22 ? 2 : 1, groups, "ТАЛАНТЫ ГРУППЫ");
         else
         {
             view.Caption(2, 1, view.Width - 4, groups);
-            int count = view.Page.Options.Count;
             view.Choices(0, 2, view.Width, count);
             view.Details(0, 2 + count, view.Width, view.Bottom - 2 - count);
         }
@@ -127,12 +139,15 @@ internal sealed class TalentScreen(Session session)
                 "Метеор отключает критические удары.",
             Talent.Riposte when hero.Links.ContainsKey(Support.OnGuard) =>
                 "Дозору понадобится мана, оставшаяся с прошлого хода.",
-            Talent.Shatter when !CanApply(Status.Fracture) => "Текущие удары не накладывают излом. Попробуйте Разлом.",
+            Talent.Shatter or Talent.FractureIgnition when !CanApply(Status.Fracture) =>
+                "Текущие удары не накладывают излом. Попробуйте Разлом.",
             Talent.Thirst when !CanApply(Status.Bleed) => "Для кровотечения пригодится Стальной удар.",
-            Talent.Corrosion or Talent.Outbreak when !CanApply(Status.Poison) =>
+            Talent.Corrosion or Talent.Outbreak or Talent.VenomFocus when !CanApply(Status.Poison) =>
                 "Для отравления подойдут Двойной удар и Споровый дождь.",
             Talent.Storm when !CanApply(Status.Shock) => "Для шока подойдёт Грозовая сеть.",
-            Talent.Pyre or Talent.Tinder when !CanApply(Status.Burn) =>
+            Talent.Pyre or Talent.Tinder when hero.Has(Talent.BurnToPoison) => "Поджог от попаданий заменён ядом.",
+            Talent.Pyre or Talent.Tinder or Talent.MagicToFire or Talent.BurnToPoison
+                when !CanApply(Status.Burn) && !hero.Has(Talent.FractureIgnition) =>
                 "Добавьте поджог, например «Огнивом» или «Ожогом».",
             Talent.Rejoinder or Talent.ReflexFocus or Talent.ReflexDrain or Talent.ReflexWard or Talent.Preparation
                 when !hero.Links.Keys.Any(Skill.IsReaction) => "В активном наборе нет реакций.",
@@ -228,8 +243,9 @@ internal sealed class TalentScreen(Session session)
     private void DrawBranch(Layout view, int branch)
     {
         view.Heading();
-        string section = Sections[branch / GroupCount];
-        view.Screen.Text(1, 1, view.Width - 2, $"← {section} · {branch % GroupCount + 1}/{GroupCount} →", Tone.Copper, true);
+        int section = SectionOf(branch);
+        var (name, start) = Sections[section];
+        view.Screen.Text(1, 1, view.Width - 2, $"← {name} · {branch - start + 1}/{GroupCount(section)} →", Tone.Copper, true);
         var id = Talents.Branches[branch].Nodes[view.Choice];
         var other = Talents.Rule(id).Excludes;
         string impact = other is { } pair

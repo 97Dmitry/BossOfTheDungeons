@@ -134,9 +134,31 @@ internal static class SkillScene
         SkillId.Sanctuary => (Chapel, Tone.Blue),
         SkillId.Pin => (Arrow, Tone.Teal),
         SkillId.Volley => (Volley, Tone.Green),
+        SkillId.EmberWard => (EmberWard, Tone.Ember),
+        SkillId.DistillVenom => (Alembic, Tone.Green),
         _ => throw new ArgumentOutOfRangeException(nameof(id))
     };
 
+    private static readonly Sprite EmberWard = new("""
+        ....**....
+        ..oo++oo..
+        .o..*...o.
+        .o.++.*.o.
+        .o.+**+.o.
+        ..o++++o..
+        ...o++o...
+        ....oo....
+        """);
+    private static readonly Sprite Alembic = new("""
+        ...oooo...
+        ....++..*.
+        .*..++....
+        ...+..+...
+        ..+.*..+..
+        .o++++++o.
+        .o++**++o.
+        ..oooooo..
+        """);
     private static readonly Sprite Hex = new("""
         .+......+.
         ..*....*..

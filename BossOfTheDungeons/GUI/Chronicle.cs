@@ -87,7 +87,7 @@ internal static class Chronicle
                 : $"{Labels.Floor(room.Depth)} · {Dungeon.Region(room.Depth)}");
             if (room.Visit is { } crossing)
             {
-                if (review.Defeat != null) panel.Add("Поражение · поклажа утрачена", Tone.Red);
+                if (review.Defeat != null) panel.Add("Поражение · добыча вылазки утрачена", Tone.Red);
                 panel.Hint($"Тревога {crossing.Alarm}/{Atlas.MaxAlarm} · Оберег: {Keepsakes.Describe(review.Hero.Keepsake).Name}");
             }
             var lastState = review.Turns.Count == 0 ? review.Opening : review.Turns[^1].Result.Next;

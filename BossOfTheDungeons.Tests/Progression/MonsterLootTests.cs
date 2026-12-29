@@ -53,13 +53,24 @@ public sealed class MonsterLootTests
         static Ascendancy[] Check(Dungeon room, Enemy enemy, int size, int chance)
         {
             var pool = MonsterLoot.For(room, enemy)!.Value;
-            Assert.Equal(size, pool.Paths.Length);
+            var extra = enemy.Kind switch
+            {
+                EnemyKind.Viper or EnemyKind.Widow or EnemyKind.Gardener => UniqueId.TwinFangs,
+                EnemyKind.Chimera or EnemyKind.Kiln or EnemyKind.Smelter => UniqueId.EmberRing,
+                _ => UniqueId.None
+            };
+            Assert.Equal(size + (extra == UniqueId.None ? 0 : 1), pool.Items.Length);
+            if (extra != UniqueId.None) Assert.Same(Uniques.Get(extra), pool.Items[^1]);
             Assert.Equal(chance, pool.PerThousand);
-            var rolls = Enumerable.Range(0, 1000).Select(pool.At).ToArray();
-            Assert.Equal(1000 - size * chance, rolls.Count(item => item == null));
-            foreach (var path in pool.Paths)
-                Assert.Equal(chance, rolls.Count(item => item == Uniques.For(path)));
-            return pool.Paths.ToArray();
+            var paths = pool.Items.Take(size).Select(item => item.RequiredPath).ToArray();
+            for (int roll = 0; roll < 1000; roll++)
+            {
+                int slot = roll / chance;
+                var expected = slot < size ? Uniques.For(paths[slot])
+                    : slot == size && extra != UniqueId.None ? Uniques.Get(extra) : null;
+                Assert.Same(expected, pool.At(roll));
+            }
+            return paths;
         }
     }
 
@@ -76,10 +87,10 @@ public sealed class MonsterLootTests
             Assert.Same(baseLoot.Drops[0], result.Drops[0]);
             Assert.Same(room.Hunt!.Prize, result.Drops[1]);
             Assert.InRange(result.Drops.Length, 2, 1 + room.Enemies.Count);
-            var others = room.Enemies.Skip(1).SelectMany(e => MonsterLoot.For(room, e)!.Value.Paths).ToArray();
+            var others = room.Enemies.Skip(1).SelectMany(e => MonsterLoot.For(room, e)!.Value.Items).ToArray();
             foreach (var extra in result.Drops.Skip(2))
             {
-                Assert.Contains(extra.RequiredPath, others);
+                Assert.Contains(extra, others);
                 extras.Add(extra.RequiredPath);
             }
             Assert.Same(baseLoot, MonsterLoot.Include(random, room with { Enemies = [room.Enemies[0]] }, baseLoot));
@@ -126,7 +137,7 @@ public sealed class MonsterLootTests
         var prize = win.LastRewards!;
         Assert.Equal(4, prize.Drops.Length);
         for (int i = 0; i < 2; i++)
-            Assert.Contains(prize.Drops[i + 2].RequiredPath, MonsterLoot.For(twin, twin.Enemies[i])!.Value.Paths);
+            Assert.Contains(prize.Drops[i + 2], MonsterLoot.For(twin, twin.Enemies[i])!.Value.Items);
         Assert.Equal(prize.Drops, win.Hero.Inventory.Bag.Skip(bag.Length));
     }
 
@@ -142,7 +153,7 @@ public sealed class MonsterLootTests
         var room = atlas.Scout(new(seed), order, known)!;
         var visit = room.Visit!;
         var extra = Assert.Single(visit.Prize.Drops.Skip(1));
-        Assert.Contains(extra.RequiredPath, MonsterLoot.For(room, room.Enemies[1])!.Value.Paths);
+        Assert.Contains(extra, MonsterLoot.For(room, room.Enemies[1])!.Value.Items);
         var peril = atlas.Scout(new(seed), order with { Peril = true }, known)!;
         Assert.Same(extra, peril.Visit!.Prize.Drops[1]);
         var repeat = atlas.Scout(new(seed), order, known)!;

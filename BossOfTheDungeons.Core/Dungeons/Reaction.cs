@@ -14,9 +14,9 @@ internal readonly record struct Reaction(SkillId Skill, int Target)
         if (Linked(Support.OnKill, out var pursuit) && events.Any(e => e.Kind == EventKind.Death))
             return new(pursuit, FirstAlive());
         if (Linked(Support.OnCritical, out var spark) && events.Any(e => e.Critical))
-            return new(spark, battle.Enemies[action.Target].Alive ? action.Target : FirstAlive());
+            return new(spark, battle.Provoker ?? (battle.Enemies[action.Target].Alive ? action.Target : FirstAlive()));
         return null;
 
-        int FirstAlive() => Enumerable.Range(0, battle.Enemies.Count).First(i => battle.Enemies[i].Alive);
+        int FirstAlive() => battle.Provoker ?? Enumerable.Range(0, battle.Enemies.Count).First(i => battle.Enemies[i].Alive);
     }
 }

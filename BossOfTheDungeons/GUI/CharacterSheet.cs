@@ -28,6 +28,12 @@ internal static class CharacterSheet
             $"Крит {stats.CriticalChance}% · Множитель {stats.CriticalMultiplier}%",
             $"Удары {stats.HitBonus:+0;-0;0}% · Состояния {stats.DotBonus:+0;-0;0}%"
         };
+        if (hero.Tactical)
+        {
+            panel.Add($"Инициатива {TacticalInfo.Speed(stats.Initiative)} · Защита от замедления {stats.SlowResistance}%", Tone.Teal);
+            if (hero.Has(Talent.BarrierStride))
+                panel.Hint($"Без барьера {TacticalInfo.Speed(stats.InitiativeAt(0))} · С барьером {TacticalInfo.Speed(stats.InitiativeAt(1))}");
+        }
         if (hero.ResistancePenalty > 0)
             panel.Add($"Печати хранителей: −{hero.ResistancePenalty} п. п. к обоим сопротивлениям (уже учтено).", Tone.Red);
         if (hero.Path != Ascendancy.None)

@@ -96,7 +96,7 @@ internal static class CampScene
         int count = entrance.Enemies.Count;
         bool portraits = h >= 11 && w / count >= 18;
         if (!portraits && h <= count) return;
-        view.Caption(x, y, w, "ПЕРВЫЙ ХОД ВРАГОВ");
+        view.Caption(x, y, w, entrance.Tactical ? "ИНИЦИАТИВА ВРАГОВ" : "ПЕРВЫЙ ХОД ВРАГОВ");
         for (int i = 0; i < count; i++)
         {
             var foe = entrance.Enemies[i];

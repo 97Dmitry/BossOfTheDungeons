@@ -107,27 +107,28 @@ internal sealed class GearScreen(Session session)
     private void BuySkills()
     {
         const int price = Shopping.Shop.SkillPrice;
+        var skills = Skill.OrdinaryFor(Hero.Tactical);
         int selected = 0;
         while (!Menu.Exiting)
         {
-            var choices = Skill.Ordinary.Select(id => Hero.Knows(id)
+            var choices = skills.Select(id => Hero.Knows(id)
                 ? new Option(Skill.Get(id).Name, "изучено", Tone.Dim, "Уже изучено.")
                 : new Option(Skill.Get(id).Name, $"{price} з.", Tone.Teal,
                     Hero.Gold < price ? "Не хватает золота." : null)).ToArray();
             selected = Menu.Choose(new Page("Купить умения", choices, i =>
             {
                 var panel = new Panel();
-                var plan = SkillPlan.Preview(Hero, Hero.Stats(), Skill.Ordinary[i], [], Facet.None);
+                var plan = SkillPlan.Preview(Hero, Hero.Stats(), skills[i], [], Facet.None);
                 SkillInfo.Append(panel, Hero, plan, []);
                 panel.Hint("Оба набора · без замены на панели.");
                 return panel;
             })
             {
                 Tag = $"Золото {Hero.Gold}",
-                Aside = i => SkillScene.Portrait(Skill.Ordinary[i])
+                Aside = i => SkillScene.Portrait(skills[i])
             }, selected);
             if (selected < 0) return;
-            var id = Skill.Ordinary[selected];
+            var id = skills[selected];
             if (Menu.Confirm("Изучить умение", $"«{Skill.Get(id).Name}» за {price} золота. Чтобы поставить на панель, откройте в лагере «Умения».", "Купить"))
                 session.Play(new Decision.BuySkill(id));
         }

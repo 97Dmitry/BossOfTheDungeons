@@ -192,7 +192,7 @@ internal sealed class SkillScreen(Session session)
 
     private void Replace(int slot)
     {
-        var skills = Enum.GetValues<SkillId>().Where(id => id != SkillId.Basic)
+        var skills = Skill.OrdinaryFor(Hero.Tactical).Concat(Grimoire.All)
             .OrderByDescending(Hero.Trophies.Contains).ThenByDescending(Hero.Knows)
             .ThenBy(id => Skill.Get(id).Source != null).ToArray();
         var options = skills.Select(id =>

@@ -12,8 +12,8 @@ internal static class FlaskEffect
         int life = convert ? 0 : Math.Min(power, stats.Life - state.Life);
         int mana = hero.Wears(Relic.Ink) ? stats.Mana - state.Mana : 0;
         int shield = convert ? power : 0;
-        if (state.Wounds.Active.Count > 0)
-            events.Add(new(EventKind.Cleanse, Amount: state.Wounds.Active.Count));
+        int cleansed = state.Wounds.Active.Count + state.Slows.Active.Count + (state.Provoker == null ? 0 : 1);
+        if (cleansed > 0) events.Add(new(EventKind.Cleanse, Amount: cleansed));
         if (mana > 0) events.Add(new(EventKind.Mana, Amount: mana));
         if (hero.Infusion != Infusion.None)
             shield += Infuse(hero.Infusion, after, events);
@@ -24,6 +24,8 @@ internal static class FlaskEffect
         after.Flasks--;
         after.Drank = true;
         after.Wounds.Cleanse();
+        after.Slows.Cleanse();
+        after.Provoker = null;
         after.Mana += mana;
         after.Life += life;
         after.Barrier += barrier;
@@ -48,7 +50,7 @@ internal static class FlaskEffect
                     break;
                 case Infusion.Mirror:
                     foreach (var wound in after.Wounds.Active)
-                        if (effects.Apply(wound.Kind, wound.Power, wound.Turns))
+                        if (effects.Apply(wound.Kind, wound.Power, wound.Turns, nextAt: wound.NextAt))
                             events.Add(new(EventKind.Afflicted, i, Status: wound.Kind));
                     break;
                 case Infusion.Ash:

@@ -4,20 +4,24 @@ internal sealed class TalentScreen(Session session)
 {
     private Character Hero => session.Hero;
     private Menu Menu => session.Menu;
-    private static readonly (string Name, int Start)[] Sections =
+    private static readonly (string Name, Talent Root)[] Sections =
     [
-        ("Основы", 0), ("Типы урона", 6), ("Состояния", 12), ("Способы атаки", 19), ("Снаряжение и ресурсы", 25)
+        ("Основы", Talent.Vigor), ("Типы урона", Talent.Temper), ("Состояния", Talent.Barb),
+        ("Способы атаки", Talent.Bodkin), ("Снаряжение и ресурсы", Talent.IronFrame)
     ];
 
-    private static int SectionOf(int group)
+    private readonly TalentBranch[] _branches = Talents.For(session.Hero.Tactical).ToArray();
+    private int Start(int section) => Array.FindIndex(_branches, b => b.Root == Sections[section].Root);
+
+    private int SectionOf(int group)
     {
         int section = Sections.Length - 1;
-        while (Sections[section].Start > group) section--;
+        while (Start(section) > group) section--;
         return section;
     }
 
-    private static int GroupCount(int section) =>
-        (section + 1 < Sections.Length ? Sections[section + 1].Start : Talents.Branches.Length) - Sections[section].Start;
+    private int GroupCount(int section) =>
+        (section + 1 < Sections.Length ? Start(section + 1) : _branches.Length) - Start(section);
 
     public void Open()
     {
@@ -31,17 +35,17 @@ internal sealed class TalentScreen(Session session)
             if (key == Key.R) Refund();
             else
             {
-                int group = Learn(Sections[section].Start + index);
+                int group = Learn(Start(section) + index);
                 section = SectionOf(group);
-                selected = group - Sections[section].Start;
+                selected = group - Start(section);
             }
         }
     }
 
     private Page Overview(int section)
     {
-        int start = Sections[section].Start;
-        var choices = Talents.Branches.Skip(start).Take(GroupCount(section)).Select(branch =>
+        int start = Start(section);
+        var choices = _branches.Skip(start).Take(GroupCount(section)).Select(branch =>
         {
             int spent = branch.Nodes.Count(Hero.Has);
             return new Option(branch.Name, $"{spent}/{Talents.PointsPerBranch}", spent > 0 ? Tone.Teal : Tone.Paper);
@@ -59,12 +63,13 @@ internal sealed class TalentScreen(Session session)
     internal static void Summary(Panel panel, Character hero)
     {
         panel.Title($"Свободно: {hero.Points} · Изучено: {hero.Learned.Count}");
-        foreach (var group in Talents.Branches)
+        var branches = Talents.For(hero.Tactical);
+        foreach (var group in branches)
         {
             int spent = group.Nodes.Count(hero.Has);
             if (spent > 0) panel.Add($"{group.Name} · {spent}/{Talents.PointsPerBranch}", Tone.Teal);
         }
-        panel.Add($"Групп для всех классов: {Talents.Branches.Length}. Начните с любой.");
+        panel.Add($"Групп для всех классов: {branches.Length}. Начните с любой.");
         panel.Hint("←→ разделы: " + string.Join(", ", Sections.Select(s => s.Name)) + ".");
         panel.Hint("Каждый уровень даёт одно очко. R — сброс общих талантов.");
     }
@@ -122,6 +127,10 @@ internal sealed class TalentScreen(Session session)
 
         return id switch
         {
+            Talent.LightStep when stats.HasShield => "Бонус начнёт действовать после снятия щита.",
+            Talent.BarrierStride when stats.Barrier == 0 => "В начале боя нет барьера. Получите его в бою для ускорения.",
+            Talent.LingeringChill when !hero.Skills.Any(skill => SkillPlan.Build(hero, stats, skill).SlowPercent > 0) =>
+                "Добавьте «Замедление» или «Тяжёлый воздух» без «Жестокости».",
             Talent.Shieldcraft when hero.Has(Talent.Conduit) => "Проводник обнуляет броню. Щит не даст барьер.",
             Talent.Shieldcraft or Talent.ShieldLine or Talent.Buckler or Talent.IronWall when !stats.HasShield =>
                 "Сейчас щит не надет.",
@@ -164,7 +173,7 @@ internal sealed class TalentScreen(Session session)
             return step < 0 ? Mark(hero, id) : (step + 1).ToString();
         }
 
-        var b = Talents.Branches.First(g => g.Nodes.Contains(goal));
+        var b = Talents.For(hero.Tactical).First(g => g.Nodes.Contains(goal));
         panel.Title(b.Name);
         panel.Add($"{Symbol(b.Root)}──{Symbol(b.Junction)}──[{Symbol(b.Focus)}│{Symbol(b.OtherFocus)}]" +
             $"──[{Symbol(b.Keystone)}│{Symbol(b.OtherKeystone)}]", Tone.Gold);
@@ -176,7 +185,7 @@ internal sealed class TalentScreen(Session session)
     private Panel Description(int index)
     {
         var panel = new Panel();
-        var branch = Talents.Branches[index];
+        var branch = _branches[index];
         panel.Title("1 → 2 → 3 или 4 → 5 или 6");
         panel.Hint("Enter — открыть группу. По 1 очку за талант.");
         panel.Space();
@@ -207,7 +216,7 @@ internal sealed class TalentScreen(Session session)
 
     private Page Branch(int branch)
     {
-        var tree = Talents.Branches[branch];
+        var tree = _branches[branch];
         var nodes = tree.Nodes;
         var choices = nodes.Select(t => new Option(Talents.Describe(t).Name,
             Talents.Rule(t).Excludes is { } other ? $"или {nodes.IndexOf(other) + 1}" : "", Hero.Has(t) ? Tone.Teal : Tone.Blue,
@@ -244,9 +253,9 @@ internal sealed class TalentScreen(Session session)
     {
         view.Heading();
         int section = SectionOf(branch);
-        var (name, start) = Sections[section];
-        view.Screen.Text(1, 1, view.Width - 2, $"← {name} · {branch - start + 1}/{GroupCount(section)} →", Tone.Copper, true);
-        var id = Talents.Branches[branch].Nodes[view.Choice];
+        string name = Sections[section].Name;
+        view.Screen.Text(1, 1, view.Width - 2, $"← {name} · {branch - Start(section) + 1}/{GroupCount(section)} →", Tone.Copper, true);
+        var id = _branches[branch].Nodes[view.Choice];
         var other = Talents.Rule(id).Excludes;
         string impact = other is { } pair
             ? $"{(Hero.Has(pair) ? "Уже выбран" : Hero.Has(id) ? "Исключён" : "Исключит")}: {Talents.Describe(pair).Name}"
@@ -263,11 +272,11 @@ internal sealed class TalentScreen(Session session)
             while (start < page.Options.Count && page.Options[start].Blocked != null) start++;
             int selected = Menu.Choose(() => page, start < page.Options.Count ? start : 0, (_, delta) =>
             {
-                branch = (branch + delta + Talents.Branches.Length) % Talents.Branches.Length;
+                branch = (branch + delta + _branches.Length) % _branches.Length;
                 page = Branch(branch);
             });
             if (selected < 0) break;
-            var nodes = Talents.Branches[branch].Nodes;
+            var nodes = _branches[branch].Nodes;
             var id = nodes[selected];
             if (Talents.Rule(id).Excludes is { } excluded)
             {

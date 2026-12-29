@@ -32,7 +32,8 @@ public sealed class Atlas
     // The first seal adds one step, the second two more, and the third three more.
     private static int SealBonus(int seals) => SealStep * seals * (seals + 1) / 2;
     public static int EnemyLifeBonus(int rank, int seals = 0) => rank == LastRank ? 70 + SealBonus(seals) : 32 * (rank - 1);
-    public static int EnemyPowerBonus(int rank, int seals = 0) => rank == LastRank ? 44 + SealBonus(seals) : 22 * (rank - 1);
+    public static int EnemyPowerBonus(int rank, int seals = 0, bool tactical = true) =>
+        (tactical ? 17 : 22) * (rank - 1) + (rank == LastRank ? SealBonus(seals) : 0);
     private static readonly Rewards Empty = new(0, 0, 0, 0, []);
     private readonly HashSet<District> _seals = [];
     private readonly HashSet<Keepsake> _unlocked = [];
@@ -82,13 +83,14 @@ public sealed class Atlas
         _ => throw new ArgumentOutOfRangeException(nameof(district))
     };
 
-    internal Dungeon? Scout(RunRandom random, Decision.Venture venture, IReadOnlySet<SkillId> known)
+    internal Dungeon? Scout(RunRandom random, Decision.Venture venture, IReadOnlySet<SkillId> known,
+        bool tactical = false)
     {
         if (!Enum.IsDefined(venture.District) || venture.District == District.Heart && !HeartOpen ||
             Active != null && Active != venture.District) return null;
         int stage = Active == null ? 1 : _visits[^1].Stage + 1;
         var reserved = Cargo.Trophies.IsEmpty ? known : known.Concat(Cargo.Trophies).ToHashSet();
-        return AtlasRooms.Generate(random, Encounters + 1, venture, Rank, stage, Alarm, reserved, Seals.Count);
+        return AtlasRooms.Generate(random, Encounters + 1, venture, Rank, stage, Alarm, reserved, Seals.Count, tactical);
     }
 
     internal void Depart(Crossing visit)

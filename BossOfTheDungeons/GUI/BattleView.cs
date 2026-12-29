@@ -25,7 +25,7 @@ internal sealed class BattleView
         _review = review;
         Combat = new Combat(hero, battle, seed);
         _alive = Enumerable.Range(0, battle.Enemies.Count).Where(i => battle.Enemies[i].Alive).ToArray();
-        Target = _alive.Contains(target) ? target : _alive[0];
+        Target = battle.Provoker ?? (_alive.Contains(target) ? target : _alive[0]);
         if (interrupt && target == Target && battle.CanInterrupt(Target)) _mode = ActionKind.Interrupt;
         else if (empower && target == Target && battle.CanEmpower(hero)) _mode = ActionKind.Empower;
     }
@@ -36,7 +36,7 @@ internal sealed class BattleView
         Array.IndexOf(Commands, recorded.TargetsEnemy() ? Attack(recorded.Skill) : recorded);
 
     public void Adjust(int _, int delta) =>
-        Target = _alive[(Array.IndexOf(_alive, Target) + delta + _alive.Length) % _alive.Length];
+        Target = _battle.Provoker ?? _alive[(Array.IndexOf(_alive, Target) + delta + _alive.Length) % _alive.Length];
 
     public int Choose(Menu menu, int selected, bool fresh = false)
     {
@@ -71,7 +71,7 @@ internal sealed class BattleView
                 case ActionKind.Interrupt:
                 case ActionKind.Empower:
                     var plan = SkillPlan.Build(Hero, combat.Stats, action.Skill);
-                    if (interrupt && !battle.CanInterrupt(Target))
+                    if (interrupt && !battle.Tactical && !battle.CanInterrupt(Target))
                         blocked = "←→ Выберите хранителя с тяжёлым приёмом (!).";
                     string price = action.Skill == SkillId.Basic ? $"+{Hero.ManaGain} м." : Labels.Cost(plan);
                     if (interrupt)
@@ -93,12 +93,14 @@ internal sealed class BattleView
         }
         options.Add(new("Осмотреть врага", Color: Tone.Dim));
         if (_lastTurn != null) options.Add(new("Разбор боя", Color: Tone.Dim));
+        else if (!_review && battle.OpeningEvents.Count > 0) options.Add(new("До первого хода", Color: Tone.Copper));
         Forecast? Preview(int i) => i < commands.Length ? combat.Preview(commands[i]) : null;
         Panel Details(int i, Forecast? forecast)
         {
-            if (i == commands.Length) return BattleLog.Inspect(battle, Target, combat.Stats.Defense);
+            if (i == commands.Length) return BattleLog.Inspect(battle, Target, combat.Stats, Hero.Has(Discipline.Providence));
             var panel = new Panel();
             if (i < commands.Length) Describe(panel, battle, combat, commands[i], forecast);
+            else if (_lastTurn == null) BattleLog.Opening(panel, battle);
             else
             {
                 panel.Hint("Enter — разобрать любой ход этого боя.");
@@ -114,18 +116,19 @@ internal sealed class BattleView
         string location = battle.Room.Visit is { } visit
             ? $"Круг {visit.Rank} · {(visit.Peril ? "Пролом" : "Дозор")} · Тревога {visit.Alarm}"
             : $"{Dungeon.Region(depth)} · {Dungeon.Describe(battle.Room.Route, depth).Name}";
-        string heading = $"{prefix}{floor} · Ход {battle.Round}/{Battle.RoundLimit}";
+        string clock = battle.Tactical ? $"Такт {battle.Round}" : $"Ход {battle.Round}";
+        string heading = $"{prefix}{floor} · {clock}/{Battle.RoundLimit}";
         string? status = battle.Contract is { } contract ? ContractScreen.Status(contract) : null;
         return new Page(status == null ? heading : $"{heading} · {status}", options, i => Details(i, Preview(i)))
         {
-            CompactTitle = _review || status == null ? heading : $"{floor} Ход {battle.Round} {status}",
+            CompactTitle = _review || status == null ? heading : $"{floor} {clock} {status}",
             Tag = _review ? "ТОЛЬКО ПРОГНОЗ" : location.ToUpperInvariant(),
             Draw = layout =>
             {
                 var turn = Preview(layout.Choice);
                 scene.Draw(layout, turn, Details(layout.Choice, turn), commands.Length);
             },
-            Adjust = _alive.Length > 1 ? "цель" : null,
+            Adjust = _alive.Length > 1 && battle.Provoker == null ? "цель" : null,
             Shortcuts = shortcuts
         };
     }
@@ -165,7 +168,11 @@ internal sealed class BattleView
                 if (e.Kind == EventKind.Inherit && e.Status is { } legacy)
                     panel.Add($"↳ {after.Enemies[e.Subject].Name} наследует эффект: {Labels.StatusName(legacy)}", Tone.Red);
             }
-            if (action.Kind == ActionKind.Interrupt)
+            if (action.Kind == ActionKind.Interrupt && battle.Tactical)
+                panel.Add(after.Enemies[action.Target].Alive
+                    ? "Метка срыва до действия цели. Остановит только тяжёлый приём."
+                    : "Цель погибнет. Срыв будет потрачен.", Tone.Gold);
+            else if (action.Kind == ActionKind.Interrupt)
             {
                 string move = Intent.NameOf(battle.Enemies[action.Target].Intent);
                 if (GuardianMoves.Stopped(turn, action.Target))
@@ -185,26 +192,40 @@ internal sealed class BattleView
                 var enemy = battle.Enemies[i];
                 var next = after.Enemies[i];
                 if (!enemy.Alive) continue;
-                if (i != Target && next.Health == enemy.Health && next.Effects.Active.Count == 0) continue;
+                if (i != Target && next.Health == enemy.Health && next.Effects.Active.Count == 0 &&
+                    (!battle.Tactical || next.Initiative == enemy.Initiative && next.AllySource == enemy.AllySource)) continue;
+                if (battle.Tactical && next.Alive && enemy.AllySource != next.AllySource)
+                    panel.Add($"{enemy.Name}: связь разорвётся.", Tone.Teal);
                 string delta = next.Alive ? $"{enemy.Health} → {next.Health}" : $"повержен (−{enemy.Health})";
                 panel.Add($"{enemy.Name}: {delta}", next.Alive ? Tone.Paper : Tone.Green);
+                if (battle.Tactical && next.Alive && next.Initiative != enemy.Initiative)
+                    panel.Add($"  Инициатива {TacticalInfo.Speed(enemy.Initiative)} → {TacticalInfo.Speed(next.Initiative)}", Tone.Teal);
                 if (next.Alive && next.Effects.Active.Count > 0)
-                    panel.Add($"  {Labels.Effects(next.Effects)}", Tone.Violet);
+                    panel.Add($"  {Labels.Effects(next.Effects, battle.Tactical ? battle.Time : null)}", Tone.Violet);
                 if (!next.Alive && enemy.Catalyst != Catalyst.None)
                     panel.Add($"  Аура «{Bestiary.Aura(enemy.Catalyst).Name}» спадёт.", Tone.Teal);
             }
-            if (after.Wounds.Active.Count > 0 && !after.Over) panel.Add($"На вас: {Labels.Effects(after.Wounds)}", Tone.Red);
+            if (after.Wounds.Active.Count > 0 && !after.Over) panel.Add($"На вас: {Labels.Effects(after.Wounds, battle.Tactical ? battle.Time : null)}", Tone.Red);
             if (turn.Events.Any(e => e.Kind == EventKind.Enrage))
                 panel.Add("Смена фазы · сила атак +25%", Tone.Red);
-            if (!after.Over && after.Enemies[Target].Alive)
+            if (!battle.Tactical && !after.Over && after.Enemies[Target].Alive)
             {
                 var next = Intent.Read(after.Enemies[Target], after.Wounds);
                 var damage = next.Damage(combat.Stats.Defense, after.Wounds);
                 panel.Hint($"Цель на следующем ходу: {next.Name}" + (damage > 0 ? $" ({damage})" : ""));
             }
             if (after.Contract is { Active: true, Kind: ContractKind.Abstinence })
-                panel.Add($"Без фляги · минимум {EchoContract.MinimumLife(combat.Stats.Life)} жизни в конце хода", Tone.Violet);
+                panel.Add($"Без фляги · минимум {EchoContract.MinimumLife(combat.Stats.Life)} жизни {(battle.Tactical ? "после каждого действия или раны" : "в конце хода")}", Tone.Violet);
             panel.Space();
+        }
+        if (battle.Tactical)
+        {
+            if (battle.Provoker is int source)
+                panel.Add(action.Kind == ActionKind.Flask && turn is { Next.Provoker: null }
+                    ? "Фляга снимет провокацию." : $"Провокация · основная цель — {battle.Enemies[source].Name}.", Tone.Red);
+            if (turn != null && turn.Next.HeroInitiative != battle.HeroInitiative)
+                panel.Add($"Ваша инициатива {TacticalInfo.Speed(battle.HeroInitiative)} → {TacticalInfo.Speed(turn.Next.HeroInitiative)}", Tone.Teal);
+            panel.Hint($"Время {TacticalInfo.Time(battle.Time)} т. · Только ваше действие");
         }
         if (battle.Enemies.FirstOrDefault(e => e.Alive && e.Catalyst != Catalyst.None) is { } host)
         {
@@ -215,6 +236,7 @@ internal sealed class BattleView
         {
             case ActionKind.Guard:
                 panel.Title("Защита  ·  −75% от ударов");
+                if (battle.Tactical) panel.Add("До следующего личного хода. Нельзя защищаться дважды подряд.");
                 panel.Add("Предотвращает новые состояния и кражу маны. Уже полученные раны продолжают действовать.");
                 if (Hero.Has(Talent.Riposte)) panel.Add(Talents.Describe(Talent.Riposte).Effect, Tone.Violet);
                 if (Hero.Path == Ascendancy.Guardian) panel.Add(Talents.Describe(Hero.Path).Effect, Tone.Violet);
@@ -254,7 +276,7 @@ internal sealed class BattleView
         if (turn != null)
         {
             panel.Space();
-            panel.Title("Прогноз по событиям");
+            panel.Title(battle.Tactical ? "Только ваше действие" : "Прогноз по событиям");
             BattleLog.Append(panel, turn);
         }
     }
@@ -264,12 +286,13 @@ internal sealed class BattleView
         var battle = _battle;
         int index = menu.Choose(new Page("Противники", _alive.Select(i => new Option(battle.Enemies[i].Name)).ToArray(), i =>
         {
-            var panel = BattleLog.Inspect(battle, _alive[i], Combat.Stats.Defense);
+            var panel = BattleLog.Inspect(battle, _alive[i], Combat.Stats, Hero.Has(Discipline.Providence));
             panel.Space();
-            panel.Hint("Enter — выбрать целью");
+            panel.Hint(battle.Provoker is int provoker && _alive[i] != provoker
+                ? "Провокация не позволяет выбрать эту цель." : "Enter — выбрать целью");
             return panel;
         })
-        { Aside = i => Illustrations.Target(battle.Enemies[_alive[i]]) }, Array.IndexOf(_alive, Target));
-        if (index >= 0) Target = _alive[index];
+        { Aside = i => Illustrations.Target(battle.Enemies[_alive[i]], battle.Tactical ? battle.Time : null) }, Array.IndexOf(_alive, Target));
+        if (index >= 0) Target = battle.Provoker ?? _alive[index];
     }
 }

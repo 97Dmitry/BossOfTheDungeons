@@ -136,12 +136,14 @@ public sealed class LayoutTests
     }
 
     [Fact]
-    public void OpeningMovesInCampMatchTheActualEncounter()
+    public void ScoutingShowsInitialReadinessAndBattleShowsTheCurrentClock()
     {
         var run = Campaign.Start("Тарра", CharacterClassEnum.Mage, 37);
         var camp = new CampScreen(new Session(run, new Menu(new ScriptedTerminal()), () => { }));
         var atlas = Layout.Render(camp.Build(), 0, 0, 120, 36, false).Text;
-        Assert.Contains("ПЕРВЫЙ ХОД ВРАГОВ", atlas);
+        Assert.Contains("ИНИЦИАТИВА ВРАГОВ", atlas);
+        Assert.DoesNotContain("ПЕРВЫЙ ХОД ВРАГОВ", atlas);
+        var opening = run.Scout(Route.Shelter);
         Assert.Empty(run.History);
         Assert.True(run.Play(new Decision.Enter(Route.Shelter)));
         var battle = run.Battle!;
@@ -149,10 +151,11 @@ public sealed class LayoutTests
         var fight = Layout.Render(page, 0, 0, 120, 36, false).Text;
         for (int i = 0; i < battle.Enemies.Count; i++)
         {
-            string move = Labels.MoveText(battle, i, run.Hero.Stats().Defense, 40);
-            Assert.Contains(battle.Enemies[i].Name, atlas);
-            Assert.Contains(move, atlas);
-            Assert.Contains(move, fight);
+            var enemy = battle.Enemies[i];
+            Assert.Equal(opening.Enemies[i].Kind, enemy.Kind);
+            Assert.Contains(enemy.Name, atlas);
+            Assert.Contains(TacticalInfo.Readiness(opening.Enemies[i].Initiative, 0), atlas);
+            Assert.Contains(TacticalInfo.Readiness(enemy.Initiative, enemy.Readiness), fight);
         }
     }
 
@@ -255,6 +258,7 @@ public sealed class LayoutTests
         var camp = new CampScreen(new Session(run, new Menu(new ScriptedTerminal()), () => { }));
         var first = camp.Build();
         var fight = Arena.Fight(run.Hero, Arena.Foe(), Arena.Foe(EnemyKind.Bear));
+        fight = Combat.Open(run.Hero, fight, 37);
         var battle = new BattleView(run.Hero, fight, 37, 1).Build();
         Page[] pages = [TitleScreen.Start(null, 37, false), TitleScreen.Classes(37), first, battle];
         foreach (var page in pages)

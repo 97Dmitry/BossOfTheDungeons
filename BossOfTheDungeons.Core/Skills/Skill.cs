@@ -6,7 +6,7 @@ public enum SkillId
 {
     Basic, SteelStrike, DoubleStrike, FireBall, Sunder, Storm, Harvest, Drain, Lance, Plague,
     Bulwark, Ram, Fetters, Needles, Bloodletting, Web, Crucible, Sparks, Cauterize, Overtone, Vespers, Requiem,
-    Hex, Nightfall, Hook, Sweep, Filch, Smoke, Smite, Sanctuary, Pin, Volley, EmberWard, DistillVenom
+    Hex, Nightfall, Hook, Sweep, Filch, Smoke, Smite, Sanctuary, Pin, Volley, EmberWard, DistillVenom, Slow, HeavyAir
 }
 public enum Support
 {
@@ -86,11 +86,17 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
             MagicalDamage, 105, 3, Source: EnemyKind.Kiln),
         SkillId.DistillVenom => new("Перегон яда", "При оплате маной тратит две слабейшие дозы: возвращает до 3 маны из цены и пробивает блок первым ударом по выбранной цели.",
             PhysicalDamage, 120, 4, Source: EnemyKind.Widow),
+        SkillId.Slow => new("Замедление", "Снижает инициативу цели на 20% на 2 такта.", MagicalDamage, 90, 3),
+        SkillId.HeavyAir => new("Тяжёлый воздух", "Снижает инициативу всех целей на 10% на 2 такта.",
+            MagicalDamage, 60, 5, Area: true),
         _ => throw new ArgumentOutOfRangeException(nameof(id))
     };
 
     public static readonly ImmutableArray<SkillId> Ordinary =
         [.. Enum.GetValues<SkillId>().Where(id => id != SkillId.Basic && Get(id).Source == null)];
+    private static readonly ImmutableArray<SkillId> ClassicOrdinary =
+        [.. Ordinary.Where(id => id is not (SkillId.Slow or SkillId.HeavyAir))];
+    public static ImmutableArray<SkillId> OrdinaryFor(bool tactical) => tactical ? Ordinary : ClassicOrdinary;
 
     public static Node Describe(Support support) => support switch
     {

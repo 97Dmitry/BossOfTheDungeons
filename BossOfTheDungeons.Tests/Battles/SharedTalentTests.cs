@@ -10,7 +10,7 @@ public sealed class SharedTalentTests
     public void EverySharedPointChangesAnActionOrAStatOnTheSameClass()
     {
         var missing = new List<Talent>();
-        foreach (var branch in Talents.Branches)
+        foreach (var branch in Talents.For(tactical: false))
             foreach (var node in branch.Nodes)
             {
                 var untrained = Example(branch, node);

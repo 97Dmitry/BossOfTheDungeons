@@ -3,12 +3,12 @@ namespace BossOfTheDungeons.Dungeons;
 internal static class AtlasRooms
 {
     internal static Dungeon Generate(RunRandom random, int encounter, Decision.Venture order, int rank,
-        int stage, int alarm, IReadOnlySet<SkillId> known, int seals = 0)
+        int stage, int alarm, IReadOnlySet<SkillId> known, int seals = 0, bool tactical = false)
     {
         var district = order.District;
         var dice = random.For(StreamId.AtlasRoom, (int)district, encounter);
         bool final = district == District.Heart || stage == Atlas.Stages;
-        var prize = Loot(random, encounter, order, final, rank);
+        var prize = Loot(random, encounter, order, final, rank, tactical);
         var visit = new Crossing(district, rank, stage, order.Peril, alarm, prize);
         var kinds = Residents(district, stage, dice);
         Hazard[] hazards = Enum.GetValues<Hazard>();
@@ -19,7 +19,7 @@ internal static class AtlasRooms
         for (int i = 0; i < kinds.Length; i++)
         {
             var trait = !final && i == 0 && stage == 2 ? (Trait)dice.Next(1, 5) : Trait.None;
-            enemies.Add(Spawn(kinds[i], trait, i, visit, hazards, seals));
+            enemies.Add(Spawn(kinds[i], trait, i, visit, hazards, seals, tactical));
         }
         Hunt.Protect(enemies, random.For(StreamId.AtlasAura, (int)district, encounter));
         var room = new Dungeon(Dungeon.FinalDepth + encounter, final ? Route.Boss : Route.Treasury,
@@ -43,7 +43,7 @@ internal static class AtlasRooms
         return stage == 1 ? [captain, left] : [captain, left, right];
     }
 
-    private static Enemy Spawn(EnemyKind kind, Trait trait, int position, Crossing visit, Hazard[] hazards, int seals)
+    private static Enemy Spawn(EnemyKind kind, Trait trait, int position, Crossing visit, Hazard[] hazards, int seals, bool tactical)
     {
         var type = Bestiary.Get(kind);
         var (life, power) = visit.District == District.Heart ? (11500.0, 256.0) : visit.Stage switch
@@ -53,7 +53,12 @@ internal static class AtlasRooms
             _ => (8200.0, 232.0)
         };
         life *= type.LifePercent / 100.0 * (1 + Atlas.EnemyLifeBonus(visit.Rank, seals) / 100.0);
-        power *= (1 + Atlas.EnemyPowerBonus(visit.Rank, seals) / 100.0) * (1 + .01 * Atlas.AlarmPower * visit.Alarm);
+        power *= (1 + Atlas.EnemyPowerBonus(visit.Rank, seals, tactical) / 100.0) * (1 + .01 * Atlas.AlarmPower * visit.Alarm);
+        if (tactical)
+        {
+            life *= visit.Final ? .67 : .80;
+            power *= .76;
+        }
         if (hazards.Contains(Hazard.Fury)) power *= 1.25;
         if (hazards.Contains(Hazard.Vitality)) life *= 1.3;
         if (trait != Trait.None) life *= 1.25;
@@ -73,7 +78,8 @@ internal static class AtlasRooms
         };
     }
 
-    private static Rewards Loot(RunRandom random, int encounter, Decision.Venture order, bool final, int rank)
+    private static Rewards Loot(RunRandom random, int encounter, Decision.Venture order, bool final, int rank,
+        bool tactical)
     {
         var district = order.District;
         // Changing the stake only appends a modifier. Never roll a different base or book page.
@@ -90,7 +96,7 @@ internal static class AtlasRooms
         Modifier[] premium = [new(ItemPropertyType.Life, 36, 1), new(ItemPropertyType.HitDamage, 21, 1),
             new(ItemPropertyType.Affliction, 36, 1), new(ItemPropertyType.Power, 5, 1)];
         var item = new Item(type, weapon, ItemGenerator.LevelCap, ItemRate.Rare, [premium[dice.Next(premium.Length)]]);
-        for (int i = 0; i < (order.Peril ? 3 : 2); i++) item = ItemGenerator.Upgrade(dice, item);
+        for (int i = 0; i < (order.Peril ? 3 : 2); i++) item = ItemGenerator.Upgrade(dice, item, tactical: tactical);
         return new Rewards((final ? 100 : 50) + rank * 10 + (order.Peril ? 60 : 0), 0,
             (final ? 5 : 2) + (order.Peril ? 4 : 0), final ? 100 : Atlas.Recovery, [item]);
     }

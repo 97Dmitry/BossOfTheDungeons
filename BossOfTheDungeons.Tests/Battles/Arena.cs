@@ -4,7 +4,7 @@ namespace BossOfTheDungeons.Tests.Battles;
 internal static class Arena
 {
     public static Character Hero(CharacterClassEnum heroClass = CharacterClassEnum.Warrior) =>
-        Character.Create("Дозор", heroClass);
+        Character.Create("Дозор", heroClass, tactical: false);
 
     public static Enemy Foe(EnemyKind kind = EnemyKind.Guard, int life = 500, int strength = 10,
         int step = 0, Trait trait = Trait.None) => new()

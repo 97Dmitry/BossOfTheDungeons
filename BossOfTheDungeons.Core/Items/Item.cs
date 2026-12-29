@@ -25,10 +25,15 @@ public sealed record Modifier(ItemPropertyType Stat, int Value, int Tier = 0, bo
             item?.Weapon is WeaponItemTypeEnum.OneHanded or WeaponItemTypeEnum.TwoHanded,
         >= ItemPropertyType.PhysicalDamage and <= ItemPropertyType.HolyDamage =>
             item?.Type is ItemTypeEnum.Amulet or ItemTypeEnum.Ring,
+        ItemPropertyType.Initiative => item?.Type == ItemTypeEnum.Boots,
         _ => true
     };
 
-    public override string ToString() => $"{Value:+0;−0;0}" + (Stat switch
+    private string Amount => Stat == ItemPropertyType.Initiative
+        ? (Value / 100f).ToString("+0.00", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))
+        : $"{Value:+0;−0;0}";
+
+    public override string ToString() => Amount + (Stat switch
     {
         ItemPropertyType.Strength => " к силе",
         ItemPropertyType.Dexterity => " к ловкости",
@@ -53,6 +58,7 @@ public sealed record Modifier(ItemPropertyType Stat, int Value, int Tier = 0, bo
         ItemPropertyType.FireDamage => "% урона огнём",
         ItemPropertyType.HolyDamage => "% святого урона",
         ItemPropertyType.PoisonOnHit => "% урона ядом. Попадания отравляют",
+        ItemPropertyType.Initiative => " к инициативе",
         _ => throw new ArgumentOutOfRangeException()
     });
 }
@@ -122,6 +128,7 @@ public sealed record Item(ItemTypeEnum Type, WeaponItemTypeEnum? Weapon, int Lev
         ItemPropertyType.AddedFire or ItemPropertyType.FireDamage => "пламени",
         ItemPropertyType.AddedHoly or ItemPropertyType.HolyDamage => "света",
         ItemPropertyType.PoisonOnHit => "гадюки",
+        ItemPropertyType.Initiative => "стремительности",
         _ => "дозора"
     };
 

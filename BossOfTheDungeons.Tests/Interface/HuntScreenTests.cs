@@ -1,17 +1,18 @@
 using BossOfTheDungeons.GUI;
+using BossOfTheDungeons.Tests.Simulation;
 
 namespace BossOfTheDungeons.Tests.Interface;
 
 public sealed class HuntScreenTests
 {
     [Fact]
-    public void HandbookWarriorCanScoutAndWinTheFirstHuntWithThePublishedKeys()
+    public void WarriorCanScoutAndWinTheFirstHunt()
     {
-        const string start = "1 1 Борис 3 1 1 0 4 e 1 1 3 2 1";
+        const string start = "1 1 Борис 3 1 1 0 4 e 1 1 3 2 1 1";
         const string second = "3 d 1 1 0 1 1 3 2 2 1";
         const string third = "3 d 1 2 0 4 w e 0 1 1 3 2 2 1";
-        const string keeper = "1 1 2 x 2 2 1 4 f 2 5 2 2 1";
-        const string hunt = "1 d d ] ] ] ] ] ] ] ] ] ] ] ] ] ] enter 4 2 d f 3 5 a 3 4 2 q";
+        const string keeper = "1 1 2 x 2 2 4 5 f 2 2 2 1 1";
+        const string hunt = "1 d d ] ] ] ] ] ] ] ] ] ] ] ] ] ] enter 4 2 d f 3 5 a 3 q";
         var keys = $"{start} {second} {third} {keeper} {hunt}".Split(' ');
         var terminal = new ScriptedTerminal(keys) { Width = 120, Height = 36 };
         Assert.Equal(0, new Game(new Menu(terminal), null, 37).Run());
@@ -20,13 +21,14 @@ public sealed class HuntScreenTests
         Assert.Contains(frames, f => f.Contains("Итог: Срыв + Стальной удар"));
         Assert.Contains(frames, f => f.Contains("Веретено охоты") && f.Contains("152/152")
             && f.Contains("Шанс на страницу 12%") && f.Contains("Ловчая сеть / Три иглы"));
-        Assert.Contains("Добыча · Кровяная гадюка", frames[^12]);
-        Assert.Contains("по 0,6%, всего 2,4%", frames[^12]);
-        Assert.Contains("Парные клыки", frames[^12]);
-        Assert.Contains("на ход меньше.", frames[^12]);
+        string drops = frames.Last(f => f.Contains("Выберите один зал"));
+        Assert.Contains("Добыча · Кровяная гадюка", drops);
+        Assert.Contains("по 0,6%, всего 2,4%", drops);
+        Assert.Contains("Парные клыки", drops);
+        Assert.Contains("на ход меньше.", drops);
         Assert.Contains("Открыт этаж 6", frames[^1]);
         Assert.Contains("Веретено охоты", frames[^1]);
-        Assert.Contains("139/168", frames[^1]);
+        Assert.Contains("128/168", frames[^1]);
     }
 
     [Fact]
@@ -93,11 +95,12 @@ public sealed class HuntScreenTests
     [InlineData(120, 36)]
     public void ScoutAndReviewKeepTheHunterAndTheAnswerVisible(int width, int height)
     {
-        var run = Campaign.Start("Иней", CharacterClassEnum.Mage, 37);
         var art = new HashSet<Sprite>();
         foreach (int depth in new[] { 5, 9, 13 })
         {
-            var room = Dungeon.Generate(new(run.Seed), depth, Route.Altar);
+            var run = EchoCheckpoint.BeforeTactical(depth);
+            var history = run.History.ToArray();
+            var room = run.Scout(Route.Altar);
             var hunter = room.Enemies[0];
             var aura = Bestiary.Aura(hunter.Catalyst);
             var prize = room.Hunt!.Prize;
@@ -109,7 +112,11 @@ public sealed class HuntScreenTests
             Assert.Contains(prize.Effect, scout);
             Assert.Contains(hunter.Type.Warning!, scout);
             Assert.Contains(aura.Effect, scout);
-            var battle = Battle.Begin(run.Hero, room);
+            Assert.DoesNotContain("По кругу:", scout);
+            var battle = Combat.Open(run.Hero, Battle.Begin(run.Hero, room), run.Seed);
+            Assert.False(battle.Over);
+            int time = battle.Time;
+            var target = battle.Enemies[0];
             foreach (bool review in new[] { false, true })
             {
                 var view = new BattleView(run.Hero, battle, run.Seed, 0, review: review);
@@ -118,15 +125,19 @@ public sealed class HuntScreenTests
                 Assert.Contains(hunter.Name, details);
                 Assert.Contains(aura.Name, details);
                 Assert.Contains(hunter.Type.Warning!, details);
-                Assert.All(hunter.Pattern, move => Assert.Contains(Intent.NameOf(move), details));
+                Assert.Contains($"Инициатива {TacticalInfo.Speed(target.Initiative)}", details);
+                Assert.Contains($"Готовность {target.Readiness}/{Initiative.Threshold}", details);
+                Assert.Contains($"Энергия {target.Energy}/{Enemy.MaxEnergy}", details);
+                Assert.DoesNotContain("По кругу:", details);
+                Assert.DoesNotContain("Сейчас и далее:", details);
                 var frame = Layout.Render(page, 1, 0, width, height, false);
                 Assert.Contains("◆", frame.Text);
                 Assert.Contains(hunter.Name.Split(',')[0], frame.Text);
                 Assert.All(frame.Text.Split('\n'), line => Assert.True(line.Length < width));
                 Assert.Equal(frame, Layout.Render(page, 1, 0, width, height, false));
-                Assert.Equal(1, battle.Round);
+                Assert.Equal(time, battle.Time);
             }
+            Assert.Equal(history, run.History);
         }
-        Assert.Empty(run.History);
     }
 }

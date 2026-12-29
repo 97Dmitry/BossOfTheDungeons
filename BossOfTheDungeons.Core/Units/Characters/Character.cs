@@ -4,9 +4,10 @@ public sealed class Character
 {
     public const int LevelCap = 20;
     public const int MaxFlasks = 3;
+    public bool Tactical { get; internal set; }
     public string Name { get; }
     public CharacterClassEnum Class { get; }
-    public Archetype Profile { get; }
+    public Archetype Profile { get; private set; }
     private HashSet<Talent> _learned = [];
     private HashSet<Discipline> _disciplines = [];
     private readonly HashSet<SkillId> _trophies = [];
@@ -15,7 +16,7 @@ public sealed class Character
     public bool Knows(SkillId skill) => Profile.StartsWith(skill) || _purchased.Contains(skill) || _trophies.Contains(skill);
     internal void Study(SkillId skill)
     {
-        if (Skill.Ordinary.Contains(skill)) _purchased.Add(skill);
+        if (Skill.OrdinaryFor(Tactical).Contains(skill)) _purchased.Add(skill);
         else if (Grimoire.All.Contains(skill)) _trophies.Add(skill);
         else throw new ArgumentOutOfRangeException(nameof(skill));
     }
@@ -70,8 +71,9 @@ public sealed class Character
     public static bool IsNameCharacter(char c) =>
         c is ' ' or '-' or '_' or '\'' || c <= '\u052F' && char.IsLetterOrDigit(c);
 
-    private Character(string name, CharacterClassEnum heroClass)
+    private Character(string name, CharacterClassEnum heroClass, bool tactical)
     {
+        Tactical = tactical;
         Name = name;
         Class = heroClass;
         Learned = new ReadOnlySet<Talent>(_learned);
@@ -81,10 +83,13 @@ public sealed class Character
         ActiveSet = new SkillSet(1, [Profile.First, Profile.Second]);
     }
 
-    public static Character Create(string name, CharacterClassEnum heroClass)
+    public static Character Create(string name, CharacterClassEnum heroClass) =>
+        Create(name, heroClass, tactical: true);
+
+    internal static Character Create(string name, CharacterClassEnum heroClass, bool tactical)
     {
         if (!ValidName(name)) throw new ArgumentException("Недопустимое имя.", nameof(name));
-        return new Character(name.Trim(), heroClass);
+        return new Character(name.Trim(), heroClass, tactical);
     }
 
     public bool Has(Talent talent) => Learned.Contains(talent);
@@ -121,12 +126,23 @@ public sealed class Character
         if (Level == LevelCap) Experience = 0;
     }
 
-    internal bool Learn(Talent talent) => Points > 0 && Talents.CanReach(talent, Learned) && _learned.Add(talent);
+    private bool CanLearn(Talent talent) => (Tactical || !Talents.Initiative.Nodes.Contains(talent)) &&
+        Talents.CanReach(talent, Learned);
+
+    internal bool Learn(Talent talent) => Points > 0 && CanLearn(talent) && _learned.Add(talent);
 
     // A read-only view for stat and skill calculations. Only the talent set differs;
     // the current loadout (including the active set's links and aura) stays in place.
     public Character? PreviewLearning(Talent talent) =>
-        Talents.CanReach(talent, Learned) ? PreviewTalents(Learned.Append(talent)) : null;
+        CanLearn(talent) ? PreviewTalents(Learned.Append(talent)) : null;
+
+    // A read-only control for paired battles with the same class and loadout.
+    internal Character PreviewInitiative(float value)
+    {
+        var preview = (Character)MemberwiseClone();
+        preview.Profile = Profile with { Initiative = value };
+        return preview;
+    }
 
     internal Character PreviewTalents(IEnumerable<Talent> talents)
     {

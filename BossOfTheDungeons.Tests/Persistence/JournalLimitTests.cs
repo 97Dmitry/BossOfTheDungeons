@@ -19,7 +19,7 @@ public sealed class JournalLimitTests
     [Fact]
     public void FirstUnwritableActionIsRefusedBeforeAnyStateChange()
     {
-        var run = AtlasCheckpoint.Open();
+        var run = AtlasCheckpoint.OpenTactical();
         Leave(run, 0);
         var active = run.Hero.ActiveSet;
         Assert.False(run.Play(new Decision.SwitchSkills()));
@@ -36,13 +36,13 @@ public sealed class JournalLimitTests
     }
 
     [Theory]
-    [InlineData(false, 60, false)]
-    [InlineData(false, 61, true)]
-    [InlineData(true, 61, false)]
-    [InlineData(true, 62, true)]
+    [InlineData(false, 84, false)]
+    [InlineData(false, 85, true)]
+    [InlineData(true, 85, false)]
+    [InlineData(true, 86, true)]
     public void StartingAFightRequiresEnoughSpaceToFinishIt(bool city, int left, bool allowed)
     {
-        var run = city ? AtlasCheckpoint.Open() : EchoCheckpoint.Before(9);
+        var run = city ? AtlasCheckpoint.OpenTactical() : EchoCheckpoint.BeforeTactical(9);
         Leave(run, left);
         var terminal = new ScriptedTerminal("0") { Width = 42, Height = 16 };
         int saves = 0;
@@ -55,7 +55,7 @@ public sealed class JournalLimitTests
 
         Assert.Contains("журнал", Assert.Single(terminal.Frames));
         Assert.Equal(16_384 - left, run.History.Count);
-        // Older clients could enter this late. Reading their saves is still valid.
+        // Replay applies accepted decisions without the UI admission check.
         Assert.True(run.Play(entry));
         using var stream = new MemoryStream();
         Replay.Write(stream, run);
@@ -66,7 +66,7 @@ public sealed class JournalLimitTests
     [Fact]
     public void LastDecisionOnTheRoadIsReservedForBankingCargo()
     {
-        var run = AtlasCheckpoint.Open();
+        var run = AtlasCheckpoint.OpenTactical();
         Assert.True(run.Play(new Decision.Venture(District.Foundry, false)));
         AtlasCheckpoint.Finish(run);
         Assert.Equal(CampaignState.Crossroads, run.State);
@@ -95,8 +95,8 @@ public sealed class JournalLimitTests
         var directory = Directory.CreateTempSubdirectory("botd-long-");
         try
         {
-            var store = new SaveStore(Path.Combine(directory.FullName, "run.json"));
-            var run = AtlasCheckpoint.Open();
+            var store = new SaveStore(Path.Combine(directory.FullName, "run.v12.json"));
+            var run = AtlasCheckpoint.OpenTactical();
             Leave(run, 1);
             store.Write(run);
             var last = new ScriptedTerminal("1", "f", "", "q") { Width = width, Height = 16 };

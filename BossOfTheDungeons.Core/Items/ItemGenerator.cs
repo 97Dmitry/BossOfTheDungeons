@@ -5,7 +5,8 @@ public static class ItemGenerator
     public const int LevelCap = 24;
     public const int ReforgeCost = 2;
 
-    internal static Item Generate(Dice random, int level, ItemRate? rarity = null, ItemTypeEnum? type = null)
+    internal static Item Generate(Dice random, int level, ItemRate? rarity = null, ItemTypeEnum? type = null,
+        bool tactical = false)
     {
         if (rarity == ItemRate.Unique) throw new ArgumentOutOfRangeException(nameof(rarity));
         level = Math.Clamp(level, 1, LevelCap);
@@ -41,28 +42,29 @@ public static class ItemGenerator
         };
         var item = new Item(slot, weapon, level, rate, [], relic);
         for (var i = 0; i < count; i++)
-            item = item with { Affixes = [.. item.Affixes, Roll(random, item)] };
+            item = item with { Affixes = [.. item.Affixes, Roll(random, item, tactical)] };
         return item;
     }
 
-    internal static Item Upgrade(Dice random, Item item, bool universalOnly = false)
+    internal static Item Upgrade(Dice random, Item item, bool universalOnly = false, bool tactical = false)
     {
         if (!item.CanUpgrade) throw new InvalidOperationException("Нет места для свойства.");
-        return item.Add(Roll(random, item, universalOnly: universalOnly));
+        return item.Add(Roll(random, item, tactical, universalOnly: universalOnly));
     }
 
-    internal static Item Reforge(Dice random, Item item, int index)
+    internal static Item Reforge(Dice random, Item item, int index, bool tactical = false)
     {
         if (item.Sealed) throw new InvalidOperationException("Предмет запечатан.");
         if (item.Affixes[index].Bound) throw new InvalidOperationException("Свойство закреплено.");
-        var replacement = Roll(random, item, item.Affixes[index].IsPrefix);
+        var replacement = Roll(random, item, tactical, item.Affixes[index].IsPrefix);
         return item with { Affixes = item.Affixes.SetItem(index, replacement) };
     }
 
-    private static Modifier Roll(Dice random, Item item, bool? prefix = null, bool universalOnly = false)
+    private static Modifier Roll(Dice random, Item item, bool tactical, bool? prefix = null, bool universalOnly = false)
     {
         bool usePrefix = prefix ?? (item.HasSpace(true) && (!item.HasSpace(false) || random.Next(2) == 0));
         var choices = Enum.GetValues<ItemPropertyType>()
+            .Where(s => tactical || s != ItemPropertyType.Initiative)
             .Where(s => Modifier.IsPrefixStat(s) == usePrefix && Modifier.Fits(s, universalOnly ? null : item)
                 && item.Affixes.All(a => a.Stat != s))
             .ToArray();
@@ -75,6 +77,7 @@ public static class ItemGenerator
         }
         int roll = stat switch
         {
+            ItemPropertyType.Initiative => rank * 25, // hundredths
             ItemPropertyType.Life => 7 * rank + random.Next(3, 9),
             ItemPropertyType.Armor => 6 * rank + random.Next(3, 8),
             ItemPropertyType.MagicResistance or ItemPropertyType.ChaosResistance => 4 * rank + random.Next(3, 7),

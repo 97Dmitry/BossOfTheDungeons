@@ -35,7 +35,12 @@ internal static class SkillInfo
             panel.Add($"С этим оружием по кровоточащей цели: +{stats.GreatCutBonus}% к удару.", Tone.Copper);
         if (plan.NoEffects) panel.Add("Наложение состояний отключено.", Tone.Red);
         else Effects(panel, hero, plan, stats.CriticalChance);
-        if (plan.Id == SkillId.DistillVenom && plan.LifeCost > 0)
+        if (plan.Id is SkillId.Slow or SkillId.HeavyAir)
+        {
+            if (plan.SlowPercent > 0)
+                panel.Add($"Замедление инициативы −{plan.SlowPercent}% на {TacticalInfo.Time(plan.SlowDuration)} т. Повтор обновит срок.", Tone.Violet);
+        }
+        else if (plan.Id == SkillId.DistillVenom && plan.LifeCost > 0)
             panel.Add("При оплате жизнью обмена нет. Дозы остаются на цели, бонусы за их расход не действуют.", Tone.Red);
         else if (skill.Source != null || plan.Id >= SkillId.Hex || plan.Id is SkillId.Lance or SkillId.Harvest or SkillId.Drain ||
             !plan.NoEffects && (plan.Id is SkillId.Plague or SkillId.Storm || plan.Effect == Status.Fracture))
@@ -59,15 +64,17 @@ internal static class SkillInfo
 
     private static void Effects(Panel panel, Character hero, SkillPlan plan, int criticalChance)
     {
+        string unit = hero.Tactical ? "такт" : "ход";
+        string abbreviation = hero.Tactical ? "т." : "х.";
         foreach (var group in Conditions(hero, plan, criticalChance).GroupBy(x => x.Condition))
         {
             string Describe(Status status)
             {
                 int power = plan.Power(status);
                 string type = status == Status.Burn && plan.ChaosBurn ? " (хаос)" : "";
-                return Labels.StatusName(status) + type + (power == 0 ? "" : $" {power}/ход");
+                return Labels.StatusName(status) + type + (power == 0 ? "" : $" {power}/{unit}");
             }
-            panel.Add($"{group.Key}: {string.Join(", ", group.Select(x => Describe(x.Effect)))} · {plan.Duration} х.",
+            panel.Add($"{group.Key}: {string.Join(", ", group.Select(x => Describe(x.Effect)))} · {plan.Duration} {abbreviation}",
                 Tone.Violet);
         }
     }

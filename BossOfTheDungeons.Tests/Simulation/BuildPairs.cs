@@ -8,6 +8,50 @@ internal sealed record Tactic(Build Plan, Discipline Key);
 
 internal static class BuildPairs
 {
+    // Keep the defining discipline and skill bar, but budget for hits before
+    // the first action. These legal alternatives require neither speed nor a rare drop.
+    public static (Tactic A, Tactic B) Tactical(CharacterClassEnum kind, Ascendancy path)
+    {
+        var (a, b) = For(kind, path);
+        var shared = ClassBuilds.Shared(kind);
+        var original = ClassBuilds.For(kind, path);
+        Talent[] durable = [.. shared[..8], .. original.Priorities[8..16],
+            Talent.Duration, Talent.Storm, Talent.Bastion, Talent.Overload];
+        Tactic Prepare(Tactic tactic) => tactic with
+        {
+            Plan = tactic.Key switch
+            {
+                D.Stigma or D.Detonation or D.VenomTrail => tactic.Plan with { Priorities = durable },
+                D.Distillation or D.AshMantle => tactic.Plan with { Priorities = durable, Aura = Aura.Ward },
+                D.Absence => tactic.Plan with
+                {
+                    Priorities = durable,
+                    Aura = Aura.Ward,
+                    Links = [(Echo, SkillId.Hex), (Thrift, SkillId.Hex), (OnGuard, SkillId.Nightfall),
+                        (Fortify, SkillId.Nightfall), (Cull, SkillId.Lance)]
+                },
+                D.Corona => tactic.Plan with
+                {
+                    Priorities = durable,
+                    Aura = Aura.Ward,
+                    Links = [(Echo, SkillId.Hex), (Thrift, SkillId.Hex), (OnGuard, SkillId.Nightfall),
+                        (Fortify, SkillId.Nightfall), (Cull, SkillId.Storm)]
+                },
+                D.RendVeil => tactic.Plan with { Aura = Aura.Ward },
+                D.Chord or D.Exalt => tactic.Plan with
+                {
+                    Priorities = tactic.Key == D.Chord ? durable : tactic.Plan.Priorities,
+                    Aura = Aura.Ward,
+                    Links = [(OnGuard, SkillId.Smite), (Echo, SkillId.Smite), (Thrift, SkillId.Sanctuary),
+                        (Fortify, SkillId.Sanctuary), (Cull, SkillId.FireBall)]
+                },
+                D.Clinch => tactic.Plan with { Priorities = shared },
+                _ => tactic.Plan
+            }
+        };
+        return (Prepare(a), Prepare(b));
+    }
+
     public static (Tactic A, Tactic B) For(CharacterClassEnum kind, Ascendancy path)
     {
         var original = ClassBuilds.For(kind, path);

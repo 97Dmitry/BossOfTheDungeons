@@ -26,9 +26,7 @@ public sealed class AtlasScreenTests : IDisposable
     [InlineData(120, 36)]
     public void ExtraItemAppearsOnBothStakesWithoutChangingTheOffer(int width, int height)
     {
-        var build = ClassBuilds.For(CharacterClassEnum.Warrior, Ascendancy.Berserker);
-        var run = new Expedition(CharacterClassEnum.Warrior, 4, Strategy.Tactical, build).Play(training: Training.Path);
-        Assert.True(run.Play(new Decision.OpenAtlas()));
+        var run = AtlasCheckpoint.OpenWithoutUniquesTactical(4);
         var order = new Decision.Venture(District.Foundry, false);
         var drops = run.Scout(order)!.Visit!.Prize.Drops;
         var extra = Assert.Single(drops.Skip(1));
@@ -58,7 +56,7 @@ public sealed class AtlasScreenTests : IDisposable
     [InlineData(120, 36)]
     public void AtlasOnlyStartsAtThePlayersRequestAndBothStakesHaveExactScouting(int width, int height)
     {
-        var run = AtlasCheckpoint.Completed();
+        var run = AtlasCheckpoint.CompletedTactical();
         Store.Write(run);
         var end = Play(width, height, "1", "q");
         Assert.Contains("Открыть Атлас", end[^1]);
@@ -79,8 +77,10 @@ public sealed class AtlasScreenTests : IDisposable
         Assert.Contains(treasure.Drops.Single().Name, frames[^1]);
         var battle = Play(width, height, "1", "1", "1", "2", "q");
         Assert.Contains("Литейная 1/3", battle[^1]);
-        Assert.Contains($"Волна: ход 3 · −{damage}", battle[^1]);
-        Assert.True(Store.Read()!.Battle!.Room.Visit!.Peril);
+        var state = Store.Read()!.Battle!;
+        Assert.True(state.Room.Visit!.Peril);
+        Assert.Equal(3, state.NextWave);
+        Assert.Contains($"До волны {TacticalInfo.Time(3 * Initiative.Tick - state.Time)} т. · −{damage}", battle[^1]);
     }
 
     [Theory]
@@ -88,29 +88,40 @@ public sealed class AtlasScreenTests : IDisposable
     [InlineData(75, 16)]
     [InlineData(76, 16)]
     [InlineData(120, 36)]
-    public void WaveWarningReflectsTheSelectedActionEvenWhenTheBattleIsCrowded(int width, int height)
+    public void WaveTimerStaysVisibleButOnlyConfirmedActionsResolveTheWave(int width, int height)
     {
-        var run = AtlasCheckpoint.Open();
-        Assert.True(run.Play(new Decision.Venture(District.Foundry, false)));
+        var run = AtlasCheckpoint.OpenTactical();
+        Assert.True(run.Play(new Decision.Venture(District.Observatory, false)));
         AtlasCheckpoint.Finish(run);
-        var room = run.Scout(new Decision.Venture(District.Foundry, true))!;
-        var state = Battle.Begin(run.Hero, room);
-        state.Round = 3;
-        state.Wounds.Apply(Status.Bleed, 2, 1);
+        Assert.True(run.Play(new Decision.Venture(District.Observatory, true)));
+        Assert.True(run.Play(new Decision.Act(Command.Attack(SkillId.Basic))));
+        var state = run.Battle!;
+        Assert.Equal(3, state.Enemies.Count(e => e.Alive));
+        Assert.NotEmpty(state.Wounds.Active);
         var view = new BattleView(run.Hero, state, run.Seed, 0);
         var page = view.Build();
         int loss = Crossing.WaveDamage(run.Hero.Stats().Life);
 
         var attack = Layout.Render(page, 0, 0, width, height, false).Text;
-        Assert.Contains($"Волна сейчас: −{loss}", attack);
+        string warning = $"До волны {TacticalInfo.Time(3 * Initiative.Tick - state.Time)} т. · −{loss}";
+        Assert.Contains(warning, attack);
         Assert.Contains("ПРОГНОЗ", attack);
         int choice = view.IndexOfAction(Command.Guard);
         var guard = Layout.Render(page, choice, 0, width, height, false).Text;
-        Assert.Contains("Волна погашена", guard);
+        Assert.Contains(warning, guard);
+        Assert.DoesNotContain("Волна погашена", guard);
         Assert.Contains("Защита", guard);
         Assert.Equal(3, state.Round);
+        var preview = view.Combat.Preview(Command.Guard)!;
+        Assert.Equal(state.Time, preview.Next.Time);
+        Assert.DoesNotContain(preview.Events, e => e.Kind is EventKind.Wave or EventKind.WaveStopped);
+        var exposed = view.Combat.Commit(view.Commands[0])!;
+        Assert.Contains(exposed.Events, e => e.Kind == EventKind.Wave && e.Amount == loss);
+        var protectedTurn = view.Combat.Commit(Command.Guard)!;
+        Assert.Contains(protectedTurn.Events, e => e.Kind == EventKind.WaveStopped);
+        Assert.DoesNotContain(protectedTurn.Events, e => e.Kind == EventKind.Wave);
         var log = new Panel();
-        BattleLog.Append(log, new Combat(run.Hero, state, run.Seed).Preview(Command.Guard)!);
+        BattleLog.Append(log, protectedTurn);
         Assert.Contains(log, l => l.Text.Contains("Волна погашена"));
     }
 
@@ -119,25 +130,27 @@ public sealed class AtlasScreenTests : IDisposable
     [InlineData(75, 16)]
     [InlineData(76, 16)]
     [InlineData(120, 36)]
-    public void PreviewWarnsWhenGuardWillNotBeAvailableForTheNextWave(int width, int height)
+    public void GuardIsUnavailableBeforeTheNextWaveAfterDefending(int width, int height)
     {
-        var run = AtlasCheckpoint.Open();
+        var run = AtlasCheckpoint.OpenTactical();
         Assert.True(run.Play(new Decision.Venture(District.Foundry, false)));
         AtlasCheckpoint.Finish(run);
-        var room = run.Scout(new Decision.Venture(District.Foundry, true))!;
-        var state = Battle.Begin(run.Hero, room);
+        Assert.True(run.Play(new Decision.Venture(District.Foundry, true)));
+        var state = run.Battle!;
         var view = new BattleView(run.Hero, state, run.Seed, 0);
         int guard = view.IndexOfAction(Command.Guard);
         string Frame(int choice) => Layout.Render(view.Build(), choice, 0, width, height, false).Text;
-        Assert.DoesNotContain("без защиты", Frame(guard));
-        state.Round = 2;
-        Assert.DoesNotContain("без защиты", Frame(0));
-        Assert.Contains("без защиты", Frame(guard));
+        Assert.Contains($"До волны {TacticalInfo.Time(3 * Initiative.Tick - state.Time)} т.", Frame(guard));
         Assert.False(state.Guarded);
-        var next = new Combat(run.Hero, state, run.Seed).Preview(Command.Guard)!.Next;
+        var next = view.Combat.Commit(Command.Guard)!.Next;
+        Assert.True(next.Guarded);
         view = new BattleView(run.Hero, next, run.Seed, 0);
-        Assert.Contains("без защиты", Frame(0));
-        Assert.Contains("Волна сейчас", Frame(0));
+        string warning = $"До волны {TacticalInfo.Time(3 * Initiative.Tick - next.Time)} т.";
+        Assert.Contains(warning, Frame(0));
+        Assert.Contains(warning, Frame(guard));
+        Assert.Contains("Нельзя защищаться два хода подряд.", Frame(guard));
+        Assert.Null(view.Combat.Preview(Command.Guard));
+        Assert.Contains(view.Combat.Commit(view.Commands[0])!.Events, e => e.Kind == EventKind.Wave);
     }
 
     [Theory]
@@ -147,7 +160,7 @@ public sealed class AtlasScreenTests : IDisposable
     [InlineData(120, 36)]
     public void CrossroadsShowTheStakesAndAllowCancellingOrBanking(int width, int height)
     {
-        var run = AtlasCheckpoint.Open();
+        var run = AtlasCheckpoint.OpenTactical();
         Assert.True(run.Play(new Decision.Venture(District.Foundry, false)));
         AtlasCheckpoint.Finish(run);
         var cargo = run.Atlas!.Cargo;
@@ -165,19 +178,20 @@ public sealed class AtlasScreenTests : IDisposable
     [Fact]
     public void ThirdCircleMapShowsTheCurrentEnemiesAndTheCostOfTakingANewSeal()
     {
-        var run = AtlasCheckpoint.Open();
+        var run = AtlasCheckpoint.OpenTactical();
         for (int i = 0; i < 2; i++)
         {
             foreach (var district in new[] { District.Gardens, District.Observatory, District.Foundry, District.Heart })
                 AtlasCheckpoint.Conquer(run, district);
             if (i == 0) Assert.True(run.Play(new Decision.Carry(Keepsake.Lens)));
         }
-        Assert.Contains(AtlasScreen.Overview(run.Atlas!), l => l.Text.Contains("жизнь +70% · сила +44%"));
+        Assert.Equal(34, Atlas.EnemyPowerBonus(3));
+        Assert.Contains(AtlasScreen.Overview(run.Atlas!), l => l.Text.Contains("жизнь +70% · сила +34%"));
         AtlasCheckpoint.Conquer(run, District.Gardens);
         Store.Write(run);
         var frames = Play(120, 36, "1", "1", "s", "q");
-        Assert.Contains("Враги: жизнь +75% · сила +49%", frames[^2]);
-        Assert.Contains("После победы над хозяином: жизнь +85% · сила +59%", frames[^2]);
+        Assert.Contains("Враги: жизнь +75% · сила +39%", frames[^2]);
+        Assert.Contains("После победы над хозяином: жизнь +85% · сила +49%", frames[^2]);
         Assert.Contains("Печать получена", frames[^1]);
         Assert.DoesNotContain("После победы над хозяином", frames[^1]);
         Assert.Single(Store.Read()!.Atlas!.Seals);
@@ -186,7 +200,7 @@ public sealed class AtlasScreenTests : IDisposable
     [Fact]
     public void SealsOpenTheHeartAndTheRefugeLetsYouEquipOneKeepsake()
     {
-        var run = AtlasCheckpoint.Open();
+        var run = AtlasCheckpoint.OpenTactical();
         foreach (var district in new[] { District.Foundry, District.Gardens, District.Observatory })
             AtlasCheckpoint.Conquer(run, district);
         Store.Write(run);
@@ -201,7 +215,7 @@ public sealed class AtlasScreenTests : IDisposable
     [Fact]
     public void AFailedExpeditionRemainsReviewableAfterReturningToTheRefuge()
     {
-        var run = AtlasCheckpoint.Open();
+        var run = AtlasCheckpoint.OpenTactical();
         foreach (var slot in run.Hero.Inventory.Equipped.Keys.ToArray())
             Assert.True(run.Play(new Decision.Unequip(slot)));
         Assert.True(run.Play(new Decision.Venture(District.Gardens, true)));
@@ -218,7 +232,7 @@ public sealed class AtlasScreenTests : IDisposable
     [Fact]
     public void ASealLightsTheSelectedDistrictButLeavesTheHeartLocked()
     {
-        var run = AtlasCheckpoint.Open();
+        var run = AtlasCheckpoint.OpenTactical();
         AtlasCheckpoint.Conquer(run, District.Gardens);
         Store.Write(run);
         var frames = Play(100, 28, "1", "1", "s", "q");

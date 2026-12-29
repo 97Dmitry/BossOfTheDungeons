@@ -5,9 +5,10 @@ internal enum Training { Standard, Path, Trophies }
 
 // A reproducible playtest using only player-visible information and legal decisions.
 // Basic: no camp decisions. Equipped: same build as Tactical, but just swings the weapon.
-internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strategy strategy, Build? build = null)
+internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strategy strategy, Build? build = null,
+    bool tactical = false)
 {
-    private readonly Campaign _run = Campaign.Start("Дозор", heroClass, seed);
+    private readonly Campaign _run = Campaign.Start("Дозор", heroClass, seed, tactical);
     private Character Hero => _run.Hero;
     private Inventory Inventory => Hero.Inventory;
     private readonly List<int> _rounds = [];
@@ -20,6 +21,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
     public int RewardsForged { get; private set; }
     public int LastGearFloor { get; init; } = Dungeon.FinalDepth;
     public bool IgnoreUniques { get; init; }
+    public bool SkipSpeedBoots { get; init; }
     public ForgeStrategy? Forge { get; init; }
     // A drop experiment can keep one earned jewel for the rest of the run.
     public UniqueId KeptJewel { get; init; }
@@ -96,7 +98,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
         if (_run.Contract is { Kind: ContractKind.Pilgrimage } oath)
             routes = routes.Where(r => !oath.BreaksOn(r)).ToArray();
         if (routes.Length == 1 || strategy == Strategy.Basic) return routes[0];
-        if (!scout)
+        if (!scout || _run.Tactical)
         {
             var usual = _run.Depth < 14 ? Route.Treasury : routes[0];
             return Forge?.Passage(_run, routes, usual) ?? usual;
@@ -282,6 +284,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
             {
                 var item = items[i];
                 if (IgnoreUniques && item.Unique != UniqueId.None) continue;
+                if (SkipSpeedBoots && item.Affixes.Any(m => m.Stat == ItemPropertyType.Initiative)) continue;
                 if (buy && item.Price > Hero.Gold - reserve) continue;
                 foreach (var slot in Inventory.Slots(item))
                 {
@@ -344,22 +347,47 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
     {
         var combat = new Combat(hero, battle, seed);
         bool abstaining = battle.Contract is { Active: true, Kind: ContractKind.Abstinence };
+        if (battle.Tactical && strategy == Strategy.Tactical && flaskPercent == 50) flaskPercent = 62;
         if (!abstaining && strategy != Strategy.Basic && battle.Life * 100 <= combat.Stats.Life * flaskPercent &&
             combat.Blocked(Command.Flask) == null)
             return Command.Flask;
         if (strategy != Strategy.Tactical)
-            return Command.Attack(SkillId.Basic, Enumerable.Range(0, battle.Enemies.Count).First(i => battle.Enemies[i].Alive));
+            return Command.Attack(SkillId.Basic, battle.Provoker ?? Enumerable.Range(0, battle.Enemies.Count).First(i => battle.Enemies[i].Alive));
         var targets = Enumerable.Range(0, battle.Enemies.Count)
             .Where(i => battle.Enemies[i].Alive && (priority == null || priority == i || !battle.Enemies[priority.Value].Alive));
         var attacks = hero.Skills.Append(SkillId.Basic).SelectMany(id => targets.Select(i => Command.Attack(id, i)));
         var commands = attacks.Append(Command.Guard);
-        if (interrupt && !battle.InterruptSpent && battle.Room.Route == Route.Boss)
+        if (interrupt && !battle.Tactical && !battle.InterruptSpent && battle.Room.Route == Route.Boss)
             commands = commands.Concat(attacks.Where(a => battle.CanInterrupt(a.Target))
                 .Select(a => Command.Interrupt(a.Skill, a.Target)));
         if (empower && battle.CanEmpower(hero))
             commands = commands.Concat(attacks.Select(a => Command.Empower(a.Skill, a.Target)));
         var choice = commands.MaxBy(command => combat.Preview(command) is { } turn
             ? Score(turn.Next, combat.Stats) : double.NegativeInfinity);
+        if (battle.Tactical && !battle.Guarded && choice.TargetsEnemy())
+        {
+            int beforeNext = Initiative.Wait(battle.HeroReadiness - Initiative.Threshold, Initiative.Rate(battle.HeroInitiative));
+            bool waveDue = battle.NextWave is int turn && turn * Initiative.Tick - battle.Time < beforeNext;
+            bool exposed = battle.Life * 2 < combat.Stats.Life || battle.Wounds.Has(Status.Shock);
+            bool defender = hero.Path == Ascendancy.Guardian && battle.Enemies.Any(e => e.Alive && !e.Blocking);
+            if (waveDue || defender || exposed)
+            {
+                var after = combat.Preview(choice)!.Next;
+                if (!after.Won && (waveDue || defender || after.Enemies.Count(e => e.Alive) > 1
+                    && after.Enemies.Count(e => e.Alive) == battle.Enemies.Count(e => e.Alive))) return Command.Guard;
+            }
+        }
+        if (battle.Tactical && interrupt && choice.Kind == ActionKind.Attack && battle.CanInterrupt(choice.Target)
+            && battle.Enemies[choice.Target].Energy >= 2)
+        {
+            bool wave = battle.NextWave is int tick && tick * Initiative.Tick - battle.Time <= Initiative.Tick;
+            if (wave || battle.Wounds.Active.Count > 0 || battle.Life * 4 <= combat.Stats.Life * 3)
+            {
+                var mark = Command.Interrupt(choice.Skill, choice.Target);
+                if (combat.Preview(mark)?.Next is { } marked && marked.Enemies[choice.Target].Alive &&
+                    (wave || marked.Mana >= 2)) return mark;
+            }
+        }
         if (abstaining && combat.Preview(choice)!.Next.Life == 0 && combat.Blocked(Command.Flask) == null)
             return Command.Flask;
         return choice;

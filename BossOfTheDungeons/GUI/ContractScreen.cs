@@ -13,8 +13,8 @@ internal static class ContractScreen
     internal static string Rule(ContractKind kind) => kind switch
     {
         ContractKind.Pilgrimage => "За три этажа победите в каждом из трёх залов по разу. Порядок любой.",
-        ContractKind.Abstinence => $"Без фляги. В конце каждого хода — минимум {EchoContract.LifePercent}% жизни до лечения за победу.",
-        ContractKind.Haste => $"Выиграйте три боя за {EchoContract.TurnLimit} ходов суммарно. Фляга не тратит ход.",
+        ContractKind.Abstinence => $"Без фляги. После каждого действия и урона состояний — минимум {EchoContract.LifePercent}% жизни до лечения за победу.",
+        ContractKind.Haste => $"Выиграйте три боя за {EchoContract.TurnLimit} тактов суммарно.",
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
@@ -22,7 +22,7 @@ internal static class ContractScreen
     {
         ContractKind.Abstinence when command.Kind == ActionKind.Flask => "Фляга сорвёт контракт.",
         ContractKind.Abstinence => $"Жизнь ниже порога ({EchoContract.MinimumLife(maximumLife)}). Контракт будет сорван.",
-        ContractKind.Haste => $"Лимит в {EchoContract.TurnLimit} ходов исчерпан. Контракт будет сорван.",
+        ContractKind.Haste => $"Лимит в {EchoContract.TurnLimit} тактов исчерпан. Контракт будет сорван.",
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
@@ -30,9 +30,11 @@ internal static class ContractScreen
     {
         if (contract.Broken) return "Контракт сорван";
         if (contract.Fulfilled) return "Контракт выполнен";
-        string progress = contract.Kind == ContractKind.Haste
-            ? $"{contract.Turns}/{EchoContract.TurnLimit} х."
-            : $"{contract.Wins}/{EchoContract.Rooms}";
+        string progress = contract.Kind switch
+        {
+            ContractKind.Haste => $"{TacticalInfo.Time(contract.Time)}/{EchoContract.TurnLimit} т.",
+            _ => $"{contract.Wins}/{EchoContract.Rooms}"
+        };
         return $"{Name(contract.Kind)} {progress}";
     }
 
@@ -84,7 +86,7 @@ internal static class ContractScreen
             {
                 ContractKind.Pilgrimage => "разные залы",
                 ContractKind.Abstinence => $"≥{EchoContract.LifePercent}% жизни",
-                _ => $"≤{EchoContract.TurnLimit} ходов"
+                _ => $"≤{EchoContract.TurnLimit} тактов"
             }, Tone.Gold, blocked)).ToArray();
             var item = offers[0].Reward;
             string slot = Labels.SlotName(offers[0].Order.Slot);

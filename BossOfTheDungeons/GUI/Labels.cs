@@ -32,9 +32,9 @@ internal static class Labels
         _ => throw new ArgumentOutOfRangeException(nameof(status))
     };
 
-    public static string Effects(Effects effects) => string.Join(" · ",
+    public static string Effects(Effects effects, int? time = null) => string.Join(" · ",
         effects.Active.GroupBy(e => e.Kind).Select(group =>
-            StatusName(group.Key) + (group.Count() > 1 ? $" ×{group.Count()}" : $" {group.First().Turns} х.")));
+            StatusName(group.Key) + (group.Count() > 1 ? $" ×{group.Count()}" : $" {TacticalInfo.Duration(group.First(), time)}")));
 
     public static string ShortEffects(Effects effects) => string.Join(" ",
         effects.Active.GroupBy(e => e.Kind).Select(group =>
@@ -53,6 +53,7 @@ internal static class Labels
     public static string MoveText(Battle battle, int slot, Defense defense, int width, Battle? after = null)
     {
         var enemy = battle.Enemies[slot];
+        if (battle.Tactical) return TacticalInfo.Readiness(enemy.Initiative, enemy.Readiness);
         var intent = Intent.Read(enemy, battle.Wounds);
         if (intent.Power == 0) return intent.Name;
         int damage = intent.Damage(defense, battle.Wounds);

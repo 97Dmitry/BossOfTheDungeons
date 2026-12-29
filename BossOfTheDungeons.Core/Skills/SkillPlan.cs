@@ -5,6 +5,15 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
     Status? Effect, int Hits, bool Area, int Cost, int LifeCost, int Leech, bool Cull, bool NoEffects, Facet Facet,
     Sigil ActiveSigils, Aura Aura, bool Confluence, bool Fortify, bool Breach, bool Contagion)
 {
+    public int SlowPercent => NoEffects ? 0 : Id switch
+    {
+        SkillId.Slow => 20,
+        SkillId.HeavyAir => 10,
+        _ => 0
+    };
+    public int SlowDuration => SlowPercent == 0 ? 0 :
+        2 * Dungeons.Initiative.Tick + (LingeringChill ? Dungeons.Initiative.Tick / 2 : 0);
+    private bool LingeringChill { get; init; }
     public int Hit => Parts.Total;
     private bool PoisonOnHit { get; init; }
     private double BleedScale { get; init; } = 1;
@@ -121,6 +130,7 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
         if (hero.Has(Discipline.Torment)) hit *= .9;
         if (hero.Has(Discipline.Broadside) && area) hit *= 1.22;
         if (burnToPoison) hit *= .8;
+        if (hero.Has(Talent.Haste)) hit *= .85;
         double fireScale = (trail ? .8 : 1) * (hero.Has(Talent.FireLance) ? 1.4 : 1);
         var parts = DamageParts.Build(stats, source, hit, kindling, magicToFire, seal || trail, fireScale);
         if (hero.Has(Discipline.Concentrate) && parts.Chaos > 0) dot *= 1.35;
@@ -142,6 +152,7 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
             cull, Has(Support.Brutality), facet, stats.ActiveSigils, stats.Aura,
             Has(Support.Confluence), Has(Support.Fortify), Has(Support.Breach), Has(Support.Contagion))
         {
+            LingeringChill = hero.Has(Talent.LingeringChill),
             ExtraCriticalChance = (holy ? Bonus(Talent.GoldenEdge, 10) : 0) + (area ? 0 : Bonus(Talent.Tension, 9))
                 + Bonus(Talent.Spectrum, 6 * (kinds - 1)),
             TalentBarrierPercent = (magic ? Bonus(Talent.StormShield, 6) : 0) + (chaos ? Bonus(Talent.NightWard, 6) : 0)

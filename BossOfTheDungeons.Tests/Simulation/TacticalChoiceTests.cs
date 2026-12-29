@@ -5,13 +5,18 @@ namespace BossOfTheDungeons.Tests.Simulation;
 public sealed class TacticalChoiceTests(ITestOutputHelper output)
 {
     [Fact]
-    public void EachPlanBenefitsFromADifferentDecisionOnAMatchedOpening()
+    public void EachPlanBenefitsFromADifferentDecisionOnAMatchedOpening() => ComparePlans(tactical: false);
+
+    [Fact]
+    public void TacticalDecisionsBenefitBothPlansAfterPayingForBothRefunds() => ComparePlans(tactical: true);
+
+    private void ComparePlans(bool tactical)
     {
         foreach (var kind in Enum.GetValues<CharacterClassEnum>())
             foreach (var path in Talents.Paths(kind))
             {
-                var (a, b) = BuildPairs.For(kind, path);
-                var choices = Openings(kind, a, b).ToArray();
+                var (a, b) = tactical ? BuildPairs.Tactical(kind, path) : BuildPairs.For(kind, path);
+                var choices = Openings(kind, a, b, tactical).ToArray();
                 // A choice may exclude one seed on the other side. Keeping the two
                 // strongest witnesses on different seeds is therefore sufficient.
                 IEnumerable<Choice> Best(Func<Choice, Trial> plan) =>
@@ -32,38 +37,64 @@ public sealed class TacticalChoiceTests(ITestOutputHelper output)
 
     // At the camp before each encounter use exactly the same history in both arms.
     // Pay both refunds and buy the other skill even on the arm keeping the old plan.
-    private static IEnumerable<Choice> Openings(CharacterClassEnum kind, Tactic a, Tactic b)
+    private static IEnumerable<Choice> Openings(CharacterClassEnum kind, Tactic a, Tactic b, bool tactical)
     {
+        int? strongA = null, strongB = null;
         foreach (int seed in Enumerable.Range(40000, 32))
         {
-            var source = new Expedition(kind, seed, Strategy.Tactical, a.Plan) { IgnoreUniques = true }
+            var source = new Expedition(kind, seed, Strategy.Tactical, a.Plan, tactical) { IgnoreUniques = true }
                 .Play(training: Training.Path);
             var camp = source.Restart();
             foreach (var decision in source.History)
             {
-                if (camp.EnteredEcho && decision is Decision.Enter enter)
+                if (camp.EnteredEcho && decision is Decision.Enter enter && Match(camp, enter, a, b) is { } choice)
                 {
-                    int cost = camp.Hero.RefundCost + PathTalents.RefundPrice +
-                        (camp.Hero.Knows(b.Plan.Skills[2]) ? 0 : Shopping.Shop.SkillPrice);
-                    if (camp.Hero.Gold >= cost)
-                    {
-                        var left = Prepare(camp, a.Plan, b.Plan.Skills[2], enter);
-                        var right = Prepare(camp, b.Plan, b.Plan.Skills[2], enter);
-                        Assert.Equal(camp.Hero.Gold - cost, left.Hero.Gold);
-                        Assert.Equal(left.Hero.Gold, right.Hero.Gold);
-                        Assert.Equal(left.Hero.LifeFraction, right.Hero.LifeFraction);
-                        Assert.Equal(left.Battle!.Flasks, right.Battle!.Flasks);
-                        Assert.Equal(left.Battle.Enemies.Select(e => (e.Kind, e.Health)),
-                            right.Battle.Enemies.Select(e => (e.Kind, e.Health)));
-                        if (Divergence(left, right, a.Key, b.Key) is { } choice) yield return choice;
-                    }
+                    yield return choice;
+                    // Once both examples have the maximum effect on distinct seeds,
+                    // no later seed can improve the pair. Keep the full v11 scan.
+                    if (tactical && choice.A is { Advantage: not null, Effect: 2 }) strongA = seed;
+                    if (tactical && choice.B is { Advantage: not null, Effect: 2 }) strongB = seed;
+                    if (strongA != null && strongB != null && strongA != strongB) yield break;
                 }
                 Assert.True(camp.Play(decision));
             }
         }
     }
 
-    private static Campaign Prepare(Campaign camp, Build plan, SkillId purchase, Decision.Enter enter)
+    private static Choice? Match(Campaign camp, Decision.Enter enter, Tactic a, Tactic b)
+    {
+        var purchase = b.Plan.Skills[2];
+        int cost = camp.Hero.RefundCost + PathTalents.RefundPrice +
+            (camp.Hero.Knows(purchase) ? 0 : Shopping.Shop.SkillPrice);
+        if (camp.Hero.Gold < cost) return null;
+        var left = Prepare(camp, a.Plan, purchase);
+        var right = Prepare(camp, b.Plan, purchase);
+        Assert.Equal(camp.Hero.Gold - cost, left.Hero.Gold);
+        Assert.Equal(left.Hero.Gold, right.Hero.Gold);
+        Assert.Equal(left.Hero.LifeFraction, right.Hero.LifeFraction);
+        Assert.Equal(left.Hero.Flasks, right.Hero.Flasks);
+        if (camp.Tactical) SameEquipment(left.Hero, right.Hero);
+        Assert.True(left.Play(enter));
+        Assert.True(right.Play(enter));
+        if (camp.Tactical && (left.Battle == null || right.Battle == null)) return null;
+        Assert.Equal(left.Battle!.Flasks, right.Battle!.Flasks);
+        Assert.Equal(left.Battle.Enemies.Select(e => (e.Kind, e.Health)),
+            right.Battle.Enemies.Select(e => (e.Kind, e.Health)));
+        return Divergence(left, right, a.Key, b.Key);
+    }
+
+    private static void SameEquipment(Character left, Character right)
+    {
+        Assert.Equal(left.Inventory.Equipped.Count, right.Inventory.Equipped.Count);
+        foreach (var (slot, item) in left.Inventory.Equipped)
+        {
+            var other = right.Inventory.Equipped[slot];
+            Assert.Equal(item.Affixes.ToArray(), other.Affixes.ToArray());
+            Assert.Equal(item, other with { Affixes = item.Affixes });
+        }
+    }
+
+    private static Campaign Prepare(Campaign camp, Build plan, SkillId purchase)
     {
         var run = AtlasComparisonTests.Copy(camp);
         var hero = run.Hero;
@@ -79,7 +110,6 @@ public sealed class TacticalChoiceTests(ITestOutputHelper output)
         foreach (var (support, skill) in plan.Links) Play(new Decision.Link(support, skill));
         Assert.Equal(0, hero.Points);
         Assert.Equal(0, hero.PathPoints);
-        Play(enter);
         return run;
     }
 
@@ -98,7 +128,7 @@ public sealed class TacticalChoiceTests(ITestOutputHelper output)
             if (first != second)
             {
                 if (first == Command.Flask || second == Command.Flask) return null;
-                return new(a.Seed, a.Depth, x.Round,
+                return new(a.Seed, a.Depth, a.Tactical ? x.HeroActions + 1 : x.Round,
                     Compare(a, first, second, left), Compare(b, second, first, right));
             }
             Assert.True(a.Play(new Decision.Act(first)));
@@ -114,7 +144,9 @@ public sealed class TacticalChoiceTests(ITestOutputHelper output)
         var combat = new Combat(hero, battle, run.Seed);
         if (combat.Blocked(other) != null)
             other = pick != Command.Guard && !battle.Guarded ? Command.Guard :
-                Command.Attack(SkillId.Basic, Enumerable.Range(0, battle.Enemies.Count).First(i => battle.Enemies[i].Alive));
+                Command.Attack(SkillId.Basic, battle.Provoker ??
+                    Enumerable.Range(0, battle.Enemies.Count).First(i => battle.Enemies[i].Alive));
+        Assert.Null(combat.Blocked(other));
         var preview = combat.Preview(pick)!;
         var chosen = Follow(hero, battle, run.Seed, pick);
         var alternative = Follow(hero, battle, run.Seed, other);
@@ -151,14 +183,37 @@ public sealed class TacticalChoiceTests(ITestOutputHelper output)
         int turns = 0, paid = 0;
         while (!battle.Over && turns < 2)
         {
-            var preview = new Combat(hero, battle, seed).Preview(command);
-            if (preview == null) return null;
-            paid += preview.Events.Count(e => e.Kind == EventKind.Reaction && e.Amount > 0);
-            battle = preview.Next;
+            var outcome = new Combat(hero, battle, seed).Commit(command);
+            if (outcome == null) return null;
+            paid += outcome.Events.Count(e => e.Kind == EventKind.Reaction && e.Amount > 0);
+            battle = outcome.Next;
             if (command != Command.Flask) turns++;
             if (!battle.Over && turns < 2) command = Move(hero, battle, seed);
         }
         return new(battle, paid);
+    }
+
+    private static void SameOutcome(Forecast original, Forecast copy)
+    {
+        Assert.Equal(original.Events, copy.Events);
+        var a = original.Next;
+        var b = copy.Next;
+        Assert.False(TalentUseTests.Changed(a, b));
+        Assert.Equal((a.Time, a.HeroReadiness, a.HeroActions, a.Flasks), (b.Time, b.HeroReadiness, b.HeroActions, b.Flasks));
+        Assert.Equal(a.HeroInitiative, b.HeroInitiative);
+        Assert.Equal(a.Slows.Active, b.Slows.Active);
+        Assert.Equal(a.Wounds.Active, b.Wounds.Active);
+        Assert.Equal(a.Pending.ToArray(), b.Pending.ToArray());
+        Assert.Equal(a.Enemies.Select(e => (e.Readiness, e.TurnsTaken, e.Energy, e.Phase)),
+            b.Enemies.Select(e => (e.Readiness, e.TurnsTaken, e.Energy, e.Phase)));
+    }
+
+    private static Campaign Reload(Campaign run)
+    {
+        using var stream = new MemoryStream();
+        Replay.Write(stream, run);
+        stream.Position = 0;
+        return Replay.Read(stream);
     }
 
     private void Verify(Ascendancy path, Choice choice, bool left)
@@ -167,24 +222,25 @@ public sealed class TacticalChoiceTests(ITestOutputHelper output)
         var trial = left ? choice.A : choice.B;
         Assert.NotEqual(trial.Pick, trial.Alternative);
         Assert.True(trial.Effect > 0, $"{path}: removing the defining talent changed neither outcome");
-        output.WriteLine($"Choice {path} {(left ? 'A' : 'B')} {choice.Seed}/{choice.Depth}/{choice.Round} " +
+        string label = trial.Run.Tactical ? "Tactical" : "Choice";
+        output.WriteLine($"{label} {path} {(left ? 'A' : 'B')} {choice.Seed}/{choice.Depth}/{choice.Round} " +
             $"{Show(choice.A.Pick)} vs {Show(choice.B.Pick)} alternative {Show(trial.Alternative)} " +
             $"{trial.Advantage} effect {trial.Effect}");
         foreach (var branch in new[] { choice.A, choice.B })
         {
             var run = branch.Run;
+            var expected = new Combat(run.Hero, run.Battle!, run.Seed).Commit(branch.Pick)!;
             Assert.True(run.Play(new Decision.Act(branch.Pick)));
-            using var stream = new MemoryStream();
-            Replay.Write(stream, run);
-            stream.Position = 0;
-            var loaded = Replay.Read(stream);
-            var turn = new BattleReview(loaded, choice.Depth).Turns[^1];
+            var loaded = run.Tactical ? Reload(run) : AtlasComparisonTests.Copy(run);
+            var review = new BattleReview(loaded, choice.Depth);
+            var turn = review.Turns[^1];
             Assert.Equal(branch.Pick, turn.Command);
+            var preview = new Combat(review.Hero, turn.Before, review.Seed).Preview(turn.Command)!;
+            SameOutcome(branch.Forecast, preview);
+            if (!run.Tactical) SameOutcome(branch.Forecast, expected);
+            Assert.Equal(preview.Events, expected.Events.Take(preview.Events.Count));
             foreach (var result in new[] { run.LastTurn!, loaded.LastTurn!, turn.Result })
-            {
-                Assert.Equal(branch.Forecast.Events, result.Events);
-                Assert.False(TalentUseTests.Changed(branch.Forecast.Next, result.Next));
-            }
+                SameOutcome(expected, result);
         }
     }
 }

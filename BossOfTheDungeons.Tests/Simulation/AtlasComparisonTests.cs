@@ -119,14 +119,14 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
     }
 
     internal static void CompareRefunds(ITestOutputHelper output, CharacterClassEnum kind, Build plan,
-        Talent[] general, int first, int count, string label, bool forge = false)
+        Talent[] general, int first, int count, string label, bool forge = false, bool tactical = false)
     {
         var focused = new Voyage();
         var shared = new Voyage();
         int entrants = 0, gained = 0, lost = 0;
         foreach (int seed in Enumerable.Range(first, count))
         {
-            Expedition Start() => new(kind, seed, Strategy.Tactical, plan)
+            Expedition Start() => new(kind, seed, Strategy.Tactical, plan, tactical)
             {
                 IgnoreUniques = true,
                 Forge = forge ? new ForgeStrategy() : null
@@ -235,7 +235,8 @@ public sealed class AtlasComparisonTests(ITestOutputHelper output)
                     {
                         if (pairs != null) Compare(run, district, pairs[rank]);
                         Assert.True(run.Play(new Decision.Venture(district, peril)));
-                        AtlasCheckpoint.Finish(run);
+                        if (run.OpeningDefeat == null) AtlasCheckpoint.Finish(run);
+                        else Assert.Equal(ReturnKind.Lost, city.LastReturn!.Kind);
                         totals.Fights++;
                     } while (run.State == CampaignState.Crossroads);
                     var trip = city.LastReturn!;

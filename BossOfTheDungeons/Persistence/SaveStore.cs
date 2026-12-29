@@ -15,7 +15,7 @@ internal sealed class SaveStore(string path)
                 Environment.SpecialFolderOption.DoNotVerify);
             if (string.IsNullOrEmpty(root))
                 throw new IOException("Нет папки данных пользователя. Укажите --save ПУТЬ или --no-save.");
-            return Path.Combine(root, "BossOfTheDungeons", "run.json");
+            return Path.Combine(root, "BossOfTheDungeons", "run.v12.json");
         }
     }
 

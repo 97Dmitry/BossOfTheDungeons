@@ -17,6 +17,8 @@ public sealed record EchoContract
     public Item Reward { get; }
     public ImmutableArray<Route> Visited { get; private init; } = [];
     public int Wins { get; private init; }
+    public int Time { get; private init; }
+    private int Elapsed { get; init; }
     public int Turns { get; private init; }
     public bool Broken { get; private init; }
     public bool Fulfilled => !Broken && Wins == Rooms;
@@ -73,6 +75,30 @@ public sealed record EchoContract
         Visited = [.. Visited, route],
         Broken = Broken || BreaksOn(route)
     };
+
+    // In v12 only elapsed time counts. At the exact deadline a ready
+    // participant (or a due wound) can still deliver the winning hit.
+    internal EchoContract Observe(Battle next, int maximumLife, bool drank = false, bool awaitingInput = false)
+    {
+        if (!Active) return this;
+        int time = Elapsed + next.Time;
+        int wins = Wins + (next.Won ? 1 : 0);
+        bool broken = next.Life == 0 || Kind switch
+        {
+            ContractKind.Abstinence => drank || !awaitingInput && next.Life < MinimumLife(maximumLife),
+            ContractKind.Haste => time > TurnLimit * Initiative.Tick ||
+                time == TurnLimit * Initiative.Tick && next.Won && wins < Rooms,
+            _ => false
+        };
+        return this with
+        {
+            Time = time,
+            Elapsed = next.Won ? time : Elapsed,
+            Turns = (time + Initiative.Tick - 1) / Initiative.Tick,
+            Wins = wins,
+            Broken = broken
+        };
+    }
 
     internal EchoContract Advance(Command command, Battle next, int maximumLife)
     {

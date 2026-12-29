@@ -19,12 +19,14 @@ public enum EventKind
     Strike, Ailment, Afflicted, Death, Explosion, Execution, Harvest, Leech, Reflection,
     EnemyStrike, EnemyBlocked, EnemyHeal, Enrage, Resonance, Barrier, Wound, WoundDamage, Recharge, Guard, Flask, Collapse,
     Reaction, ReactionMissed, Inherit, Cleanse, Mana, Extinguish, Extend, Interrupted, Empowered, Forget, DrainMana,
-    Wave, WaveStopped, Purge, Antidote, WoundSpent, CopiedPoison
+    Wave, WaveStopped, Purge, Antidote, WoundSpent, CopiedPoison,
+    EnemyMove, Provoked, Marked, MissedInterrupt, ThirdPhase, Boost, Slowed, AidDrain, AidPower, AllyCleanse
 }
 
 // The subject is the index in the encounter roster. Defeated enemies keep their indices.
 public readonly record struct BattleEvent(EventKind Kind, int Subject = -1, int Amount = 0,
-    Status? Status = null, bool Critical = false, SkillId Skill = SkillId.Basic, Move? InterruptedMove = null);
+    Status? Status = null, bool Critical = false, SkillId Skill = SkillId.Basic, Move? InterruptedMove = null,
+    Move? ExecutedMove = null);
 
 public sealed record Forecast(Battle Next, IReadOnlyList<BattleEvent> Events)
 {
@@ -50,11 +52,38 @@ public sealed record Battle
     public int? LastTarget { get; internal set; }
     public int Flasks { get; internal set; }
     public int KillsToCharge { get; internal set; }
+    public bool Tactical { get; internal init; } = true;
+    public int Time { get; internal set; }
+    public int HeroReadiness { get; internal set; }
+    public float HeroInitiative { get; internal set; }
+    public int HeroActions { get; internal set; }
+    public SlowEffects Slows { get; init; } = new();
+    public IReadOnlyList<BattleEvent> OpeningEvents { get; internal set; } = [];
+    // The part of a tied group still to act survives the pause for player input.
+    internal ImmutableArray<int> Pending { get; set; } = [];
+    internal int Groups { get; set; }
+    internal int TicksFinished { get; set; }
+    internal int Healed { get; set; }
+    internal int BarrierGained { get; set; }
+    internal ImmutableArray<BattleEvent> SinceLastAction { get; set; } = [];
     public int Round { get; internal set; } = 1;
     public int? NextWave => Room.Visit?.NextWave(Round);
     public bool Guarded { get; internal set; }
     public bool Drank { get; internal set; }
     public bool InterruptSpent { get; internal set; }
+    public bool InterruptedThisTick { get; internal set; }
+    public int? Provoker { get; internal set; }
+    internal bool IsBlocking(Enemy enemy) => Tactical ? enemy.Blocking : enemy.Intent == Move.Block;
+
+    internal void ExpireTactics()
+    {
+        foreach (var enemy in Enemies)
+        {
+            if (enemy.AidUntil <= Time) enemy.BreakAid();
+            if (enemy.BoostUntil <= Time) enemy.BoostUntil = 0;
+        }
+    }
+
     public Effects Wounds { get; init; } = new();
     public IReadOnlyList<Enemy> Enemies => Room.Enemies;
     public Enemy? AuraBearer => Enemies.FirstOrDefault(e => e.Alive && e.Catalyst != Catalyst.None);
@@ -66,7 +95,7 @@ public sealed record Battle
     // Both guardians share a single opportunity. Mana is checked separately for each skill.
     public bool CanInterrupt(int target) =>
         !InterruptSpent && !Over && target >= 0 && target < Enemies.Count &&
-        Enemies[target] is { Alive: true, Boss: true } enemy && Intent.IsHeavy(enemy.Intent);
+        Enemies[target] is { Alive: true, Boss: true } enemy && (Tactical ? Provoker == null || Provoker == target : Intent.IsHeavy(enemy.Intent));
 
     public static Battle Begin(Character hero, Dungeon room, EchoContract? contract = null)
     {
@@ -74,6 +103,8 @@ public sealed record Battle
         var battle = new Battle
         {
             Room = room,
+            Tactical = hero.Tactical,
+            HeroInitiative = stats.Initiative,
             Contract = contract?.Enter(room.Route),
             Life = hero.LifeAt(stats.Life),
             Barrier = stats.Barrier,
@@ -93,6 +124,7 @@ public sealed record Battle
     internal Battle Copy() => this with
     {
         Room = Room with { Enemies = Array.AsReadOnly(Enemies.Select(e => e.Copy()).ToArray()) },
-        Wounds = Wounds.Copy()
+        Wounds = Wounds.Copy(),
+        Slows = Slows.Copy()
     };
 }

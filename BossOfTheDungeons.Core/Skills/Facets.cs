@@ -41,6 +41,8 @@ public static class Facets
         SkillId.Volley => (Facet.Ferocity, Facet.Grace),
         SkillId.EmberWard => (Facet.Shelter, Facet.Grace),
         SkillId.DistillVenom => (Facet.Pursuit, Facet.Reprisal),
+        SkillId.Slow => (Facet.Grace, Facet.Reprisal),
+        SkillId.HeavyAir => (Facet.Shelter, Facet.Resonator),
         _ => (Facet.None, Facet.None)
     };
 

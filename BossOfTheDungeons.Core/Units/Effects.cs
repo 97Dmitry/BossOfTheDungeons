@@ -1,9 +1,12 @@
+using BossOfTheDungeons.Dungeons;
+
 namespace BossOfTheDungeons.Units;
 
 public enum Status { Bleed, Burn, Poison, Shock, Fracture }
 
 public sealed record Effect(Status Kind, int Power, int Turns)
 {
+    public int NextAt { get; init; } = Initiative.Tick;
     public bool Explosive { get; init; }
     public bool ChaosBurn { get; init; }
     public bool Damaging => Kind is Status.Bleed or Status.Burn or Status.Poison;
@@ -28,7 +31,9 @@ public sealed class Effects
         _active = active;
         Active = active.AsReadOnly();
     }
-    internal Effects Copy() => new([.. _active]);
+    internal int Time { get; set; }
+    internal int NextEvent => _active.Count == 0 ? int.MaxValue : _active.Min(e => e.NextAt);
+    internal Effects Copy() => new([.. _active]) { Time = Time };
     internal void Cleanse() => _active.Clear();
     internal void ConsumeDamage() => _active.RemoveAll(e => e.Damaging);
     internal void Remove(Status kind) => _active.RemoveAll(e => e.Kind == kind);
@@ -52,24 +57,27 @@ public sealed class Effects
         return doses.Length;
     }
 
-    internal bool Apply(Status kind, int power, int turns, bool explosive = false, bool chaosBurn = false)
+    internal bool Apply(Status kind, int power, int turns, bool explosive = false, bool chaosBurn = false, int? nextAt = null)
     {
         if (turns <= 0) return false;
+        int due = nextAt ?? Time + Initiative.Tick;
         var existing = Active.Where(e => e.Kind == kind).ToArray();
         if (kind == Status.Poison && existing.Length == PoisonCap)
         {
             var weakest = existing.MinBy(e => e.Power * e.Turns)!;
             if (weakest.Power * weakest.Turns > power * turns) return false;
+            if (weakest.Power == power) due = Math.Min(due, weakest.NextAt);
             _active.Remove(weakest);
         }
         else if (kind != Status.Poison && existing.Length > 0)
         {
             var old = existing[0];
+            if (old.Damaging && old.Power == power) due = Math.Min(due, old.NextAt);
             if (old.Power > power || old.Power == power && (old.Turns > turns ||
-                old.Turns == turns && (old.Explosive || !explosive))) return false;
+                old.Turns == turns && (old.Explosive || !explosive) && (old.Damaging || old.NextAt >= due))) return false;
             _active.Remove(old);
         }
-        _active.Add(new Effect(kind, power, turns) { Explosive = explosive, ChaosBurn = kind == Status.Burn && chaosBurn });
+        _active.Add(new Effect(kind, power, turns) { NextAt = due, Explosive = explosive, ChaosBurn = kind == Status.Burn && chaosBurn });
         return true;
     }
 
@@ -92,13 +100,21 @@ public sealed class Effects
         return changed;
     }
 
-    internal void Elapse()
+    internal int DueDamage(Defense defense) => Active.Where(e => e.Damaging && e.NextAt == Time)
+        .Sum(e => DamagePerTurn(e, defense));
+
+    internal void Elapse(bool timed = false, bool damageOnly = false)
     {
         for (int i = Active.Count - 1; i >= 0; i--)
         {
             var effect = Active[i];
+            if (timed && effect.NextAt != Time || damageOnly && !effect.Damaging) continue;
             if (effect.Turns <= 1) _active.RemoveAt(i);
-            else _active[i] = effect with { Turns = effect.Turns - 1 };
+            else _active[i] = effect with
+            {
+                Turns = effect.Turns - 1,
+                NextAt = timed ? Time + Initiative.Tick : effect.NextAt
+            };
         }
     }
 }

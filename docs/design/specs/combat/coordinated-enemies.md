@@ -1,6 +1,6 @@
 # 19.3. Взаимодействия врагов и фазы хранителей
 
-[План развития](../../README.md) → Бой · **Проект** · v12 · После [№ 19.2](enemy-ai.md)
+[План развития](../../README.md) → Бой · [**В игре**](../../../player/combat/tactics.md) · v12 · После [№ 19.2](enemy-ai.md)
 
 ## Задача игрока
 
@@ -77,3 +77,11 @@
 [парных врат](../../../../BossOfTheDungeons.Tests/Battles/TwinGateTests.cs),
 [разбора](../../../../BossOfTheDungeons.Tests/Battles/BattleReviewTests.cs)
 и [экрана боя](../../../../BossOfTheDungeons.Tests/Interface/GuardianScreenTests.cs).
+
+## Проверка v12
+
+[Проверки связей и фаз](../../../../BossOfTheDungeons.Tests/Battles/CoordinatedEnemyTests.cs)
+и [восстановления боя](../../../../BossOfTheDungeons.Tests/Persistence/TacticalReplayTests.cs).
+В [разборе четырёх угроз](../../../balance/coordination.md) сравниваются
+действия на копиях одного поля. В [приёмке 48 сборок](../../../balance/tactical-release.md)
+учтены выходы в третью фазу, фляги и причины поражений.

@@ -30,7 +30,7 @@ public sealed class BuildDiversityTests(ITestOutputHelper output)
         new BuildSeries(output).Compare(40000, forge: false);
 }
 
-// Independent test classes let xUnit run the five seed ranges concurrently.
+// Keep the v11 measurements available as a baseline for the same checks in v12.
 public sealed class UnforgedHoldoutTests(ITestOutputHelper output)
 {
     [Fact]
@@ -59,12 +59,26 @@ public sealed class ForgeHoldoutTests(ITestOutputHelper output)
         new BuildSeries(output).Compare(63000, forge: true);
 }
 
-internal sealed class BuildSeries(ITestOutputHelper output)
+public sealed class TacticalReleaseTests(ITestOutputHelper output)
+{
+    [Fact]
+    public void EveryPlanCanFinishWithoutTheForge() =>
+        new BuildSeries(output, tactical: true).Compare(74000, forge: false);
+}
+
+public sealed class TacticalForgeReleaseTests(ITestOutputHelper output)
+{
+    [Fact]
+    public void EveryPlanCanFinishWithTheForgeAndPreparationStillMatters() =>
+        new BuildSeries(output, tactical: true).Compare(74000, forge: true);
+}
+
+internal sealed class BuildSeries(ITestOutputHelper output, bool tactical = false)
 {
     private const int Count = 32;
 
     private sealed record Result(Ascendancy Path, Discipline Key, int Echo, int Basic, int Alternating, int Safe,
-        int Risk, int OldGear, int OldCrowns, int Random, int RandomCrowns, int FrozenThird, int RefitFirst, int RefitThird);
+        int Risk, int OldGear, int OldCrowns, int Random, int RandomCrowns, int FrozenThird, int RefitFirst, int RefitThird, int ActiveRuns);
 
     internal void Compare(int start, bool forge)
     {
@@ -72,7 +86,7 @@ internal sealed class BuildSeries(ITestOutputHelper output)
         foreach (var kind in Enum.GetValues<CharacterClassEnum>())
             foreach (var path in Talents.Paths(kind))
             {
-                var (a, b) = BuildPairs.For(kind, path);
+                var (a, b) = tactical ? BuildPairs.Tactical(kind, path) : BuildPairs.For(kind, path);
                 var first = Measure(kind, a, start, forge);
                 var second = Measure(kind, b, start, forge);
                 results.Add(first);
@@ -81,7 +95,7 @@ internal sealed class BuildSeries(ITestOutputHelper output)
                     Math.Min(first.RefitThird, second.RefitThird) < Count / 2)
                     foreach (var tactic in new[] { a, b })
                         CompareRefunds(output, kind, tactic.Plan, ClassBuilds.Shared(kind),
-                            start, Count, $"{path} {tactic.Key}", forge);
+                            start, Count, $"{path} {tactic.Key}", forge, tactical);
             }
 
         int starts = Count * results.Count;
@@ -90,6 +104,7 @@ internal sealed class BuildSeries(ITestOutputHelper output)
         output.WriteLine($"Seeds {start}–{start + Count - 1}: {starts} starts, {echo} Echo, {risk} first Breach, " +
             $"refitted {thirdUpgraded}/{firstUpgraded} III/I, forge {forge}");
         Assert.Equal(48, results.Count);
+        Assert.All(results, r => Assert.True(r.ActiveRuns > 0, $"{r.Path}: no effect of {r.Key} in the Echo"));
         Assert.All(results, r => Assert.True(r.RefitThird >= 4, $"{r.Path}/{r.Key}: {r.RefitThird}/{Count}"));
         Assert.True(echo >= 2 * results.Sum(r => r.OldGear));
         Assert.True(100 * (echo - results.Sum(r => r.Random)) >= 15 * starts);
@@ -118,7 +133,7 @@ internal sealed class BuildSeries(ITestOutputHelper output)
         {
             void Control(Build build, int gearFloor, ref int cleared, ref int crowns)
             {
-                var control = new Expedition(kind, seed, Strategy.Tactical, build)
+                var control = new Expedition(kind, seed, Strategy.Tactical, build, tactical)
                 {
                     IgnoreUniques = true,
                     Forge = forge ? new ForgeStrategy() : null,
@@ -130,9 +145,9 @@ internal sealed class BuildSeries(ITestOutputHelper output)
             }
 
             Control(plan, 9, ref oldGear, ref oldCrowns);
-            Control(plan with { Priorities = EndgameTests.RandomGroups(seed) }, Dungeon.FinalDepth, ref random, ref randomCrowns);
+            Control(plan with { Priorities = EndgameTests.RandomGroups(seed, tactical) }, Dungeon.FinalDepth, ref random, ref randomCrowns);
             var smith = forge ? new ForgeStrategy() : null;
-            var game = new Expedition(kind, seed, Strategy.Tactical, plan) { IgnoreUniques = true, Forge = smith };
+            var game = new Expedition(kind, seed, Strategy.Tactical, plan, tactical) { IgnoreUniques = true, Forge = smith };
             var run = game.Play(training: Training.Path);
             Assert.DoesNotContain(run.History, d => d is Decision.SetSkill skill && Grimoire.All.Contains(skill.Skill));
             if (run.Cleared >= Dungeon.CampaignDepth) campaign++;
@@ -175,15 +190,17 @@ internal sealed class BuildSeries(ITestOutputHelper output)
             $" losses {string.Join('/', refit.Defeats)} simple {basic}/{alternating}/{last}" +
             $" first {safe}/{risk} old {oldGear}/{oldCrowns} random {random}/{randomCrowns} unbeaten {unbeaten}");
         output.WriteLine($"Effect {plan.Path} {tactic.Key}: {uses.Changed}/{uses.Turns} turns in {uses.Runs}/{campaign} runs");
+        if (tactical)
+            output.WriteLine($"Tactics {plan.Path} {tactic.Key}: III {uses.Phases}, flasks {uses.Flasks}, " +
+                $"deaths hit/wound/other {uses.Hits}/{uses.Wounds}/{uses.Other}");
         if (forge)
         {
             output.WriteLine($"Smiths {plan.Path} {tactic.Key}: {smiths} users, {refines} refines, " +
                 $"temper {exceptional}/{intact}/{weakened}");
             Assert.True(smiths > 0);
         }
-        Assert.True(uses.Runs > 0, $"{plan.Path}: no effect of {tactic.Key} in the Echo");
         return new(plan.Path, tactic.Key, echo, basic, alternating, safe, risk, oldGear, oldCrowns, random,
-            randomCrowns, breach.Finished[^1], refit.Finished[0], refit.Finished[^1]);
+            randomCrowns, breach.Finished[^1], refit.Finished[0], refit.Finished[^1], uses.Runs);
     }
 
     // Count changes on turns the hero actually played. A trigger which restores
@@ -193,6 +210,7 @@ internal sealed class BuildSeries(ITestOutputHelper output)
         public int Turns { get; private set; }
         public int Changed { get; private set; }
         public int Runs { get; private set; }
+        public int Phases, Flasks, Hits, Wounds, Other;
 
         public Campaign Replay(Campaign source)
         {
@@ -208,9 +226,28 @@ internal sealed class BuildSeries(ITestOutputHelper output)
                     without = copy.Hero.PreviewDisciplines(copy.Hero.Disciplines.Where(d => d != key));
                 }
                 Assert.True(copy.Play(decision));
+                if (copy.Tactical && decision is Decision.Act act)
+                {
+                    if (act.Command.Kind == ActionKind.Flask) Flasks++;
+                    var turn = copy.LastTurn!;
+                    Phases += turn.Events.Count(e => e.Kind == EventKind.ThirdPhase);
+                    if (turn.Next.Life == 0)
+                    {
+                        switch (turn.Events.LastOrDefault(e => e.Kind is EventKind.EnemyStrike or
+                            EventKind.WoundDamage or EventKind.Collapse).Kind)
+                        {
+                            case EventKind.EnemyStrike: Hits++; break;
+                            case EventKind.WoundDamage: Wounds++; break;
+                            default: Other++; break;
+                        }
+                    }
+                }
+                else if (copy.Tactical && decision is Decision.Enter && copy.OpeningDefeat != null) Other++;
                 if (without == null || decision is not Decision.Act action || action.Command == Command.Flask) continue;
                 Turns++;
-                var alternative = new Combat(without, before!, copy.Seed).Preview(action.Command);
+                // This comparison is made after play. Include enemy actions to catch
+                // changes to reflection and periodic effects before the next input.
+                var alternative = new Combat(without, before!, copy.Seed).Commit(action.Command);
                 if (TalentUseTests.Changed(copy.LastTurn!.Next, alternative?.Next)) Changed++;
             }
             if (Changed > initial) Runs++;

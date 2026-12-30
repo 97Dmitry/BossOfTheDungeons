@@ -9,9 +9,10 @@ internal sealed class ForgeScreen(Session session)
     public int Open(int index, Slot slot)
     {
         int selected = 0;
-        while (!Menu.Exiting)
+        while (!Menu.Exiting && (uint)index < Bag.Count)
         {
             var item = Bag[index];
+            var selection = new GearSelection(session.Run.History.Count, index, item, slot);
             string? Cost(int cost) => Hero.Shards < cost ? "Не хватает осколков." : null;
             var choices = new List<Option>
             {
@@ -33,26 +34,27 @@ internal sealed class ForgeScreen(Session session)
                 EssencePlan.Accepts(item) ? null : "Нужен редкий клинок, секира, амулет или кольцо ур. 15–24."));
             selected = Menu.Choose(new Page("Кузня", choices, i => Describe(item, i, essence))
             { Tag = $"ОСКОЛКИ  {Hero.Shards}" }, selected);
-            if (selected < 0) break;
+            if (selected < 0 || !selection.Verify(session)) break;
             if (selected == essence)
             {
                 new EssenceScreen(session).Open(index, slot);
-                if (Bag[index].Sealed) return index;
+                if (index >= Bag.Count || Bag[index].Sealed) return index;
                 continue;
             }
             if (selected > transfer)
             {
-                Inscribe(index, slot);
+                Inscribe(selection);
                 continue;
             }
             if (selected == transfer)
             {
-                if (Transfer(index, slot) is int remaining) return remaining;
+                if (Transfer(selection) is int remaining) return remaining;
                 continue;
             }
             if (selected > 0 && !Menu.Confirm("Перековка",
                     $"За {ItemGenerator.ReforgeCost} оск. свойство «{item.Affixes[selected - 1]}» заменится случайным. Отменить замену нельзя.", "Заменить"))
                 continue;
+            if (!selection.Verify(session)) break;
             session.Play(new Decision.Forge(index, selected == 0 ? null : selected - 1));
         }
         return index;
@@ -89,9 +91,9 @@ internal sealed class ForgeScreen(Session session)
         return info;
     }
 
-    private void Inscribe(int index, Slot slot)
+    private void Inscribe(GearSelection selection)
     {
-        var item = Bag[index];
+        var (_, index, item, slot) = selection;
         var choices = Sigils.All.Select(s => new Option(Sigils.Describe(s).Name,
             item.Sigil == s ? "есть" : "", Tone.Violet, item.Sigil == s ? "Руна уже на вещи." : null)).ToArray();
         int selected = 0;
@@ -101,17 +103,16 @@ internal sealed class ForgeScreen(Session session)
             {
                 var rune = Sigils.All[i];
                 var rule = Sigils.Describe(rune);
-                var gear = Hero.Inventory.Preview(item with { Sigil = rune }, slot).ToArray();
-                var after = HeroStats.Calculate(Hero, gear);
+                var engraved = item with { Sigil = rune };
+                var comparison = GearComparison.Create(Hero, engraved, slot, item);
                 var panel = new Panel();
-                panel.Add(after.Has(rune) ? "◆ Действует при примерке" : "◇ Условие не выполнено",
-                    after.Has(rune) ? Tone.Green : Tone.Dim);
                 panel.Title(rule.Condition);
                 panel.Add(rule.Bonus);
-                if (gear.Count(g => g.Sigil == rune) > 1) panel.Hint("Вторая такая руна не усилит эффект.");
+                if (Hero.Inventory.Preview(engraved, slot).Count(g => g.Sigil == rune) > 1)
+                    panel.Hint("Вторая такая руна не усилит эффект.");
                 panel.Space();
-                panel.Hint("Если надеть эту вещь");
-                GearInfo.Changes(panel, Hero, gear);
+                panel.Hint("Изменения после нанесения руны");
+                GearInfo.AppendSets(panel, comparison.Sets, rune);
                 return panel;
             })
             {
@@ -125,23 +126,24 @@ internal sealed class ForgeScreen(Session session)
             confirm.Hint("Свойства сохранятся. Вещь останется в сумке.");
             if (Menu.Confirm("Нанести руну?", confirm, "Нанести"))
             {
-                session.Play(new Decision.Inscribe(index, pick));
+                if (selection.Verify(session)) session.Play(new Decision.Inscribe(index, pick));
                 return;
             }
         }
     }
 
-    private int? Transfer(int index, Slot slot)
+    private int? Transfer(GearSelection selection)
     {
-        var target = Bag[index];
-        var donors = Enumerable.Range(0, Bag.Count).Where(i => i != index).ToArray();
-        var plans = donors.Select(i => TransferPlan.Options(target, Bag[i]).ToArray()).ToArray();
-        var options = donors.Select((d, i) => new Option(Bag[d].Name, $"ур. {Bag[d].Level}", GearInfo.Color(Bag[d]),
-            plans[i].Length > 0 ? null : Bag[d].Sealed ? "Предмет запечатан."
+        var (revision, index, target, _) = selection;
+        var donors = Bag.Select((item, i) => new GearSelection(revision, i, item, Hero.Inventory.PreferredSlot(item)))
+            .Where(d => d.Index != index).ToArray();
+        var plans = donors.Select(d => TransferPlan.Options(target, d.Item).ToArray()).ToArray();
+        var options = donors.Select((d, i) => new Option(d.Item.Name, $"ур. {d.Item.Level}", GearInfo.Color(d.Item),
+            plans[i].Length > 0 ? null : d.Item.Sealed ? "Предмет запечатан."
             : $"Нет подходящего свойства. Нужен совместимый префикс или суффикс, не сильнее T{target.BestTier}.")).ToArray();
         var page = new Page("Перенос · какую вещь разобрать?", options, i =>
         {
-            var info = GearInfo.Describe(Bag[donors[i]]);
+            var info = GearInfo.Describe(donors[i].Item);
             info.Space();
             info.Title($"Основа: {target.Name}");
             info.Hint("Вы сможете примерить результат до разборки.");
@@ -150,34 +152,35 @@ internal sealed class ForgeScreen(Session session)
         int selected = 0;
         while ((selected = Menu.Choose(page, selected)) >= 0)
         {
-            int donor = donors[selected];
-            var plan = Preview(index, donor, plans[selected], slot);
+            var donor = donors[selected];
+            var plan = Preview(selection, donor.Item, plans[selected]);
             if (plan == null) continue;
-            if (session.Play(new Decision.Transfer(index, donor, plan.Source, plan.Replace)))
-                return donor < index ? index - 1 : index;
+            if (!selection.Verify(session) || !donor.Verify(session)) return index;
+            if (session.Play(new Decision.Transfer(index, donor.Index, plan.Source, plan.Replace)))
+                return donor.Index < index ? index - 1 : index;
         }
         return null;
     }
 
-    private TransferPlan? Preview(int index, int donor, TransferPlan[] plans, Slot slot)
+    private TransferPlan? Preview(GearSelection selection, Item source, TransferPlan[] plans)
     {
-        var source = Bag[donor];
+        var (_, _, target, slot) = selection;
         var choices = plans.Select(p => new Option($"№{p.Source + 1} → " +
             (p.Replace is int r ? $"вместо №{r + 1}" : "добавить"), $"T{source.Affixes[p.Source].Tier}")).ToArray();
         var page = new Page("Перенос · результат", choices, i =>
         {
             var plan = plans[i];
-            var panel = GearInfo.Compare(Hero, plan.Result, slot);
-            if (plan.Replace is int old) panel.Add($"Утрата: {Bag[index].Affixes[old]}", Tone.Red);
+            var panel = GearInfo.Compare(Hero, plan.Result, slot, target);
+            if (plan.Replace is int old) panel.Add($"Утрата: {target.Affixes[old]}", Tone.Red);
             return panel;
         })
         { Tag = $"{TransferPlan.Cost} ОСК." };
         int selected = Menu.Choose(page);
         if (selected < 0) return null;
         var chosen = plans[selected];
-        string loss = chosen.Replace is int r ? $" вместо «{Bag[index].Affixes[r]}»" : "";
+        string loss = chosen.Replace is int r ? $" вместо «{target.Affixes[r]}»" : "";
         return Menu.Confirm("Закрепить свойство?",
-            $"Перенос необратим. Вы потратите {TransferPlan.Cost} оск. Вещь «{source.Name}» исчезнет. На предмете «{Bag[index].Name}» закрепится свойство «{source.Affixes[chosen.Source]}»{loss}.",
+            $"Перенос необратим. Вы потратите {TransferPlan.Cost} оск. Вещь «{source.Name}» исчезнет. На предмете «{target.Name}» закрепится свойство «{source.Affixes[chosen.Source]}»{loss}.",
             "Перенести") ? chosen : null;
     }
 }

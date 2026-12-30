@@ -145,12 +145,8 @@ public sealed partial class PartyBoard
         foreach (var slot in Inventory.Slots(plan.Original))
         {
             if (selected != null && selected != slot) continue;
-            for (int i = 0; i < plan.Bands.Length; i++)
-            {
-                var band = plan.Bands[i];
-                Compare(plan.Preview(i, false), slot);
-                if (band.Maximum != band.Minimum) Compare(plan.Preview(i, true), slot);
-            }
+            foreach (var outcome in GearComparison.Outcomes(plan))
+                Compare(outcome.Result, slot);
         }
 
         void Compare(Item result, Slot slot)

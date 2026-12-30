@@ -2,10 +2,10 @@ namespace BossOfTheDungeons.Presentation.Parties.Board;
 
 public sealed partial class PartyBoard
 {
-    private static void Fit(Panel lines, Character hero, Item item)
+    private static void Fit(Panel lines, Character hero, Item item, Item? original = null)
     {
         foreach (var slot in Inventory.Slots(item))
-            lines.AddRange(GearInfo.Compare(hero, item, slot));
+            lines.AddRange(GearInfo.Compare(hero, item, slot, original));
     }
 
     private static void SetInfo(Panel lines, Character hero, SkillSet set)
@@ -16,7 +16,7 @@ public sealed partial class PartyBoard
         {
             var links = set.Supports(skill);
             var plan = SkillPlan.Preview(hero, stats, skill, links, set.FacetOf(skill));
-            lines.Add($"{Skill.Get(skill).Name} · {Labels.Cost(plan)}");
+            lines.Add($"{Skill.Get(skill).Name} · {SkillScene.Summary(plan)}");
             if (links.Length > 0) lines.Add(string.Join(" + ", links.Select(s => Skill.Describe(s).Name)));
             if (plan.Facet != Facet.None) lines.Add($"Грань · {Facets.Describe(plan.Facet).Name}");
         }
@@ -64,12 +64,7 @@ public sealed partial class PartyBoard
                 var original = items.Bag[rune.Index];
                 var engraved = original with { Sigil = rune.Sigil };
                 if (original.Sigil != Sigil.None) details.Add($"Прежняя руна «{Sigils.Describe(original.Sigil).Name}» исчезнет.");
-                foreach (var slot in Inventory.Slots(original))
-                {
-                    var stats = HeroStats.Calculate(hero, items.Preview(engraved, slot));
-                    details.Add(stats.Has(rune.Sigil) ? "В этом комплекте руна сработает." : "Условие руны не выполнено.");
-                    details.AddRange(GearInfo.Compare(hero, engraved, slot));
-                }
+                Fit(details, hero, engraved, original);
                 break;
             case Decision.Transfer transfer:
                 var target = items.Bag[transfer.Index];
@@ -79,7 +74,7 @@ public sealed partial class PartyBoard
                 details.AddRange(GearInfo.Describe(donor));
                 if (transfer.Replace is int old) details.Add($"Вы потеряете свойство «{target.Affixes[old]}».");
                 details.Add("Перенесённое свойство закрепится навсегда.");
-                Fit(details, hero, plan.Result);
+                Fit(details, hero, plan.Result, target);
                 break;
             case Decision.Refine refine:
                 EssencePreview(details, hero, EssencePlan.Create(items.Bag[refine.Index], refine.Affix, refine.Damage)!);
@@ -99,7 +94,13 @@ public sealed partial class PartyBoard
                 details.Add(Infusions.Describe(flask.Infusion).Effect);
                 break;
             case Decision.SwitchSkills:
-                if (hero.ReserveSet is { } reserve) SetInfo(details, hero, reserve);
+                details.Add("Сейчас");
+                SetInfo(details, hero, hero.ActiveSet);
+                if (hero.ReserveSet is { } reserve)
+                {
+                    details.Add("После смены");
+                    SetInfo(details, hero, reserve);
+                }
                 else details.Add("Игра создаст копию первого набора и сразу переключится на неё.");
                 break;
             case Decision.BuySkill skill:

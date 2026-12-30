@@ -1,35 +1,51 @@
 namespace BossOfTheDungeons.Presentation.Guidebook;
 
-public static class DiscoveryGuide
+public static partial class DiscoveryGuide
 {
     private static string Sources(IEnumerable<EnemyKind> kinds) =>
         string.Join(", ", kinds.Select(kind => Bestiary.Get(kind).Name));
 
-    public static Node Rare(SkillId id)
+    public static Node Rare(SkillId id) => Rare(id, Grimoire.Sources(id));
+
+    private static Node Rare(SkillId id, IEnumerable<EnemyKind> sources)
     {
         if (!Grimoire.All.Contains(id)) throw new ArgumentOutOfRangeException(nameof(id));
         var skill = Skill.Get(id);
-        return new(skill.Name, $"{skill.Description} Добавьте приём из книги в набор. Страницу могут оставить · {Sources(Grimoire.Sources(id))}.");
+        var names = Sources(sources);
+        var source = names.Length == 0 ? "" : $" Страницу могут оставить · {names}.";
+        return new(skill.Name, $"{skill.Description} Добавьте приём из книги в набор.{source}");
     }
 
-    public static Node Unique(UniqueId id)
+    private static IEnumerable<EnemyKind> SourcesFor(UniqueId id)
     {
         if (!Enum.IsDefined(id) || id == UniqueId.None) throw new ArgumentOutOfRangeException(nameof(id));
-        var item = Uniques.Get(id);
-        var source = id switch
+        return id switch
         {
-            UniqueId.Reprisal or UniqueId.Reaper => Hunter(EnemyKind.Bran, id == UniqueId.Reaper),
-            UniqueId.AshSeal or UniqueId.Midnight => Hunter(EnemyKind.Iva, id == UniqueId.Midnight),
-            UniqueId.Spindle or UniqueId.WindAsh => Hunter(EnemyKind.Roy, id == UniqueId.WindAsh),
-            UniqueId.EmberRing => Sources([EnemyKind.Chimera, EnemyKind.Kiln, EnemyKind.Smelter]),
-            UniqueId.TwinFangs => Sources([EnemyKind.Viper, EnemyKind.Widow, EnemyKind.Gardener]),
-            _ => Sources(MonsterLoot.SourcesFor(item.RequiredPath))
+            UniqueId.Reprisal or UniqueId.Reaper => [EnemyKind.Bran],
+            UniqueId.AshSeal or UniqueId.Midnight => [EnemyKind.Iva],
+            UniqueId.Spindle or UniqueId.WindAsh => [EnemyKind.Roy],
+            UniqueId.EmberRing => [EnemyKind.Chimera, EnemyKind.Kiln, EnemyKind.Smelter],
+            UniqueId.TwinFangs => [EnemyKind.Viper, EnemyKind.Widow, EnemyKind.Gardener],
+            _ => MonsterLoot.SourcesFor(Uniques.Get(id).RequiredPath)
         };
-        return new(item.Name, $"{item.BaseName} · {string.Join(", ", item.Affixes)}. {item.Effect} Добыча · {source}.");
     }
 
-    private static string Hunter(EnemyKind kind, bool echo) =>
-        $"{Bestiary.Get(kind).Name}, Алтарь охоты " + (echo ? "в режиме «Эхо»" : "в кампании");
+    public static Node Unique(UniqueId id) => Unique(id, SourcesFor(id));
+
+    private static Node Unique(UniqueId id, IEnumerable<EnemyKind> sources)
+    {
+        var item = Uniques.Get(id);
+        var description = $"{item.BaseName} · {string.Join(", ", item.Affixes)}. {item.Effect}";
+        var names = Sources(sources);
+        if (names.Length == 0) return new(item.Name, description);
+        var condition = id switch
+        {
+            UniqueId.Reprisal or UniqueId.AshSeal or UniqueId.Spindle => ", Алтарь охоты в кампании.",
+            UniqueId.Reaper or UniqueId.Midnight or UniqueId.WindAsh => ", Алтарь охоты в режиме «Эхо».",
+            _ => ". Рядовые враги могут оставить вещь с 5-го этажа."
+        };
+        return new(item.Name, $"{description} Добыча · {names}{condition}");
+    }
 
     public static Node Enemy(EnemyKind kind)
     {

@@ -248,7 +248,7 @@ public sealed class PrayerReplayTests
         var folder = Directory.CreateTempSubdirectory("botd-party-save-");
         try
         {
-            string target = folder.CreateSubdirectory("party.pglite").FullName;
+            string target = folder.CreateSubdirectory("party.sqlite").FullName;
             var store = new SaveStore(target);
             using var handle = store.OpenSession();
             var run = PartyCampaignTests.AtlasStart();

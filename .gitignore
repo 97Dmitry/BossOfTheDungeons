@@ -8,9 +8,11 @@ riderModule.iml
 *.csproj.user
 TestResults/
 
-# Local PostgreSQL clusters
-*.pglite/
-node_modules/
+# Local SQLite saves and transaction files
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
 
 # Private relay credentials
 host.key

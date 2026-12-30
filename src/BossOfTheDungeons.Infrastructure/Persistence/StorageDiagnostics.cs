@@ -17,7 +17,7 @@ internal static class StorageDiagnostics
         if (!Source.HasListeners() && !Duration.Enabled) return invoke();
         long started = Stopwatch.GetTimestamp();
         using var activity = Source.StartActivity(operation, ActivityKind.Client);
-        TagList tags = new() { { "db.system.name", "postgresql" }, { "db.operation.name", operation } };
+        TagList tags = new() { { "db.system.name", "sqlite" }, { "db.operation.name", operation } };
         try
         {
             return invoke();

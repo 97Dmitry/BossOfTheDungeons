@@ -98,12 +98,17 @@ internal sealed record Replay(int Version, int Revision, string Name, CharacterC
         CheckIdentity(root);
         var replay = JsonSerializer.Deserialize<Replay>(root, Options);
         if (replay == null) throw new InvalidDataException("Пустой журнал.");
-        if (!Character.ValidName(replay.Name) || !Enum.IsDefined(replay.Class) || replay.Actions.Length > Campaign.DecisionLimit)
-            throw new InvalidDataException("Некорректные параметры похода.");
+        return replay.Restore();
+    }
 
-        var run = Campaign.Start(replay.Name, replay.Class, replay.Seed,
-            new RunRules(replay.Mode, replay.Challenge), replay.AttemptId);
-        foreach (var decision in replay.Actions)
+    internal Campaign Restore()
+    {
+        if (!Character.ValidName(Name) || !Enum.IsDefined(Class) || Actions.Length > Campaign.DecisionLimit)
+            throw new InvalidDataException("Некорректные параметры похода.");
+        var rules = new RunRules(Mode, Challenge);
+        if (!rules.Valid) throw new InvalidDataException("Несовместимые режим и испытание.");
+        var run = Campaign.Start(Name, Class, Seed, rules, AttemptId);
+        foreach (var decision in Actions)
             if (decision is null || !run.Play(decision))
                 throw new InvalidDataException($"Недопустимое действие №{run.History.Count + 1}.");
         return run;

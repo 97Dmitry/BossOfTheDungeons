@@ -38,8 +38,8 @@ public sealed partial class PartyProcessTests
         var folder = Directory.CreateTempSubdirectory("botd-switch-");
         try
         {
-            var before = new SaveStore(Path.Combine(folder.FullName, "old.pglite"));
-            var after = new SaveStore(Path.Combine(folder.FullName, "next.pglite"));
+            var before = new SaveStore(Path.Combine(folder.FullName, "old.sqlite"));
+            var after = new SaveStore(Path.Combine(folder.FullName, "next.sqlite"));
             var journal = StartingJournal();
             using (before.OpenSession())
             {
@@ -108,8 +108,8 @@ public sealed partial class PartyProcessTests
         var folder = Directory.CreateTempSubdirectory("botd-redeliver-");
         try
         {
-            var before = new SaveStore(Path.Combine(folder.FullName, "owner.pglite"));
-            var after = new SaveStore(Path.Combine(folder.FullName, "recipient.pglite"));
+            var before = new SaveStore(Path.Combine(folder.FullName, "owner.sqlite"));
+            var after = new SaveStore(Path.Combine(folder.FullName, "recipient.sqlite"));
             before.CreateNetwork(StartingJournal());
             using (var host = Host(before))
             {

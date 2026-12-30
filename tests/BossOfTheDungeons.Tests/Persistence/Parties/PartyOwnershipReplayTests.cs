@@ -47,7 +47,7 @@ public sealed class PartyOwnershipReplayTests : IDisposable
 
     private PartyCampaign Reload(PartyCampaign run)
     {
-        var store = new SaveStore(Path.Combine(_folder.FullName, "party.pglite"));
+        var store = new SaveStore(Path.Combine(_folder.FullName, "party.sqlite"));
         using (store.OpenSession()) store.WriteParty(run);
         using var session = store.OpenSession();
         var copy = store.ReadParty()!;

@@ -9,11 +9,11 @@
 ## Отдельное сохранение
 
 Из корня проекта запустите игру с отдельной базой. Если путь
-`$HOME/botd-test-37.pglite` уже занят, выберите новое имя во всех командах.
-Каталог создаст сама игра. Основной поход останется на месте.
+`$HOME/botd-test-37.sqlite` уже занят, выберите новое имя во всех командах.
+Файл создаст сама игра. Основной поход останется на месте.
 
 ```sh
-dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --save "$HOME/botd-test-37.pglite"
+dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --save "$HOME/botd-test-37.sqlite"
 ```
 
 [Сид подземелья](../saves.md) `37` позволяет повторить эти встречи и награды.
@@ -45,7 +45,7 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --save "$HOME
 24 здоровья, у пса — 30. Закройте игру клавишей `Q` и откройте [разбор](../saves.md).
 
 ```sh
-dotnet run --project src/BossOfTheDungeons -c Release -- --review "$HOME/botd-test-37.pglite"
+dotnet run --project src/BossOfTheDungeons -c Release -- --review "$HOME/botd-test-37.sqlite"
 ```
 
 Выберите второй бой (`2`), первый ход (`1`) и «Защиту» (`4`). Здесь сравниваются

@@ -56,10 +56,6 @@ jobs:
         with:
           global-json-file: global.json
 
-      - uses: actions/setup-node@v6
-        with:
-          node-version: '24.22.3'
-
       - name: Build solution
         run: dotnet build BossOfTheDungeons.sln -c Release
 
@@ -100,22 +96,26 @@ jobs:
           scripts/publish-expeditions.sh
           scripts/verify-expeditions.sh
 
-      - name: Reopen a PGlite save in the standalone Windows game
+      - name: Inspect and reopen a SQLite save in the standalone Windows game
         if: runner.os == 'Windows' && matrix.suite == 'Tests'
         shell: pwsh
         run: |
           $out = Join-Path $env:RUNNER_TEMP 'standalone'
           dotnet publish src/BossOfTheDungeons/BossOfTheDungeons.csproj -c Release -r win-x64 --self-contained true `
-            -p:PGliteRuntime=win-x64 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
             -p:EnableCompressionInSingleFile=true -p:PublishTrimmed=false -p:DebugType=None -p:DebugSymbols=false `
             --artifacts-path "$env:RUNNER_TEMP/build" -o $out
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           if (@(Get-ChildItem $out).Count -ne 1) { throw 'Expected one standalone executable' }
           $game = Join-Path $out 'BossOfTheDungeons.exe'
-          $save = Join-Path $env:RUNNER_TEMP 'Сохранение героя'
+          $save = Join-Path $env:RUNNER_TEMP 'Сохранение героя.sqlite'
           $env:PATH = "$env:SystemRoot\System32"
           $OutputEncoding = [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
           @('1', '1', 'Ива', 'q') | & $game --plain --save $save --seed 37
-          if ($LASTEXITCODE -ne 0 -or !(Test-Path "$save/PG_VERSION")) { throw 'Save failed' }
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $save -PathType Leaf)) { throw 'Save failed' }
+          [byte[]]$header = Get-Content -LiteralPath $save -AsByteStream -TotalCount 16
+          if ([Text.Encoding]::ASCII.GetString($header) -cne "SQLite format 3`0" -or $header.Length -ne 16) { throw 'Invalid SQLite header' }
+          $inspection = & $game --check-save $save
+          if ($LASTEXITCODE -ne 0 -or !($inspection -match 'Героев 1, решений 0, попыток 1')) { throw 'Inspection failed' }
           $menu = 'q' | & $game --plain --save $save
           if ($LASTEXITCODE -ne 0 -or !($menu -match 'Продолжить')) { throw 'Resume failed' }

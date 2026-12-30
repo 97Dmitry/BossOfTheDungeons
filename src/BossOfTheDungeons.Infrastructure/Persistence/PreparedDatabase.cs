@@ -1,9 +1,7 @@
-using BossOfTheDungeons.Infrastructure.Persistence.PGlite;
-
 namespace BossOfTheDungeons.Infrastructure.Persistence;
 
-// Initialize on the same volume before the lobby starts accepting requests.
-// No player data or ownership marker exists until the first write.
+// Prepare on the destination volume. Even the first checkpoint is committed
+// and closed before the file becomes visible under the requested name.
 internal sealed class PreparedDatabase : IDisposable
 {
     private readonly string _staging;
@@ -15,16 +13,13 @@ internal sealed class PreparedDatabase : IDisposable
         _destination = path;
         string parent = Path.GetDirectoryName(path) ?? throw new IOException("Неверный путь к базе.");
         Directory.CreateDirectory(parent);
-        _staging = Path.Combine(parent, $".botd-{Guid.NewGuid():N}.pglite");
-        if (OperatingSystem.IsWindows()) Directory.CreateDirectory(_staging);
-        else Directory.CreateDirectory(_staging, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        _staging = Path.Combine(parent, $".botd-{Guid.NewGuid():N}.sqlite");
+        var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };
+        if (!OperatingSystem.IsWindows()) options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        using (new FileStream(_staging, options)) { }
         try
         {
-            using var db = new PGliteConnection(_staging);
-            db.ExecuteScript($"BEGIN;\n{SaveDatabase.Script("schema")}\n{SaveDatabase.Script("journal")}\n{SaveDatabase.Script("chronicle")}\nCOMMIT;");
-            if (db.Scalar("SELECT edition FROM storage_format") != SaveDatabase.Edition)
-                throw new InvalidDataException("Не удалось создать схему базы PGlite.");
-            db.Close();
+            using var db = new SaveDatabase(_staging, initialize: true);
         }
         catch
         {
@@ -33,15 +28,21 @@ internal sealed class PreparedDatabase : IDisposable
         }
     }
 
-    internal void Publish()
+    internal JournalCursor? Publish(Action<SaveDatabase> write)
     {
-        File.WriteAllText(Path.Combine(_staging, SaveDatabase.Marker), SaveDatabase.Edition);
-        Directory.Move(_staging, _destination);
+        JournalCursor? cursor;
+        using (var db = new SaveDatabase(_staging))
+        {
+            db.Write(write);
+            cursor = db.Journal.Cursor;
+        }
+        File.Move(_staging, _destination, overwrite: false);
         _published = true;
+        return cursor;
     }
 
     public void Dispose()
     {
-        if (!_published && Directory.Exists(_staging)) Directory.Delete(_staging, recursive: true);
+        if (!_published) File.Delete(_staging);
     }
 }

@@ -2,7 +2,7 @@ namespace BossOfTheDungeons.Tests.Interface;
 
 // Retain only the serialized inputs between launches. Each read reconstructs
 // an independent game, so mutating a review cannot change the checkpoint.
-internal sealed class MemoryCampaignStore(string path = "run.pglite") : ICampaignStore, IPartyStore
+internal sealed class MemoryCampaignStore(string path = "run.sqlite") : ICampaignStore, IPartyStore
 {
     private bool _inUse;
     public string Location => path;

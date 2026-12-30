@@ -151,13 +151,13 @@ public sealed class NetworkJournalTransferTests : IDisposable
         Assert.NotNull(archive.Error);
         Assert.Empty(destination.ReadChronicle().Attempts);
 
-        destination.Sql("ALTER TABLE attempt ADD CONSTRAINT blocked CHECK (false)");
+        destination.Sql("CREATE TRIGGER blocked BEFORE INSERT ON attempt BEGIN SELECT RAISE(ABORT, 'blocked'); END");
         var active = waiting.Activate(waiting.Transfer!);
         destination.WriteNetwork(active);
         archive.Update(active.Restore(), active);
         Assert.NotNull(archive.Error);
         Assert.Equal(active.Digest, destination.ReadNetwork()!.Digest);
-        destination.Sql("ALTER TABLE attempt DROP CONSTRAINT blocked");
+        destination.Sql("DROP TRIGGER blocked");
         archive.Retry();
         Assert.Null(archive.Error);
         var row = Assert.Single(destination.ReadChronicle().Attempts);
@@ -178,7 +178,7 @@ public sealed class NetworkJournalTransferTests : IDisposable
         Assert.Throws<IOException>(() => target.CreateNetwork(waiting));
         Assert.Throws<InvalidDataException>(() => target.WriteNetwork(waiting));
         Assert.Equal(original, target.Checkpoint());
-        Assert.Equal(2, _folder.GetDirectories().Length);
+        Assert.Equal(2, _folder.GetFiles().Length);
 
         var candidate = Store("new");
         candidate.CreateNetwork(waiting);
@@ -191,22 +191,24 @@ public sealed class NetworkJournalTransferTests : IDisposable
         Assert.Equal(HostStatus.Waiting, candidate.ReadNetwork()!.Status);
     }
 
-    [Fact]
-    public void TruncatedAndOversizedCopiesAreNeverAcceptedOrReplaced()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TruncatedAndOversizedCopiesAreNeverAcceptedOrReplaced(bool oversized)
     {
         var target = Store("copy");
         var waiting = Camp().Append(Purchase()).PrepareTransfer(1, Guid.NewGuid());
         target.CreateNetwork(waiting);
-        target.Sql("DELETE FROM decision");
-        var incomplete = target.Checkpoint();
-        Assert.Throws<InvalidDataException>(target.ReadNetwork);
-        Assert.Throws<InvalidDataException>(() => target.WriteNetwork(waiting.Activate(waiting.Transfer!)));
-        Assert.Equal(incomplete, target.Checkpoint());
-        target.Sql("UPDATE network_commit SET action_id = repeat('x', 4194305)");
+        if (oversized)
+            target.Sql("UPDATE network_commit SET action_id = $1", new string('x', Projection.MaxBytes + 1));
+        else
+            target.Sql("DELETE FROM decision");
+        var damaged = target.Checkpoint();
         Assert.Throws<InvalidDataException>(target.ReadNetwork);
         Assert.Throws<InvalidDataException>(target.ReadForReview);
+        Assert.Throws<InvalidDataException>(() => target.WriteNetwork(waiting.Activate(waiting.Transfer!)));
         Assert.Throws<IOException>(() => target.CreateNetwork(waiting));
-        Assert.Equal("4194305", target.Sql("SELECT length(action_id) FROM network_commit"));
+        Assert.Equal(damaged, target.Checkpoint());
     }
 
     [Fact]
@@ -382,10 +384,10 @@ public sealed class NetworkJournalTransferTests : IDisposable
     [Theory]
     [InlineData("UPDATE network_owner SET status='Active'")]
     [InlineData("UPDATE network_owner SET host=1")]
-    [InlineData("UPDATE network_owner SET digest=repeat('0',64)")]
-    [InlineData("UPDATE network_owner SET transfer=jsonb_set(transfer, '{Id}', to_jsonb(gen_random_uuid()))")]
+    [InlineData("UPDATE network_owner SET digest=hex(zeroblob(32))")]
+    [InlineData("UPDATE network_owner SET transfer=json_set(transfer, '$.Id', 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee')")]
     [InlineData("UPDATE campaign SET seed=123")]
-    [InlineData("UPDATE network_commit SET request_id=gen_random_uuid()")]
+    [InlineData("UPDATE network_commit SET request_id='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'")]
     [InlineData("UPDATE network_commit SET action_id='sell:0'")]
     [InlineData("UPDATE network_owner SET format=1")]
     public void CorruptionOfTheOwnerOrHistoryIsRejectedBeforePlaying(string sql)

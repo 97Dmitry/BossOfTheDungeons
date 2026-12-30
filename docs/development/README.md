@@ -6,14 +6,11 @@
 [Запуск для двух игроков](../player/network.md) · [Поставка](publishing.md) ·
 [Ежедневные экспедиции и сервер рейтинга](expeditions.md)
 
-Команды запускайте из корня решения. Для сборки игры из исходников нужны
-.NET SDK 11 из [global.json](../../global.json), Node.js 24 и npm 11 в `PATH`.
-При первой сборке NuGet восстанавливает [зависимости решения](../../Directory.Packages.props).
-[Цель MSBuild](../../src/BossOfTheDungeons.Infrastructure/Persistence/PGlite/Runtime/PGlite.targets)
-вызывает `npm ci` в каталоге промежуточных файлов `obj` и устанавливает PGlite
-по [зафиксированным версиям](../../src/BossOfTheDungeons.Infrastructure/Persistence/PGlite/Runtime/package-lock.json).
-Для запуска из исходников игра использует системный Node.js.
-[Однофайловая поставка](publishing.md) включает собственный исполняемый файл Node.js.
+Команды запускайте из корня решения. Для сборки игры из исходников нужен
+.NET SDK 11 из [global.json](../../global.json). При первой сборке NuGet
+восстанавливает [зависимости решения](../../Directory.Packages.props),
+в том числе `Microsoft.EntityFrameworkCore.Sqlite` 11.0.1.
+[Однофайловая поставка](publishing.md) включает SQLite для целевой платформы.
 
 ```sh
 dotnet build BossOfTheDungeons.sln -c Release
@@ -30,7 +27,7 @@ git diff --check
 
 | Проект | Что можно проверить отдельно |
 | --- | --- |
-| [Domain.Tests](../../tests/BossOfTheDungeons.Domain.Tests) | Правила и граничные случаи боя, походов и снаряжения без сервера и PGlite |
+| [Domain.Tests](../../tests/BossOfTheDungeons.Domain.Tests) | Правила и граничные случаи боя, походов и снаряжения без сервера и базы данных |
 | [Tests](../../tests/BossOfTheDungeons.Tests) | Границы проектов, сеансы, хранение, терминал, документация и сетевые сценарии |
 | [Simulation.Tests](../../tests/BossOfTheDungeons.Simulation.Tests) | Длинные серии боёв и сравнение сборок без клиентского или серверного проекта |
 | [Backend.Tests](../../tests/BossOfTheDungeons.Backend.Tests) | HTTP, очередь, общее здоровье, рейтинг и конкурирующие транзакции на PostgreSQL |
@@ -63,7 +60,7 @@ dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-class Bo
 ```
 
 Тесты открывают временные локальные порты на loopback. Проверка двух
-процессов использует отдельную базу PGlite во временном каталоге.
+процессов использует отдельный файл SQLite во временном каталоге.
 
 ## Правила отряда
 
@@ -82,7 +79,7 @@ dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-class Bo
 
 Тесты интерфейса воспроизводят [четыре контрольные записи](../../tests/BossOfTheDungeons.Tests/Fixtures)
 для проверки голосования о маршруте, подъёма союзника, очищения и передышки.
-Команда игры `--review` открывает каталог действующей базы PGlite.
+Команда игры `--review` открывает файл сохранения SQLite.
 
 ## Где искать правило
 
@@ -103,7 +100,7 @@ dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-class Bo
 - [Приложение](../../src/BossOfTheDungeons) соединяет [терминальный интерфейс](../../src/BossOfTheDungeons.Presentation)
   и [хранилище походов и хроники](../../src/BossOfTheDungeons.Infrastructure/Persistence).
   [SaveStore](../../src/BossOfTheDungeons.Infrastructure/Persistence/SaveStore.cs)
-  работает с [локальной базой PGlite](../../src/BossOfTheDungeons.Infrastructure/Persistence/PGlite)
+  работает с [локальной базой SQLite](../../src/BossOfTheDungeons.Infrastructure/Persistence/SaveDbContext.cs)
   внутри проекта `Infrastructure`. Сервер Дозора хранит рейтинг в
   [собственной базе PostgreSQL](../../src/BossOfTheDungeons.ExpeditionHost/Infrastructure/Postgres).
   [Layout](../../src/BossOfTheDungeons.Presentation/Rendering/Layout.cs) размещает сцены и меню в сетке

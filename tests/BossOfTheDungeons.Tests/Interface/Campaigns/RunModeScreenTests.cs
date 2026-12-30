@@ -57,7 +57,7 @@ public sealed class RunModeScreenTests
     [Fact]
     public void StartAndClassSelectionExplainTheChronicleBeforeTheFirstSave()
     {
-        const string file = "/tmp/записи\n/run.pglite";
+        const string file = "/tmp/записи\n/run.sqlite";
         var run = Campaign.Start("Дозор", CharacterClassEnum.Mage, 7);
         foreach (var page in new[]
         {
@@ -70,11 +70,11 @@ public sealed class RunModeScreenTests
         {
             string body = string.Join(" ", page.Details(0).Select(l => l.Text));
             Assert.Contains("имя и класс, сид, режим, итог, открытия и рекорды", body);
-            Assert.Contains("/tmp/записи�/run.pglite", body);
+            Assert.Contains("/tmp/записи�/run.sqlite", body);
             var view = Layout.Render(page, 0, 0, 42, 16, false);
             var lines = Enumerable.Range(0, view.MaxScroll + 1)
                 .SelectMany(i => Layout.Render(page, 0, i, 42, 16, false).Text.Split('\n'));
-            Assert.Contains(lines, line => line.Contains("run.pglite"));
+            Assert.Contains(lines, line => line.Contains("run.sqlite"));
         }
     }
 

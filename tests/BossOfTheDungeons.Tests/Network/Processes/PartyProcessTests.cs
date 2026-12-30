@@ -4,8 +4,7 @@ using System.Text.RegularExpressions;
 
 namespace BossOfTheDungeons.Tests.Network;
 
-// Exercise the real transport deadlines without competing with other
-// collections initializing PostgreSQL and compiling WebAssembly in parallel.
+// Exercise real transport deadlines without competing with parallel test collections.
 [CollectionDefinition(DisableParallelization = true)]
 public sealed class GameProcessCollection;
 
@@ -44,10 +43,6 @@ public sealed partial class PartyProcessTests
             // A developer's operator preset must never redirect a loopback test.
             start.Environment.Remove("BOTD_RELAY_ADDRESS");
             start.Environment.Remove("BOTD_RELAY_KEY_FILE");
-            // A simulated crash also kills PGlite before it can clean its
-            // runtime. Keep those files within the fixture's lifetime.
-            if (args is ["--host", _, "--save", var slot, ..])
-                start.Environment[OperatingSystem.IsWindows() ? "TMP" : "TMPDIR"] = Path.GetDirectoryName(slot);
             foreach (var arg in args) start.ArgumentList.Add(arg);
             if (args is not ["--relay", ..]) start.ArgumentList.Add("--plain");
             _process = Process.Start(start)!;
@@ -131,7 +126,7 @@ public sealed partial class PartyProcessTests
         await host.Pick("Допустить");
     }
 
-    // Only the host may open PGlite while it is playing. Run the same battle
+    // Only the host may open its save while it is playing. Run the same battle
     // locally to select each actor, then compare every committed decision on disk.
     private static async Task<PartyCampaign> StartFight(Player first, Player second, string pin)
     {
@@ -205,7 +200,7 @@ public sealed partial class PartyProcessTests
         var folder = Directory.CreateTempSubdirectory("botd-process-");
         try
         {
-            var store = new SaveStore(Path.Combine(folder.FullName, "party.pglite"));
+            var store = new SaveStore(Path.Combine(folder.FullName, "party.sqlite"));
             using var host = new Player("--host", "127.0.0.1:0", "--save", store.Location, "--seed", "37");
             await host.Write("Ива");
             await host.Write("1");
@@ -221,17 +216,17 @@ public sealed partial class PartyProcessTests
 
             var snapshot = VerifyFight(store, local);
             byte[] fingerprintBytes = Encoding.UTF8.GetBytes(fingerprint);
-            foreach (string file in Directory.EnumerateFiles(store.Location, "*", SearchOption.AllDirectories))
-                Assert.Equal(-1, File.ReadAllBytes(file).AsSpan().IndexOf(fingerprintBytes));
-            // The menu must recognize an existing directory, skip the roster
+            Assert.Equal(store.Location, Assert.Single(folder.EnumerateFiles()).FullName);
+            Assert.Equal(-1, File.ReadAllBytes(store.Location).AsSpan().IndexOf(fingerprintBytes));
+            // The menu must recognize an existing save, skip the roster
             // prompt and resume its seed without creating a solo database.
-            string solo = Path.Combine(folder.FullName, "solo.pglite");
+            string solo = Path.Combine(folder.FullName, "solo.sqlite");
             using var restart = new Player("--save", solo, "--seed", "42");
             await restart.Until("Создать игру");
             await restart.Write("6");
             await restart.Write("1");
             await restart.Write("127.0.0.1:0");
-            await restart.Until("party.pglite");
+            await restart.Until("party.sqlite");
             await restart.Write(store.Location);
             await restart.Until($"ревизия {snapshot.Revision} · экран");
             await restart.Until("Пауза.");
@@ -254,7 +249,7 @@ public sealed partial class PartyProcessTests
         var folder = Directory.CreateTempSubdirectory("botd-solo-");
         try
         {
-            var store = new SaveStore(Path.Combine(folder.FullName, "mine.pglite"));
+            var store = new SaveStore(Path.Combine(folder.FullName, "mine.sqlite"));
             var run = Campaign.Start("Лис", CharacterClassEnum.Shadow, 37);
             store.Write(run);
             using var solo = new Player("--host", "127.0.0.1:0", "--save", store.Location);
@@ -267,7 +262,7 @@ public sealed partial class PartyProcessTests
     }
 
     [Fact]
-    public async Task HostRejectsAFileAndAnUnrelatedDirectoryWithoutAlteringEither()
+    public async Task HostRejectsAnUnrelatedFileAndDirectoryWithoutAlteringEither()
     {
         var folder = Directory.CreateTempSubdirectory("botd-occupied-");
         try

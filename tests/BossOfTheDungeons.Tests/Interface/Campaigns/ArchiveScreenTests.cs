@@ -4,7 +4,7 @@ namespace BossOfTheDungeons.Tests.Interface;
 
 public sealed class ArchiveScreenTests
 {
-    private MemoryCampaignStore Store { get; } = new("/home/player/very-long-folder-name-for-checking-line-wrapping/profile/slot-01/run.pglite");
+    private MemoryCampaignStore Store { get; } = new("/home/player/very-long-folder-name-for-checking-line-wrapping/profile/slot-01/run.sqlite");
 
     private List<string> Play(int width, int height, params string[] keys)
     {

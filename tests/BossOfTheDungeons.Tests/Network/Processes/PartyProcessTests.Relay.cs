@@ -66,8 +66,8 @@ public sealed partial class PartyProcessTests
         var folder = Directory.CreateTempSubdirectory("botd-relay-transfer-");
         try
         {
-            var before = new SaveStore(Path.Combine(folder.FullName, "before.pglite"));
-            var after = new SaveStore(Path.Combine(folder.FullName, "after.pglite"));
+            var before = new SaveStore(Path.Combine(folder.FullName, "before.sqlite"));
+            var after = new SaveStore(Path.Combine(folder.FullName, "after.sqlite"));
             string config = Path.Combine(folder.FullName, "relay");
             using var relay = Relay(config, standalone);
             string address = await RelayAddress(relay, config);
@@ -112,7 +112,7 @@ public sealed partial class PartyProcessTests
         var folder = Directory.CreateTempSubdirectory("botd-relay-restart-");
         try
         {
-            var store = new SaveStore(Path.Combine(folder.FullName, "party.pglite"));
+            var store = new SaveStore(Path.Combine(folder.FullName, "party.sqlite"));
             string config = Path.Combine(folder.FullName, "relay");
             using var relay = Relay(config);
             string address = await RelayAddress(relay, config);

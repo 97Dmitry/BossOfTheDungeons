@@ -18,7 +18,7 @@ public static class WatchScreen
         if (campaign.Current is { } existing &&
             (!watch.Matches(existing) || existing.Hero.Name != alias ||
                 DailyWatch.Finished(existing) && watch.Evaluate(existing.AttemptId, existing.History) == null))
-            throw new InvalidDataException("Для Дозора нужен отдельный каталог сохранения.");
+            throw new InvalidDataException("Для Дозора нужен отдельный файл сохранения.");
 
         var briefing = new Panel
         {

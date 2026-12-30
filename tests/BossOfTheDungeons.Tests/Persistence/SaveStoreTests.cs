@@ -1,21 +1,21 @@
 using System.Diagnostics;
 using System.Text;
-using BossOfTheDungeons.Infrastructure.Persistence.PGlite;
+using Microsoft.Data.Sqlite;
 
 namespace BossOfTheDungeons.Tests.Persistence;
 
 public sealed class SaveStoreTests : IDisposable
 {
     private readonly DirectoryInfo _directory = Directory.CreateTempSubdirectory("botd-");
-    private SaveStore Store => new(Path.Combine(_directory.FullName, "run.pglite"));
+    private SaveStore Store => new(Path.Combine(_directory.FullName, "run.sqlite"));
     public void Dispose() => _directory.Delete(recursive: true);
 
     [Fact]
     public void OnlyOneSessionMayOpenTheSamePathEvenBeforeTheFirstSave()
     {
         var store = Store;
-        var same = new SaveStore(Path.Combine(_directory.FullName, ".", "run.pglite") + Path.DirectorySeparatorChar);
-        var other = new SaveStore(Path.Combine(_directory.FullName, "other.pglite"));
+        var same = new SaveStore(Path.Combine(_directory.FullName, ".", "run.sqlite") + Path.DirectorySeparatorChar);
+        var other = new SaveStore(Path.Combine(_directory.FullName, "other.sqlite"));
         using (store.OpenSession())
         {
             using var independent = other.OpenSession();
@@ -33,7 +33,7 @@ public sealed class SaveStoreTests : IDisposable
     [Fact]
     public void MissingFolderAndReplacementOfAnExistingSaveAreSupported()
     {
-        var store = new SaveStore(Path.Combine(_directory.FullName, "мои походы", "run.pglite"));
+        var store = new SaveStore(Path.Combine(_directory.FullName, "мои походы", "run.sqlite"));
         Assert.Null(store.Read());
         var run = Campaign.Start("Ворон", CharacterClassEnum.Shadow, 72);
         using (store.OpenSession())
@@ -47,9 +47,41 @@ public sealed class SaveStoreTests : IDisposable
         Assert.Equal(CampaignState.Fighting, store.Read()!.State);
         Assert.Equal("1", store.Sql("SELECT count(*) FROM decision"));
         Assert.Equal("Ворон", store.Sql("SELECT name FROM hero WHERE seat=0"));
-        Assert.Equal("on", store.Sql("SHOW fsync"));
-        Assert.Empty(_directory.EnumerateFiles("*.json", SearchOption.AllDirectories));
-        Assert.Single(_directory.EnumerateDirectories("run.pglite", SearchOption.AllDirectories));
+        Assert.Equal("delete", store.Sql("PRAGMA journal_mode"));
+        Assert.Equal("ok", store.Sql("PRAGMA integrity_check"));
+        Assert.Null(store.Sql("PRAGMA foreign_key_check"));
+        Assert.Equal("1", store.Sql("PRAGMA user_version"));
+        Assert.Equal("424F5444", store.Sql("SELECT printf('%08X', application_id) FROM pragma_application_id")); // BOTD
+        var file = Assert.Single(_directory.EnumerateFiles("*", SearchOption.AllDirectories));
+        Assert.Equal(store.Location, file.FullName);
+        using var stream = file.OpenRead();
+        Span<byte> header = stackalloc byte[16];
+        stream.ReadExactly(header);
+        Assert.True(header.SequenceEqual("SQLite format 3\0"u8));
+    }
+
+    [Fact]
+    public void RepeatedCheckpointsAppendOnlyNewDecisionsOfTheSameRun()
+    {
+        var store = Store;
+        var run = Campaign.Start("Лис", CharacterClassEnum.Mage, 7);
+        Assert.True(run.Play(new Decision.Enter(Route.Treasury)));
+        store.Write(run);
+        store.Sql("""
+            CREATE TRIGGER preserve_history BEFORE DELETE ON decision
+            BEGIN SELECT RAISE(ABORT, 'unexpected rewrite'); END;
+            CREATE TRIGGER preserve_payload BEFORE UPDATE ON decision
+            BEGIN SELECT RAISE(ABORT, 'unexpected rewrite'); END
+            """);
+        using (store.OpenSession())
+        {
+            run = store.Read()!;
+            Assert.True(run.Play(new Decision.Act(Command.Guard)));
+            store.Write(run);
+            store.Write(run);
+        }
+        Assert.Equal("2", store.Sql("SELECT count(*) FROM decision WHERE revision IS NULL"));
+        Assert.Equal(run.History, store.Read()!.History);
     }
 
     [Fact]
@@ -60,9 +92,8 @@ public sealed class SaveStoreTests : IDisposable
         {
             store.PrepareNetwork();
             store.PrepareNetwork();
-            var staging = Assert.Single(_directory.EnumerateDirectories());
-            Assert.True(File.Exists(Path.Combine(staging.FullName, "PG_VERSION")));
-            Assert.False(File.Exists(Path.Combine(staging.FullName, SaveDatabase.Marker)));
+            var staging = Assert.Single(_directory.EnumerateFiles(".botd-*.sqlite"));
+            Assert.True(staging.Length > 0);
             Assert.False(Path.Exists(store.Location));
             Assert.Null(store.ReadNetwork());
         }
@@ -73,45 +104,47 @@ public sealed class SaveStoreTests : IDisposable
     public void AnUnexpectedDatabaseCannotReplaceASlotObservedAsEmpty()
     {
         var waiting = Store;
-        var other = new SaveStore(Path.Combine(_directory.FullName, "other.pglite"));
+        var other = new SaveStore(Path.Combine(_directory.FullName, "other.sqlite"));
         var run = Campaign.Start("Лис", CharacterClassEnum.Mage, 7);
         other.Write(run);
         using (waiting.OpenSession())
         {
             Assert.Null(waiting.Read());
             waiting.PrepareNetwork();
-            Directory.Move(other.Location, waiting.Location);
+            File.Move(other.Location, waiting.Location);
             Assert.Throws<IOException>(() => waiting.Write(Campaign.Start("Ива", CharacterClassEnum.Mage, 8)));
         }
         Assert.Equal(run.AttemptId, waiting.Read()!.AttemptId);
     }
 
     [Fact]
-    public void SuccessfulCommitsFlushTheWriteAheadLogAndFailedStatementsDoNotPublishData()
+    public void PathsAndNamesAreBoundAsDataAndAClosedSaveIsPortable()
     {
-        using var db = new PGliteConnection(_directory.FullName);
-        db.ExecuteScript("CREATE TABLE sample (id int PRIMARY KEY, label text NOT NULL)");
-        var initial = db.WalFlushes;
-        const string label = "Ива ' $1;\n👑";
-        db.Scalar("INSERT INTO sample VALUES (1, $1)", label);
-        Assert.True(db.WalFlushes > initial);
-        var duplicate = Assert.Throws<PGliteException>(() => db.Scalar("INSERT INTO sample VALUES (1, 'duplicate')"));
-        Assert.Equal("23505", duplicate.SqlState);
-        Assert.Equal(label, db.Scalar("SELECT label FROM sample"));
-        db.Close();
+        const string name = "О'Брайен";
+        var store = new SaveStore(Path.Combine(_directory.FullName, "Ива; #1% ' run.sqlite"));
+        var run = Campaign.Start(name, CharacterClassEnum.Mage, 7);
+        store.Write(run);
+        Assert.Equal(name, store.Sql("SELECT name FROM hero WHERE name = $1", name));
+        File.Move(store.Location, Store.Location);
+        Assert.Equal(run.AttemptId, Store.Read()!.AttemptId);
+        Assert.Equal(name, Store.Read()!.Hero.Name);
     }
 
     [Fact]
-    public void WorkerExclusivelyOwnsTheClusterUntilItHasClosed()
+    public void ASecondSqliteWriterIsBlockedUntilTheGameClosesItsSession()
     {
-        using var owner = new PGliteConnection(_directory.FullName);
-        owner.ExecuteScript("CREATE TABLE sample (id int)");
-        using (var competing = new PGliteConnection(_directory.FullName))
-            Assert.Throws<IOException>(() => competing.Scalar("DROP TABLE sample"));
-        owner.Close();
-
-        using var next = new PGliteConnection(_directory.FullName);
-        Assert.Equal("0", next.Scalar("SELECT count(*) FROM sample"));
+        var store = Store;
+        var run = Campaign.Start("Лис", CharacterClassEnum.Mage, 7);
+        const string change = "UPDATE hero SET name = 'Ива'";
+        using (store.OpenSession())
+        {
+            store.Write(run);
+            var busy = Assert.Throws<SqliteException>(() => store.Sql(change));
+            Assert.Contains(busy.SqliteErrorCode, new[] { 5, 6 }); // SQLITE_BUSY or SQLITE_LOCKED
+            Assert.Equal(run.Hero.Name, store.Read()!.Hero.Name);
+        }
+        store.Sql(change);
+        Assert.Equal("Ива", store.Read()!.Hero.Name);
     }
 
     [Fact]
@@ -152,7 +185,7 @@ public sealed class SaveStoreTests : IDisposable
         Assert.NotNull(observed);
         Assert.Equal(ActivityStatusCode.Error, observed.Status);
         Assert.Equal("Read", observed.OperationName);
-        Assert.Equal("postgresql", observed.GetTagItem("db.system.name"));
+        Assert.Equal("sqlite", observed.GetTagItem("db.system.name"));
         Assert.Equal(nameof(InvalidDataException), observed.GetTagItem("error.type"));
         Assert.Equal(["db.system.name", "db.operation.name", "error.type"], observed.TagObjects.Select(tag => tag.Key));
     }
@@ -181,6 +214,20 @@ public sealed class SaveStoreTests : IDisposable
     }
 
     [Fact]
+    public void AForeignSqliteDatabaseCannotBeAdoptedAsAGameSlot()
+    {
+        var store = Store;
+        File.Create(store.Location).Dispose();
+        store.Sql("CREATE TABLE notes (body TEXT NOT NULL); INSERT INTO notes VALUES ('Ива')");
+        var original = store.Checkpoint();
+        Assert.Throws<InvalidDataException>(store.Read);
+        Assert.Throws<InvalidDataException>(store.CheckIntegrity);
+        Assert.Throws<InvalidDataException>(() => store.Write(Campaign.Start("Лис", CharacterClassEnum.Mage, 7)));
+        Assert.Equal(original, store.Checkpoint());
+        Assert.Equal("Ива", store.Sql("SELECT body FROM notes"));
+    }
+
+    [Fact]
     public void ExistingJsonIsNeitherReadNorConverted()
     {
         var store = new SaveStore(Path.Combine(_directory.FullName, "unrelated.json"));
@@ -202,25 +249,29 @@ public sealed class SaveStoreTests : IDisposable
         var first = Campaign.Start("Лис", CharacterClassEnum.Mage, 7);
         Assert.True(first.Play(new Decision.Enter(Route.Treasury)));
         store.Write(first);
+        store.Sql("""
+            CREATE TRIGGER reject_hero BEFORE INSERT ON hero
+            WHEN NEW.name = 'Ива' BEGIN SELECT RAISE(ABORT, 'rejected'); END
+            """);
         var original = store.Checkpoint();
-        store.Sql("ALTER TABLE hero ADD CONSTRAINT force_failure CHECK (name <> 'Ива')");
-        var error = Assert.Throws<PGliteException>(() => store.Write(Campaign.Start("Ива", CharacterClassEnum.Warrior, 5)));
-        Assert.Equal("23514", error.SqlState);
+        Assert.Throws<IOException>(() => store.Write(Campaign.Start("Ива", CharacterClassEnum.Warrior, 5)));
         Assert.Equal(original, store.Checkpoint());
         Assert.Equal(first.History, store.Read()!.History);
     }
 
-    [Fact]
-    public void AnUnknownSchemaIsRefusedWithoutModifyingIt()
+    [Theory]
+    [InlineData("PRAGMA user_version = 99")]
+    [InlineData("PRAGMA application_id = 123")]
+    public void AnUnknownSchemaIsRefusedWithoutModifyingIt(string change)
     {
         var store = Store;
         store.Write(Campaign.Start("Лис", CharacterClassEnum.Mage, 7));
-        store.Sql("UPDATE storage_format SET edition = 99");
+        store.Sql(change);
+        string before = store.Checkpoint();
         Assert.Throws<InvalidDataException>(store.Read);
         Assert.Throws<InvalidDataException>(() => store.Write(Campaign.Start("Ива", CharacterClassEnum.Shadow, 9)));
-        using var db = new PGliteConnection(store.Location);
-        Assert.Equal("99", db.Scalar("SELECT edition FROM storage_format"));
-        Assert.Equal("Лис", db.Scalar("SELECT name FROM hero"));
+        Assert.Equal(before, store.Checkpoint());
+        Assert.Equal("Лис", store.Sql("SELECT name FROM hero"));
     }
 
     [Fact]
@@ -230,7 +281,7 @@ public sealed class SaveStoreTests : IDisposable
         var run = Campaign.Start("Лис", CharacterClassEnum.Mage, 7);
         store.Write(run);
         store.WriteChronicle(RunBook.Empty.Record(run));
-        string valid = store.Sql("SELECT document::text FROM run_book")!;
+        string valid = Projection.Encode(store.ReadChronicle().Write);
         Assert.DoesNotContain("Actions", valid);
         Assert.DoesNotContain(store.Location, valid);
         store.Sql("UPDATE chronicle SET version=99");

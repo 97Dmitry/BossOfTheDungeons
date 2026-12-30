@@ -16,7 +16,7 @@ public sealed partial class PartyBoard
             switch (section)
             {
                 case RoomSection.Warning warning:
-                    if (warning.Stopped) lines.Add("Игра остановлена. Проверьте целостность базы похода.");
+                    if (warning.Stopped) lines.Add("Игра остановлена. Проверьте целостность файла сохранения.");
                     if (warning.Message != null) lines.Add(warning.Message);
                     break;
                 case RoomSection.Admission admission:
@@ -77,7 +77,7 @@ public sealed partial class PartyBoard
                     break;
                 case RoomSection.Transferred transferred:
                     lines.Add($"Передано · {transferred.Name} · поколение {transferred.Generation}. Игра здесь закрыта.");
-                    lines.Add("При обрыве повторите доставку с этой же базой. Для игры получите новое приглашение.");
+                    lines.Add("При обрыве повторите доставку с этим же файлом. Для игры получите новое приглашение.");
                     Option(transferred.Recover, "Повторить доставку разрешения");
                     break;
                 default:

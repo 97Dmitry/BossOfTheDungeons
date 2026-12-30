@@ -26,7 +26,7 @@
 | --- | --- | --- |
 | Сервер перезапустился после приёма заявки | PostgreSQL хранит очередь и квитанции. Проверяющие процессы разбирают задания через `SKIP LOCKED` | [Kestrel и PostgreSQL в Testcontainers](tests/BossOfTheDungeons.Backend.Tests/WatchTests.cs) |
 | Прогноз хода совпадает с результатом атаки | [Правила боя](src/BossOfTheDungeons.Domain) применяются к копии состояния и к реальному бою | [Смена вариантов перед подтверждением](tests/BossOfTheDungeons.Domain.Tests/Battles/Timing/TurnTests.cs) |
-| Ошибка записи при замене похода сохраняет прежний состав и историю | [Транзакция PostgreSQL](src/BossOfTheDungeons.Infrastructure/Persistence/Sql/journal.sql) и [границы хранения](docs/development/decisions.md#adr-005--локальный-postgresql-и-журнал-решений) | [Тест с принудительной ошибкой вставки](tests/BossOfTheDungeons.Tests/Persistence/SaveStoreTests.cs) |
+| Ошибка записи при замене похода сохраняет прежний состав и историю | [Транзакция SQLite](src/BossOfTheDungeons.Infrastructure/Persistence/JournalRepository.cs) и [границы хранения](docs/development/decisions.md#adr-005--sqlite-и-журнал-решений) | [Тест с принудительной ошибкой вставки](tests/BossOfTheDungeons.Tests/Persistence/SaveStoreTests.cs) |
 | Хост аварийно завершился во время передачи прав | [Протокол передачи](docs/development/handoff.md) фиксирует смену владельца независимо от сетевого ответа | [Запуск двух процессов и восстановление](tests/BossOfTheDungeons.Tests/Network/Processes/PartyProcessTests.Handoff.cs) |
 
 [Архитектурные тесты](tests/BossOfTheDungeons.Tests/Architecture/DependencyTests.cs)
@@ -37,7 +37,7 @@
 
 Готовая [однофайловая игра](docs/development/publishing.md) для Windows x64
 и Linux x64 включает всё необходимое для локальных сохранений.
-Чтобы запустить игру из исходников, установите **.NET SDK 11, Node.js 24 и npm 11**.
+Чтобы запустить игру из исходников, установите **.NET SDK 11**.
 Выполните команду в корне репозитория.
 
 ```sh
@@ -59,11 +59,12 @@ dotnet run --project src/BossOfTheDungeons -c Release
 dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --no-save
 ```
 
-**Сохранения.** Поход и хроника хранятся в одной локальной базе PGlite.
-Для отдельного похода выберите свободный путь к каталогу
-через `--save ./second.pglite`. Завершив игру, откройте
-[разбор](docs/player/saves.md) командой с `--review ./second.pglite`.
-Ключ `--check-save ./second.pglite` проверяет весь поход и хронику без запуска игры.
+**Сохранения.** Игра хранит поход и хронику в одном файле SQLite.
+По умолчанию это [`run.sqlite` в данных игрока](docs/player/saves.md).
+Для отдельного похода выберите свободное имя через `--save ./second.sqlite`.
+После выхода из игры `--review ./second.sqlite` откроет разбор,
+а `--check-save ./second.sqlite` проверит базу, поход и хронику.
+Импорта старых сохранений нет.
 
 ## Игра по сети
 
@@ -75,10 +76,17 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --no-save
 у оператора адрес и файл `host.key`, гости подключаются по приглашению.
 Открывать порты у игроков дома не требуется.
 
+Для совместной игры через интернет достаточно ретранслятора. Он пересылает
+зашифрованный трафик между игроками, а файл SQLite остаётся у хоста отряда.
+Оператор может запустить `RelayHost` как службу systemd без Docker и базы данных.
+[Docker Compose](deploy/expeditions/compose.yaml) разворачивает отдельный
+[сервер Дозора](docs/development/expeditions.md) (`ExpeditionHost`) и PostgreSQL
+для проверки ежедневных попыток и ведения рейтинга.
+
 Для проверки на одном компьютере создайте поход для двоих. Выберите имя и класс героя.
 
 ```sh
-dotnet run --project src/BossOfTheDungeons -c Release -- --host 127.0.0.1:0 --save ./party.local.pglite
+dotnet run --project src/BossOfTheDungeons -c Release -- --host 127.0.0.1:0 --save ./party.local.sqlite
 ```
 
 Во втором терминале подключитесь через `--adr` по адресу, который показал
@@ -149,7 +157,7 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --host 127.0.0.1:0 --sa
 | --- | --- |
 | Изменить правила боя или отряда | [Domain](src/BossOfTheDungeons.Domain) |
 | Разобрать повтор запроса, запись хода или передачу хоста | [Комната](src/BossOfTheDungeons.Application/Rooms) и [сетевой журнал](src/BossOfTheDungeons.Application/Journals) |
-| Проверить хранение похода и хроники | [SaveStore](src/BossOfTheDungeons.Infrastructure/Persistence/SaveStore.cs) и [PGlite](src/BossOfTheDungeons.Infrastructure/Persistence/PGlite) |
+| Проверить хранение похода и хроники | [SaveStore](src/BossOfTheDungeons.Infrastructure/Persistence/SaveStore.cs) и [модель EF Core](src/BossOfTheDungeons.Infrastructure/Persistence/SaveDbContext.cs) |
 | Изменить интерфейс и примерку | [Presentation](src/BossOfTheDungeons.Presentation) |
 | Проверить подключение | [Хост и клиент](src/BossOfTheDungeons.Infrastructure/Multiplayer) и [протокол ретранслятора](src/BossOfTheDungeons.Relay/Transport) |
 | Изменить проверку результатов | [WatchService](src/BossOfTheDungeons.Application/Watch/WatchService.cs) и [формат решений](src/BossOfTheDungeons.Contracts/Replays/DecisionCodec.cs) |
@@ -190,17 +198,14 @@ flowchart LR
     player["Игрок"] -->|Клавиатура| app
     subgraph current ["Boss of the Dungeons"]
         app["Терминальная игра<br/>Процесс .NET 11<br/>Ввод, правила и разбор"]
-        worker["Локальный процесс Node.js<br/>PGlite · PostgreSQL в WebAssembly"]
-        save[("База на диске<br/>Журнал решений и хроника")]
-        app <-->|Стандартные потоки| worker
-        worker <-->|Чтение и запись| save
+        save[("Файл SQLite<br/>Журнал решений и хроника")]
+        app <-->|EF Core| save
     end
 ```
 
-[Хранилище](src/BossOfTheDungeons.Infrastructure/Persistence) обращается к PGlite через
-локальный процесс Node.js. Для обмена с игрой он использует стандартные
-потоки. База не открывает сетевой порт. В режиме `--no-save` игра обходится
-без базы.
+[Хранилище](src/BossOfTheDungeons.Infrastructure/Persistence) работает через
+EF Core и SQLite в процессе игры. База не открывает сетевой порт.
+В режиме `--no-save` игра обходится без базы.
 
 [Приложение](src/BossOfTheDungeons) и [ядро](src/BossOfTheDungeons.Domain) работают
 в одном процессе. `Campaign.Play` принимает решение по правилам текущей
@@ -220,11 +225,9 @@ flowchart LR
     subgraph hostmode ["Boss of the Dungeons · локальная сеть"]
         guest["Клиент · .NET<br/>Терминал друга<br/>Ввод и показ игры"]
         host["Хост · ASP.NET Core<br/>Терминал и Listen Server<br/>Проверка и расчёт хода"]
-        worker["Локальный процесс Node.js<br/>PGlite"]
-        log[("База хоста<br/>Журнал отряда и хроника")]
+        log[("Файл SQLite хоста<br/>Журнал отряда и хроника")]
         guest -->|SignalR| host
-        host <-->|Стандартные потоки| worker
-        worker <-->|Чтение и запись| log
+        host <-->|EF Core| log
     end
 ```
 

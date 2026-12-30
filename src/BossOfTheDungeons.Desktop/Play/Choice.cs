@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Heroes;
@@ -12,7 +13,7 @@ internal enum Screen
 }
 
 // Only the selected branch is built. No screen keeps a journal or resolves a decision.
-internal sealed record Sheet(Screen Screen, string Title, IReadOnlyList<Choice> Rows, int Selected = 0);
+internal sealed record Sheet(Screen Screen, string Title, IReadOnlyList<Choice> Rows, int Selected = 0, int FitPage = 0);
 
 internal sealed record Choice(string Name, string Detail, string? Blocked = null,
     Decision? Order = null, Forecast? Forecast = null, string Hint = "",
@@ -20,6 +21,8 @@ internal sealed record Choice(string Name, string Detail, string? Blocked = null
     PlayedTurn? Replay = null, Character? ReplayHero = null)
 {
     public Action? OnAccept { get; init; }
+    public SkillId? PageSkill { get; init; }
+    public Fitting? Fitting { get; init; }
     public bool SharedSlot { get; init; }
 
     public static Choice Cycle<T>(IReadOnlyList<T> values, int initial, string hint, Func<T, Choice> show)

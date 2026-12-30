@@ -48,7 +48,7 @@ internal sealed class DungeonGame : Game
         _batch = new SpriteBatch(GraphicsDevice);
         _scene = new RenderTarget2D(GraphicsDevice, Stage.Width, Stage.Height);
         _art = new Illustrations(GraphicsDevice);
-        _canvas = new Canvas(_batch, _art);
+        _canvas = new Canvas(_batch, _art, _controls);
         _battle = new BattlePainter(_batch, _art, _canvas);
         _menu = new MenuPainter(_battle, _canvas);
         _scenery = new Scenery(_batch, _art, _canvas);
@@ -69,7 +69,15 @@ internal sealed class DungeonGame : Game
             var last = run?.LastAction;
             var cursor = Stage.Map(Bounds, mouse.Position);
             _scenery.Track(cursor?.X ?? Stage.Width / 2, delta, _client.Still);
-            _controls.Read(_client, _battle, _room, Bounds, Keyboard.GetState(), mouse, IsActive);
+            var playback = _controls.Read(_client, Bounds, Keyboard.GetState(), mouse, IsActive,
+                GamePad.GetState(PlayerIndex.One, GamePadDeadZone.Circular), _battle.Playing || _room.Ending != null);
+            if (playback == Playback.Skip)
+            {
+                _battle.Skip();
+                _room.Skip();
+            }
+            else if (playback == Playback.Replay && _client.Solo is { } review)
+                _battle.Play(review.Choices[review.Selected].Replay!, (review.ReviewHero ?? review.Run!.Hero).Class);
             _battle.Advance(delta);
             if (!_client.Still && run != null && ReferenceEquals(run, _client.Solo?.Run))
             {
@@ -104,7 +112,7 @@ internal sealed class DungeonGame : Game
         _scenery.Draw(region, battle ? 614 : party != null ? RoomPainter.Height : Stage.Height, seconds, still);
         if (_battle.Playing) _battle.DrawMotion(seconds);
         else if (battle) _battle.Draw(game!, seconds, still);
-        else if (game != null) _menu.Draw(game, seconds, still, _client.WatchStatus);
+        else if (game != null) _menu.Draw(game, seconds, still, _client.WatchStatus, _controls.DragPosition);
         else if (party != null) _room.Draw(net!, party, seconds, still);
         else _menu.Landing(_client, _controls, seconds);
         if ((net?.Notice ?? game?.Notice ?? _client.Notice) is { } notice)

@@ -65,6 +65,9 @@ internal sealed class Illustrations : IDisposable
     public Texture2D Regions { get; }
     public Texture2D Beyond { get; }
     public Texture2D Echo { get; }
+    public Texture2D Equipment { get; }
+    public Texture2D Wardrobe { get; }
+    public Texture2D Paths { get; }
     public Texture2D Pixel { get; }
     public Texture2D Glow { get; }
     private readonly Texture2D _heroes, _enemies, _skills, _techniques, _legion, _keepers;
@@ -82,6 +85,9 @@ internal sealed class Illustrations : IDisposable
             return Texture2D.FromStream(device, stream, DefaultColorProcessors.PremultiplyAlpha);
         }
         Gate = Read("Gate");
+        Paths = Read("Paths");
+        Equipment = Read("Equipment");
+        Wardrobe = Read("Wardrobe");
         Regions = Read("Regions");
         Beyond = Read("Beyond");
         Echo = Read("Echo");
@@ -147,7 +153,7 @@ internal sealed class Illustrations : IDisposable
 
     public void Dispose()
     {
-        foreach (var t in new[] { Gate, Regions, Beyond, Echo, Pixel, Glow, _heroes, _enemies, _skills, _techniques, _legion, _keepers }) t.Dispose();
+        foreach (var t in new[] { Gate, Regions, Beyond, Echo, Paths, Equipment, Wardrobe, Pixel, Glow, _heroes, _enemies, _skills, _techniques, _legion, _keepers }) t.Dispose();
         Text.Dispose();
         Title.Dispose();
     }

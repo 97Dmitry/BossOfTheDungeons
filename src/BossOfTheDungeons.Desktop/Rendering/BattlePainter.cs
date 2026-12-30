@@ -208,7 +208,7 @@ internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art
         c.Button(Stage.Apply, "Применить", choice.Blocked == null);
         c.Fill(40, 751, 1356, 1, Brass * .7f);
         string target = battle.Provoker is { } id ? $"Провокация · {battle.Enemies[id].Name}" : "← →   Цель";
-        c.Label($"↑ ↓   Приём      {target}      Enter   Ход",
+        c.Label(c.Hints($"↑ ↓   Приём      {target}      Enter   Ход"),
             43, 765, 23, battle.Provoker != null ? Coral : Muted, 451);
         c.Button(Inspect, "I   Осмотр", false);
         c.Button(ToMenu, "Esc   Меню", false);

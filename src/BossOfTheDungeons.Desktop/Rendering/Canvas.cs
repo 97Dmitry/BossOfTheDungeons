@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace BossOfTheDungeons.Desktop.Rendering;
 
-internal sealed class Canvas(SpriteBatch batch, Illustrations art)
+internal sealed class Canvas(SpriteBatch batch, Illustrations art, Controls input)
 {
     public static readonly Color Ink = new(7, 13, 24), Paper = new(252, 240, 212),
         Muted = new(178, 194, 203), Gold = new(248, 200, 116), Brass = new(151, 110, 63),
@@ -99,6 +99,8 @@ internal sealed class Canvas(SpriteBatch batch, Illustrations art)
         }
     }
 
+    public string Hints(string text) => input.Hints(text);
+
     public void Button(Rectangle box, string text, bool active)
     {
         var accent = active ? Gold : Muted;
@@ -106,6 +108,6 @@ internal sealed class Canvas(SpriteBatch batch, Illustrations art)
         Frame(box, active ? Brass : Muted * .5f);
         box.Inflate(-4, -4);
         Frame(box, accent * .7f);
-        Label(text, box.Center.X, box.Center.Y - 15, 29, accent, box.Width - 20, true, true);
+        Label(Hints(text), box.Center.X, box.Center.Y - 15, 29, accent, box.Width - 20, true, true);
     }
 }

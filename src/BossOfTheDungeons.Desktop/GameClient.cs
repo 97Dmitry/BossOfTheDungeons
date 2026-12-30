@@ -10,13 +10,15 @@ namespace BossOfTheDungeons.Desktop;
 internal sealed record Destination(string Name, string Detail, Action Open, string? Blocked = null);
 
 internal sealed class Landing(string title, Destination[] rows, Action back,
-    string? prompt = null, Action<string>? submit = null, string initial = "")
+    string? prompt = null, Action<string>? submit = null, string initial = "", Landing? previous = null)
 {
     public string Title => title;
     public string? Prompt => prompt;
     public string Initial => initial;
     public IReadOnlyList<Choice> Rows { get; } = [.. rows.Select(r => new Choice(r.Name, r.Detail, r.Blocked))];
-    public int Selected { get; private set; }
+    // "Continue" may have appeared since the last visit. Remember the destination, not its index.
+    public int Selected { get; private set; } = previous == null ? 0 :
+        Math.Max(0, Array.FindIndex(rows, row => row.Name == previous.Rows[previous.Selected].Name));
     public void Back() => back();
     public void Submit(string text) => submit?.Invoke(text.Trim());
     public void Select(int index)
@@ -37,6 +39,7 @@ internal sealed partial class GameClient : IDisposable
     private readonly string? _slot;
     private CampaignSession? _active;
     private CampaignSession? _practice;
+    private Landing? _home, _modes, _watchMenu;
     public bool Exiting { get; private set; }
     public Landing Page
     {
@@ -107,20 +110,20 @@ internal sealed partial class GameClient : IDisposable
         options.Add(new("Разбор боя", "Просмотр решений одиночного героя или отряда без изменения файла.", ChooseReview));
         options.Add(new("Учебный бой", "Искра на втором этаже. Цели и прогноз видны до подтверждения. Сохранение не изменится.", Demo));
         options.Add(new("Выйти", "Закрыть игру.", Quit));
-        Page = new("Собор безымянных", [.. options], Quit);
+        Page = _home = new("Собор безымянных", [.. options], Quit, previous: _home);
     }
 
     private void Modes()
     {
         RunRules[] rules = [default, new(RunMode.OneLife), new(RunMode.Challenge, ChallengeId.NoFlask),
             new(RunMode.Challenge, ChallengeId.SelfReliant)];
-        Page = new("Новый поход", [.. rules.Select(r => new Destination(r.Name, r.Goal + ". " + (r switch
+        Page = _modes = new("Новый поход", [.. rules.Select(r => new Destination(r.Name, r.Goal + ". " + (r switch
         {
             { OneLife: true } => "После гибели попытка завершается.",
             { NoFlask: true } => "Лечитесь умениями и отдыхайте в лагере.",
             { SelfReliant: true } => "В этом походе нельзя использовать реакции.",
             _ => "Пройдите Собор, затем откройте Эхо и Атлас Изнанки."
-        }), () => NameHero(r)))], Home);
+        }), () => NameHero(r)))], Home, previous: _modes);
     }
 
     private void NameHero(RunRules rules)

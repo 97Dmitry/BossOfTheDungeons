@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Application.Chronicle;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Heroes;
@@ -38,7 +39,8 @@ internal sealed partial class Journey
         });
         string progress = $"{run.Rules.Name} · Сид {run.Seed}. {run.Hero.Name} · {run.Hero.Profile.Name}. " +
             $"Побед {run.Cleared} · Врагов убито {run.Kills} · Тактов {run.ElapsedTicks} · Возвратов {run.Returns}.";
-        return new(Screen.Review, "Разбор боёв", [.. entries, new("Итоги похода", progress)]);
+        return new(Screen.Review, "Разбор боёв", [
+            .. entries, new("Итоги похода", progress), FieldGuide.Link(() => Discoveries.Empty.Include(run))]);
     }
 
     private static Choice[] ReviewRows(BattleReview review)

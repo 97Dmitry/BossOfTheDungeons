@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Application.Chronicle;
 using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Crafting;
@@ -8,7 +9,7 @@ namespace BossOfTheDungeons.Desktop.Play;
 
 internal static class CampMenu
 {
-    public static IEnumerable<Choice> Choices(Campaign run)
+    public static IEnumerable<Choice> Choices(Campaign run, Discoveries? known)
     {
         var hero = run.Hero;
         var life = hero.Stats().Life;
@@ -35,8 +36,8 @@ internal static class CampMenu
 
         yield return new("Снаряжение", $"Вещей в сумке {hero.Inventory.Bag.Count}. Примерьте находки перед боем.",
             hero.Inventory.Bag.Count == 0 ? "Сумка пуста." : null, Open: () => Workshop.Gear(hero));
-        yield return new("Таланты", $"Свободных очков {hero.Points}. Изучите доступный талант.",
-            hero.Points == 0 ? "Нет свободных очков." : null, Open: () => Growth.TalentsFor(hero));
+        yield return new("Таланты", $"Свободных очков {hero.Points}. Выберите вершину, чтобы увидеть путь к ней.",
+            Open: () => Growth.TalentsFor(hero));
         yield return new("Отдых", $"Восстановить до половины запаса здоровья за {run.RestPrice} золота.",
             hero.LifeAt(life) == life ? "Здоровье уже полное." : hero.Gold < run.RestPrice ? "Недостаточно золота." : null,
             new Decision.Rest());
@@ -56,6 +57,7 @@ internal static class CampMenu
         if (run.Contract is { } contract)
             yield return new("Контракт", Progress(contract), Open: () => new(Screen.Contracts, "Контракт", [
                 new(contract.Reward.Name, $"{Rule(contract.Kind).Effect} {Workshop.ItemInfo(contract.Reward)}")]));
+        yield return FieldGuide.Link(() => (known ?? Discoveries.Empty).Include(run));
     }
 
     public static string Scout(Dungeon room)
@@ -101,7 +103,8 @@ internal static class CampMenu
                     string cost = $"Подписать «{rule.Name}» за {EchoContract.Price} осколка? {rule.Effect}";
                     return new Choice($"{Workshop.Position(order.Slot)} · {item.BaseName}",
                         $"{rule.Effect} {Workshop.Fit(run.Hero, item, order.Slot)}",
-                        Workshop.Price(run.Hero.Shards, EchoContract.Price, "осколков"), order, Confirmation: cost);
+                        Workshop.Price(run.Hero.Shards, EchoContract.Price, "осколков"), order, Confirmation: cost)
+                    { Fitting = new(run.Hero, item, order.Slot, $"{rule.Effect} · {EchoContract.Price} оск.") };
                 }).ToArray()));
         }).ToArray());
 

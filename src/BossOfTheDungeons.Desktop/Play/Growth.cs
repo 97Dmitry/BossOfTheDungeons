@@ -1,6 +1,9 @@
 using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Campaigns;
+using BossOfTheDungeons.Domain.Enemies;
+using BossOfTheDungeons.Domain.Equipment;
 using BossOfTheDungeons.Domain.Heroes;
+using BossOfTheDungeons.Domain.Trading;
 
 namespace BossOfTheDungeons.Desktop.Play;
 
@@ -40,16 +43,31 @@ internal static class Growth
                 blocked, new Decision.Infuse(infusion));
         }).ToArray());
 
-    public static Sheet TalentsFor(Character hero) => new(Screen.Talents, "Таланты", Talents.Branches
-        .SelectMany(branch => branch.Nodes
-            .Where(id => Talents.CanReach(id, hero.Learned))
-            .Select(id =>
-            {
-                var node = Talents.Describe(id);
-                string excludes = Talents.Rule(id).Excludes is { } other
-                    ? $" Исключит «{Talents.Describe(other).Name}»." : "";
-                return new Choice(node.Name, $"{branch.Name} · {node.Effect}{excludes}", Order: new Decision.Learn(id));
-            })).ToArray());
+    public static Sheet TalentsFor(Character hero)
+    {
+        var rows = Talents.Branches.SelectMany(branch => branch.Nodes.Select(id =>
+        {
+            var node = Talents.Describe(id);
+            var pair = Talents.Rule(id).Excludes;
+            var path = Talents.ShortestPath(id, hero.Learned);
+            string? blocked = hero.Has(id) ? "Уже изучено." :
+                pair is { } taken && hero.Has(taken) ? $"Уже выбран «{Talents.Describe(taken).Name}»." :
+                path.Length > 1 ? $"До вершины нужно {path.Length} очк." :
+                hero.Points == 0 ? "Нет свободных очков." : null;
+            string detail = node.Effect;
+            if (pair is { } other)
+                detail += $" В паре с «{Talents.Describe(other).Name}» можно взять только один талант.";
+            if (path.Length > 1)
+                detail += " Путь · " + string.Join(" → ", path.Select(t => Talents.Describe(t).Name));
+            else if (blocked == null) detail += " Цена · 1 очко.";
+            string? warning = pair is { } excluded && blocked == null
+                ? $"Изучить «{node.Name}»? В этой ветви станет недоступен талант «{Talents.Describe(excluded).Name}»."
+                : null;
+            return new Choice(node.Name, detail, blocked, new Decision.Learn(id), Confirmation: warning);
+        })).ToArray();
+        return new(Screen.Talents, $"Таланты · очков {hero.Points}", rows,
+            Math.Max(0, Array.FindIndex(rows, row => row.Blocked == null)));
+    }
 
     public static Sheet Path(Character hero)
     {
@@ -57,7 +75,10 @@ internal static class Growth
             return new(Screen.Path, "Выбор пути", Talents.Paths(hero.Class).Select(path =>
             {
                 var node = Talents.Describe(path);
-                return new Choice(node.Name, node.Effect, Order: new Decision.Specialize(path),
+                var item = Uniques.For(path);
+                string sources = string.Join(", ", MonsterLoot.SourcesFor(path).Select(kind => Bestiary.Get(kind).Name));
+                return new Choice(node.Name, $"{node.Effect} Добыча · {item.Name}. {item.Effect} Где искать · {sources}.",
+                    Order: new Decision.Specialize(path),
                     Confirmation: $"Выбрать путь «{node.Name}»? До конца похода путь изменить нельзя.");
             }).ToArray());
         var choices = PathTalents.For(hero.Path).Select(id =>
@@ -75,16 +96,25 @@ internal static class Growth
     public static Choice Switch(Character hero)
     {
         var reserve = hero.ReserveSet;
-        string overview = reserve == null ? "Первое переключение создаст копию активного набора." :
-            $"Набор {reserve.Number} · {Auras.Describe(reserve.Aura).Name}. " +
-            string.Join(" · ", reserve.Skills.Select(id =>
-            {
-                var stats = HeroStats.Calculate(hero, hero.Inventory.Equipped.Values, reserve.Aura);
-                var plan = SkillPlan.Preview(hero, stats, id, reserve.Supports(id), reserve.FacetOf(id));
-                return $"{Skill.Get(id).Name} ({Price(plan)})";
-            }));
-        return new("Сменить набор", overview, hero.CanSwitchSkills ? null : $"Требуется уровень {SkillSet.UnlockLevel}.",
-            new Decision.SwitchSkills());
+        string? blocked = hero.CanSwitchSkills ? null : $"Требуется уровень {SkillSet.UnlockLevel}.";
+        if (reserve == null)
+            return new("Сменить набор", "Первое переключение создаст копию активного набора. Связи, грани и ауры можно настроить отдельно.",
+                blocked, new Decision.SwitchSkills());
+        return Choice.Cycle(Enumerable.Range(0, hero.SkillSlots).ToArray(), 0, "Сравнить ячейку", slot =>
+            new("Сменить набор", $"Ячейка {slot + 1} · Сейчас {Compare(hero.ActiveSet, slot)} Резерв {Compare(reserve, slot)}",
+                blocked, new Decision.SwitchSkills()));
+
+        string Compare(SkillSet set, int slot)
+        {
+            string aura = Auras.Describe(set.Aura).Name;
+            if (slot >= set.Skills.Count) return $"· {aura} · свободно.";
+            var id = set.Skills[slot];
+            var stats = HeroStats.Calculate(hero, hero.Inventory.Equipped.Values, set.Aura);
+            var links = set.Supports(id);
+            var plan = SkillPlan.Preview(hero, stats, id, links, set.FacetOf(id));
+            string supports = string.Join(", ", links.Select(s => Skill.Describe(s).Name).DefaultIfEmpty("Без связей"));
+            return $"· {aura} · {Skill.Get(id).Name}. {Summary(plan)} {supports}. {Facets.Describe(plan.Facet).Name}.";
+        }
     }
 
     public static Sheet Abilities(Character hero)
@@ -94,7 +124,8 @@ internal static class Growth
             var plan = SkillPlan.Build(hero, hero.Stats(), id);
             string supports = string.Join(", ", hero.Supports(id).Select(s => Skill.Describe(s).Name).DefaultIfEmpty("Нет связей"));
             return new Choice(Skill.Get(id).Name, $"{Summary(plan)} {supports}. {Facets.Describe(plan.Facet).Name}.",
-                Open: () => Modify(hero, index, id));
+                Open: () => Modify(hero, index, id))
+            { PageSkill = id };
         }).ToList();
         if (hero.Skills.Count < hero.SkillSlots)
             rows.Add(new("Добавить умение", "Заполнить свободную ячейку.", Open: () => Replace(hero, hero.Skills.Count)));
@@ -125,17 +156,31 @@ internal static class Growth
 
     private static Sheet Replace(Character hero, int index)
     {
-        var choices = Enum.GetValues<SkillId>().Where(id => hero.Knows(id) && !hero.Skills.Contains(id))
-            .Select(id => new Choice(Skill.Get(id).Name, Skill.Get(id).Description, Order: new Decision.SetSkill(index, id)));
-        return new(Screen.Skills, "Книга умений", choices.DefaultIfEmpty(
-            new("Назад", "Умений для замены нет. Купите книгу в лавке или найдите трофейную страницу.")).ToArray());
+        var stats = hero.Stats();
+        var choices = Skill.OrdinaryFor(hero).Concat(Grimoire.All)
+            .OrderByDescending(id => hero.Knows(id) && !hero.Skills.Contains(id))
+            .ThenByDescending(hero.Knows).Select(id =>
+            {
+                var skill = Skill.Get(id);
+                bool trophy = skill.Source != null;
+                string source = trophy
+                    ? "Трофей · " + string.Join(", ", Grimoire.Sources(id).Select(kind => Bestiary.Get(kind).Name))
+                    : hero.Profile.StartsWith(id) ? "Начальное умение." : $"Лавка · {Shop.SkillPrice} золота.";
+                string? blocked = hero.Skills.Contains(id) ? "Уже в активном наборе." :
+                    hero.Knows(id) ? null : trophy ? "Сначала добудьте страницу." : "Сначала купите книгу в лавке.";
+                var plan = SkillPlan.Preview(hero, stats, id, [], Facet.None);
+                return new Choice(skill.Name, $"{skill.Description} {Summary(plan)} {source}", blocked,
+                    new Decision.SetSkill(index, id))
+                { PageSkill = id };
+            }).ToArray();
+        return new(Screen.Skills, "Книга умений", choices);
     }
 
     private static Sheet AurasFor(Character hero) => new(Screen.Skills, "Аура", Auras.For(hero.InParty).Select(aura =>
     {
         var entry = Auras.Describe(aura);
         var stats = HeroStats.Calculate(hero, hero.Inventory.Equipped.Values, aura);
-        return new Choice(entry.Name, $"Резерв {entry.Reserve} · Доступно маны {stats.Mana}. {entry.Effect}",
+        return new Choice(entry.Name, $"Мана {hero.Stats().Mana} → {stats.Mana} · Резерв {stats.ReservedMana}. {entry.Effect}",
             hero.ActiveSet.Aura == aura ? "Эта аура уже выбрана." : null, new Decision.Attune(aura));
     }).ToArray());
 

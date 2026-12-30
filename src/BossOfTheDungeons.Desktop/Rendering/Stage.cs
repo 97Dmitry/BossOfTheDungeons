@@ -27,6 +27,8 @@ internal static class Stage
     public static Rectangle Back => new(1180, 727, 218, 48);
     public static Rectangle Accept => new(828, 629, 438, 62);
     public static Rectangle Option(int row) => new(72, 179 + row * 62, 544, 56);
+    public static int Page(int selection, int total, int delta, int rows = 8) =>
+        Math.Clamp(selection + delta * rows, 0, total - 1);
     public static int First(int selection, int total) => Math.Clamp(selection - 4, 0, Math.Max(total - 8, 0));
     public static Rectangle Skill(int slot, int count) => count switch
     {

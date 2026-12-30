@@ -7,6 +7,9 @@ namespace BossOfTheDungeons.Desktop.Rendering;
 
 internal sealed class MenuPainter(BattlePainter actors, Canvas c)
 {
+    private static readonly string Brand = $"BOSS OF THE DUNGEONS     ·     {typeof(MenuPainter).Assembly.GetName().Version!.Major}";
+    private readonly FittingPainter _fitting = new(actors, c);
+    private readonly GrowthPainter _growth = new(actors, c);
     public static Rectangle Replay => new(1020, 10, 376, 48);
     public static Rectangle Extra => Stage.Adjust;
 
@@ -15,7 +18,7 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
         c.Fill(0, 0, Stage.Width, Stage.Height, Ink * .24f);
         c.Fill(0, 0, 665, Stage.Height, Ink * .89f);
         c.Fill(664, 0, 1, Stage.Height, Brass);
-        c.Label(home ? "BOSS OF THE DUNGEONS     ·     17" : "СОБОР БЕЗЫМЯННЫХ", 78, 42, 25, Gold, 536, title: true);
+        c.Label(home ? Brand : "СОБОР БЕЗЫМЯННЫХ", 78, 42, 25, Gold, 536, title: true);
         c.Label(title, 75, 83, 48, Paper, 538, title: true);
         c.Fill(78, 154, 532, 1, Brass);
         c.Gem(78, 154, 5, Gold);
@@ -35,9 +38,14 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
                 c.Gem(rect.X, rect.Center.Y, 7, Gold);
             }
             c.Label($"{i + 1:D2}", 111, rect.Y + 15, 24, current ? Gold : Muted, 41, true);
-            c.Label(option.Name, 150, rect.Y + 11, 30, tone, 445, title: current);
+            if (option.Fitting is { } fitting)
+            {
+                actors.Equipment(fitting.Item, new(169, rect.Center.Y), 44);
+                c.Label(option.Name, 204, rect.Y + 11, 29, current ? Gold : Paper, 390, title: current);
+            }
+            else c.Label(option.Name, 150, rect.Y + 11, 30, tone, 445, title: current);
         }
-        c.Label($"{selected + 1} / {choices.Count}     ↑ ↓  Выбор     Enter  Подтвердить",
+        c.Label(c.Hints($"{selected + 1} / {choices.Count}     ↑ ↓  Выбор     Enter  Подтвердить"),
             78, 712, 23, Muted, 532);
     }
 
@@ -57,22 +65,33 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
         c.Label(text, 930, 739, 23, Paper, 435, true);
     }
 
-    public void Draw(Journey game, float time, bool still, string? watch)
+    public void Draw(Journey game, float time, bool still, string? watch, Point? drag = null)
     {
         var run = game.Run;
         bool classes = game.Screen == Screen.Classes;
         var chosen = game.Choices[game.Selected];
         var hero = classes ? (CharacterClassEnum)game.Selected : game.ReviewHero?.Class ?? run?.Hero.Class;
         List(game.Title, game.Choices, game.Selected);
+        if (game.Choices.Count > 8 && game.Notice == null)
+            c.Label(c.Hints("PgUp / PgDn   Листать список"), 78, 745, 21, Muted, 532);
         if (game.HasLog) c.Button(Stage.Journal, "J   Журнал", false);
         if (watch != null && (chosen.Replay == null || still))
         {
             c.Fill(681, 14, 510, 40, Ink * .9f);
             c.Label(watch, 936, 20, 23, Teal, 498, true);
         }
+        if (chosen.Fitting is { } fitting)
+        {
+            _fitting.Draw(game, fitting, time, still, drag);
+            c.Button(Stage.Back, "Esc   Назад", false);
+            if (game.AdjustHint.Length > 0) c.Button(Stage.Adjust, $"← →   {game.AdjustHint}", false);
+            else Bottom(Workshop.Position(fitting.Slot));
+            return;
+        }
         bool inspect = game.Screen == Screen.Inspect;
         int top = chosen.Detail.Length switch { > 310 => 316, > 170 => 382, _ => 441 };
-        if (hero is { } id && game.Screen != Screen.Error)
+        if (_growth.Draw(game, time, still)) top = 384;
+        else if (hero is { } id && game.Screen != Screen.Error)
         {
             var profile = Archetypes.For(id);
             if (inspect && run?.Battle?.Enemies[game.Target] is { } foe)
@@ -109,6 +128,8 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
         var chosen = rows[selected];
         bool home = net == null && page.Title == "Собор безымянных";
         List(net?.Title ?? page.Title, rows, selected, home);
+        if (rows.Count > 8 && net?.Notice == null)
+            c.Label(c.Hints("PgUp / PgDn   Листать список"), 78, 745, 21, Muted, 532);
         if ((net?.Prompt ?? page.Prompt) is { } prompt)
         {
             c.Fill(698, 196, 708, 511, Ink * .96f);
@@ -121,7 +142,7 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
             string value = input.DisplayText(net?.IsSecret ?? false);
             int first = Math.Clamp(value.IndexOf('│') - 32, 0, Math.Max(0, value.Length - 40));
             c.Label(value.Substring(first, Math.Min(value.Length - first, 40)), 744, 463, 27, Paper, 609);
-            c.Label("Ctrl+V   Вставить        Ctrl+A   Заменить всё", 1052, 539, 23, Muted, 632, true);
+            c.Label(c.Hints("Ctrl+V   Вставить        Ctrl+A   Заменить всё"), 1052, 539, 23, Muted, 632, true);
             c.Button(Stage.Accept, "Продолжить", true);
         }
         else
@@ -139,6 +160,6 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
         c.Button(Stage.Back, home ? "Esc   Выйти" : "Esc   Назад", false);
         if (net?.ClipboardText != null) c.Button(Extra, "Ctrl+C   Скопировать", false);
         else if (net?.ActionId != null) c.Button(Extra, "P   Предпросмотр", false);
-        else Bottom(client.Still ? "F8   Включить движение" : "F8   Отключить движение");
+        else Bottom(c.Hints(client.Still ? "F8   Включить движение" : "F8   Отключить движение"));
     }
 }

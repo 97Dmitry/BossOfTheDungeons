@@ -4,6 +4,7 @@ using BossOfTheDungeons.Domain.Crafting;
 using BossOfTheDungeons.Domain.Equipment;
 using BossOfTheDungeons.Domain.Heroes;
 using BossOfTheDungeons.Domain.Trading;
+using BossOfTheDungeons.Presentation.Workshop;
 
 namespace BossOfTheDungeons.Desktop.Play;
 
@@ -52,11 +53,11 @@ internal static class Workshop
         return $"{rarity} · Ур. {item.Level} · {modifiers}{sigil}.{path}{forge} {item.Effect}".TrimEnd();
     }
 
-    private static Choice TrySlots(Character hero, Item item, Func<Slot, Choice> show)
+    private static Choice TrySlots(Character hero, Item item, Func<Slot, Choice> show, Slot? initial = null)
     {
         var slots = Inventory.Slots(item);
         string hint = item.Type == ItemTypeEnum.Ring ? "Другая ячейка кольца" : "Сменить руку";
-        return Choice.Cycle(slots, Array.IndexOf(slots, hero.Inventory.PreferredSlot(item)), hint, show);
+        return Choice.Cycle(slots, Array.IndexOf(slots, initial ?? hero.Inventory.PreferredSlot(item)), hint, show);
     }
 
     private static string Comparison(HeroStats before, HeroStats after)
@@ -95,7 +96,8 @@ internal static class Workshop
 
     public static Sheet Gear(Character hero) => new(Screen.Gear, "Снаряжение",
         hero.Inventory.Bag.Select((item, index) => TrySlots(hero, item, slot =>
-            new(item.Name, Fit(hero, item, slot), Order: new Decision.Equip(index, slot)))).ToArray());
+            new Choice(item.Name, Fit(hero, item, slot), Order: new Decision.Equip(index, slot))
+            { Fitting = new(hero, item, slot, "Перетащите вещь на героя или в ячейку") })).ToArray());
 
     public static Sheet Equipped(Character hero) => new(Screen.Hero, "Снять вещь",
         hero.Inventory.Equipped.OrderBy(pair => pair.Key).Select(pair =>
@@ -109,7 +111,8 @@ internal static class Workshop
     {
         var hero = run.Hero;
         var goods = run.Shop.Products.Select((item, i) => TrySlots(hero, item, slot =>
-            new($"{item.Name} · {item.Price} з.", Fit(hero, item, slot), Price(hero.Gold, item.Price), new Decision.Buy(i))));
+            new Choice($"{item.Name} · {item.Price} з.", Fit(hero, item, slot), Price(hero.Gold, item.Price), new Decision.Buy(i))
+            { Fitting = new(hero, item, slot, $"В сумку · Цена {item.Price} золота · В наличии {hero.Gold}") }));
         string? empty = hero.Inventory.Bag.Count == 0 ? "Сумка пуста." : null;
         return new(Screen.Shop, "Лавка", [
             new("Книги умений", $"Изучить новое умение за {Shop.SkillPrice} золота. Настройте набор в разделе «Умения».",
@@ -143,10 +146,11 @@ internal static class Workshop
         }).ToArray());
 
     public static Sheet Forge(Campaign run) => new(Screen.Forge, "Кузня", run.Hero.Inventory.Bag.Select((item, index) =>
-        new Choice(item.Name, ItemInfo(item), item.Sealed ? "Вещь запечатана." : null,
-            Open: () => Techniques(run, item, index))).ToArray());
+        TrySlots(run.Hero, item, slot => new Choice(item.Name, ItemInfo(item), item.Sealed ? "Вещь запечатана." : null,
+            Open: () => Techniques(run, item, index, slot))
+        { Fitting = new(run.Hero, item, slot, $"До ковки · Осколки {run.Hero.Shards}") })).ToArray());
 
-    private static Sheet Techniques(Campaign run, Item item, int index)
+    private static Sheet Techniques(Campaign run, Item item, int index, Slot initial)
     {
         var hero = run.Hero;
         string? Cost(int cost) => Price(hero.Shards, cost, "осколков");
@@ -157,10 +161,10 @@ internal static class Workshop
                 Confirmation: $"Потратить {item.UpgradeCost} оск. на «{item.Name}»? Новое свойство определяется случайно."),
             new("Перенести свойство", $"Перенос стоит {TransferPlan.Cost} оск. Донор исчезнет. Закреплённое свойство нельзя перековать.",
                 item.HasImprint ? "На вещи уже есть отпечаток." : hero.Inventory.Bag.Count < 2 ? "Нужна вторая вещь." : null,
-                Open: () => Transfers(hero, item, index)),
+                Open: () => Transfers(hero, item, index, initial)),
             new("Начертать руну", $"Руна заменит прежнюю. Цена {Sigils.Cost} оск.",
                 run.Cleared < Sigils.UnlockFloor ? $"Победите на этаже {Sigils.UnlockFloor}." :
-                !Sigils.Accepts(item) ? "Нужны пояс, кольцо или амулет." : null, Open: () => Runes(hero, item, index))
+                !Sigils.Accepts(item) ? "Нужны пояс, кольцо или амулет." : null, Open: () => Runes(hero, item, index, initial))
         };
         foreach (var (position, affix) in item.Affixes.Index())
         {
@@ -172,43 +176,45 @@ internal static class Workshop
                 {
                     string name = plan.Temper ? "Закалка" : $"Замена · {plan.Material.Name}";
                     rows.Add(new($"{position + 1}. {name}", $"Вместо «{affix}». {CostInfo(hero, plan)} Рассмотрите все исходы.",
-                        Open: () => Outcomes(hero, index, plan)));
+                        Open: () => Outcomes(hero, index, plan, initial)));
                 }
         }
         return new(Screen.Forge, item.Name, rows);
     }
 
-    private static Sheet Transfers(Character hero, Item target, int index)
+    private static Sheet Transfers(Character hero, Item target, int index, Slot initial)
     {
         var options = hero.Inventory.Bag.SelectMany((donor, i) => i == index ? [] :
             TransferPlan.Options(target, donor).Select(plan => TrySlots(hero, target, slot =>
             {
                 var old = plan.Replace is int j ? $"Вместо «{target.Affixes[j]}»." : "Дополнительное свойство.";
                 string question = $"Уничтожить донора «{donor.Name}» и потратить {TransferPlan.Cost} оск.? {old}";
-                return new($"{donor.Name} · {donor.Affixes[plan.Source]}", $"{old} {Fit(hero, plan.Result, slot)}",
+                return new Choice($"{donor.Name} · {donor.Affixes[plan.Source]}", $"{old} {Fit(hero, plan.Result, slot)}",
                     Price(hero.Shards, TransferPlan.Cost, "осколков"), new Decision.Transfer(index, i, plan.Source, plan.Replace),
-                    Confirmation: question);
-            })));
+                    Confirmation: question)
+                { Fitting = new(hero, plan.Result, slot, $"{old} Донор исчезнет · {TransferPlan.Cost} оск.", target) };
+            }, initial)));
         return new(Screen.Forge, "Донор", options.DefaultIfEmpty(new("Назад", "Подходящих свойств нет.")).ToArray());
     }
 
-    private static Sheet Runes(Character hero, Item item, int index) => new(Screen.Forge, "Руны", Sigils.All.Select(id =>
+    private static Sheet Runes(Character hero, Item item, int index, Slot initial) => new(Screen.Forge, "Руны", Sigils.All.Select(id =>
     {
         var (name, condition, bonus) = Sigils.Describe(id);
         return TrySlots(hero, item, slot =>
         {
             var stats = HeroStats.Calculate(hero, hero.Inventory.Preview(item with { Sigil = id }, slot));
             string state = stats.Has(id) ? "Активна" : "Неактивна";
-            return new(name, $"{Position(slot)} · {state}. {condition}. {bonus}",
+            return new Choice(name, $"{Position(slot)} · {state}. {condition}. {bonus}",
                 item.Sigil == id ? "Уже начертана." : Price(hero.Shards, Sigils.Cost, "осколков"),
-                new Decision.Inscribe(index, id), Confirmation: $"Нанести руну «{name}» за {Sigils.Cost} оск.? Прежняя руна исчезнет.");
-        });
+                new Decision.Inscribe(index, id), Confirmation: $"Нанести руну «{name}» за {Sigils.Cost} оск.? Прежняя руна исчезнет.")
+            { Fitting = new(hero, item with { Sigil = id }, slot, $"{item.Name} · Осколки {hero.Shards}/{Sigils.Cost}", item) };
+        }, initial);
     }).ToArray());
 
     private static string CostInfo(Character hero, EssencePlan plan) =>
         $"Осколки {hero.Shards}/{plan.Shards} · {plan.Material.Name} {hero.EssenceCount(plan.Material.Type)}/{plan.Units}.";
 
-    private static Sheet Outcomes(Character hero, int index, EssencePlan plan)
+    private static Sheet Outcomes(Character hero, int index, EssencePlan plan, Slot initial)
     {
         var title = plan.Temper ? "Закалка" : "Замена свойства";
         var warning = plan.Temper ? "Вещь будет запечатана, даже если свойство ухудшится." :
@@ -216,30 +222,19 @@ internal static class Workshop
         var chance = string.Join(" · ", plan.Bands.Select((band, i) =>
             $"{band.Chance}% → {Property(plan.Preview(i, false).Affixes[plan.Affix])}"));
         var rows = new List<Choice>();
-        foreach (var (i, band) in plan.Bands.Index())
+        foreach (var (result, probability, boundary) in GearComparison.Outcomes(plan))
         {
-            var min = plan.Preview(i, false);
-            var max = plan.Preview(i, true);
-            foreach (var result in band.Minimum == band.Maximum ? new[] { min } : [min, max])
+            var bound = boundary.Length == 0 ? "" : $" · {boundary}";
+            rows.Add(TrySlots(hero, plan.Original, slot =>
             {
-                var bound = band.Minimum == band.Maximum ? "" : result == min ? " · мин." : " · макс.";
-                foreach (var set in new[] { hero.ActiveSet, hero.ReserveSet }.OfType<SkillSet>())
-                {
-                    rows.Add(TrySlots(hero, plan.Original, slot =>
-                    {
-                        var before = HeroStats.Calculate(hero, hero.Inventory.Preview(plan.Original, slot), set.Aura);
-                        var after = HeroStats.Calculate(hero, hero.Inventory.Preview(result, slot), set.Aura);
-                        int Hit(SkillId id, HeroStats stats) =>
-                            SkillPlan.Preview(hero, stats, id, set.Supports(id), set.FacetOf(id)).Hit;
-                        var skills = string.Join(" · ", set.Skills.Select(id =>
-                            $"{Skill.Get(id).Name} {Hit(id, before)} → {Hit(id, after)}"));
-                        return new Choice($"{band.Chance}%{bound} · Набор {set.Number} · {result.Affixes[plan.Affix]}",
-                            $"{Position(slot)} · Набор {set.Number} · {Property(plan.Original.Affixes[plan.Affix])} → {Property(result.Affixes[plan.Affix])}. " +
-                            $"{Comparison(before, after)}Удары до защиты. {skills}. {CostInfo(hero, plan)}", "Примерка · исход случаен.")
-                        { SharedSlot = true };
-                    }));
-                }
-            }
+                var fitting = new Fitting(hero, result, slot, CostInfo(hero, plan), plan.Original);
+                var sets = string.Join(" · ", fitting.Comparison.Sets.Select(s => $"Набор {s.Set.Number}"));
+                string effect = $"{Property(plan.Original.Affixes[plan.Affix])} → {Property(result.Affixes[plan.Affix])}";
+                string detail = $"{Position(slot)} · {sets} · {effect}. {fitting.Caption}";
+                return new Choice($"{probability}%{bound} · {Property(result.Affixes[plan.Affix])}",
+                    detail, "Примерка · исход случаен.")
+                { SharedSlot = true, Fitting = fitting };
+            }, initial));
         }
         rows.Add(new("Начать ковку", $"{warning} {CostInfo(hero, plan)}",
             plan.CanPay(hero) ? null : "Недостаточно материалов.", plan.Order(index),

@@ -34,10 +34,10 @@ internal sealed partial class GameClient
 
     private void WatchMenu()
     {
-        Page = new("Дозор", [
+        Page = _watchMenu = new("Дозор", [
             new("Ежедневный поход", "Для похода нужны адрес сервера и файл личного ключа Дозора. Отправка результата только после подтверждения.",
                 () => Address(true), _slot == null ? "Для попытки запустите игру с сохранением." : null),
-            new("Рейтинг", "Участники, очки и здоровье общего хранителя. Ключ не нужен.", () => Address(false))], Home);
+            new("Рейтинг", "Участники, очки и здоровье общего хранителя. Ключ не нужен.", () => Address(false))], Home, previous: _watchMenu);
     }
 
     private void Address(bool play)

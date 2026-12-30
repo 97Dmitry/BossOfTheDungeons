@@ -1,8 +1,5 @@
 using BossOfTheDungeons.Application.Chronicle;
-using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Campaigns;
-using BossOfTheDungeons.Domain.Enemies;
-using BossOfTheDungeons.Domain.Equipment;
 using BossOfTheDungeons.Domain.Expeditions;
 using BossOfTheDungeons.Domain.Heroes;
 using BossOfTheDungeons.Presentation.Guidebook;
@@ -68,12 +65,7 @@ internal sealed partial class Journey
         }).DefaultIfEmpty("Пока нет достижений."))));
         rows.Add(new("Открытия", $"Врагов {knowledge.Enemies.Count} · Механик {mechanics.Length} · " +
             $"Трофейных умений {knowledge.Skills.Count} · Уникальных вещей {knowledge.Items.Count}.",
-            Open: () => new(Screen.Archive, "Открытия", [
-                Section("Враги", knowledge.Enemies.Order().Select(DiscoveryGuide.Enemy), Enum.GetValues<EnemyKind>().Length),
-                Section("Механики", mechanics.Select(DiscoveryGuide.Mechanic), DiscoveryGuide.Mechanics.Count),
-                Section("Редкие приёмы", knowledge.Skills.Order().Select(DiscoveryGuide.Rare), Grimoire.All.Length),
-                Section("Уникальные вещи", knowledge.Items.Order().Select(DiscoveryGuide.Unique), Enum.GetValues<UniqueId>().Length - 1)
-            ])));
+            Open: () => FieldGuide.Open(knowledge)));
         if (manage)
         {
             rows.Add(new("Обновить из сохранения", "Заново учесть сохранённый поход в хронике.",
@@ -88,13 +80,6 @@ internal sealed partial class Journey
             });
         }
         return new(Screen.Archive, "Хроника", rows);
-    }
-
-    private static Choice Section(string title, IEnumerable<Node> known, int total)
-    {
-        var entries = known.Select(node => new Choice(node.Name, node.Effect)).ToArray();
-        return new(title, $"Открыто {entries.Length}/{total}. Разведка и прогноз не засчитываются.",
-            entries.Length == 0 ? "Нет открытых статей." : null, Open: () => new(Screen.Archive, title, entries));
     }
 
     private static string RecordDetails(BestTime result)

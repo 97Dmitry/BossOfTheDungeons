@@ -77,7 +77,7 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
             c.Label($"{i + 1:D2}    {net.Choices[i].Name}", box.X + 11, box.Y + 9, 25,
                 i == net.Selected ? Gold : Paper, box.Width - 22);
         }
-        c.Label($"↑ ↓   Выбор    {net.Selected + 1} / {net.Choices.Count}      Enter   Подтвердить", 42, 767, 22, Muted, 576);
+        c.Label(c.Hints($"↑ ↓   Выбор    {net.Selected + 1} / {net.Choices.Count}      Enter   Подтвердить"), 42, 767, 22, Muted, 576);
         var current = net.Choices[net.Selected];
         c.Paragraph(current.Detail, 675, 518, 714, 25, Paper, 142);
         if (net.ActionId != null) c.Button(Preview, "P   Прогноз", false);

@@ -17,6 +17,15 @@ internal sealed partial class Journey
     private CharacterClassEnum _replacement;
     private bool _readOnly;
     private int _nextSeed;
+    private WorkshopVisit? _workshop;
+    public int FitPage { get; private set; }
+
+    public void Compare(int delta)
+    {
+        if (Current.Fitting is not { } fitting || Exiting) return;
+        int count = fitting.Pages.Count;
+        FitPage = (FitPage + Math.Sign(delta) + count) % count;
+    }
 
     public Campaign? Run => _session.Current;
     public string? HeroName { get; set; }
@@ -63,6 +72,10 @@ internal sealed partial class Journey
 
     private void Show(Screen screen, string title, IReadOnlyList<Choice> choices, int index = 0)
     {
+        FitPage = 0;
+        if (screen is Screen.Gear or Screen.Shop or Screen.Forge)
+            _workshop ??= new WorkshopVisit(Run!);
+        else if (screen != Screen.Confirmation) _workshop = null;
         Screen = screen;
         Title = title;
         Choices = choices.Count > 0 ? choices : [new("Назад", "Здесь пока нет доступных действий.")];
@@ -73,7 +86,7 @@ internal sealed partial class Journey
 
     private void Navigate(Sheet page)
     {
-        _parents.Push(new(Screen, Title, Choices, Selected));
+        _parents.Push(new(Screen, Title, Choices, Selected, FitPage));
         Show(page.Screen, page.Title, page.Rows, page.Selected);
     }
 
@@ -150,7 +163,7 @@ internal sealed partial class Journey
             Show(Screen.Crossroads, "Развилка", AtlasMenu.Crossroads(run));
         else
         {
-            var camp = CampMenu.Choices(run).ToList();
+            var camp = CampMenu.Choices(run, _session.Archive?.Book.Knowledge).ToList();
             camp.Add(ReviewChoice(run));
             if (_session.Archive != null) camp.Add(ArchiveChoice());
             Show(Screen.Camp, run.Atlas == null ? "Лагерь" : "Убежище", camp);
@@ -188,6 +201,7 @@ internal sealed partial class Journey
     {
         if (Exiting || (uint)index >= Choices.Count || index == Selected) return;
         Selected = index;
+        FitPage = 0;
         _message = null;
     }
 
@@ -196,6 +210,7 @@ internal sealed partial class Journey
     public void Adjust(int delta)
     {
         if (Exiting || delta == 0) return;
+        if (Screen == Screen.Talents) { ChangeBranch(delta); return; }
         if (Screen == Screen.Battle)
         {
             var enemies = Run!.Battle!.Enemies;
@@ -212,6 +227,7 @@ internal sealed partial class Journey
             }
             else choices[Selected] = change(delta);
             Choices = choices;
+            if (Current.Fitting is { } fitting) FitPage = Math.Min(FitPage, fitting.Pages.Count - 1);
             _message = null;
         }
         else if (Screen != Screen.Gear) Move(delta);
@@ -224,6 +240,7 @@ internal sealed partial class Journey
         {
             if (parent.Screen == Screen.Battle) BattleMenu(parent.Selected);
             else Show(parent.Screen, parent.Title, parent.Rows, parent.Selected);
+            FitPage = parent.FitPage;
             return;
         }
         switch (Screen)
@@ -240,6 +257,12 @@ internal sealed partial class Journey
         if (Exiting) return;
         var choice = Current;
         if (choice.Blocked != null) return;
+        if (_workshop != null && (choice.Order != null || choice.Open != null) && !_workshop.IsCurrent(Run!))
+        {
+            Resume();
+            _message = "Состав сумки или условия изменились. Выберите вещь заново.";
+            return;
+        }
         if (choice.Open != null)
         {
             Navigate(choice.Open());

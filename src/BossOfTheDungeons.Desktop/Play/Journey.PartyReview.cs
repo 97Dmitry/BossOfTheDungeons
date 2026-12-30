@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Application.Chronicle;
 using BossOfTheDungeons.Application.Sessions;
 using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Battles;
@@ -26,7 +27,7 @@ internal sealed partial class Journey
                 Open: () => PartyAt(party, i + 1));
         }).Reverse();
         view.Show(Screen.Review, "Разбор отряда", [.. orders, new("Состав", $"Сид {party.Seed}. Начало похода.",
-            Open: () => PartyAt(party, 0))]);
+            Open: () => PartyAt(party, 0)), FieldGuide.Link(() => Discoveries.Empty.Include(party))]);
         return view;
     }
 

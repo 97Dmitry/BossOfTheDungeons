@@ -73,6 +73,18 @@ jobs:
         if: matrix.suite == 'Tests'
         run: dotnet test --project tests/BossOfTheDungeons.Tests -c Release --no-build
 
+      - name: Render a MonoGame turn with software OpenGL
+        if: runner.os == 'Linux' && matrix.suite == 'Tests'
+        timeout-minutes: 2
+        env:
+          SDL_VIDEODRIVER: offscreen
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          ALSOFT_DRIVERS: 'null'
+        run: |
+          dotnet run --project src/BossOfTheDungeons.Desktop -c Release --no-build -- \
+            --demo --still --capture "$RUNNER_TEMP/gates.png"
+          file "$RUNNER_TEMP/gates.png" | grep -F 'PNG image data, 1440 x 810'
+
       - name: PostgreSQL integration and HTTP contract tests
         if: runner.os == 'Linux' && matrix.suite == 'Tests'
         run: dotnet test --project tests/BossOfTheDungeons.Backend.Tests -c Release --no-build

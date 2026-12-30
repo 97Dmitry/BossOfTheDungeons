@@ -8,6 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/BossOfTheDungeons.Application/BossOfTheDungeons.Application.csproj" />
     <ProjectReference Include="../../src/BossOfTheDungeons.Contracts/BossOfTheDungeons.Contracts.csproj" />
+    <ProjectReference Include="../../src/BossOfTheDungeons.Desktop/BossOfTheDungeons.Desktop.csproj" />
     <ProjectReference Include="../../src/BossOfTheDungeons.Domain/BossOfTheDungeons.Domain.csproj" />
     <ProjectReference Include="../../src/BossOfTheDungeons.Infrastructure/BossOfTheDungeons.Infrastructure.csproj" />
     <ProjectReference Include="../../src/BossOfTheDungeons.Presentation/BossOfTheDungeons.Presentation.csproj" />

@@ -19,6 +19,7 @@ public sealed class DependencyTests
         ["Relay"] = [],
         ["RelayHost"] = ["Relay"],
         ["ExpeditionHost"] = ["Application", "Contracts", "Domain"],
+        ["Desktop"] = ["Application", "Domain", "Infrastructure"],
         ["Cli"] = ["Application", "Contracts", "Domain", "Infrastructure", "Presentation", "Relay"]
     };
 
@@ -51,6 +52,7 @@ public sealed class DependencyTests
             Assert.Equal(module is "Infrastructure" or "Relay" ? ["Microsoft.AspNetCore.App"] : Array.Empty<string>(), Includes("FrameworkReference"));
             string[] packages = module switch
             {
+                "Desktop" => ["MonoGame.Framework.DesktopGL", "FontStashSharp.MonoGame"],
                 "Infrastructure" => ["Microsoft.AspNetCore.SignalR.Client", "Microsoft.EntityFrameworkCore.Sqlite", "Polly.Core"],
                 "ExpeditionHost" =>
                 [
@@ -73,6 +75,7 @@ public sealed class DependencyTests
     [InlineData("Presentation")]
     [InlineData("Relay")]
     [InlineData("RelayHost")]
+    [InlineData("Desktop")]
     [InlineData("Cli")]
     public void CompiledModulesRespectLayerBoundaries(string module)
     {
@@ -84,12 +87,15 @@ public sealed class DependencyTests
         foreach (string reference in assemblies.Where(name => name.StartsWith(Game, StringComparison.Ordinal)))
             Assert.Contains(reference, Allowed[module].Select(AssemblyName));
 
+        if (module != "Desktop")
+            Assert.DoesNotContain(assemblies, name => name.StartsWith("MonoGame", StringComparison.Ordinal)
+                || name.StartsWith("FontStashSharp", StringComparison.Ordinal));
         if (module != "Infrastructure")
             Assert.DoesNotContain(assemblies, name => name.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal)
                 || name == "Microsoft.Data.Sqlite");
         if (module is not ("Infrastructure" or "Relay"))
             Assert.DoesNotContain(assemblies, name => name.StartsWith("Microsoft.AspNetCore.Server", StringComparison.Ordinal));
-        if (module is "Cli" or "RelayHost" or "Infrastructure" or "Relay") return;
+        if (module is "Desktop" or "Cli" or "RelayHost" or "Infrastructure" or "Relay") return;
 
         Assert.DoesNotContain(assemblies, name => name.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal)
             || name.StartsWith("System.Net.", StringComparison.Ordinal));

@@ -4,12 +4,17 @@ on:
   push:
     branches: [master]
   pull_request:
+  workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: verify-${{ github.event.pull_request.number || github.ref }}
+  group: verify-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 env:
@@ -47,7 +52,8 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          if [[ "$BASE_SHA" =~ ^0+$ ]]; then
+          # Manual runs have no before SHA. New tags use the all-zero SHA.
+          if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]]; then
             BASE_SHA=$(git hash-object -t tree /dev/null)
           fi
           git diff --check "$BASE_SHA" HEAD
@@ -95,6 +101,18 @@ jobs:
           scripts/verify-release.sh
           scripts/publish-expeditions.sh
           scripts/verify-expeditions.sh
+          scripts/package-release.sh
+
+      - name: Save tested release files
+        if: inputs.release && runner.os == 'Linux' && matrix.suite == 'Tests'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: artifacts/github-release/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+          overwrite: true
 
       - name: Inspect and reopen a SQLite save in the standalone Windows game
         if: runner.os == 'Windows' && matrix.suite == 'Tests'

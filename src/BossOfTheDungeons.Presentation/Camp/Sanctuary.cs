@@ -3,6 +3,10 @@ namespace BossOfTheDungeons.Presentation.Camp;
 // Skyline shared by the title and the character prompts. Render back-to-front in half cells.
 internal static class Sanctuary
 {
+    private const string Subtitle = "СОБОР БЕЗЫМЯННЫХ";
+    private static readonly string NarrowTitle = string.Join(" ", Subtitle.ToCharArray());
+    private static readonly string WideTitle = string.Join("  ", Subtitle.ToCharArray());
+
     public static void Draw(Layout view, int top, int height)
     {
         if (height < 4) return;
@@ -73,7 +77,7 @@ internal static class Sanctuary
         Draw(view, start, height);
         if (height < 4 && wordmark > 1)
             c.Text(0, wordmark - 1, width, "◇    ◇    ◆    ◇    ◇", Tone.Copper, true);
-        string name = width >= 59 ? "Н  Е  М  О  Й      С  О  Б  О  Р" : "Н Е М О Й   С О Б О Р";
+        string name = width >= 59 ? WideTitle : NarrowTitle;
         int wing = (width - name.Length) / 2 - 3;
         c.Rule(2, wordmark, wing - 2, Tone.Rust);
         c.Rule(width - wing, wordmark, wing - 2, Tone.Rust);

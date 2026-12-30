@@ -325,11 +325,12 @@ public sealed class LayoutTests
         var page = TitleScreen.Start(null, 37, false);
         var narrow = Layout.Render(page, 0, 0, 42, 16, false);
         Assert.Contains("Новый поход", narrow.Text);
-        Assert.Contains("Н Е М О Й", narrow.Text);
+        Assert.Contains("С О Б О Р   Б Е З Ы М Я Н Н Ы Х", narrow.Text);
         Assert.DoesNotContain('╷', narrow.Text);
         var wide = Layout.Render(page, 0, 0, 100, 24, false);
         Assert.Contains('╷', wide.Text);
         Assert.Contains("███", wide.Text);
+        Assert.Contains("С  О  Б  О  Р     Б  Е  З  Ы  М  Я  Н  Н  Ы  Х", wide.Text);
         Assert.Contains("Четыре хранителя", wide.Text);
         Assert.Equal(0, wide.MaxScroll);
         Assert.Contains("42×16", Layout.Render(page, 0, 0, 41, 15, false).Text);

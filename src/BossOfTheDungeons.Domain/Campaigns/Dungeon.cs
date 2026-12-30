@@ -14,7 +14,7 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
     public Hunt? Hunt { get; init; }
     public bool TwinGate => Route == Route.Boss && Depth > CampaignDepth && Visit == null;
     private static readonly string[] Regions =
-        ["Ржавые врата", "Паучьи мосты", "Пепельные шахты", "Немой собор", "Эхо: склеп имён", "Эхо: сердце звона"];
+        ["Ржавые врата", "Паучьи мосты", "Пепельные шахты", "Собор безымянных", "Эхо: склеп имён", "Эхо: сердце звона"];
     private static readonly EnemyKind[] Bosses = [EnemyKind.Keeper, EnemyKind.Widow, EnemyKind.Kiln, EnemyKind.Ringer];
 
     public static string Region(int depth) => Regions[RegionIndex(depth)];

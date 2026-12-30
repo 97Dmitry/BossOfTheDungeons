@@ -129,6 +129,7 @@ internal static class PartyReview
         Decision.LearnAtlas d => AtlasScreen.TalentName(d.Talent),
         Decision.RefundAtlas => "Сброс дерева Атласа",
         Decision.Sign => "Контракт",
+        Decision.Cache choice => choice.Open ? "Осмотреть тайник" : "Пройти мимо тайника",
         Decision.Rest => "Отдых",
         Decision.BuyPrayer d => $"Покупка · {Prayers.Name(d.Prayer)}",
         Decision.BuyRescue d => $"Покупка · {Rescues.Name(d.Item)}",

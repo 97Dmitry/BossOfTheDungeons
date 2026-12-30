@@ -32,6 +32,10 @@ public sealed partial class PartyBoard : IPartyBoard
             lines.AddRange(Terms(run, seat, proposal.Decision));
             lines.Add($"Ждём ответа · {string.Join(", ", proposal.Waiting.Select(i => i + 1))}");
         }
+        else if (run.State == CampaignState.Camp && run.Atlas == null)
+            PartyCampView.Map(lines, run);
+        else if (run.State == CampaignState.Crossroads)
+            Crossroads(lines, run, seat);
         for (int i = 0; i < run.Heroes.Count; i++)
         {
             var ally = run.Heroes[i];

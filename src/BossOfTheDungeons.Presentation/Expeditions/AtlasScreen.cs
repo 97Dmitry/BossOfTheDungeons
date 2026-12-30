@@ -7,13 +7,14 @@ internal sealed partial class AtlasScreen(Session session)
     private Menu Menu => session.Menu;
     private static readonly District[] Districts = Enum.GetValues<District>();
 
-    public static Page Refuge(Campaign run, Option[] options, Func<int, Panel> details) =>
+    public static Page Refuge(Campaign run, Option[] options, Func<int, Panel> details, IReadOnlyList<Key> shortcuts) =>
         new($"Убежище · {Labels.Progress(run)}", options, details)
         {
             Tag = "АТЛАС ИЗНАНКИ",
             Header = RefugeHeader(run),
             Aside = _ => Illustrations.Camp(run.Hero),
-            Shortcuts = run.Hero.CanSwitchSkills ? [Key.F, Key.R] : [Key.R]
+            Shortcuts = shortcuts,
+            Footer = "M план   F наборы   R книга   Esc назад"
         };
 
     private static Panel RefugeHeader(Campaign run)
@@ -201,8 +202,12 @@ internal sealed partial class AtlasScreen(Session session)
         var header = new Panel();
         if (City.Active != null)
             header.Add(AtRisk(City), Tone.Gold, $"Добыча вылазки: {Amounts(City.Cargo)}");
-        header.Add($"Тревога {visit.Alarm}/{Atlas.MaxAlarm} · сила врагов +{visit.Alarm * Atlas.AlarmPower}%",
-            visit.Alarm > 0 ? Tone.Red : Tone.Dim);
+        int stages = visit.Trial ? Districts.Length : visit.District == District.Heart ? 1 : visit.Route.Battles;
+        string trail = CampPlan.Trail(1, stages, visit.Stage);
+        string alarm = $"Тревога {visit.Alarm}/{Atlas.MaxAlarm}";
+        int bonus = visit.Alarm * Atlas.AlarmPower;
+        header.Add($"{alarm} · сила врагов +{bonus}% · {trail}",
+            visit.Alarm > 0 ? Tone.Red : Tone.Dim, $"{alarm} · сила +{bonus}% · {trail}");
         header.Add($"Жизнь {session.Hero.Health}/{session.Hero.Stats().Life} · Фляга {session.Hero.Flasks}/{Character.MaxFlasks}",
             Tone.Teal);
         return header;
@@ -239,7 +244,7 @@ internal sealed partial class AtlasScreen(Session session)
         var main = prize.Drops[0];
         var panel = new Panel
         {
-            { $"За бой: {Amounts(prize)}", Tone.Gold },
+            { $"За бой: {Amounts(prize)} · {(visit.Peril ? "Пролом" : "Дозор")}", Tone.Gold },
             { main.Name, GearInfo.Color(main) },
             { visit.Peril ? $"Волна −{Crossing.WaveDamage(session.Hero.Stats().Life)} каждый {Crossing.WaveInterval}-й такт" : "У вещи 3 свойства", visit.Peril ? Tone.Ember : Tone.Dim }
         };

@@ -23,8 +23,14 @@ public sealed partial class PartyBoard
                     yield return new($"atlas:reset:{i}", $"Сброс талантов Атласа · герой {i + 1} · {Atlas.RefundPrice} з.",
                         new PartyDecision.Propose(seat, new Decision.RefundAtlas(), i));
 
-        if (!PartyBattle.CanBegin(run.Heroes)) yield break;
-        foreach (var choice in Encounters(run, seat)) yield return choice;
+        if (PartyBattle.CanBegin(run.Heroes))
+            foreach (var choice in Encounters(run, seat)) yield return choice;
+
+        if (run.Cache is not { } cache || !run.CanProposeCache(false)) yield break;
+        if (run.CanProposeCache(true))
+            yield return new("cache:open", $"Осмотреть тайник · {cache.Price} з. → {cache.Shards} оск. каждому",
+                new PartyDecision.Propose(seat, new Decision.Cache(true)));
+        yield return new("cache:pass", "Пройти мимо тайника", new PartyDecision.Propose(seat, new Decision.Cache(false)));
     }
 
     private static IEnumerable<BoardChoice> Encounters(PartyCampaign run, int seat, AtlasRoute? map = null)

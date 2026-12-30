@@ -85,6 +85,28 @@ internal sealed class PartyCampView
         Page = new Page(title, options, i => pages[i]) { Header = header, Tag = Labels.Seed(run.Seed) };
     }
 
+    internal static void Map(Panel panel, PartyCampaign run)
+    {
+        int depth = run.DisplayDepth;
+        int gate = ((depth - 1) / Dungeon.BossInterval + 1) * Dungeon.BossInterval;
+        panel.Title($"Пройдено этажей {run.Cleared} · врата {gate} · {Dungeon.Gate(run.Seed, depth)}");
+        if (run.Cache is { } cache)
+        {
+            panel.Add($"{CampCache.Name} · каждому живому герою {cache.Shards} оск. за {cache.Price} з.", Tone.Copper);
+            if (!run.CanProposeCache(false)) panel.Hint("Место в журнале оставлено на бой.");
+            else if (!run.CanProposeCache(true)) panel.Hint("Кому-то в отряде не хватает золота.");
+        }
+        else if (depth == CampCache.Floor && run.CacheResult is { } result)
+            panel.Hint(result.Opened == true ? $"Тайник открыт · по {result.Shards} оск." : "Отряд прошёл мимо тайника.");
+        foreach (var route in Dungeon.Routes(depth))
+        {
+            var reward = Rewards.Guaranteed(run.Scout(route));
+            string name = Dungeon.Describe(route, depth).Name;
+            panel.Add($"{name} · {reward.Gold} з. · {reward.Experience} опыта · {reward.Shards} оск. · лечение {reward.HealPercent}%");
+        }
+        panel.Hint($"Лагерь · отдых {run.RestPrice} з. · лавка · кузня");
+    }
+
     internal static Panel Summary(PartyCampaign run, PartyDecision? decision, Dungeon? room)
     {
         var panel = new Panel();
@@ -106,9 +128,17 @@ internal sealed class PartyCampView
                 break;
             case PartyDecision.Propose { Action: Decision.Enter } when room != null:
                 panel.Title($"{Labels.Encounter(room)} · {Labels.Hall(room)}");
+                if (run.Cache != null) panel.Add("При входе отряд пройдёт мимо тайника.", Tone.Ember);
                 Risks(panel, room);
                 panel.Add("За победу каждому, кто вступил в бой", Tone.Gold);
                 panel.AddRange(Labels.Prize(room));
+                break;
+            case PartyDecision.Propose { Action: Decision.Cache choice } when run.Cache is { } cache:
+                panel.Title(CampCache.Name);
+                panel.Add(choice.Open
+                    ? $"Каждый живой герой заплатит {cache.Price} з. и получит {cache.Shards} оск."
+                    : "Пройти мимо без затрат. Вернуться к тайнику не получится.", Tone.Copper);
+                panel.Hint("Нужно согласие всех живых героев. Отмена сохраняет тайник.");
                 break;
             case PartyDecision.Propose { Action: Decision.Sign sign }:
                 panel.Title($"Контракт · {ContractScreen.Name(sign.Kind)}");
@@ -151,6 +181,7 @@ internal sealed class PartyCampView
                 break;
             default:
                 panel.Title(Labels.Floor(run.DisplayDepth));
+                if (run.State == CampaignState.Camp && run.Atlas == null) Map(panel, run);
                 panel.Hint("За пройденный этаж все получают опыт. Добычу получают все, кто вступил в бой, даже если они пали.");
                 panel.Hint("Павший голосует только за своё воскрешение. Если погибнут все, отряд спасёт лишь выбранная до боя молитва «О возврате».");
                 break;

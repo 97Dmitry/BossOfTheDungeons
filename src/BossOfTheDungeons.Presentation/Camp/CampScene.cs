@@ -4,25 +4,27 @@ internal static class CampScene
 {
     public static void Draw(Layout view, Campaign run, Battle entrance)
     {
-        bool atlas = view.Choice == 0;
+        bool scouting = view.Choice == 0;
         bool split = view.Wide && view.Bottom >= 17;
         bool gate = entrance.Room.Route == Route.Boss;
-        string guardian = Labels.Guardian(run.Depth);
+        string guardian = Labels.Guardian(run.DisplayDepth);
         view.Heading(split ? guardian : null);
-        if (atlas)
+        bool cache = view.Page.Shortcuts.Contains(Key.X);
+        if (scouting)
         {
             string pick = gate ? "" : " ←→ зал";
             string enter = gate ? "разведка" : "сравнить";
             bool contract = view.Page.Shortcuts.Contains(Key.C);
             bool sets = view.Page.Shortcuts.Contains(Key.F);
-            string extra = (sets ? "F наборы  " : "") + (contract ? "C контракт  " : "");
-            string controls = $"↑↓ выбор {pick}  Enter {enter}  E в бой  {extra}[ ] текст  ?  Esc  Q";
+            string extra = (sets ? "F наборы " : "") + (contract ? "C контракт  " : "") + (cache ? "X тайник  " : "");
+            string controls = $"M план  ↑↓ выбор {pick}  Enter {enter}  E в бой  {extra}[ ] текст  ?  Esc  Q";
             view.Controls = controls.Length <= view.Width - 2 ? controls
-                : sets && contract ? "←→ зал Enter E бой F наборы C контракт"
-                : sets ? $"↑↓{pick} Enter обзор E бой F наборы ?"
-                : $"↑↓{pick} Enter обзор E бой [ ] ? Esc";
+                : contract || cache ? $"M план{pick} E бой {extra.TrimEnd()}"
+                : sets ? $"M план{pick} Enter E бой F наборы"
+                : $"M план{pick} Enter обзор E бой [ ] Esc";
         }
-        string title = !atlas ? view.Page.Options[view.Choice].Label.ToUpperInvariant()
+        else view.Controls = cache ? "M план  X тайник  Enter  [ ]  Esc" : "M план  ↑↓ выбор  Enter  [ ] текст  Esc";
+        string title = !scouting ? view.Page.Options[view.Choice].Label.ToUpperInvariant()
             : gate ? "ОБЯЗАТЕЛЬНЫЙ БОЙ" : "ВЫБЕРИТЕ ОДИН ИЗ ТРЁХ ЗАЛОВ";
         if (!split)
         {
@@ -38,7 +40,7 @@ internal static class CampScene
             int y = 3;
             if (run.Rules.HasGoal)
                 view.Screen.Text(1, y++, view.Width - 2, $"Цель · {run.Rules.Goal}", Tone.Ember, true);
-            if (atlas && view.Bottom >= 22)
+            if (scouting && view.Bottom >= 22)
                 y = Map(view, run, 0, y, view.Width, spread: false);
             view.ListAndDetails(y, view.Wide ? guardian : "МЕНЮ", title);
             if (!view.Wide)
@@ -76,7 +78,7 @@ internal static class CampScene
         int start = 2;
         if (run.Rules.HasGoal)
             c.Text(x + 2, 1, w - 4, $"Цель · {run.Rules.Goal}", Tone.Ember);
-        if (atlas) start = Map(view, run, x, start, w, view.Bottom >= 24) + 1;
+        if (scouting) start = Map(view, run, x, start, w, view.Bottom >= 24) + 1;
         view.Caption(x + 2, start, w - 4, title);
         int rows = view.Bottom - start - 1;
         if (rows >= 11)
@@ -90,7 +92,7 @@ internal static class CampScene
             rows -= 2;
         }
         int used = view.Details(x, start + 1, w, rows);
-        if (atlas && rows - used >= 3)
+        if (scouting && rows - used >= 3)
             FirstMoves(view, entrance, x + 2, start + used + 2, w - 4, rows - used - 1);
     }
 
@@ -135,12 +137,12 @@ internal static class CampScene
         for (; first <= last; first += Dungeon.BossInterval)
         {
             int end = first + Dungeon.BossInterval - 1;
-            bool here = first <= run.Depth && run.Depth <= end;
+            bool here = first <= run.DisplayDepth && run.DisplayDepth <= end;
             int left = x + 2;
             for (int d = first; d <= end; d++)
             {
                 int col = left + gap * (d - first);
-                bool done = d <= run.Cleared, next = d == run.Depth;
+                bool done = d <= run.Cleared, next = d == run.DisplayDepth;
                 string floor = $"{(done ? '✓' : next ? '◈' : ' ')}{d}";
                 c.Text(col, y, gap, floor, next ? Tone.Gold : done ? Tone.Teal : here ? Tone.Paper : Tone.Dim);
                 if (d == end) c.Put(col + floor.Length, y, '◆', done ? Tone.Teal : Tone.Red);

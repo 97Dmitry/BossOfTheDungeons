@@ -44,6 +44,12 @@ public sealed partial class PartyBoard
     {
         switch (decision)
         {
+            case Decision.Cache { Open: true } when run.Cache is { } cache:
+                var hero = run.Heroes[seat];
+                lines.Add(run.Alive(seat)
+                    ? $"У вас останется {hero.Gold - cache.Price} з. · станет {hero.Shards + cache.Shards} оск."
+                    : "Павшие не платят и не получают осколков.");
+                break;
             case Decision.Sign sign when run.Offer(seat, sign) is { } contract:
                 lines.Add($"Ваша награда · {Labels.SlotName(sign.Slot)}");
                 lines.AddRange(GearInfo.Compare(run.Heroes[seat], contract.Reward, sign.Slot));
@@ -74,6 +80,22 @@ public sealed partial class PartyBoard
             case Decision.Extract:
                 Loot(lines, "Вы получите", run.Cargo[seat]);
                 break;
+        }
+    }
+
+    private static void Crossroads(Panel lines, PartyCampaign run, int seat)
+    {
+        var city = run.Atlas!;
+        var last = city.Visits[^1];
+        lines.Title($"{last.Name} · пройдено {last.Position} · тревога {city.Alarm}/{Atlas.MaxAlarm}");
+        if (!run.Alive(seat)) return;
+        var cargo = run.Cargo[seat];
+        lines.Add($"При выходе · {cargo.Gold} з. · {cargo.Shards} оск. · вещей {cargo.Drops.Length}");
+        foreach (var (_, label, action) in Entrances(run, null))
+        {
+            if (run.Scout(seat, action)?.Visit is not { } visit) continue;
+            var prize = visit.Prize;
+            lines.Add($"{label} · +{prize.Gold} з. · +{prize.Shards} оск. · вещей {prize.Drops.Length}");
         }
     }
 

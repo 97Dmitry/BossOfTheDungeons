@@ -4,16 +4,20 @@
 
 ## Как читать решение
 
-В решении три точки входа и шесть библиотек. Игрок запускает одну программу
-для одиночного похода, хоста и гостя. Две службы оператора развёртываются
+В решении четыре точки входа и шесть библиотек. Терминал поддерживает
+одиночный поход, хоста и гостя. Оконный клиент на MonoGame использует
+те же правила и SQLite на первых четырёх этажах. Две службы оператора развёртываются
 независимо. Ретранслятор соединяет игроков через интернет, Дозор проверяет
 результаты ежедневной экспедиции. Для игры в локальной сети обе службы можно отключить.
 
 Стрелка показывает прямой `ProjectReference`. Префикс имён сборок
-`BossOfTheDungeons` опущен. Игровая программа обозначена как CLI.
+`BossOfTheDungeons` опущен. Терминал обозначен как CLI.
 
 ```mermaid
 flowchart TD
+    Desktop["Окно · MonoGame"] --> Application
+    Desktop --> Domain
+    Desktop --> Infrastructure
     Cli["Игра · CLI"] --> Presentation
     Cli --> Infrastructure
     Cli --> Contracts
@@ -39,6 +43,7 @@ flowchart TD
 | [Domain](../../src/BossOfTheDungeons.Domain) | Правила похода, боя, героев, торговли, кузни, Атласа и Дозора. Зависит только от стандартной библиотеки |
 | [Application](../../src/BossOfTheDungeons.Application) | Сеансы, допуск в комнату, подтверждение хода, права хоста, хроника, проверка попыток Дозора и [интерфейсы адаптеров](../../src/BossOfTheDungeons.Application/Ports) |
 | [Contracts](../../src/BossOfTheDungeons.Contracts) | Общий [формат решений](../../src/BossOfTheDungeons.Contracts/Replays/DecisionCodec.cs) и [сообщения HTTP](../../src/BossOfTheDungeons.Contracts/Watch) для игры и Дозора |
+| [Desktop](../../src/BossOfTheDungeons.Desktop) | Оконная игра. Play управляет выбором, Rendering рисует кадры, Controls отвечает за ввод |
 | [Presentation](../../src/BossOfTheDungeons.Presentation) | Терминал, размеры экрана, текст, проекция похода в меню. `ConsoleGame` и `PartyBoard` |
 | [Infrastructure](../../src/BossOfTheDungeons.Infrastructure) | [Локальная база](../../src/BossOfTheDungeons.Infrastructure/Persistence), [комната SignalR и сетевые подключения](../../src/BossOfTheDungeons.Infrastructure/Multiplayer), [клиент Дозора](../../src/BossOfTheDungeons.Infrastructure/Watch) |
 | [Relay](../../src/BossOfTheDungeons.Relay) | Служба ASP.NET Core и протокол туннеля. `RelayBroker` соединяет пару сокетов, `RelayIdentity` управляет ключами оператора |

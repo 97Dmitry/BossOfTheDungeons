@@ -6,6 +6,7 @@
 
 | Что хочется сделать | Где искать |
 | --- | --- |
+| Попробовать MonoGame и продолжить в терминале | [Первый регион в двух клиентах](player/combat/desktop.md) |
 | Выполнить Дозор и посмотреть общий рейтинг | [Ежедневная экспедиция](development/expeditions.md#как-играть) |
 | Создать отряд, подключиться или передать хост | [Игра по сети](player/network.md) |
 | Разобраться с инициативой, замедлением и срывом | [Тактика](player/combat/tactics.md) |
@@ -26,6 +27,7 @@
 
 ## Команде
 
+- [План развития v17–v23](design/roadmap.md) · [Первый эпизод на MonoGame](design/specs/interface/desktop.md)
 - [Игровой цикл и экономика](design/game-loop.md) · [Спецификации механик](design/README.md)
 - [Методика проверки баланса](balance/README.md)
 - [Сборка и тестирование](development/README.md) · [Работа по спецификации](development/workflow.md)

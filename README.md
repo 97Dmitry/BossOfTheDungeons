@@ -1,6 +1,6 @@
 # Boss of the Dungeons · Собор безымянных
 
-Пошаговая RPG в терминале на C# и .NET 11. Играйте в одиночку или соберите
+Пошаговая RPG на C# и .NET 11. Играйте в одиночку или соберите
 отряд до четырёх героев. Подберите умения и снаряжение, пройдите кампанию
 и откройте Атлас Изнанки.
 
@@ -11,6 +11,21 @@
 [Пройдите два этажа за мага](docs/player/journey/playtest.md) и сравните свои действия в разборе боя.
 
 [Карта проектов](docs/development/architecture.md) · [Тесты](docs/development/README.md) · [Поставка](docs/development/publishing.md)
+
+## v17 в разработке · два клиента
+
+Терминал сохраняет полную игру. В оконном клиенте на MonoGame доступны восемь
+классов и первые четыре этажа, включая Ключника в цепях. Начните со второго
+этажа за мага без сохранения или откройте [инструкцию для обоих клиентов](docs/player/combat/desktop.md).
+
+```sh
+dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --demo
+```
+
+![Учебный бой в MonoGame на сиде 37. Искра выбирает «Огненный шар».](docs/player/combat/images/desktop-gates.png)
+
+[Тот же бой в терминале](docs/player/combat/images/terminal-gates.png) ·
+[План версий v17–v23](docs/design/roadmap.md) · [Что войдёт в первый эпизод](docs/design/specs/interface/desktop.md)
 
 ## Дозор · ежедневная экспедиция
 
@@ -37,7 +52,7 @@
 проверяют зависимости в файлах проектов и собранных DLL. Правила игры можно
 запускать без терминала, ASP.NET Core и базы данных.
 
-## Запуск
+## Запуск в терминале
 
 Откройте [GitHub Releases](https://github.com/97Dmitry/BossOfTheDungeons/releases)
 и распакуйте архив для своей системы из раздела **Assets**.
@@ -159,8 +174,9 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --host 127.0.0.1:0 --sa
 
 ## Устройство решения
 
-В [решении](BossOfTheDungeons.sln) три программы. Игра запускает комнату
-на компьютере хоста, ретранслятор соединяет игроков, а сервер Дозора
+В [решении](BossOfTheDungeons.sln) четыре программы. Терминал запускает
+комнату на компьютере хоста, оконный клиент ведёт одиночный поход
+в первом регионе, ретранслятор соединяет игроков, а сервер Дозора
 проверяет результаты и ведёт рейтинг. [Граф зависимостей](docs/development/architecture.md)
 показывает, какие библиотеки входят в каждую поставку. Игра, сервер Дозора
 и [симуляции баланса](tests/BossOfTheDungeons.Simulation.Tests) используют одни правила.
@@ -170,7 +186,8 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --host 127.0.0.1:0 --sa
 | Изменить правила боя или отряда | [Domain](src/BossOfTheDungeons.Domain) |
 | Разобрать повтор запроса, запись хода или передачу хоста | [Комната](src/BossOfTheDungeons.Application/Rooms) и [сетевой журнал](src/BossOfTheDungeons.Application/Journals) |
 | Проверить хранение похода и хроники | [SaveStore](src/BossOfTheDungeons.Infrastructure/Persistence/SaveStore.cs) и [модель EF Core](src/BossOfTheDungeons.Infrastructure/Persistence/SaveDbContext.cs) |
-| Изменить интерфейс и примерку | [Presentation](src/BossOfTheDungeons.Presentation) |
+| Изменить оконный интерфейс или клавиши | [Desktop](src/BossOfTheDungeons.Desktop) |
+| Изменить терминал и примерку | [Presentation](src/BossOfTheDungeons.Presentation) |
 | Проверить подключение | [Хост и клиент](src/BossOfTheDungeons.Infrastructure/Multiplayer) и [протокол ретранслятора](src/BossOfTheDungeons.Relay/Transport) |
 | Изменить проверку результатов | [WatchService](src/BossOfTheDungeons.Application/Watch/WatchService.cs) и [формат решений](src/BossOfTheDungeons.Contracts/Replays/DecisionCodec.cs) |
 | Поднять сервер Дозора | [ExpeditionHost](src/BossOfTheDungeons.ExpeditionHost), [схема рейтинга](src/BossOfTheDungeons.ExpeditionHost/Infrastructure/Postgres/schema.sql) и [Docker Compose](deploy/expeditions/compose.yaml) |
@@ -191,7 +208,7 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --host 127.0.0.1:0 --sa
 
 ```mermaid
 flowchart LR
-    solo["Игрок"] -->|Играет в терминале| game["Boss of the Dungeons<br/>Пошаговая RPG"]
+    solo["Игрок"] -->|Выбирает клиент| game["Boss of the Dungeons<br/>Пошаговая RPG"]
     group["Хост и 1–3 друга<br/>локальный хост"] -->|Играют отрядом| game
     game -.->|HTTPS · решения и рейтинг| host["Дозор · ASP.NET Core"]
     host -->|Проверка и зачёт| pg[("PostgreSQL")]
@@ -208,7 +225,10 @@ flowchart LR
 ```mermaid
 flowchart LR
     player["Игрок"] -->|Клавиатура| app
+    player -->|Мышь или клавиатура| desktop
     subgraph current ["Boss of the Dungeons"]
+        desktop["MonoGame · .NET 11<br/>Первые четыре этажа"]
+        desktop <-->|EF Core| save
         app["Терминальная игра<br/>Процесс .NET 11<br/>Ввод, правила и разбор"]
         save[("Файл SQLite<br/>Журнал решений и хроника")]
         app <-->|EF Core| save

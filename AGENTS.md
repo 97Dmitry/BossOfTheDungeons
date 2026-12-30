@@ -9,7 +9,9 @@
   [Карта проектов](docs/development/architecture.md) и [решения](docs/development/decisions.md)
   описывают границы. `DependencyTests` проверяет ссылки между проектами,
   `AdapterTests` — зависимости внутри `Infrastructure`.
-  Порты принадлежат `Application`, экраны — `Presentation`. Адаптеры игры живут в
+  Порты принадлежат `Application`, терминальные экраны — `Presentation`.
+  Оконная игра находится в `Desktop`. Только она зависит от MonoGame.
+  Проверяйте общий поход через `Desktop/ClientTests`, снимок боя через `--demo --still --capture кадр.png`. Адаптеры игры живут в
   `Infrastructure`. Сохранения и локальная схема находятся в `Persistence`,
   игровой хост и клиент SignalR — в `Multiplayer`, клиент Дозора — в `Watch`.
   У службы оператора `RelayHost` из сборок проекта есть только `Relay`.

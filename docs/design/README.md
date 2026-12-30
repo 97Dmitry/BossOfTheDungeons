@@ -2,6 +2,8 @@
 
 [Документация](../README.md) · [Игровой цикл и экономика](game-loop.md) · [Работа по спецификации](../development/workflow.md)
 
+[План развития v17–v23](roadmap.md) · [Бой в MonoGame и терминале](specs/interface/desktop.md)
+
 ## Правила игры
 
 | Область | Спецификации |

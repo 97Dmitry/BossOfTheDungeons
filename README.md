@@ -35,8 +35,16 @@
 
 ## Запуск
 
-Готовая [однофайловая игра](docs/development/publishing.md) для Windows x64
-и Linux x64 включает всё необходимое для локальных сохранений.
+Откройте [GitHub Releases](https://github.com/97Dmitry/BossOfTheDungeons/releases)
+и распакуйте архив для своей системы из раздела **Assets**.
+
+| Система | Архив | Как запустить |
+| --- | --- | --- |
+| Windows x64 | `BossOfTheDungeons-win-x64.zip` | Откройте `BossOfTheDungeons.exe` |
+| Linux x64 с glibc | `BossOfTheDungeons-linux-x64.tar.gz` | Выполните `./BossOfTheDungeons` |
+
+В [однофайловую игру](docs/development/publishing.md) уже входят .NET и SQLite.
+Архивы `botd-relay` и `botd-expeditions` предназначены для операторов серверов.
 Чтобы запустить игру из исходников, установите **.NET SDK 11**.
 Выполните команду в корне репозитория.
 

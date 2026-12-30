@@ -2,6 +2,71 @@
 
 [Разработка](README.md) · [Инструкция игроку](../player/network.md) · [Инструкция оператору](../../deploy/README.md) · [Спецификация](../design/specs/network/connection.md)
 
+## GitHub Releases
+
+Номер версии задаёт `<Version>` в [Directory.Build.props](../../Directory.Build.props).
+Для нового выпуска сначала внесите изменение версии в `master` через PR.
+Например, версии `16.0.0` соответствует тег `v16.0.0`. Для предварительных
+сборок допустимы суффиксы `-alpha.1`, `-beta.1` и `-rc.1` с номером итерации.
+GitHub помечает такие выпуски как **Pre-release** и сохраняет текущий **Latest**.
+
+### Выпуск через интерфейс
+
+Откройте [Actions → Release](https://github.com/97Dmitry/BossOfTheDungeons/actions/workflows/release.yml),
+нажмите **Run workflow**, выберите ветку `master` и режим.
+
+| Режим | Что произойдёт |
+| --- | --- |
+| `check` (по умолчанию) | Проверки и сборка. Скачайте `release-assets` со страницы запуска в течение семи дней. Тег и релиз не создаются. |
+| `draft` | После проверок GitHub подготовит черновик с файлами и списком изменений. Проверьте его в [Releases](https://github.com/97Dmitry/BossOfTheDungeons/releases) и нажмите **Publish release**. |
+| `publish` | После проверок GitHub опубликует выпуск для проверенного коммита и создаст тег, если его ещё нет. |
+
+### Выпуск через тег
+
+Вместо ручного запуска можно отправить тег на коммит из `master`.
+Следующие команды **запускают публикацию**. Перед отправкой сверьте
+номер в примере с версией выбранного коммита.
+
+```sh
+git fetch origin master
+git tag -a v16.0.0 origin/master -m "Boss of the Dungeons v16.0.0"
+git push origin refs/tags/v16.0.0
+```
+
+[Release](../../.github/workflows/release.yml) проверяет версию и коммит,
+затем вызывает [Verify](../../.github/workflows/verify.yml). Для выпуска
+нужны успешные тесты на Windows и Linux, симуляции, проверки SQLite,
+ретранслятора и сервера Дозора в Docker. Право записи в репозиторий
+получает только задание публикации. Оно забирает проверенные файлы
+из того же запуска, сверяет контрольные суммы и добавляет инструкции
+для игроков и автоматически составленный GitHub список изменений.
+
+Если тег указывает на другой коммит или для версии уже существует выпуск
+либо черновик, публикация остановится. Откройте имеющийся черновик и проверьте
+все четыре архива и `SHA256SUMS` перед публикацией. Если загрузка оборвалась,
+неполный черновик можно удалить и повторить запуск для того же коммита.
+Для исправления уже опубликованной версии выпустите следующую.
+
+### Файлы релиза
+
+- `BossOfTheDungeons-win-x64.zip` и `BossOfTheDungeons-linux-x64.tar.gz` содержат по одному исполняемому файлу игры.
+- `botd-relay-linux-x64.tar.gz` содержит [ретранслятор и файлы службы](../../deploy/README.md).
+- `botd-expeditions.tar.gz` предназначен для [развёртывания Дозора с PostgreSQL](expeditions.md).
+- `SHA256SUMS` содержит суммы четырёх архивов. Чтобы проверить скачанные файлы в Linux, выполните `sha256sum --check --ignore-missing SHA256SUMS` в папке загрузки. В PowerShell сравните `Get-FileHash .\BossOfTheDungeons-win-x64.zip -Algorithm SHA256` со строкой этого архива.
+
+Для локальной проверки после сборки и проверки игры и ретранслятора
+из следующего раздела выполните из корня репозитория команды ниже.
+Понадобятся Docker Compose, инструменты из [инструкции Дозора](expeditions.md),
+`zip` и `unzip`. [Упаковка](../../scripts/package-release.sh) требует новый
+или пустой выходной каталог и не обращается к GitHub.
+
+```sh
+scripts/publish-expeditions.sh artifacts/release
+scripts/verify-expeditions.sh artifacts/release
+scripts/package-release.sh artifacts/release artifacts/github-release
+(cd artifacts/github-release && sha256sum --check SHA256SUMS)
+```
+
 ## Сборка
 
 Запустите [скрипт публикации](../../scripts/publish.sh) из корня решения

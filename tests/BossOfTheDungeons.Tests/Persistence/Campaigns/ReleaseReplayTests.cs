@@ -1,4 +1,4 @@
-using System.Text.Json;
+using System.Globalization;
 using BossOfTheDungeons.Tests.Interface;
 
 namespace BossOfTheDungeons.Tests.Persistence;
@@ -12,16 +12,15 @@ public sealed class ReleaseReplayTests : IDisposable
     [Fact]
     public void DefaultGameCampaignAndReplayUseTheSameTacticalRules()
     {
-        Assert.Equal("run.pglite", Path.GetFileName(SaveStore.DefaultPath));
-        var old = Path.Combine(_directory.FullName, "unrelated.pglite");
+        Assert.Equal("run.sqlite", Path.GetFileName(SaveStore.DefaultPath));
+        var old = Path.Combine(_directory.FullName, "unrelated.sqlite");
         File.WriteAllText(old, "старый поход");
         var terminal = new ScriptedTerminal("1", "1", "Тур", "1", "1", "4", "q");
         Assert.Equal(0, new Game(new Menu(terminal), Store, 37).Run());
         Assert.Equal(0, terminal.Remaining);
         Assert.Contains("Такт", terminal.Frames[^1]);
-        using var json = JsonDocument.Parse(Store.Checkpoint());
-        Assert.Equal(Replay.CurrentVersion, json.RootElement.GetProperty("Version").GetInt32());
-        Assert.Equal(Replay.CurrentRevision, json.RootElement.GetProperty("Revision").GetInt32());
+        Assert.Equal(Replay.CurrentVersion.ToString(CultureInfo.InvariantCulture), Store.Sql("SELECT version FROM campaign"));
+        Assert.Equal(Replay.CurrentRevision.ToString(CultureInfo.InvariantCulture), Store.Sql("SELECT revision FROM campaign"));
         var expected = Campaign.Start("Тур", CharacterClassEnum.Warrior, 37);
         Assert.True(expected.Play(new Decision.Enter(Route.Shelter)));
         Assert.True(expected.Play(new Decision.Act(Command.Guard)));

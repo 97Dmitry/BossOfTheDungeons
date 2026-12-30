@@ -12,7 +12,17 @@ relay="$PWD/relay-linux-x64/BossOfTheDungeons.RelayHost"
 bundle_modules() {
     LC_ALL=C grep -aoE 'BossOfTheDungeons(\.[A-Za-z0-9_.-]+)?\.dll' "$1" | LC_ALL=C sort -u
 }
+for binary in "$game" "$PWD/win-x64/BossOfTheDungeons.exe" "$relay"; do
+    test -s "$binary"
+    test -z "$(find "$(dirname "$binary")" -mindepth 1 -maxdepth 1 ! -name "$(basename "$binary")" -print -quit)"
+    if LC_ALL=C grep -aqE 'Npgsql\.dll|Dapper\.dll' "$binary"; then
+        echo "Unexpected server driver in $binary" >&2
+        exit 1
+    fi
+done
 for player in "$game" "$PWD/win-x64/BossOfTheDungeons.exe"; do
+    LC_ALL=C grep -aqF 'Microsoft.EntityFrameworkCore.Sqlite.dll' "$player"
+    LC_ALL=C grep -aqF 'Microsoft.Data.Sqlite.dll' "$player"
     diff -u - <(bundle_modules "$player") <<'MODULES'
 BossOfTheDungeons.Application.dll
 BossOfTheDungeons.Contracts.dll
@@ -23,6 +33,13 @@ BossOfTheDungeons.Relay.dll
 BossOfTheDungeons.dll
 MODULES
 done
+LC_ALL=C grep -aqF 'libe_sqlite3.so' "$game"
+# Exclude the managed provider name SQLitePCLRaw.provider.e_sqlite3.dll.
+LC_ALL=C grep -aqE '[^.]e_sqlite3\.dll' "$PWD/win-x64/BossOfTheDungeons.exe"
+if LC_ALL=C grep -aqE 'Microsoft\.(EntityFrameworkCore|Data\.Sqlite)|SQLitePCLRaw|e_sqlite3' "$relay"; then
+    echo "Unexpected game persistence dependency in the relay" >&2
+    exit 1
+fi
 diff -u - <(bundle_modules "$relay") <<'MODULES'
 BossOfTheDungeons.Relay.dll
 BossOfTheDungeons.RelayHost.dll
@@ -50,30 +67,32 @@ tar -xzf "$archive" -C "$work"
 cd "$work/botd-relay"
 cmp BossOfTheDungeons.RelayHost "$relay"
 grep -qF 'ExecStart=/opt/botd/BossOfTheDungeons.RelayHost --relay ' botd-relay.service
-export DOTNET_BUNDLE_EXTRACT_BASE_DIR="$work/bundles"
+export DOTNET_BUNDLE_EXTRACT_BASE_DIR="$work/bundles #1%"
 unset BOTD_RELAY_ADDRESS BOTD_RELAY_KEY_FILE
 ./BossOfTheDungeons.RelayHost --licenses > "$work/notices"
 test -s "$work/notices"
 "$game" --licenses > "$work/game-notices"
 cmp -n "$(wc -c < "$work/notices")" "$work/game-notices" "$work/notices"
-for component in PGlite PostgreSQL Node.js Polly.Core; do
+for component in Microsoft.EntityFrameworkCore.Sqlite Microsoft.Data.Sqlite SQLitePCLRaw SQLite Polly.Core; do
     grep -Fxq "$component" "$work/game-notices"
 done
 
-# No system Node, npm or .NET SDK on the player's PATH. Require a second
-# process to reopen the PostgreSQL data written by the first one.
-save="$work/Сохранение героя"
-mkdir "$work/temp #1%"
-printf '1\n1\nИва\nq\n' | timeout 60 env PATH=/nonexistent TMPDIR="$work/temp #1%" \
+# Check the actual standalone game without a system SDK or SQLite CLI.
+save="$work/Сохранение героя.sqlite"
+printf '1\n1\nИва\nq\n' | timeout 60 env PATH=/nonexistent \
     "$game" --plain --save "$save" --seed 37 > "$work/first-game"
-test -s "$save/PG_VERSION"
-timeout 60 env PATH=/nonexistent TMPDIR="$work/temp #1%" "$game" --check-save "$save" > "$work/inspection"
+test -f "$save"
+printf 'SQLite format 3\0' | cmp -n 16 - "$save"
+test -z "$(find "$work" -name '*.sqlite-*' -print -quit)"
+# A closed save must also work when only its main file is copied.
+cp "$save" "$work/copy.sqlite"
+timeout 60 env PATH=/nonexistent "$game" --check-save "$work/copy.sqlite" > "$work/inspection"
 grep -Fq 'Героев 1, решений 0, попыток 1' "$work/inspection"
 if grep -Fq 'Ива' "$work/inspection"; then exit 1; fi
-printf 'q\n' | timeout 60 env PATH=/nonexistent TMPDIR="$work/temp #1%" \
-    "$game" --plain --save "$save" > "$work/resumed-game"
+cmp "$save" "$work/copy.sqlite"
+printf 'q\n' | timeout 60 env PATH=/nonexistent \
+    "$game" --plain --save "$work/copy.sqlite" > "$work/resumed-game"
 grep -Fq 'Продолжить' "$work/resumed-game"
-test -z "$(find "$work/temp #1%" -name 'botd-pglite-*' -print -quit)"
 
 ./BossOfTheDungeons.RelayHost --relay 127.0.0.1:0 --public https://127.0.0.1 \
     --config "$work/identity" --service </dev/null > "$work/relay.log" &

@@ -31,8 +31,7 @@ trap 'exit 1' HUP INT TERM
 tar --no-same-owner -xzf "$archive" -C "$work"
 app="$work/botd-expeditions/app"
 test -s "$app/BossOfTheDungeons.ExpeditionHost.runtimeconfig.json"
-# Only shared rules and contracts belong alongside the API. In particular,
-# the game infrastructure would bring Node.js and the local database with it.
+# Only shared rules and contracts belong alongside the API.
 diff -u - <(find "$app" -name 'BossOfTheDungeons*.dll' -printf '%f\n' | LC_ALL=C sort) <<'MODULES'
 BossOfTheDungeons.Application.dll
 BossOfTheDungeons.Contracts.dll
@@ -46,6 +45,7 @@ done
 for excluded in libcoreclr.so Microsoft.AspNetCore.SignalR.Client.dll Polly.Core.dll; do
     test ! -e "$app/$excluded"
 done
+test -z "$(find "$app" \( -iname '*sqlite*' -o -name 'Microsoft.EntityFrameworkCore*.dll' \) -print -quit)"
 : > "$work/empty.env"
 # Do not inherit operator secrets or export test telemetry.
 POSTGRES_PASSWORD=$(openssl rand -hex 32)
@@ -125,9 +125,9 @@ game="$PWD/linux-x64/BossOfTheDungeons"
 if [[ -x "$game" ]]; then
     export DOTNET_BUNDLE_EXTRACT_BASE_DIR="$work/bundles"
     printf '1\nq\n' | timeout 90 "$game" --expedition "$url" --key-file "$work/player.key" \
-        --plain --save "$work/solo.pglite" > "$work/assignment"
+        --plain --save "$work/solo.sqlite" > "$work/assignment"
     grep -Fq 'Начать Дозор' "$work/assignment"
-    timeout 90 "$game" --check-save "$work/solo.pglite" > "$work/inspection"
+    timeout 90 "$game" --check-save "$work/solo.sqlite" > "$work/inspection"
     grep -Fq 'Героев 1, решений 0, попыток 1' "$work/inspection"
     timeout 30 "$game" --standings "$url" > "$work/standings"
     grep -Fq 'участников 0' "$work/standings"

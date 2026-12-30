@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build the Windows and Linux distributions with .NET 11 and Node 24 (npm 11).
+# Build self-contained .NET 11 distributions, including each target's native SQLite library.
 set -euo pipefail
 umask 077
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -10,12 +10,7 @@ cd "$root"
 
 publish_executable() {
     local project=$1 rid=$2 destination=$3
-    local options=()
-    if [[ "$project" == BossOfTheDungeons ]]; then
-        options+=("-p:PGliteRuntime=$rid")
-    fi
     dotnet publish "src/$project/$project.csproj" -c Release -r "$rid" --self-contained true \
-        "${options[@]}" \
         -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
         -p:EnableCompressionInSingleFile=true -p:PublishTrimmed=false -p:DebugType=None -p:DebugSymbols=false \
         --artifacts-path "$cache/build" -o "$out/$destination"

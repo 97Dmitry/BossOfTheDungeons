@@ -1,19 +1,14 @@
-using BossOfTheDungeons.Infrastructure.Persistence.PGlite;
-
 namespace BossOfTheDungeons.Tests.Persistence;
 
 public sealed class StorageIntegrityTests : IDisposable
 {
     private readonly DirectoryInfo _root = Directory.CreateTempSubdirectory("botd-check-");
-    private SaveStore Store => new(Path.Combine(_root.FullName, "run.pglite"));
+    private SaveStore Store => new(Path.Combine(_root.FullName, "run.sqlite"));
     public void Dispose() => _root.Delete(true);
 
-    [Fact]
-    public void InspectionLeavesTheSlotAndChronicleUntouched()
+    private SaveStore SaveSolo()
     {
         var store = Store;
-        Assert.Throws<InvalidDataException>(store.CheckIntegrity);
-        Assert.False(Path.Exists(store.Location));
         var run = Campaign.Start("Лис", CharacterClassEnum.Mage, 7);
         Assert.True(run.Play(new Decision.Enter(Route.Treasury)));
         using (store.OpenSession())
@@ -21,21 +16,51 @@ public sealed class StorageIntegrityTests : IDisposable
             store.Write(run);
             store.WriteChronicle(RunBook.Empty.Record(run));
         }
+        return store;
+    }
 
+    [Fact]
+    public void InspectionLeavesTheSlotAndChronicleUntouched()
+    {
+        Assert.Throws<InvalidDataException>(Store.CheckIntegrity);
+        Assert.False(Path.Exists(Store.Location));
+        var store = SaveSolo();
+        string original = store.Checkpoint();
         Assert.Equal(new SaveInspection(1, 1, null, 1, 0), store.CheckIntegrity());
-        using (var db = new SaveDatabase(store.Location))
-        {
-            Assert.Equal(run.AttemptId, db.Journal.Read(Replay.Read)!.AttemptId);
-            Assert.Equal(run.AttemptId, Assert.Single(db.Chronicle.Read().Attempts).Id);
-            CheckCorruption(db, "UPDATE decision SET position = 2", "decisions");
-            CheckCorruption(db, "UPDATE campaign SET history_length = 2", "journal");
-            CheckCorruption(db, "UPDATE decision SET payload = '{\"party\":\"act\"}'", "decisions");
-            CheckCorruption(db, "UPDATE hero SET seat = 1", "roster");
-            CheckCorruption(db, "SET LOCAL synchronous_commit = off", "durability");
-        }
+        var run = store.Read()!;
+        Assert.Equal(run.AttemptId, Assert.Single(store.ReadChronicle().Attempts).Id);
+        Assert.Equal(original, store.Checkpoint());
     }
 
     [Theory]
+    [InlineData("UPDATE campaign SET seed=7.5")]
+    [InlineData("UPDATE campaign SET seed=4294967303")]
+    [InlineData("UPDATE attempt SET transferred=2")]
+    public void SQLiteRefusesLossyNumericConversions(string sql)
+    {
+        var store = SaveSolo();
+        Assert.Equal(19, Assert.Throws<Microsoft.Data.Sqlite.SqliteException>(() => store.Sql(sql)).SqliteErrorCode);
+        Assert.Equal(7, store.Read()!.Seed);
+        Assert.False(Assert.Single(store.ReadChronicle().Attempts).Transferred);
+    }
+
+    [Theory]
+    [InlineData("UPDATE decision SET position = 2")]
+    [InlineData("UPDATE campaign SET history_length = 2")]
+    [InlineData("UPDATE decision SET payload = '{\"party\":\"act\"}'")]
+    [InlineData("UPDATE hero SET seat = 1")]
+    [InlineData("UPDATE hero SET attempt = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'")]
+    public void BrokenLocalRowsAreRejectedByInspectionAndReview(string damage)
+    {
+        var store = SaveSolo();
+        Corrupt(store, damage);
+        Assert.Throws<InvalidDataException>(store.Read);
+    }
+
+    [Theory]
+    [InlineData("PRAGMA ignore_check_constraints=ON; " +
+        "INSERT INTO chronicle(slot,version,attempts,records,discoveries) " +
+        "SELECT 2,version,attempts,records,discoveries FROM chronicle")]
     [InlineData("DELETE FROM chronicle")]
     [InlineData("UPDATE attempt SET position = 2")]
     public void CheckpointsAndRetriesPreserveDamagedChroniclesUntilExplicitReset(string damage)
@@ -49,7 +74,8 @@ public sealed class StorageIntegrityTests : IDisposable
             store.WriteChronicle(RunBook.Empty.Record(previous));
         }
         store.Sql(damage);
-        Assert.Contains("хроники", Assert.Throws<InvalidDataException>(store.CheckIntegrity).Message);
+        Assert.Throws<InvalidDataException>(store.CheckIntegrity);
+        Assert.Contains("хроники", Assert.Throws<InvalidDataException>(store.ReadChronicle).Message);
         using (var session = CampaignSession.Open(store))
         {
             var archive = Assert.IsType<RunArchive>(session.Archive);
@@ -60,12 +86,9 @@ public sealed class StorageIntegrityTests : IDisposable
             archive.Retry();
             Assert.NotNull(archive.Error);
         }
-        using (var db = new SaveDatabase(store.Location))
-        {
-            Assert.Equal(previous.AttemptId.ToString(), db.Connection.Scalar("SELECT \"Id\" FROM attempt"));
-            Assert.Single(db.Journal.Read(Replay.Read)!.History);
-            Assert.Throws<InvalidDataException>(db.Chronicle.Read);
-        }
+        Assert.Equal(previous.AttemptId.ToString(), store.Sql("SELECT id FROM attempt"));
+        Assert.Single(store.Read()!.History);
+        Assert.Throws<InvalidDataException>(store.ReadChronicle);
         using (store.OpenSession())
         {
             var archive = new RunArchive(store);
@@ -73,6 +96,26 @@ public sealed class StorageIntegrityTests : IDisposable
             Assert.Null(archive.Error);
             Assert.Empty(store.ReadChronicle().Attempts);
         }
+    }
+
+    [Theory]
+    [InlineData("hero")]
+    [InlineData("decision")]
+    public void ExplicitReplacementRemovesOrphansAndRetainsTheChronicle(string table)
+    {
+        var store = SaveSolo();
+        var previous = store.Read()!.AttemptId;
+        store.Sql($"PRAGMA foreign_keys=OFF; UPDATE {table} SET attempt='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'");
+        using (var session = CampaignSession.Open(store))
+        {
+            Assert.NotNull(session.LoadError);
+            Assert.False(session.Start("Ива", CharacterClassEnum.Mage, 8));
+            Assert.True(session.Start("Ива", CharacterClassEnum.Mage, 8, replace: true));
+            Assert.Null(session.SaveError);
+        }
+        Assert.Equal("Ива", store.Read()!.Hero.Name);
+        Assert.Contains(store.ReadChronicle().Attempts, a => a.Id == previous);
+        Assert.Equal(new SaveInspection(1, 0, null, 2, 0), store.CheckIntegrity());
     }
 
     [Fact]
@@ -83,8 +126,18 @@ public sealed class StorageIntegrityTests : IDisposable
         Assert.Equal(new SaveInspection(3, party.History.Count, null, 0, 0), Store.CheckIntegrity());
     }
 
-    [Fact]
-    public void NetworkChecksSeeRowsAndOrdinalsHiddenByTheReplayProjection()
+    [Theory]
+    [InlineData("UPDATE network_owner SET revision = 2")]
+    [InlineData("UPDATE network_commit SET seat = 0 WHERE revision = 3")]
+    [InlineData("DELETE FROM decision WHERE revision = 2")]
+    [InlineData("UPDATE decision SET revision = NULL WHERE revision = 2")]
+    [InlineData("INSERT INTO network_owner(attempt,format,generation,host,status,transfer,revision,digest) " +
+        "SELECT 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',format,generation,host,status,transfer,revision,digest FROM network_owner")]
+    [InlineData("DELETE FROM network_owner")]
+    [InlineData("UPDATE decision SET position = 4 WHERE revision = 3 AND position = 3")]
+    [InlineData("UPDATE decision SET position = 2 WHERE revision = 1")]
+    [InlineData("UPDATE network_commit SET revision = 4 WHERE revision = 3; UPDATE decision SET revision = 4 WHERE revision = 3")]
+    public void NetworkChecksSeeRowsAndOrdinalsHiddenByTheReplayProjection(string damage)
     {
         var store = Store;
         var party = PartyReplayTests.Fight(2);
@@ -95,49 +148,59 @@ public sealed class StorageIntegrityTests : IDisposable
             .Append(new(1, Guid.NewGuid(), $"yes-{Guid.NewGuid():N}", [.. party.History.Skip(2)]));
         store.CreateNetwork(journal);
         Assert.Equal(new SaveInspection(2, 5, 3, 0, 0), store.CheckIntegrity());
-        using (var db = new SaveDatabase(store.Location))
-        {
-            CheckCorruption(db, "UPDATE network_owner SET revision = 2", "journal");
-            CheckCorruption(db, "UPDATE network_commit SET seat = 0 WHERE revision = 3", "commits");
-            CheckCorruption(db, "DELETE FROM decision WHERE revision = 2", "commits");
-            CheckCorruption(db, "UPDATE decision SET revision = NULL WHERE revision = 2", "decisions");
-            CheckCorruption(db, "DELETE FROM network_owner", "journal");
-            CheckCorruption(db, "UPDATE decision SET position = 4 WHERE revision = 3 AND position = 3", "decisions");
-            CheckCorruption(db, """
-                INSERT INTO network_commit
-                    SELECT attempt, 4, seat, gen_random_uuid(), action_id FROM network_commit WHERE revision = 3;
-                UPDATE decision SET revision = 4 WHERE revision = 3;
-                DELETE FROM network_commit WHERE revision = 3
-                """, "commits");
-            // Nothing in the encoded replay includes the original SQL ordinal.
-            db.Connection.Scalar("UPDATE decision SET position = 2 WHERE revision = 1");
-            Assert.Equal(journal.Digest, db.Journal.Read(NetworkJournalJson.Read)!.Digest);
-        }
-        Assert.Contains("решений", Assert.Throws<InvalidDataException>(store.CheckIntegrity).Message);
+        Corrupt(store, damage);
+        Assert.Throws<InvalidDataException>(store.ReadNetwork);
     }
 
-    private static void CheckCorruption(SaveDatabase db, string change, string expected)
+    private static void Corrupt(SaveStore store, string change)
     {
-        var inspect = SaveDatabase.Script("inspect");
-        db.Connection.ExecuteScript($"BEGIN; {change};");
-        try { Assert.Equal(expected, db.Connection.Scalar(inspect)); }
-        finally { db.Connection.ExecuteScript("ROLLBACK"); }
-        Assert.Equal("ok", db.Connection.Scalar(inspect));
+        // Simulate damage that a normal SQLite writer cannot introduce.
+        store.Sql("PRAGMA foreign_keys = OFF; PRAGMA ignore_check_constraints = ON; " + change);
+        var broken = store.Checkpoint();
+        Assert.Throws<InvalidDataException>(store.CheckIntegrity);
+        Assert.Throws<InvalidDataException>(store.ReadForReview);
+        Assert.Equal(broken, store.Checkpoint());
     }
 
     [Fact]
-    public void WorkerBoundsBothDirectionsAndContinuesAfterARejectedFrame()
+    public void InspectionRejectsAnUnexpectedPersistentJournalMode()
     {
-        using var db = new PGliteConnection(_root.FullName);
-        string value = string.Concat(Enumerable.Repeat("Кузня 👑\r\n", 12000));
-        Assert.Equal(value, db.Scalar("SELECT $1::text", value));
-        Assert.Throws<InvalidDataException>(() => db.Scalar("SELECT $1::text", new string('x', 16 * 1024 * 1024)));
-        // A control character expands to six bytes in the JSON reply.
-        var error = Assert.Throws<PGliteException>(() => db.Scalar("SELECT repeat(chr(1), 3000000)"));
-        Assert.Equal("54000", error.SqlState);
-        Assert.Equal("42", db.Scalar("SELECT 42"));
-        db.Close();
-        db.Close();
-        Assert.Throws<ObjectDisposedException>(() => db.Scalar("SELECT 1"));
+        var store = SaveSolo();
+        Assert.Equal("wal", store.Sql("PRAGMA journal_mode = WAL"));
+        var original = store.Checkpoint();
+        Assert.Throws<InvalidDataException>(store.CheckIntegrity);
+        Assert.Throws<InvalidDataException>(store.Read);
+        Assert.Equal(original, store.Checkpoint());
+        Assert.Equal("wal", store.Sql("PRAGMA journal_mode"));
+    }
+
+    [Fact]
+    public void OversizedChronicleFieldCannotBeHiddenByJsonWhitespace()
+    {
+        var store = SaveSolo();
+        store.Sql("UPDATE attempt SET start = start || $1", new string(' ', Projection.MaxBytes));
+        Assert.Throws<InvalidDataException>(store.ReadChronicle);
+        Assert.Throws<InvalidDataException>(store.CheckIntegrity);
+        Assert.Single(store.Read()!.History);
+    }
+
+    [Fact]
+    public void OversizedStoredDecisionIsRejectedAndTheSlotCanBeReplacedExplicitly()
+    {
+        var store = SaveSolo();
+        // Whitespace keeps the decision valid, so only the size limit can reject it.
+        store.Sql("UPDATE decision SET payload = payload || $1", new string(' ', Projection.MaxBytes));
+        var broken = store.Checkpoint();
+        Assert.Throws<InvalidDataException>(store.Read);
+        Assert.Throws<InvalidDataException>(store.CheckIntegrity);
+        Assert.Equal(broken, store.Checkpoint());
+        using (var session = CampaignSession.Open(store))
+        {
+            Assert.NotNull(session.LoadError);
+            Assert.False(session.Start("Ива", CharacterClassEnum.Mage, 3));
+            Assert.True(session.Start("Ива", CharacterClassEnum.Mage, 3, replace: true));
+            Assert.Null(session.SaveError);
+        }
+        Assert.Equal("Ива", store.Read()!.Hero.Name);
     }
 }

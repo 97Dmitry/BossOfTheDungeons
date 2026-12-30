@@ -6,7 +6,7 @@ namespace BossOfTheDungeons.Tests.Persistence;
 public sealed class PartyReplayTests : IDisposable
 {
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("botd-party-");
-    private SaveStore Store => new(Path.Combine(_folder.FullName, "party.pglite"));
+    private SaveStore Store => new(Path.Combine(_folder.FullName, "party.sqlite"));
     public void Dispose() => _folder.Delete(true);
 
     private static PartyCampaign Camp(int size) => PartyCampaign.Start(
@@ -111,6 +111,10 @@ public sealed class PartyReplayTests : IDisposable
         Assert.Null(copy.Battle);
         Assert.Equal(before, Save(store.ReadForReview()!.Party!));
         Assert.Equal(copy.History, Reload(copy).History);
+        store.WriteParty(copy);
+        var resumed = store.ReadForReview()!.Party!;
+        Assert.Null(resumed.Pending);
+        Assert.Equal(copy.History, resumed.History);
         Assert.True(copy.Play(0, new PartyDecision.Propose(0, new Decision.Enter(Route.Treasury))));
         Assert.True(copy.Pending!.Number > 1);
         Assert.Equal(3, copy.Pending.Waiting.Count());

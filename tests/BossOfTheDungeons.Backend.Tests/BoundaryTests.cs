@@ -31,8 +31,10 @@ public sealed class BoundaryTests
         Assert.Same(host, typeof(WatchDatabase).Assembly);
         Assert.Equal(["Watch.schema.sql"], host.GetManifestResourceNames().Where(name => name.EndsWith(".sql", StringComparison.Ordinal)));
         string[] allowed = ["BossOfTheDungeons.Domain", "BossOfTheDungeons.Application", "BossOfTheDungeons.Contracts"];
-        var modules = host.GetReferencedAssemblies().Select(a => a.Name!)
-            .Where(name => name.StartsWith("BossOfTheDungeons", StringComparison.Ordinal));
+        var dependencies = host.GetReferencedAssemblies().Select(a => a.Name!).ToArray();
+        Assert.DoesNotContain(dependencies, name => name == "Microsoft.Data.Sqlite" ||
+            name.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal));
+        var modules = dependencies.Where(name => name.StartsWith("BossOfTheDungeons", StringComparison.Ordinal));
         Assert.Equal(allowed.Order(), modules.Order());
     }
 

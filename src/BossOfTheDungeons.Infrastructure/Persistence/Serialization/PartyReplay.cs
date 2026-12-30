@@ -44,9 +44,13 @@ internal sealed record PartyReplay(int Version, int Revision, Guid AttemptId, in
             actions.GetArrayLength() > Campaign.DecisionLimit)
             throw new InvalidDataException("Неверная история отряда.");
 
-        var journal = root.Deserialize<PartyReplay>(Replay.Options)!;
-        var party = PartyCampaign.Start(journal.Roster, journal.Seed, journal.AttemptId);
-        foreach (var decision in journal.Actions)
+        return root.Deserialize<PartyReplay>(Replay.Options)!.Restore();
+    }
+
+    internal PartyCampaign Restore()
+    {
+        var party = PartyCampaign.Start(Roster, Seed, AttemptId);
+        foreach (var decision in Actions)
             if (decision == null || !party.Play(decision.Seat, decision))
                 throw new InvalidDataException($"Недопустимое решение отряда №{party.History.Count + 1}.");
         return party;

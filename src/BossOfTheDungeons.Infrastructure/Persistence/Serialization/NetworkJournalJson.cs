@@ -28,7 +28,16 @@ public sealed class NetworkJournalJson : IJournalFormat
         PartyReplay.CurrentRevision, journal.AttemptId, journal.Seed, [.. journal.Roster], journal.Generation,
         journal.HostSeat, journal.Status, journal.Transfer, journal.Revision, [.. journal.Commits], "");
 
-    public string Digest(NetworkJournal journal) => Checksum(Snapshot(journal));
+    // A persisted journal must also fit in the transfer envelope. The empty
+    // checksum field is replaced by precisely 64 ASCII hex characters.
+    internal static (string Digest, long Bytes) Measure(NetworkJournal journal)
+    {
+        var data = JsonSerializer.SerializeToUtf8Bytes(Snapshot(journal), Replay.Options);
+        return (Convert.ToHexString(SHA256.HashData(data)), data.Length + 64L);
+    }
+
+    // Recovery may need the digest of a candidate rejected by the storage limit.
+    public string Digest(NetworkJournal journal) => Measure(journal).Digest;
 
     public string TransferDigest(NetworkJournal journal, TransferStamp stamp, PartyCampaign boundary) => Checksum(new
     {

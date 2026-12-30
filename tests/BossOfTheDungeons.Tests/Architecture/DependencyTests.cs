@@ -51,7 +51,7 @@ public sealed class DependencyTests
             Assert.Equal(module is "Infrastructure" or "Relay" ? ["Microsoft.AspNetCore.App"] : Array.Empty<string>(), Includes("FrameworkReference"));
             string[] packages = module switch
             {
-                "Infrastructure" => ["Microsoft.AspNetCore.SignalR.Client", "Polly.Core"],
+                "Infrastructure" => ["Microsoft.AspNetCore.SignalR.Client", "Microsoft.EntityFrameworkCore.Sqlite", "Polly.Core"],
                 "ExpeditionHost" =>
                 [
                     "Dapper", "Npgsql", "FluentValidation", "Microsoft.AspNetCore.OpenApi", "OpenTelemetry.Extensions.Hosting",
@@ -84,6 +84,9 @@ public sealed class DependencyTests
         foreach (string reference in assemblies.Where(name => name.StartsWith(Game, StringComparison.Ordinal)))
             Assert.Contains(reference, Allowed[module].Select(AssemblyName));
 
+        if (module != "Infrastructure")
+            Assert.DoesNotContain(assemblies, name => name.StartsWith("Microsoft.EntityFrameworkCore", StringComparison.Ordinal)
+                || name == "Microsoft.Data.Sqlite");
         if (module is not ("Infrastructure" or "Relay"))
             Assert.DoesNotContain(assemblies, name => name.StartsWith("Microsoft.AspNetCore.Server", StringComparison.Ordinal));
         if (module is "Cli" or "RelayHost" or "Infrastructure" or "Relay") return;

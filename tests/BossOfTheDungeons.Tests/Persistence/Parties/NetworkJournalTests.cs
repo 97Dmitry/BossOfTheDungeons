@@ -5,7 +5,7 @@ namespace BossOfTheDungeons.Tests.Persistence;
 public sealed class NetworkJournalTests : IDisposable
 {
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("botd-host-");
-    private SaveStore Store => new(Path.Combine(_folder.FullName, "party.network.pglite"));
+    private SaveStore Store => new(Path.Combine(_folder.FullName, "party.network.sqlite"));
     public void Dispose() => _folder.Delete(true);
 
     private static PartyCampaign Camp() => PartyCampaign.Start(
@@ -14,9 +14,9 @@ public sealed class NetworkJournalTests : IDisposable
     private static NetworkCommit Purchase(int seat, Guid request) => new(seat, request, "buy:Cover",
         [new PartyDecision.Personal(seat, new Decision.BuySkill(SkillId.Cover))]);
 
-    private static NetworkCommit Enter() => new(1, Guid.NewGuid(), $"yes-{Guid.NewGuid():N}",
+    private static NetworkCommit Enter(int proposal = 1) => new(1, Guid.NewGuid(), $"yes-{Guid.NewGuid():N}",
         [new PartyDecision.Propose(0, new Decision.Enter(Route.Treasury)),
-            new PartyDecision.Confirm(0, 1), new PartyDecision.Confirm(1, 1)]);
+            new PartyDecision.Confirm(0, proposal), new PartyDecision.Confirm(1, proposal)]);
 
     [Theory]
     [InlineData(2)]
@@ -62,7 +62,8 @@ public sealed class NetworkJournalTests : IDisposable
         Assert.Throws<InvalidDataException>(store.Read);
         Assert.Throws<InvalidDataException>(store.ReadParty);
         Assert.Equal(bytes, store.ReadNetwork()!.Digest);
-        Assert.Single(_folder.EnumerateDirectories());
+        Assert.True(File.Exists(store.Location));
+        Assert.Empty(_folder.EnumerateDirectories());
     }
 
     [Fact]
@@ -98,6 +99,31 @@ public sealed class NetworkJournalTests : IDisposable
         var run = Store.ReadNetwork()!.Restore();
         Assert.All(run.Heroes, h => Assert.True(h.Knows(SkillId.Cover)));
         Assert.Equal(2, run.History.Count);
+    }
+
+    [Fact]
+    public void AFaultDuringTheFinalVoteRollsBackTheWholeRevisionAndAllowsRetry()
+    {
+        var store = Store;
+        var first = NetworkJournal.Start(NetworkJournalJson.Instance, Camp()).Append(Purchase(0, Guid.NewGuid()));
+        store.CreateNetwork(first);
+        var voted = first.Append(Enter(proposal: 2));
+        store.Sql("""
+            CREATE TRIGGER reject_vote BEFORE INSERT ON decision
+            WHEN NEW.revision = 2 AND NEW.position = 3 BEGIN SELECT RAISE(ABORT, 'rejected'); END
+            """);
+        var original = store.Checkpoint();
+        Assert.Throws<IOException>(() => store.WriteNetwork(voted));
+        Assert.Equal(original, store.Checkpoint());
+        Assert.Equal(first.Digest, store.ReadNetwork()!.Digest);
+        Assert.Equal("1", store.Sql("SELECT count(*) FROM network_commit"));
+        Assert.Equal("1", store.Sql("SELECT count(*) FROM decision"));
+
+        store.Sql("DROP TRIGGER reject_vote");
+        store.WriteNetwork(voted);
+        Assert.Equal(voted.Digest, store.ReadNetwork()!.Digest);
+        Assert.Equal("3", store.Sql("SELECT count(*) FROM decision WHERE revision = 2"));
+        Assert.Equal(new SaveInspection(2, 4, 2, 0, 0), store.CheckIntegrity());
     }
 
     [Fact]

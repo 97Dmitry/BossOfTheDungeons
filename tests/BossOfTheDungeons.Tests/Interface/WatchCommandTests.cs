@@ -10,7 +10,7 @@ public sealed class WatchCommandTests
         var origin = new Uri("https://example.org");
         var day = new DateOnly(2026, 12, 31);
         var slot = WatchCommand.DefaultSlot(origin, "Ива", day);
-        Assert.Equal("2026-12-31.pglite", Path.GetFileName(slot));
+        Assert.Equal("2026-12-31.sqlite", Path.GetFileName(slot));
         Assert.DoesNotContain("Ива", Path.GetFileName(Path.GetDirectoryName(slot))!);
         Assert.Equal(slot, WatchCommand.DefaultSlot(new Uri("https://EXAMPLE.ORG:443/"), "Ива", day));
         Assert.NotEqual(slot, WatchCommand.DefaultSlot(origin, "Сокол", day));

@@ -14,7 +14,7 @@ internal sealed class Game(Menu menu, ICampaignStore? store, int? seed)
             menu.Show("Не удалось открыть поход", new Panel
             {
                 { Terminal.SafeText(error), Tone.Red },
-                "Перед новым походом выйдите из игры и скопируйте весь каталог базы.",
+                "Перед новым походом выйдите из игры и скопируйте файл сохранения.",
                 { Terminal.SafeText(store!.Location), Tone.Dim }
             });
         }

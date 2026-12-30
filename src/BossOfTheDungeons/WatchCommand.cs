@@ -86,7 +86,7 @@ internal static class WatchCommand
             UnauthorizedAccessException or OperationCanceledException or JsonException)
         {
             Console.Error.WriteLine(error is InvalidDataException or ArgumentException ?
-                error.Message : "Не удалось выполнить команду Дозора. Проверьте ключ, каталог и соединение.");
+                error.Message : "Не удалось выполнить команду Дозора. Проверьте ключ, путь к файлу сохранения и соединение.");
             return 1;
         }
         finally { Console.CancelKeyPress -= Cancel; }
@@ -97,7 +97,7 @@ internal static class WatchCommand
         string id = $"{origin.GetLeftPart(UriPartial.Authority)}\n{player}";
         string profile = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id)))[..32];
         return Path.Combine(Path.GetDirectoryName(SaveStore.DefaultPath)!, "Watch", profile,
-            FormattableString.Invariant($"{day:yyyy-MM-dd}.pglite"));
+            FormattableString.Invariant($"{day:yyyy-MM-dd}.sqlite"));
     }
 
     private static void Print(Leaderboard board)

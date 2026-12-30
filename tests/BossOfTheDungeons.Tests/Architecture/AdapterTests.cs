@@ -13,11 +13,11 @@ public sealed class AdapterTests
 
     [Theory]
     [InlineData(Persistence, Multiplayer, Watch, "BossOfTheDungeons.Relay", "Microsoft.AspNetCore", "System.Net.Http")]
-    [InlineData(Multiplayer, Persistence, Watch, "BossOfTheDungeons.Contracts.Watch", "Polly")]
-    [InlineData(Watch, Persistence, Multiplayer, "BossOfTheDungeons.Relay", "Microsoft.AspNetCore")]
-    [InlineData(Persistence + ".PGlite", "BossOfTheDungeons.Domain", "BossOfTheDungeons.Application",
+    [InlineData(Multiplayer, Persistence, Watch, "BossOfTheDungeons.Contracts.Watch", "Polly", "Microsoft.EntityFrameworkCore", "Microsoft.Data.Sqlite")]
+    [InlineData(Watch, Persistence, Multiplayer, "BossOfTheDungeons.Relay", "Microsoft.AspNetCore", "Microsoft.EntityFrameworkCore", "Microsoft.Data.Sqlite")]
+    [InlineData(Persistence + ".Model", "BossOfTheDungeons.Domain", "BossOfTheDungeons.Application",
         "BossOfTheDungeons.Contracts", Persistence + ".Serialization")]
-    [InlineData(Persistence + ".Serialization", Persistence + ".PGlite", "System.IO.File", "System.Diagnostics.Process")]
+    [InlineData(Persistence + ".Serialization", Persistence + ".Model", "Microsoft.EntityFrameworkCore", "Microsoft.Data.Sqlite", "System.IO.File", "System.Diagnostics.Process")]
     [InlineData(Multiplayer + ".Client", Multiplayer + ".Hosting", "Microsoft.AspNetCore.Server")]
     [InlineData(Multiplayer + ".Hosting", Multiplayer + ".Client", "Microsoft.AspNetCore.SignalR.Client")]
     public void AdaptersAreIndependent(string scope, params string[] forbidden)

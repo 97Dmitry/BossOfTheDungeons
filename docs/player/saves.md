@@ -3,36 +3,39 @@
 [Документация](../README.md) → Сохранения · [Бой](combat/README.md)
 
 После каждого принятого действия игра обновляет журнал решений и хронику
-в локальной базе PGlite. Для одиночного похода игра выбирает каталог
-`BossOfTheDungeons/run.pglite` внутри
+в одном локальном файле SQLite. Для одиночного похода игра выбирает файл
+`BossOfTheDungeons/run.sqlite` внутри
 `LocalApplicationData`. Обычные пути зависят от системы.
 
-| Система | Каталог базы по умолчанию |
+| Система | Файл по умолчанию |
 | --- | --- |
-| Windows | `%LOCALAPPDATA%\BossOfTheDungeons\run.pglite` |
-| Linux | `~/.local/share/BossOfTheDungeons/run.pglite` |
+| Windows | `%LOCALAPPDATA%\BossOfTheDungeons\run.sqlite` |
+| Linux | `~/.local/share/BossOfTheDungeons/run.sqlite` |
 
 Для отдельного похода укажите путь через `--save`. Выберите имя, которого ещё
-нет на диске. Игра сама создаст каталог при первой записи. В следующий раз
+нет на диске. Игра сама создаст файл при первой записи. В следующий раз
 укажите тот же путь, чтобы продолжить. Новый поход в занятой базе потребует
 подтверждения замены текущего героя.
 
-Одну базу можно открыть только в одном сеансе. Перед разбором закройте игру.
-Чтобы сделать резервную копию, после выхода скопируйте **весь каталог** базы.
-В нём есть служебные файлы PostgreSQL. Не меняйте и не удаляйте их по отдельности.
+Игра открывает сохранение только в одном сеансе. Для разбора или резервного
+копирования сначала выйдите из игры. После штатного выхода достаточно
+скопировать сам файл `.sqlite`. Если после сбоя рядом остался журнал
+отката, например `run.sqlite-journal`, оставьте его на месте. Снова откройте
+поход и закройте игру, чтобы SQLite успела восстановить базу.
+Импорта старых сохранений нет.
 
 ```sh
 # Потренироваться без доступа к основному сохранению
 dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --no-save
 
 # Начать или продолжить отдельный поход
-dotnet run --project src/BossOfTheDungeons -c Release -- --save ./second.pglite --plain
+dotnet run --project src/BossOfTheDungeons -c Release -- --save ./second.sqlite --plain
 
 # После выхода проверить журнал и хронику
-dotnet run --project src/BossOfTheDungeons -c Release -- --check-save ./second.pglite
+dotnet run --project src/BossOfTheDungeons -c Release -- --check-save ./second.sqlite
 
 # Открыть разбор без изменения похода
-dotnet run --project src/BossOfTheDungeons -c Release -- --review ./second.pglite
+dotnet run --project src/BossOfTheDungeons -c Release -- --review ./second.sqlite
 ```
 
 **Сид подземелья** — число, от которого зависят встречи и добыча. Его можно
@@ -95,12 +98,12 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --review ./second.pglit
 
 ## Как посмотреть бой отряда
 
-Завершите сеанс хоста. Укажите каталог, выбранный при создании отряда.
+Завершите сеанс хоста. Укажите файл, выбранный при создании отряда.
 Если вы запускали игру из корня проекта и выбрали в меню предложенный
 путь, выполните
 
 ```sh
-dotnet run --project src/BossOfTheDungeons -c Release -- --review ./party.pglite
+dotnet run --project src/BossOfTheDungeons -c Release -- --review ./party.sqlite
 ```
 
 Открывается последнее решение. Клавишами **↑↓** перейдите к составу,
@@ -129,6 +132,6 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --review ./party.pglite
 сохраняет историю и не воскрешает героя.
 
 `--review` несовместим с `--save`, `--no-save` и `--seed`. При передаче
-каталога другому человеку вы раскрываете имена героев, все решения и
+файла другому человеку вы раскрываете имена героев, все решения и
 личную хронику. Для [смены хоста](network.md) используйте команду в игре.
 Личная хроника при этом останется у вас.

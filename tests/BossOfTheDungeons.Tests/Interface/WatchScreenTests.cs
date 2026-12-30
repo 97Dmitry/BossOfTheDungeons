@@ -90,7 +90,7 @@ public sealed class WatchScreenTests
     [InlineData(true)]
     public void SharedSaveDirectoryRejectsADifferentProfileBeforeShowingTheAttempt(bool finished)
     {
-        var store = new MemoryCampaignStore("shared.pglite");
+        var store = new MemoryCampaignStore("shared.sqlite");
         if (finished) store.Write(FinishWatch());
         else Assert.Null(Play(store, new ScriptedTerminal("1", "e", "q")));
         var journal = store.Journal;

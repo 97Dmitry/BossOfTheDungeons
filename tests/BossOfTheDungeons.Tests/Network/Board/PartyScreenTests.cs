@@ -46,7 +46,7 @@ public sealed class PartyScreenTests
         var folder = Directory.CreateTempSubdirectory("botd-title-");
         try
         {
-            var store = new SaveStore(Path.Combine(folder.FullName, "solo.pglite"));
+            var store = new SaveStore(Path.Combine(folder.FullName, "solo.sqlite"));
             var game = new Game(new Menu(new ScriptedTerminal(input) { Width = 42, Height = 16 }), store, null);
             Assert.Equal(0, game.Run());
             Assert.Equal(host, game.NetworkHost);

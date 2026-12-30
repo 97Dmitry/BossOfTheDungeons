@@ -51,7 +51,7 @@ public sealed class PartyConnectionTests(ITestOutputHelper output)
         var folder = Directory.CreateTempSubdirectory("botd-loopback-");
         try
         {
-            var store = new SaveStore(Path.Combine(folder.FullName, "party.pglite"));
+            var store = new SaveStore(Path.Combine(folder.FullName, "party.sqlite"));
             using var session = store.OpenSession();
             var room = new PartyRoom(Roster[0], 4, 37, store, NetworkJournalJson.Instance, new PartyBoard());
             var token = TestContext.Current.CancellationToken;

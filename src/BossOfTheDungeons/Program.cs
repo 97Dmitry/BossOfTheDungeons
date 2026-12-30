@@ -12,9 +12,9 @@ internal static class Program
         Boss of the Dungeons · тактическое подземелье
         dotnet run --project src/BossOfTheDungeons -- [параметры]
           --seed N       сид подземелья для новых походов (целое 32-битное число)
-          --save ПУТЬ    каталог базы PGlite для автосохранения
-          --review ПУТЬ  разобрать журнал PGlite без изменения похода
-          --check-save ПУТЬ  проверить поход и хронику без запуска игры
+          --save ПУТЬ    файл SQLite для автосохранения (по умолчанию run.sqlite)
+          --review ПУТЬ  разобрать поход из файла SQLite без изменения записей
+          --check-save ПУТЬ  проверить целостность файла SQLite, поход и хронику
           --no-save      играть без чтения и записи журнала
           --plain        построчный ввод без управления терминалом
           --ascii        простые символы вместо псевдографики, без анимации
@@ -23,12 +23,12 @@ internal static class Program
           --host internet создать комнату на ретрансляторе, нужен отдельный --save
           --relay IP:ПОРТ --public https://АДРЕС:ПОРТ --config КАТАЛОГ [--service]
                          запустить ретранслятор, с --service без чтения терминала
-          --expedition АДРЕС --key-file ПУТЬ [--save КАТАЛОГ] [--plain]
+          --expedition АДРЕС --key-file ПУТЬ [--save ФАЙЛ] [--plain]
                          ежедневный Дозор, четыре этажа и общий хранитель
           --standings АДРЕС [ГГГГ-ММ-ДД]  рейтинг Дозора за день по UTC
           --check-relay АДРЕС --key-file ПУТЬ
                          проверить создание комнаты и связь без запуска похода
-          --recover ПУТЬ повторить передачу с --adr по базе получателя
+          --recover ФАЙЛ повторить передачу с --adr по сохранению получателя
           --licenses     лицензии однофайловой поставки
           --players N    число героев в новом отряде, от 2 до 4
           --adr АДРЕС    присоединиться к отряду по HTTPS-адресу
@@ -51,7 +51,6 @@ internal static class Program
                 using var reader = new StreamReader(input);
                 Console.WriteLine(reader.ReadToEnd());
             }
-            PGliteLicenses.Write(Console.Out);
             return 0;
         }
         string? recovery = null;

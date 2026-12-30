@@ -8,10 +8,10 @@
 ## Как посмотреть подъём
 
 После выхода из игры хост может открыть [разбор отряда](saves.md).
-Вместо `party.pglite` подставьте каталог своей базы.
+Вместо `party.sqlite` подставьте путь к файлу сохранения.
 
 ```sh
-dotnet run -c Release --project src/BossOfTheDungeons -- --review ./party.pglite
+dotnet run -c Release --project src/BossOfTheDungeons -- --review ./party.sqlite
 ```
 
 1. Если в журнале есть предложение о подъёме, найдите его клавишей **R**

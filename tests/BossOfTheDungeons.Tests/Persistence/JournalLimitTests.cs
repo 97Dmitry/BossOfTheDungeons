@@ -93,7 +93,7 @@ public sealed class JournalLimitTests
         var directory = Directory.CreateTempSubdirectory("botd-long-");
         try
         {
-            var store = new SaveStore(Path.Combine(directory.FullName, "unrelated.pglite"));
+            var store = new SaveStore(Path.Combine(directory.FullName, "unrelated.sqlite"));
             var run = AtlasCheckpoint.Open();
             Leave(run, 1);
             store.Write(run);

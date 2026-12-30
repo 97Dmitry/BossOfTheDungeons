@@ -40,7 +40,7 @@ public sealed partial record NetworkJournal
     // published journal unchanged until the candidate file replaces it.
     public NetworkJournal Append(NetworkCommit commit)
     {
-        if (Status != HostStatus.Active) throw new InvalidDataException("Права записи у этого хоста нет.");
+        if (Status != HostStatus.Active) throw new InvalidDataException("Этот хост больше не может записывать решения отряда.");
         Validate(commit);
         if (Commits.Any(c => c.Seat == commit.Seat && c.RequestId == commit.RequestId))
             throw new InvalidDataException("Повтор запроса в сетевом журнале.");
@@ -99,7 +99,7 @@ public sealed partial record NetworkJournal
             Transfer = transfer
         };
         if (journal.Digest != digest)
-            throw new InvalidDataException("Контрольная сумма сетевого журнала не совпала.");
+            throw new InvalidDataException("Контрольная сумма сетевого журнала не совпала. Проверьте, что у вас полная копия файла.");
         journal.ValidateOwner();
         return journal;
     }

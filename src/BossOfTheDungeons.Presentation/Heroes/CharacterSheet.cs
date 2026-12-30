@@ -15,9 +15,9 @@ internal static class CharacterSheet
             $"Сила {stats.Strength} · Ловкость {stats.Dexterity} · Интеллект {stats.Intelligence}",
             "",
             { "Защита", Tone.Teal },
-            $"Жизнь {hero.Health}/{stats.Life} · Барьер {stats.Barrier} · Броня {stats.Defense.Armor}",
+            $"Здоровье {hero.Health}/{stats.Life} · Барьер {stats.Barrier} · Броня {stats.Defense.Armor}",
             $"Сопротивления: магия {stats.Defense.Magic}% · хаос {stats.Defense.Chaos}%",
-            hero.Rules.NoFlask ? "Без фляги · пить нельзя" : $"Фляга ×{hero.Flasks} · {Infusions.Describe(hero.Infusion).Name}",
+            hero.Rules.NoFlask ? "Фляга недоступна в этом походе" : $"Фляга ×{hero.Flasks} · {Infusions.Describe(hero.Infusion).Name}",
             hero.Rules.NoFlask ? "Другие способы лечения доступны." : Labels.Flask(hero, hero.Infusion),
             "",
             { "Нападение", Tone.Teal },
@@ -25,14 +25,14 @@ internal static class CharacterSheet
             $"{Auras.Describe(hero.ActiveSet.Aura).Name} · Резерв {stats.ReservedMana}",
             $"{rhythm.Resource} → {rhythm.Name}: {rhythm.Builds}",
             rhythm.Effect,
-            $"Крит {stats.CriticalChance}% · Множитель {stats.CriticalMultiplier}%",
+            $"Шанс крита {stats.CriticalChance}% · Множитель {stats.CriticalMultiplier}%",
             $"Удары {stats.HitBonus:+0;-0;0}% · Состояния {stats.DotBonus:+0;-0;0}%"
         };
         panel.Add($"Инициатива {TacticalInfo.Speed(stats.Initiative)} · Защита от замедления {stats.SlowResistance}%", Tone.Teal);
         if (hero.Has(Talent.BarrierStride))
             panel.Hint($"Без барьера {TacticalInfo.Speed(stats.InitiativeAt(0))} · С барьером {TacticalInfo.Speed(stats.InitiativeAt(1))}");
         if (hero.ResistancePenalty > 0)
-            panel.Add($"Печати хранителей: −{hero.ResistancePenalty} п. п. к обоим сопротивлениям (уже учтено).", Tone.Red);
+            panel.Add($"Печати хранителей снижают оба сопротивления на {hero.ResistancePenalty} п. п. Штраф уже учтён.", Tone.Red);
         if (hero.Path != Ascendancy.None)
         {
             panel.Space();

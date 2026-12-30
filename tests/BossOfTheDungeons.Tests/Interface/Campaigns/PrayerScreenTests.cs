@@ -54,10 +54,35 @@ public sealed class PrayerScreenTests
         Assert.Equal(3, terminal.Frames.Count(f => f.Contains("Молитва перед боем")));
         Assert.Contains(terminal.Frames, f => f.Contains("Без молитвы"));
         Assert.Contains("запас 1 → 0", terminal.Frames[^1]);
+        Assert.Matches(@"Молитва расходуется при входе в\s+бой, даже если она не\s+сработает\.", terminal.Frames[^1]);
         var battle = new BattleView(hero, run.Battle, run.Seed, 0).Build();
         Assert.Contains(battle.Details(0), line => line.Text.Contains("О возврате"));
         Assert.Contains(battle.Details(0), line => line.Text.Contains(Prayers.Description(Prayer.Return)));
         Assert.All(terminal.Frames, f => Assert.All(f.Split('\n'), line => Assert.True(line.Length < width)));
+    }
+
+    [Theory]
+    [InlineData(42, 16, 1)]
+    [InlineData(75, 16, 2)]
+    [InlineData(76, 16, 5)]
+    [InlineData(120, 36, 11)]
+    [InlineData(42, 16, 21)]
+    public void ProtectionOfferExplainsTheThresholdAndFatalHitBeforePurchase(int width, int height, int stock)
+    {
+        var run = EchoCheckpoint.Before(5);
+        run.Hero.Gold = 320;
+        run.Hero.AddPrayer(Prayer.Protection, stock);
+        var terminal = new ScriptedTerminal("s", "]", "]", "]", "]", "0") { Width = width, Height = height };
+        int writes = 0;
+        PrayerScreen.Shop(new Session(run, new Menu(terminal), () => writes++));
+        Assert.Contains($"О защите · запас {stock}", terminal.Frames[1]);
+        Assert.Contains("Цена 320 золота · у вас 320", terminal.Frames[1]);
+        Assert.Contains(terminal.Frames, f => f.Contains("25%"));
+        Assert.Contains(terminal.Frames, f => f.Contains("20%"));
+        Assert.Matches(@"От\s+смертельного\s+удара\s+молитва\s+не\s+спасёт\.", terminal.Frames[^1]);
+        Assert.Equal(stock, run.Hero.Count(Prayer.Protection));
+        Assert.Equal(0, writes);
+        Assert.Equal(0, terminal.Remaining);
     }
 
     [Fact]

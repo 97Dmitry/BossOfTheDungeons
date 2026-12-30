@@ -306,9 +306,9 @@ public sealed class AtlasScreenTests
         Store.Write(run);
         var frames = Play(120, 36, "1", "1", "s", "q");
         Assert.Contains("Враги: жизнь +75% · сила +39%", frames[^2]);
-        Assert.Contains("После победы над хозяином: жизнь +85% · сила +49%", frames[^2]);
+        Assert.Contains("После победы над правителем у врагов: жизнь +85% · сила +49%", frames[^2]);
         Assert.Contains("Печать получена", frames[^1]);
-        Assert.DoesNotContain("После победы над хозяином", frames[^1]);
+        Assert.DoesNotContain("После победы над правителем", frames[^1]);
         Assert.Single(Store.Read()!.Atlas!.Seals);
     }
 

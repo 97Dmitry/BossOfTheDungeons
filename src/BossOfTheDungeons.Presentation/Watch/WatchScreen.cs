@@ -18,15 +18,15 @@ public static class WatchScreen
         if (campaign.Current is { } existing &&
             (!watch.Matches(existing) || existing.Hero.Name != alias ||
                 DailyWatch.Finished(existing) && watch.Evaluate(existing.AttemptId, existing.History) == null))
-            throw new InvalidDataException("Для Дозора нужен отдельный файл сохранения.");
+            throw new InvalidDataException("Этот поход не подходит для сегодняшнего Дозора. Укажите отдельный файл через --save.");
 
         var briefing = new Panel
         {
             { $"До полуночи UTC · {Labels.Class(watch.HeroClass)} · сид {watch.Seed}", Tone.Teal },
-            $"Победите хранителя четвёртого этажа за {DailyWatch.Limit} решений. Каждый этаж даёт 10 000 очков.",
+            $"Победите хранителя 4-го этажа. Лимит — {DailyWatch.Limit} решений. За каждый пройденный этаж вы получите 10 000 очков.",
             "На этажах 1–3 победа в указанном зале даёт печать и ещё 1 000 очков.",
-            "Каждый этаж и печать наносят единицу урона общему врагу.",
-            "За сутки учитываются отдельно ваш лучший счёт и максимальный урон. Быстрые бои дают бонус."
+            "Каждый пройденный этаж и каждая печать наносят по 1 ед. урона общему хранителю.",
+            "За день учитываются лучший счёт и наибольший урон, даже из разных попыток. Если пройдёте хотя бы один этаж, получите бонус за скорость — 999 очков минус число тактов, но не меньше нуля."
         };
         for (int i = 0; i < watch.Order.Length; i++)
             briefing.Add($"{i + 1}. {Dungeon.Describe(watch.Order[i], i + 1).Name}", Tone.Gold);
@@ -35,7 +35,7 @@ public static class WatchScreen
         var options = new List<Option> { new(label, Color: Tone.Teal) };
         if (hasRun) options.Add(new("Новая попытка"));
         int choice = menu.Choose(new Page($"Дозор · {watch.Day:dd.MM.yyyy}", options, _ => briefing));
-        if (choice < 0 || choice == 1 && !menu.Confirm("Новая попытка", "Предыдущая попытка будет заменена.", "Начать"))
+        if (choice < 0 || choice == 1 && !menu.Confirm("Новая попытка", "Предыдущая попытка будет заменена. Продолжить её или отправить ещё раз будет нельзя.", "Начать"))
             return null;
         if (!hasRun || choice == 1) campaign.Start(alias, watch.HeroClass, watch.Seed, replace: hasRun);
 
@@ -54,11 +54,11 @@ public static class WatchScreen
             {
                 CampaignState.Camp => new CampScreen(session).Open(),
                 CampaignState.Fighting => new BattleScreen(session).Open(),
-                _ => throw new InvalidDataException("Неожиданная фаза Дозора.")
+                _ => throw new InvalidDataException("Не удалось продолжить Дозор с этого места. Проверьте файл через --check-save.")
             };
             if (!proceed) break;
         }
-        if (!campaign.Flush()) throw new IOException("Попытку не удалось сохранить.");
+        if (!campaign.Flush()) throw new IOException("Не удалось сохранить попытку Дозора. Проверьте доступ к файлу и свободное место.");
         if (!session.Finished || menu.Exiting) return null;
         var score = watch.Score(run);
         menu.Warning = null;
@@ -66,8 +66,8 @@ public static class WatchScreen
         {
             { $"Этажей {score.Floors} · печатей {score.Seals} · тактов {score.Ticks}", Tone.Teal },
             { $"Очки {score.Points} · урон {score.Damage}", Tone.Gold },
-            $"В рейтинге появится имя {alias}.",
-            "На сервер уйдут дата, номер попытки и решения. Хроника останется у вас."
+            $"Имя для рейтинга · {alias}.",
+            "На проверку уйдут дата, номер попытки и решения. Хроника останется у вас."
         };
         return menu.Confirm("Итог Дозора", summary, "Отправить решения") ? run : null;
     }

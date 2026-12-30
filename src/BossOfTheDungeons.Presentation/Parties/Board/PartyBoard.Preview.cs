@@ -46,7 +46,7 @@ public sealed partial class PartyBoard
                 details.AddRange(GearInfo.Compare(hero, items.Bag[equip.Index], equip.Slot));
                 break;
             case Decision.Trade trade:
-                details.Add("Вещь исчезнет из сумки.");
+                details.Add("Вещь исчезнет из сумки. Вернуть её нельзя.");
                 details.AddRange(GearInfo.Describe(items.Bag[trade.Index]));
                 break;
             case Decision.Unequip remove:
@@ -57,17 +57,17 @@ public sealed partial class PartyBoard
                 var basis = items.Bag[upgrade.Index];
                 details.AddRange(GearInfo.Describe(basis));
                 details.Add(upgrade.Replace is int replace
-                    ? $"Свойство «{basis.Affixes[replace]}» заменится случайным той же группы."
-                    : $"Добавится случайное свойство. Лучший ранг на этой основе · T{basis.BestTier}.");
+                    ? $"Вы потеряете свойство «{basis.Affixes[replace]}». Новое свойство игра выберет случайно из той же группы."
+                    : $"Добавится случайное свойство. Лучший возможный ранг · T{basis.BestTier}.");
                 break;
             case Decision.Inscribe rune:
                 var original = items.Bag[rune.Index];
                 var engraved = original with { Sigil = rune.Sigil };
-                if (original.Sigil != Sigil.None) details.Add($"Исчезнет руна «{Sigils.Describe(original.Sigil).Name}».");
+                if (original.Sigil != Sigil.None) details.Add($"Прежняя руна «{Sigils.Describe(original.Sigil).Name}» исчезнет.");
                 foreach (var slot in Inventory.Slots(original))
                 {
                     var stats = HeroStats.Calculate(hero, items.Preview(engraved, slot));
-                    details.Add(stats.Has(rune.Sigil) ? "Руна действует при примерке." : "Условие руны не выполнено.");
+                    details.Add(stats.Has(rune.Sigil) ? "В этом комплекте руна сработает." : "Условие руны не выполнено.");
                     details.AddRange(GearInfo.Compare(hero, engraved, slot));
                 }
                 break;
@@ -75,10 +75,10 @@ public sealed partial class PartyBoard
                 var target = items.Bag[transfer.Index];
                 var donor = items.Bag[transfer.Donor];
                 var plan = TransferPlan.Options(target, donor).Single(p => p.Source == transfer.Source && p.Replace == transfer.Replace);
-                details.Add($"Предмет {transfer.Donor + 1} исчезнет целиком.");
+                details.Add($"Предмет №{transfer.Donor + 1} исчезнет целиком. Вернуть его нельзя.");
                 details.AddRange(GearInfo.Describe(donor));
-                if (transfer.Replace is int old) details.Add($"Будет потеряно «{target.Affixes[old]}».");
-                details.Add("Результат · свойство закрепится навсегда.");
+                if (transfer.Replace is int old) details.Add($"Вы потеряете свойство «{target.Affixes[old]}».");
+                details.Add("Перенесённое свойство закрепится навсегда.");
                 Fit(details, hero, plan.Result);
                 break;
             case Decision.Refine refine:
@@ -100,7 +100,7 @@ public sealed partial class PartyBoard
                 break;
             case Decision.SwitchSkills:
                 if (hero.ReserveSet is { } reserve) SetInfo(details, hero, reserve);
-                else details.Add("Создать и включить второй набор · копию первого.");
+                else details.Add("Игра создаст копию первого набора и сразу переключится на неё.");
                 break;
             case Decision.BuySkill skill:
                 PreviewSkill(skill.Skill, []);
@@ -108,7 +108,7 @@ public sealed partial class PartyBoard
                 break;
             case Decision.SetSkill set:
                 if (set.Index < hero.Skills.Count)
-                    details.Add($"Снимется «{Skill.Get(hero.Skills[set.Index]).Name}» вместе со связями и гранью.");
+                    details.Add($"Снимется умение «{Skill.Get(hero.Skills[set.Index]).Name}» вместе со связями и гранью.");
                 PreviewSkill(set.Skill, []);
                 break;
             case Decision.Shape shape:
@@ -116,13 +116,13 @@ public sealed partial class PartyBoard
                 break;
             case Decision.Link link:
                 if (hero.Links.TryGetValue(link.Support, out var previous))
-                    details.Add($"Поддержка снимется с «{Skill.Get(previous).Name}».");
+                    details.Add($"Поддержка снимется с умения «{Skill.Get(previous).Name}».");
                 details.Add(Skill.Describe(link.Support).Effect);
                 PreviewSkill(link.Skill, [.. hero.Supports(link.Skill), link.Support]);
                 break;
             case Decision.Unlink unlink:
                 var linked = hero.Links[unlink.Support];
-                details.Add($"Снять с «{Skill.Get(linked).Name}»");
+                details.Add($"Поддержка снимется с умения «{Skill.Get(linked).Name}».");
                 details.Add(Skill.Describe(unlink.Support).Effect);
                 break;
             case Decision.Attune aura:
@@ -137,17 +137,17 @@ public sealed partial class PartyBoard
                 break;
             case Decision.Specialize path:
                 details.Add(Talents.Describe(path.Path).Effect);
-                details.Add("Подкласс выбирается до конца похода.");
+                details.Add("До конца похода сменить подкласс нельзя.");
                 break;
             case Decision.Train train:
                 details.Add(PathTalents.Describe(train.Choice).Effect);
                 Learn(hero.PreviewLearning(train.Choice)!);
                 break;
             case Decision.Refund:
-                details.Add($"Снимутся все таланты. Вернётся очков · {hero.Learned.Count}.");
+                details.Add($"Сбросятся все общие таланты. Развитие подкласса сохранится. Очков к возврату · {hero.Learned.Count}.");
                 break;
             case Decision.RefundPath:
-                details.Add($"Подкласс сохранится. Вернётся очков · {hero.Disciplines.Count}.");
+                details.Add($"Сбросятся все таланты подкласса. Сам подкласс и общие таланты сохранятся. Очков к возврату · {hero.Disciplines.Count}.");
                 break;
             case Decision.Carry keepsake:
                 details.Add(Keepsakes.Describe(keepsake.Keepsake).Effect);

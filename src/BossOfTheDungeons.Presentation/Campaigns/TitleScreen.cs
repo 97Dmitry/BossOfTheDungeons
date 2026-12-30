@@ -28,18 +28,18 @@ internal static class TitleScreen
             panel.Add("Реакции запрещены в обоих наборах. Остальные поддержки, ауры и свойства вещей работают.");
         else if (rules.OneLife)
         {
-            panel.Add("В Атласе только Пролом. Первое поражение завершает поход даже в Атласе.", Tone.Ember);
-            panel.Hint("Доступны оба пути, опасности карты и выход с добычей.");
+            panel.Add("В Атласе доступен только Пролом. Первое поражение в любом бою завершает поход.", Tone.Ember);
+            panel.Hint("До вылазки можно выбрать путь и опасности. На развилке можно забрать добычу.");
         }
         if (!rules.OneLife) panel.Add("Поражение завершает поход.", Tone.Ember);
-        panel.Hint("После победы или гибели доступны разбор и новый старт с тем же сидом и правилами.");
+        panel.Hint("После победы или гибели можно разобрать бои и начать заново с тем же сидом и правилами.");
         return panel;
     }
 
     private static void Storage(Panel panel, string? chroniclePath)
     {
         if (chroniclePath == null) return;
-        panel.Add("Хроника сохранит имя и класс, сид, режим, итог, открытия и рекорды.", Tone.Violet);
+        panel.Add("В хронике останутся имя и класс, сид, режим, итог, открытия и рекорды.", Tone.Violet);
         panel.Add(Terminal.SafeText(chroniclePath), Tone.Dim);
     }
 
@@ -95,18 +95,18 @@ internal static class TitleScreen
                 switch (index - (run == null ? 0 : 1))
                 {
                     case 0:
-                        panel.Add("Пройти кампанию и отнять корону у Звонаря. Дальше — Эхо и Атлас по желанию.");
-                        panel.Hint($"Четыре хранителя · {Dungeon.CampaignDepth} этажей. Смерть в кампании или Эхе завершает поход.");
+                        panel.Add($"Четыре хранителя · {Dungeon.CampaignDepth} этажей. Отнимите корону у Звонаря и откройте Эхо.");
+                        panel.Hint("В кампании и Эхе гибель без молитвы о возврате завершит поход.");
                         Storage(panel, chroniclePath);
                         if (seed is { } number) panel.Hint(Labels.Seed(number));
                         break;
                     case 1:
-                        panel.Add("Как пережить удар, связать умения, собрать доспех и не погибнуть у врат.");
-                        panel.Hint("Справочник доступен по ? в любой момент похода.");
+                        panel.Add("Как выбрать зал, пережить удар, усилить умения поддержками и подобрать снаряжение.");
+                        panel.Hint("Нажмите ? во время похода, чтобы открыть справочник.");
                         break;
                     case 2:
-                        panel.Add("Без фляги · победить хранителя 16-го этажа.");
-                        panel.Add("Своими руками · пройти 24-й этаж без реакций.");
+                        panel.Add("Без фляги · победите хранителя 16-го этажа, не выпив из фляги.");
+                        panel.Add("Своими руками · пройдите 24-й этаж без реакций.");
                         panel.Hint("Выберите одно испытание. Поражение завершает поход.");
                         Storage(panel, chroniclePath);
                         break;
@@ -116,20 +116,20 @@ internal static class TitleScreen
                         break;
                     case 4 when save:
                         Storage(panel, chroniclePath);
-                        panel.Hint("Посмотреть результаты походов и открытия героев.");
+                        panel.Hint("Здесь можно повторить поход с тем же сидом и правилами.");
                         break;
                     case 5 when save:
                         panel.Title("Поход отряда · от 2 до 4 героев");
-                        panel.Add("Создать отряд или продолжить поход из отдельного файла. Локальная сеть или интернет через ретранслятор.");
+                        panel.Add("Соберите отряд или продолжите поход из отдельного файла. Играйте по локальной сети или через ретранслятор в интернете.");
                         panel.Hint("При передаче хоста друг получит историю решений, включая покупки и награды.");
                         break;
                     case 6 when save:
                         panel.Title("Войти по приглашению хоста");
-                        panel.Add("Введите адрес HTTPS. Сверьте с другом отпечаток хоста и код заявки.");
+                        panel.Add("Введите HTTPS-адрес из приглашения. Сверьте с другом отпечаток хоста и код заявки.");
                         panel.Hint("Одиночный поход остаётся у вас.");
                         break;
                     default:
-                        panel.Add(save ? "Вернуться в терминал. Прогресс хранится в журнале похода."
+                        panel.Add(save ? "Закрыть игру. При ошибке записи игра ещё раз попробует сохранить поход."
                             : "Поход не сохраняется. После выхода вернуться в него нельзя.");
                         break;
                 }
@@ -166,11 +166,11 @@ internal static class TitleScreen
             panel.Add($"Инициатива {TacticalInfo.Speed(stats.Initiative)}", Tone.Teal);
             panel.Add($"{rhythm.Resource} {rhythm.Limit} → {rhythm.Name} на 2 хода", Tone.Gold);
             panel.Add(profile.Opening);
-            panel.Add("После этажа 4: " + string.Join(" · ", Talents.Paths(kind).Select(p => Talents.Describe(p).Name)), Tone.Violet);
+            panel.Add("После 4-го этажа · " + string.Join(" · ", Talents.Paths(kind).Select(p => Talents.Describe(p).Name)), Tone.Violet);
             panel.Add(rhythm.Builds, Tone.Copper);
             panel.Add(rhythm.Effect);
             panel.Add($"Сила {stats.Strength}   Ловкость {stats.Dexterity}   Интеллект {stats.Intelligence}");
-            panel.Hint("В лагере можно сменить приёмы. Личные таланты и усиление определяет класс.");
+            panel.Hint("Умения можно сменить в лагере. Таланты класса и усиление зависят от вашего выбора здесь.");
             return panel;
         }
 
@@ -217,8 +217,8 @@ internal static class TitleScreen
         if (crowned)
         {
             panel.Hint(run.Rules.HasGoal ? "Чтобы достичь цели, войдите в Эхо. В случае гибели поход закончится."
-                : "Кампания завершена. Можно остановиться здесь или войти в Эхо: ещё 8 этажей с дополнительной угрозой. Хранители вернутся парами. В случае гибели поход закончится.");
-            panel.Add("[C] В лагере перед этажами 17 и 21 можно взять контракт на выбранную вещь.", Tone.Violet);
+                : "Кампания завершена. В Эхе ещё 8 этажей с дополнительной угрозой. Хранители вернутся парами. Если погибнете без молитвы о возврате, поход закончится.");
+            panel.Add("Перед 17-м и 21-м этажами нажмите C в лагере, чтобы выбрать контракт и награду.", Tone.Violet);
         }
         var actions = new List<(EndAction Id, Option Option)>();
         if (fallen) actions.Add((EndAction.Defeat, new("Причина гибели", Color: Tone.Gold)));
@@ -229,7 +229,7 @@ internal static class TitleScreen
             actions.Add((EndAction.OpenAtlas, new("Открыть Атлас", "Изнанка", Tone.Gold)));
             panel.Insert(0, new Line(run.Rules.OneLife
                 ? "В Атласе только Пролом. При поражении поход завершится."
-                : "Изнанка · Три района и Сердце города. При поражении без молитвы о возврате вы вернётесь в убежище без добычи вылазки. Герой и победа в Эхе сохранятся.", Tone.Teal));
+                : "В Изнанке три района и Сердце города. Если проиграете без молитвы о возврате, вернётесь в убежище и потеряете добычу этой вылазки. Герой и победа в Эхе сохранятся.", Tone.Teal));
         }
         actions.Add((EndAction.Review, new("Разбор боёв", Color: Tone.Teal)));
         if ((fallen || victory) && !readOnly) actions.Add((EndAction.Retry, new("Повторить поход")));

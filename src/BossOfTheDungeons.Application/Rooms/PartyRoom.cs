@@ -56,7 +56,7 @@ public sealed partial class PartyRoom : IPartyEndpoint, IHandoffEndpoint
         if (_journal != null)
         {
             if (seed != null || size != null || host != null)
-                throw new InvalidDataException("Состав и сид уже записаны. Для продолжения укажите только адрес и базу.");
+                throw new InvalidDataException("Состав и сид уже записаны. Для продолжения укажите адрес и файл отряда.");
             if (_journal.Status == HostStatus.Waiting)
                 throw new InvalidDataException("Сначала получите разрешение прежнего хоста.");
             _run = _journal.Restore();

@@ -21,10 +21,10 @@ public sealed partial class PartyRoom
         {
             case WriteOutcome.Indeterminate:
                 _stopped = true;
-                _writeError = "Не удалось подтвердить состояние журнала. Новые команды заблокированы.";
+                _writeError = "Неясно, сохранилось ли действие.";
                 return false;
             case WriteOutcome.Unchanged:
-                _writeError = "Запись не удалась. Действие отменено. Проверьте базу и свободное место.";
+                _writeError = "Запись не удалась. Действие отменено. Проверьте доступ к файлу и место на диске.";
                 _paused = _run != null;
                 _vote = Guid.NewGuid();
                 ClearResumptions();

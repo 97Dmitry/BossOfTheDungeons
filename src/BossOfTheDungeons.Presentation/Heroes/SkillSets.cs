@@ -50,7 +50,7 @@ internal static class SkillSets
         {
             panel.Space();
             panel.Title("Набор II · копия первого");
-            panel.Add("Умения и связи можно менять отдельно. Смена в лагере бесплатна.");
+            panel.Add("У каждого набора свои умения, связи, грани и аура. В лагере смена набора бесплатна.");
         }
         return panel;
 
@@ -104,10 +104,10 @@ internal static class SkillSets
         {
             int mid = view.Bottom / 2;
             c.Text(right, mid - 2, width, "Набор II · копия первого", Tone.Teal, true);
-            c.Text(right, mid, width, "Настраивайте умения и связи", Tone.Paper, true);
-            c.Text(right, mid + 1, width, "отдельно для каждого набора.", Tone.Paper, true);
-            c.Text(right, mid + 3, width, "Например: I для хранителей,", Tone.Dim, true);
-            c.Text(right, mid + 4, width, "II для боёв с группами.", Tone.Dim, true);
+            c.Text(right, mid, width, "Настраивайте умения, связи,", Tone.Paper, true);
+            c.Text(right, mid + 1, width, "грани и ауру в каждом наборе.", Tone.Paper, true);
+            c.Text(right, mid + 3, width, "Набор I — для хранителей,", Tone.Dim, true);
+            c.Text(right, mid + 4, width, "набор II — для боёв с группами.", Tone.Dim, true);
         }
 
         void Column(SkillSet set, int x, string state, Tone tone)

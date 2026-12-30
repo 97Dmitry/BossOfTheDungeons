@@ -12,11 +12,11 @@ internal static class Program
         Boss of the Dungeons · тактическое подземелье
         dotnet run --project src/BossOfTheDungeons -- [параметры]
           --seed N       сид подземелья для новых походов (целое 32-битное число)
-          --save ПУТЬ    файл SQLite для автосохранения (по умолчанию run.sqlite)
-          --review ПУТЬ  разобрать поход из файла SQLite без изменения записей
-          --check-save ПУТЬ  проверить целостность файла SQLite, поход и хронику
-          --no-save      играть без чтения и записи журнала
-          --plain        построчный ввод без управления терминалом
+          --save ПУТЬ    сохранять поход в файл SQLite (по умолчанию run.sqlite)
+          --review ПУТЬ  открыть разбор боёв без изменения сохранения
+          --check-save ПУТЬ  проверить файл SQLite, журнал похода и хронику
+          --no-save      играть без сохранения и загрузки похода
+          --plain        вводить команды по одной строке
           --ascii        простые символы вместо псевдографики, без анимации
           --still        отключить анимацию
           --host IP:ПОРТ создать или продолжить отряд, нужен отдельный --save
@@ -24,11 +24,11 @@ internal static class Program
           --relay IP:ПОРТ --public https://АДРЕС:ПОРТ --config КАТАЛОГ [--service]
                          запустить ретранслятор, с --service без чтения терминала
           --expedition АДРЕС --key-file ПУТЬ [--save ФАЙЛ] [--plain]
-                         ежедневный Дозор, четыре этажа и общий хранитель
+                         начать или продолжить ежедневный Дозор
           --standings АДРЕС [ГГГГ-ММ-ДД]  рейтинг Дозора за день по UTC
           --check-relay АДРЕС --key-file ПУТЬ
                          проверить создание комнаты и связь без запуска похода
-          --recover ФАЙЛ повторить передачу с --adr по сохранению получателя
+          --recover ФАЙЛ с --adr повторно запросить разрешение на передачу хоста
           --licenses     лицензии однофайловой поставки
           --players N    число героев в новом отряде, от 2 до 4
           --adr АДРЕС    присоединиться к отряду по HTTPS-адресу
@@ -110,7 +110,7 @@ internal static class Program
         if (recovery != null && guest == null || host != null && (guest != null || !save || path == null || review) ||
             guest != null && (seed != null || path != null || !save) || players != null && host == null)
         {
-            Console.Error.WriteLine("Хосту нужен отдельный --save. Гостю достаточно --adr. Сетевые параметры несовместимы с --no-save и --review.");
+            Console.Error.WriteLine("Хосту нужен отдельный файл --save. Гостю достаточно --adr. Уберите --no-save и --review для игры по сети.");
             return 2;
         }
         try

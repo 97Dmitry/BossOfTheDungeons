@@ -84,7 +84,7 @@ public sealed partial class PartyRoom
             {
                 _acknowledged = true;
                 Updated?.Invoke(Local, new(Attempt, Generation, Revision, ++_sequence, -1,
-                    ["Новый хост подтвердил приём. Сервер закрыт. Запросите новое приглашение."], []));
+                    ["Новый хост подтвердил передачу. Попросите у него новое приглашение."], []));
             }
             return true;
         }

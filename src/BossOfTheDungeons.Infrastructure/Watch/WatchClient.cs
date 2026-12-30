@@ -35,9 +35,9 @@ public sealed class WatchClient : IDisposable
     {
         if (!origin.IsAbsoluteUri || origin.UserInfo.Length > 0 || origin.PathAndQuery != "/" ||
             origin.Fragment.Length > 0 || !(origin.Scheme == "https" || origin.Scheme == "http" && origin.IsLoopback))
-            throw new ArgumentException("Укажите адрес HTTPS. HTTP разрешён только на своём компьютере.");
+            throw new ArgumentException("Укажите HTTPS-адрес сервера Дозора. HTTP доступен только на этом компьютере.");
         if (key != null && (key.Length != 64 || !key.All(char.IsAsciiHexDigit)))
-            throw new ArgumentException("Неверный формат ключа Дозора.");
+            throw new ArgumentException("Неверный формат ключа Дозора. Проверьте файл, указанный в --key-file.");
         _key = key;
         _http = new HttpClient(new SocketsHttpHandler
         {
@@ -72,7 +72,7 @@ public sealed class WatchClient : IDisposable
         if (receipt.Attempt != entry.Attempt || receipt.Day != entry.Day ||
             receipt.State is not ("Pending" or "Verified" or "Rejected" or "Failed") ||
             (receipt.State == "Verified") != (receipt.Result != null))
-            throw new InvalidDataException("Квитанция не совпадает с заявкой.");
+            throw new InvalidDataException("Квитанция относится к другой заявке. Результат этой попытки не подтверждён.");
         return receipt;
     }
 
@@ -86,10 +86,10 @@ public sealed class WatchClient : IDisposable
             if (body != null) request.Content = JsonContent.Create(body);
             using var reply = await _http.SendAsync(request, ct);
             if (reply.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
-                throw new UnauthorizedAccessException("Сервер отклонил ключ Дозора.");
+                throw new UnauthorizedAccessException("Сервер отклонил ключ Дозора. Проверьте файл ключа или обратитесь к оператору.");
             reply.EnsureSuccessStatusCode();
             return await reply.Content.ReadFromJsonAsync<T>(Json, ct)
-                ?? throw new InvalidDataException("Сервер не вернул данные.");
+                ?? throw new InvalidDataException("Сервер Дозора не вернул данные. Повторите запрос позже.");
         }, token);
     }
 

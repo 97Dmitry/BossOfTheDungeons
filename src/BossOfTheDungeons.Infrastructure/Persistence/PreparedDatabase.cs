@@ -11,7 +11,7 @@ internal sealed class PreparedDatabase : IDisposable
     internal PreparedDatabase(string path)
     {
         _destination = path;
-        string parent = Path.GetDirectoryName(path) ?? throw new IOException("Неверный путь к базе.");
+        string parent = Path.GetDirectoryName(path) ?? throw new IOException("Не удалось определить папку сохранения. Укажите полный путь к файлу.");
         Directory.CreateDirectory(parent);
         _staging = Path.Combine(parent, $".botd-{Guid.NewGuid():N}.sqlite");
         var options = new FileStreamOptions { Mode = FileMode.CreateNew, Access = FileAccess.Write };

@@ -103,7 +103,7 @@ internal static class Chronicle
             if (review.Returned)
             {
                 panel.Add("Возврат · потрачена одна молитва", Tone.Violet);
-                panel.Hint("Восстановлено состояние до входа в этот бой.");
+                panel.Hint("Вы вернулись к выбору боя. Остальные запасы восстановлены.");
             }
             else PrayerScreen.Status(panel, lastState.Prayer, lastState.PrayerTriggered, lastState.Over);
             if (room.Visit is { } crossing)
@@ -131,7 +131,7 @@ internal static class Chronicle
             }
             panel.Space();
             panel.Hint(review.Turns.Count == 0 ? "В этом бою ещё нет действий."
-                : "Enter — разобрать ходы. Вы сможете сравнить другие действия, сохранив исход похода.");
+                : "Нажмите Enter, чтобы разобрать ходы и сравнить варианты. Исход похода не изменится.");
             return panel;
         }
         var page = new Page("Разбор боёв", options, Details)
@@ -189,7 +189,7 @@ internal static class Chronicle
                 ContractScreen.AppendStatus(panel, after);
                 PrayerScreen.Status(panel, after.Prayer, after.PrayerTriggered, after.Over);
             }
-            panel.Hint("Enter — сравнить только свои действия.");
+            panel.Hint("Enter — сравнить своё действие с другим.");
             panel.Space();
             var own = new Combat(review.Hero, before, review.Seed).Preview(turn.Command)!;
             panel.Title("Ваше действие");
@@ -241,7 +241,7 @@ internal static class Chronicle
             var alternative = view.Combat.Preview(command)!;
             var other = alternative.Next;
             var panel = new Panel { { $"Было: {Describe(initial)}", Tone.Dim } };
-            panel.Hint("Только свои действия, без продвижения времени.");
+            panel.Hint("Только свои действия, без ответа врагов.");
             panel.Add($"Жизнь {actual.Life}  ·  Барьер {actual.Barrier}  ·  Мана {actual.Mana}");
             ContractScreen.AppendStatus(panel, actual);
             panel.Space();

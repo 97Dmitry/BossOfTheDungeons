@@ -24,7 +24,7 @@ internal static class TacticalInfo
         if (enemy.TauntImmune) panel.Add("Невосприимчивость к провокации.", Tone.Teal);
         if (enemy.Boss)
         {
-            if (enemy.Marked) panel.Add("Метка срыва до действия хранителя.", Tone.Gold);
+            if (enemy.Marked) panel.Add("Метка срыва действует до следующего действия цели.", Tone.Gold);
             else if (!battle.InterruptSpent)
                 panel.Add($"X · метка за {Battle.InterruptCost} маны. Отменяет только тяжёлый приём и исчезает после одного действия цели. Один заряд на бой.", Tone.Gold);
         }
@@ -34,8 +34,8 @@ internal static class TacticalInfo
         if (enemy.AllySource is int index)
         {
             var ally = battle.Enemies[index];
-            string help = ally.Kind == EnemyKind.Oracle ? "+25% силы удара" : "кража до 2 маны при потере жизни";
-            panel.Add($"Связь · {ally.Name} · {help}. До действия цели, максимум {Time(enemy.AidUntil - battle.Time)} т. Защита отменяет бонус.", Tone.Gold);
+            string help = ally.Kind == EnemyKind.Oracle ? "+25% силы удара" : "потеря до 2 маны, если удар отнимет жизнь";
+            panel.Add($"Связь · {ally.Name} · {help}. До действия этого врага, не дольше {Time(enemy.AidUntil - battle.Time)} т. Защита отменяет эффект.", Tone.Gold);
         }
         if (enemy.BoostUntil > battle.Time)
         {
@@ -49,7 +49,7 @@ internal static class TacticalInfo
         panel.Add("Испытание · защита или успешный срыв отменяют добавку.", Tone.Gold);
         bool heart = district == District.Heart;
         if (heart)
-            panel.Add("Забвение получает по одной добавке в обратном порядке побед. После третьей цикл повторяется. Защита и срыв тоже сдвигают очередь.");
+            panel.Add("«Забвение» получает эффекты правителей по одному, в обратном порядке побед. После третьего цикл повторяется. Защита и срыв тоже сдвигают очередь.");
         if (heart || district == District.Foundry)
             panel.Add((heart ? "Литейщик" : "Отливка") + " · если на враге нет излома, до удара теряете половину барьера с округлением вниз.");
         if (heart || district == District.Gardens)

@@ -124,7 +124,7 @@ internal static class Labels
         var reward = Rewards.Guaranteed(room);
         string items = Dungeon.Describe(room.Route, room.Depth).Effect;
         string income = $"{reward.Gold} золота · {reward.Experience} опыта";
-        string shards = reward.Shards == 0 ? "" : $" · {reward.Shards} осколка";
+        string shards = reward.Shards == 0 ? "" : $" · Осколки {reward.Shards}";
         if (room.Route == Route.Boss)
             return new Panel { items, { income + shards, Tone.Gold } };
 

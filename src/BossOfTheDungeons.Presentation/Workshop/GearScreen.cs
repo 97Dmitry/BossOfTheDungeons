@@ -40,15 +40,15 @@ internal sealed class GearScreen(Session session)
                 {
                     if (i > items.Count)
                     {
-                        var stock = new Panel { "Одна молитва на бой. Выберите её при входе в зал." };
+                        var stock = new Panel { "При входе в зал выберите одну молитву на бой." };
                         PrayerScreen.Stock(stock, Hero);
-                        stock.Hint("Enter — посмотреть условия, цены и пополнить запас.");
+                        stock.Hint("Enter — узнать условия и цены или пополнить запас.");
                         return stock;
                     }
                     if (i == items.Count)
-                        return new Panel { "Все обычные умения доступны любому классу.",
-                            "Покупка откроет умение в обоих наборах. В лагере нажмите 2 и выберите место на панели.",
-                            "Редкие умения можно найти у противников." };
+                        return new Panel { "Герой любого класса может изучить обычные умения.",
+                            "Купленное умение доступно в обоих наборах. В лагере нажмите 2 и выберите место на панели.",
+                            "Редкие умения можно получить за победы над врагами." };
                     var panel = GearInfo.Compare(Hero, items[i], slots[i]);
                     panel.Space();
                     panel.Hint(shopping ? "Enter — купить в сумку." : "Enter — все действия с вещью.");
@@ -131,7 +131,7 @@ internal sealed class GearScreen(Session session)
                 var panel = new Panel();
                 var plan = SkillPlan.Preview(Hero, Hero.Stats(), skills[i], [], Facet.None);
                 SkillInfo.Append(panel, Hero, plan, []);
-                panel.Hint("Оба набора · без замены на панели.");
+                panel.Hint("Умение откроется в обоих наборах. Добавьте его на панель в лагере.");
                 return panel;
             })
             {
@@ -150,7 +150,7 @@ internal sealed class GearScreen(Session session)
         var item = Inventory.Bag[index];
         string action = salvage ? "Разобрать" : "Продать";
         string value = salvage ? $"{item.Salvage} оск." : $"{item.SellPrice} з.";
-        return Menu.Confirm(action, $"{action} «{item.Name}»? Вы получите {value}", action)
+        return Menu.Confirm(action, $"{action} «{item.Name}»? Вы получите {value} Вернуть вещь нельзя.", action)
             && session.Play(new Decision.Trade(index, salvage));
     }
 
@@ -236,7 +236,7 @@ internal sealed class GearScreen(Session session)
                     info.Hint("В сумке нет подходящих вещей.");
                 if (item == null) return info;
                 info.Space();
-                info.Hint("Если снять:");
+                info.Hint("Если снять эту вещь");
                 var rest = gear.Where(p => p.Key != slot).Select(p => p.Value);
                 GearInfo.Changes(info, Hero, rest);
                 return info;

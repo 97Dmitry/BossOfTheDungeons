@@ -19,6 +19,7 @@ public sealed class TacticalScreenTests
         CampScreen.AppendThreats(scouting, hero, room);
         Assert.DoesNotContain(scouting, line => line.Text.Contains("Сейчас и далее") || line.Text.Contains("начнётся с"));
         Assert.Contains(scouting, line => line.Text.Contains("Инициатива 8,50"));
+        Assert.Contains(scouting, line => line.Text.Contains("излом на 2 такта"));
         var battle = Combat.Open(hero, Battle.Begin(hero, room), 7);
         var terminal = new ScriptedTerminal("x", "x", "0") { Width = width, Height = height };
         var view = new BattleView(hero, battle, 7, 0);
@@ -55,7 +56,7 @@ public sealed class TacticalScreenTests
         var view = new BattleView(hero, battle, 1, 0);
         var page = view.Build();
         var frame = Layout.Render(page, 0, 0, width, height, false).Text;
-        Assert.Contains($"До хода: Костяной пёс −{strike.Amount}", frame);
+        Assert.Contains($"До хода · Костяной пёс наносит вам {strike.Amount}", frame);
         Assert.Contains("До волны 1,888 т.", frame);
         Assert.Contains("И 12,00", frame);
         Assert.Contains("И 9,00", frame);
@@ -63,6 +64,27 @@ public sealed class TacticalScreenTests
         Assert.Contains(page.Details(page.Options.Count - 1), l => l.Text.Contains("наносит вам"));
         Assert.DoesNotContain(page.Details(0), l => l.Text.Contains("наносит вам"));
         Assert.Equal(1112, battle.Time);
+    }
+
+    [Theory]
+    [InlineData(Keepsake.None, 1)]
+    [InlineData(Keepsake.None, 2)]
+    [InlineData(Keepsake.None, 3)]
+    [InlineData(Keepsake.Lens, 1)]
+    public void FlaskRechargeHintAccountsForTheLens(Keepsake keepsake, int remaining)
+    {
+        var hero = Warrior();
+        hero.Keepsake = keepsake;
+        var battle = Fight(hero, Foe()) with { Flasks = 1, KillsToCharge = remaining };
+        var view = new BattleView(hero, battle, 7, 0);
+        int flask = Array.IndexOf(view.Commands, Command.Flask);
+        var details = view.Build().Details(flask);
+        if (keepsake == Keepsake.Lens)
+        {
+            Assert.Contains(details, l => l.Text.Contains("С Линзой убийства не пополняют флягу."));
+            Assert.DoesNotContain(details, l => l.Text.Contains("до заряда фляги"));
+        }
+        else Assert.Contains(details, l => l.Text == $"Убийств до заряда фляги · {remaining}");
     }
 
     [Fact]
@@ -153,7 +175,7 @@ public sealed class TacticalScreenTests
         BattleLog.Opening(log, battle);
         Assert.Contains(log, l => l.Text.EndsWith("· Сглаз"));
         if (lost == 0) Assert.DoesNotContain(log, l => l.Text.Contains("мана", StringComparison.OrdinalIgnoreCase));
-        else Assert.Contains(log, l => l.Text.Contains($"мана −{lost}", StringComparison.OrdinalIgnoreCase));
+        else Assert.Contains(log, l => l.Text.Contains($"ваша мана −{lost}"));
     }
 
     [Fact]

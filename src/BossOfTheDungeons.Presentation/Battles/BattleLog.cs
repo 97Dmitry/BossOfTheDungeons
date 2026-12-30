@@ -60,8 +60,8 @@ internal static class BattleLog
                 EventKind.Strike => ($"{name}: −{n}{crit}", e.Critical ? Tone.Gold : Tone.Paper),
                 EventKind.Afflicted => ($"{name}: {effect}", Tone.Violet),
                 EventKind.Death => ($"Побеждён враг: {name}", Tone.Green),
-                EventKind.Ailment => ($"{name}: −{n} от состояний", Tone.Violet),
-                EventKind.Harvest => ($"{name}: −{n} от Отсечения", Tone.Violet),
+                EventKind.Ailment => ($"{name}: −{n} от ран", Tone.Violet),
+                EventKind.Harvest => ($"{name}: −{n} от сбора ран", Tone.Violet),
                 EventKind.Explosion => ($"{name}: −{n} от взрыва", Tone.Gold),
                 EventKind.Execution => ($"{name}: казнь (−{n})", Tone.Gold),
                 EventKind.Leech => ($"Лечение +{n}", Tone.Green),
@@ -72,13 +72,13 @@ internal static class BattleLog
                         ? $" → {battle.Enemies[n].Name}" : ""), Tone.Copper),
                 EventKind.Provoked => ($"Провокация: {name}", Tone.Red),
                 EventKind.Marked => ($"Метка срыва: {name}", Tone.Gold),
-                EventKind.MissedInterrupt => ($"{name}: метка срыва погасла без эффекта.", Tone.Dim),
+                EventKind.MissedInterrupt => ($"{name}: метка исчезла. Приём не был тяжёлым.", Tone.Dim),
                 EventKind.ThirdPhase => ($"Третья фаза: {name}", Tone.Red),
-                EventKind.Boost => ($"{name}: усиление на 2 такта.", Tone.Red),
+                EventKind.Boost => ($"{name} · усиление на 2 такта · «{Intent.NameOf(battle.Enemies[e.Subject].Kind == EnemyKind.Kiln ? Move.Flare : Move.Toll)}» ×1,25", Tone.Red),
                 EventKind.Slowed => ($"{(e.Subject < 0 ? "Вы" : name)}: замедление −{n}%", Tone.Violet),
-                EventKind.AidDrain => ($"{name} · помощь Вестника: мана −{n}", Tone.Red),
+                EventKind.AidDrain => ($"{name} · помощь Вестника · ваша мана −{n}", Tone.Red),
                 EventKind.AidPower => ($"{name} · помощь Оракула: сила удара +25%", Tone.Red),
-                EventKind.AllyCleanse => ($"{name} очищен от состояний.", Tone.Red),
+                EventKind.AllyCleanse => ($"{name} · все состояния и замедления сняты.", Tone.Red),
                 EventKind.TrialBarrier => ($"Добавка Литейщика · барьер −{n}", Tone.Red),
                 EventKind.TrialFlask => ($"Добавка Садовницы · фляга −{n} заряд", Tone.Red),
                 EventKind.TrialPower => ("Добавка Звездочёта · сила ×1,25", Tone.Red),
@@ -89,34 +89,34 @@ internal static class BattleLog
                 EventKind.EnemyHeal => ($"{name}: лечение +{n}", Tone.Red),
                 EventKind.Enrage => ($"Вторая фаза: {name} · +25% силы", Tone.Red),
                 EventKind.Inherit => ($"{name} наследует эффект: {effect}", Tone.Red),
-                EventKind.Resonance => ("Резонанс: −50% урона совпавшего типа.", Tone.Red),
+                EventKind.Resonance => ("Резонанс · урон совпавшего типа уменьшился вдвое.", Tone.Red),
                 EventKind.Barrier => ($"Барьер +{n}", Tone.Teal),
                 EventKind.Wound => ($"На вас: {effect}", Tone.Red),
                 EventKind.WoundDamage => ($"Ваши раны: −{n}", Tone.Red),
                 EventKind.Wave => ($"Волна Пролома: −{n}", Tone.Red),
                 EventKind.WaveStopped => ("Волна погашена.", Tone.Teal),
                 EventKind.Recharge => ("Фляга: +1 заряд", Tone.Green),
-                EventKind.Guard => ("Вы встали в защиту.", Tone.Teal),
+                EventKind.Guard => ("Вы защищаетесь.", Tone.Teal),
                 EventKind.Reaction => ($"Реакция: {Skill.Get(e.Skill).Name} (−{n} м.)", Tone.Teal),
-                EventKind.ReactionMissed => ($"Реакция: {Skill.Get(e.Skill).Name} требует {n} м.", Tone.Red),
-                EventKind.Flask => (n > 0 ? $"Фляга: +{n} здоровья" : "Выпит заряд фляги.", Tone.Green),
+                EventKind.ReactionMissed => ($"Реакция «{Skill.Get(e.Skill).Name}» не сработала. Нужно {n} м.", Tone.Red),
+                EventKind.Flask => (n > 0 ? $"Фляга · жизнь +{n}" : "Вы выпили из фляги.", Tone.Green),
                 EventKind.Cleanse => ($"Снято состояний: {n}", Tone.Green),
-                EventKind.Purge => ($"{name} · Чистильщик: снято ран с отряда — {n}", Tone.Red),
-                EventKind.Antidote => ($"Противоядие: израсходовано доз яда — {n}", Tone.Teal),
+                EventKind.Purge => ($"{name} · Чистильщик · у врагов снято ран — {n}", Tone.Red),
+                EventKind.Antidote => ($"Противоядие · доз яда потрачено — {n}", Tone.Teal),
                 EventKind.Mana => ($"Мана +{n}", Tone.Blue),
-                EventKind.DrainMana => ($"{name}: мана −{n}", Tone.Red),
+                EventKind.DrainMana => ($"{name} · ваша мана −{n}", Tone.Red),
                 EventKind.Forget => ($"Забвение: шкала класса −{n}", Tone.Red),
                 EventKind.Empowered => ($"Усиление класса · {n} х.", Tone.Gold),
                 EventKind.Extinguish => ($"{name}: поджог погашен", Tone.Teal),
                 EventKind.WoundSpent or EventKind.CopiedPoison => (Exchange(e, name), Tone.Teal),
                 EventKind.Extend when e.Status == Status.Burn => (Exchange(e, name), Tone.Teal),
-                EventKind.Extend => ($"{name}: продлено состояний: {n}", Tone.Violet),
+                EventKind.Extend => ($"{name} · продлено состояний — {n}", Tone.Violet),
                 EventKind.Prayer => (e.Prayer switch
                 {
                     Prayer.Protection => $"Молитва о защите · барьер +{n}",
-                    Prayer.Cleansing => $"Молитва об очищении сняла яд, кровь и поджог. Всего снято ран — {n}.",
+                    Prayer.Cleansing => $"Молитва об очищении сняла яд, кровотечение и поджог. Всего снято ран — {n}.",
                     Prayer.Respite => "Молитва о передышке · фляга +1",
-                    Prayer.Return => "Молитва о возврате вернула к выбору боя.",
+                    Prayer.Return => "Молитва о возврате · вы снова можете выбрать бой.",
                     _ => throw new ArgumentOutOfRangeException(nameof(events))
                 }, Tone.Violet),
                 EventKind.Collapse => ("Свод обрушился. Вы погребены под камнями.", Tone.Red),
@@ -136,14 +136,12 @@ internal static class BattleLog
         }
         TacticalInfo.EnemyDetails(panel, battle, enemy);
         if (enemy.Inherited is { } inherited)
-            panel.Add($"Наследие: каждый удар накладывает {Labels.StatusName(inherited)}.", Tone.Red);
+            panel.Add($"Наследие · каждый удар без вашей защиты накладывает эффект «{Labels.StatusName(inherited)}».", Tone.Red);
         else if (battle.Room.TwinGate && enemy.Type.Legacy is { } legacy)
-            panel.Add($"При гибели передаст напарнику: {Labels.StatusName(legacy)}.", Tone.Violet);
+            panel.Add($"При гибели передаст напарнику эффект «{Labels.StatusName(legacy)}».", Tone.Violet);
         if (enemy.Resonance is { } type) panel.Add($"Резонанс: {Labels.Damage(type)} −50% от ударов.", Tone.Red);
         if (enemy.Stoked) panel.Add("Горн раскалён: +40% силы.", Tone.Red);
-        if (enemy.Type.Warning != null)
-            panel.Add(enemy.Kind == EnemyKind.Keeper
-                ? "Защита от Тисков или Молота раскалывает его броню на 2 такта." : enemy.Type.Warning);
+        if (enemy.Type.Warning != null) panel.Add(enemy.Type.Warning);
         if (enemy.Trait != Trait.None)
         {
             var trait = Bestiary.TraitInfo(enemy.Trait);
@@ -178,7 +176,7 @@ internal static class BattleLog
         if (battle.NextWave is int round)
         {
             panel.Title($"До волны {TacticalInfo.Time(round * Initiative.Tick - battle.Time)} т.");
-            panel.Add($"В конце такта {round} волна снимет {Crossing.WavePercent}% максимума жизни. Помогут барьер, действующая защита или успешный срыв в этом такте.");
+            panel.Add($"В конце такта {round} волна нанесёт урон в размере {Crossing.WavePercent}% от максимума жизни. Барьер поглощает урон. Активная защита или успешный срыв в этом такте гасят волну.");
         }
         EnemyDetails(panel, battle.Enemies[target], battle);
         panel.Space();

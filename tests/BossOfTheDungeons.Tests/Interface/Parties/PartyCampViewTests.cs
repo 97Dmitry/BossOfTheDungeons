@@ -19,7 +19,7 @@ public sealed class PartyCampViewTests
         var vote = run.Pending!;
         var view = new PartyCampView(run, viewer);
         var text = Layout.Render(view.Page, 0, 0, width, height, color: false).Text;
-        Assert.Contains("Ждём ответ · " + string.Join(", ", Enumerable.Range(1, count)), text);
+        Assert.Contains("Ждём ответа · " + string.Join(", ", Enumerable.Range(1, count)), text);
         Assert.Contains("Подтвердить", text);
         Assert.Contains("Отказаться", text);
         Assert.Contains(Dungeon.Describe(Route.Treasury, 1).Name, text);
@@ -72,7 +72,7 @@ public sealed class PartyCampViewTests
         Assert.True(run.Play(0, leader.Reply(0)!));
         var after = new PartyCampView(run, 0);
         Assert.Null(after.Reply(0));
-        Assert.Contains("Ждём ответ · 2, 3", Layout.Render(after.Page, 0, 0, 42, 16, false).Text);
+        Assert.Contains("Ждём ответа · 2, 3", Layout.Render(after.Page, 0, 0, 42, 16, false).Text);
         Assert.True(run.Play(0, after.Reply(1)!));
         Assert.Null(run.Pending);
     }

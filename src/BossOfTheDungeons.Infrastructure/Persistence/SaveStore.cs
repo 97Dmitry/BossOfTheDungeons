@@ -26,7 +26,7 @@ public sealed class SaveStore(string path) : ICampaignStore, IPartyStore, IHando
             string root = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData,
                 Environment.SpecialFolderOption.DoNotVerify);
             if (string.IsNullOrEmpty(root))
-                throw new IOException("Нет папки данных пользователя. Укажите --save ПУТЬ или --no-save.");
+                throw new IOException("Не найдена папка данных пользователя. Укажите файл через --save или запустите игру с --no-save.");
             return Path.Combine(root, "BossOfTheDungeons", "run.sqlite");
         }
     }
@@ -43,7 +43,7 @@ public sealed class SaveStore(string path) : ICampaignStore, IPartyStore, IHando
             var handle = new Mutex(false, "BossOfTheDungeons." + id, options, out bool created);
             if (created) return _lease = new Lease(this, handle);
             handle.Dispose();
-            throw new IOException("Этот поход уже открыт. Укажите другой --save ПУТЬ или запустите с --no-save.");
+            throw new IOException("Этот поход уже открыт. Закройте другую игру, выберите другой файл через --save или запустите с --no-save.");
         }
     }
 
@@ -92,15 +92,15 @@ public sealed class SaveStore(string path) : ICampaignStore, IPartyStore, IHando
         try { return operation(); }
         catch (SqliteException error) when (error.SqliteErrorCode is 1 or 11 or 18 or 26)
         {
-            throw new InvalidDataException("Повреждён файл или схема базы SQLite.", error);
+            throw new InvalidDataException("Не удалось прочитать файл SQLite. Проверьте, что это сохранение игры, или откройте резервную копию.", error);
         }
         catch (Exception error) when (error is SqliteException or DbUpdateException)
         {
-            throw new IOException("Не удалось открыть базу SQLite или завершить транзакцию.", error);
+            throw new IOException("Не удалось открыть файл SQLite или завершить запись. Проверьте доступ к файлу и свободное место.", error);
         }
         catch (Exception error) when (error is FormatException or InvalidCastException or OverflowException)
         {
-            throw new InvalidDataException("Некорректное значение в базе SQLite.", error);
+            throw new InvalidDataException("В сохранении обнаружены неверные данные. Проверьте файл через --check-save.", error);
         }
     }
 
@@ -109,7 +109,7 @@ public sealed class SaveStore(string path) : ICampaignStore, IPartyStore, IHando
         try
         {
             if (File.GetAttributes(Location).HasFlag(FileAttributes.Directory))
-                throw new IOException("Укажите файл SQLite, а не каталог.");
+                throw new IOException("Путь ведёт к папке. Укажите имя файла SQLite.");
             return true;
         }
         catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException)
@@ -148,7 +148,7 @@ public sealed class SaveStore(string path) : ICampaignStore, IPartyStore, IHando
             else
             {
                 if (Path.Exists(Location))
-                    throw new IOException("Путь к новой базе уже занят. Откройте поход заново.");
+                    throw new IOException("По этому пути уже появился файл. Откройте поход заново или выберите другое имя.");
                 using var prepared = session.Pending ?? new PreparedDatabase(Location);
                 session.Pending = null;
                 var cursor = prepared.Publish(write);

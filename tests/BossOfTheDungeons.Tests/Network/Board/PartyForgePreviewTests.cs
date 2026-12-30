@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Tests.Interface;
 using BossOfTheDungeons.Tests.Progression;
 
 namespace BossOfTheDungeons.Tests.Network;
@@ -29,6 +30,35 @@ public sealed class PartyForgePreviewTests
         Assert.Same(item, hero.Inventory.Bag[index]);
         Assert.Equal(12, hero.Shards);
         Assert.Equal(2, hero.EssenceCount(DamageType.FireDamage));
+        Assert.Empty(run.History);
+    }
+
+    [Theory]
+    [InlineData(42, 16)]
+    [InlineData(75, 24)]
+    [InlineData(76, 16)]
+    [InlineData(120, 36)]
+    public void TemperingPreviewShowsPriceAndWarningBeforeScrolling(int width, int height)
+    {
+        var run = Camp();
+        var hero = run.Heroes[1];
+        string section = $"forge.{hero.Inventory.Bag.Count}";
+        hero.Inventory.Backpack.Add(ForgeItems.Blade);
+        hero.Shards = 12;
+        hero.AddEssence(DamageType.FireDamage, 2);
+        var choice = Assert.Single(Board.Choices(run, 1, section: section),
+            c => c.Decision is PartyDecision.Personal { Action: Decision.Temper });
+        var preview = Board.Preview(run, 1, choice, section: section);
+        var view = new RoomView(run.AttemptId, 1, 0, 3, 1, Board.Describe(run, 1, section: section),
+            [new(choice.Id, choice.Label)]);
+        var terminal = new ScriptedTerminal("q") { Width = width, Height = height };
+        new Menu(terminal).Choose(PartyTerminal.PageFor(view, null, preview));
+        string frame = Assert.Single(terminal.Frames);
+        Assert.Contains("12 оск.", frame);
+        Assert.Contains("Закалка необратима", frame);
+        Assert.Contains("Enter", frame);
+        Assert.Contains("Esc", frame);
+        Assert.All(frame.Split('\n'), line => Assert.True(line.Length < width));
         Assert.Empty(run.History);
     }
 

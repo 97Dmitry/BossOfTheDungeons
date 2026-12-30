@@ -16,26 +16,26 @@ public sealed partial class PartyBoard
             switch (section)
             {
                 case RoomSection.Warning warning:
-                    if (warning.Stopped) lines.Add("Игра остановлена. Проверьте целостность файла сохранения.");
+                    if (warning.Stopped) lines.Add("Игра остановлена. Хосту нужно проверить файл похода.");
                     if (warning.Message != null) lines.Add(warning.Message);
                     break;
                 case RoomSection.Admission admission:
                     string name = DescribeMember(admission.Member);
-                    lines.Add($"Заявка {admission.Code} · {name}. Сверьте код с другом.");
+                    lines.Add($"Заявка {admission.Code} · {name}. Сверьте с другом имя и код.");
                     Option(admission.Allow, $"Допустить {admission.Code} · {name}");
                     Option(admission.Deny, $"Отклонить {admission.Code}");
                     break;
                 case RoomSection.Lobby lobby:
-                    lines.Add("Сбор отряда. Сохранение у хоста.");
-                    lines.Add("При передаче хоста новый владелец получит сид и историю решений всех героев, включая покупки и награды.");
-                    lines.Add("Находки личные. Опыт общий. При гибели всех без возврата поход окончен.");
+                    lines.Add("Сбор отряда. Файл похода будет у хоста.");
+                    lines.Add("Новый хост получит имена героев, сид и всю историю решений, включая покупки и награды.");
+                    lines.Add("У каждого своя добыча. Опыт за этаж получают все. Если все погибнут, отряд спасёт только молитва «О возврате».");
                     for (int i = 0; i < lobby.Roster.Count; i++)
                     {
                         string who = lobby.Roster[i] is { } member ? DescribeMember(member) : "свободно";
                         lines.Add($"{i + 1}. {who}" + (lobby.Confirmed[i] ? " · готов" : ""));
                     }
                     Option(lobby.Ready, "Подтвердить состав");
-                    Option(lobby.Reset, "Снять готовность");
+                    Option(lobby.Reset, "Сбросить готовность всех");
                     break;
                 case RoomSection.Host host:
                     lines.Add($"Хост · {host.Name} · поколение {host.Generation} · поход {host.Attempt:N}");
@@ -49,7 +49,7 @@ public sealed partial class PartyBoard
                     foreach (string absent in field.Absent) lines.Add($"{absent} · нет связи");
                     break;
                 case RoomSection.Pause pause:
-                    lines.Add("Пауза. Нужны связь и согласие всех живых.");
+                    lines.Add("Пауза. Ждём всех живых героев. Когда они будут на связи, каждому нужно выбрать «Продолжить поход».");
                     foreach (string ready in pause.Ready) lines.Add($"{ready} · готов продолжить");
                     Option(pause.Resume, "Продолжить поход");
                     break;
@@ -72,12 +72,12 @@ public sealed partial class PartyBoard
                 case RoomSection.Offering offer:
                     lines.Add($"Пауза. Передача хоста · {offer.Name} · ревизия {offer.Revision}.");
                     lines.Add("Получатель увидит имена, сид и всю историю решений, включая покупки и награды.");
-                    Option(offer.Receive, "Принять хост и хранить журнал");
+                    Option(offer.Receive, "Принять хост и вести журнал");
                     Option(offer.Cancel, "Отменить передачу");
                     break;
                 case RoomSection.Transferred transferred:
-                    lines.Add($"Передано · {transferred.Name} · поколение {transferred.Generation}. Игра здесь закрыта.");
-                    lines.Add("При обрыве повторите доставку с этим же файлом. Для игры получите новое приглашение.");
+                    lines.Add($"Передано · {transferred.Name} · поколение {transferred.Generation}. С файла прежнего хоста продолжить поход нельзя.");
+                    lines.Add("Если передача прервалась, повторите доставку разрешения с тем же файлом. Для игры попросите приглашение у нового хоста.");
                     Option(transferred.Recover, "Повторить доставку разрешения");
                     break;
                 default:

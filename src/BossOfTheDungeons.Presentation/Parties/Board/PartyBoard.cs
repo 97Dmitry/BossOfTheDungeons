@@ -30,7 +30,7 @@ public sealed partial class PartyBoard : IPartyBoard
         {
             lines.Add($"Предлагает герой {proposal.Decision.Seat + 1}");
             lines.AddRange(Terms(run, seat, proposal.Decision));
-            lines.Add($"Ждём ответ · {string.Join(", ", proposal.Waiting.Select(i => i + 1))}");
+            lines.Add($"Ждём ответа · {string.Join(", ", proposal.Waiting.Select(i => i + 1))}");
         }
         for (int i = 0; i < run.Heroes.Count; i++)
         {
@@ -43,7 +43,7 @@ public sealed partial class PartyBoard : IPartyBoard
             {
                 lines.Add(TacticalInfo.Readiness(member.HeroInitiative, member.HeroReadiness));
                 if (member.Wounds.Active.Count > 0) lines.Add(Labels.Effects(member.Wounds, member.Time));
-                if (member.Guarded) lines.Add("В защите");
+                if (member.Guarded) lines.Add("Под защитой");
             }
         }
 
@@ -57,7 +57,7 @@ public sealed partial class PartyBoard : IPartyBoard
                 Events(lines, last);
             }
             if (run.Alive(seat) && !PartyBattle.CanBegin(run.Heroes))
-                lines.Add("Оставьте в отряде одну ауру «Вызов».");
+                lines.Add("Перед боем оставьте «Вызов» не более чем у одного живого героя.");
             if (run.State == CampaignState.Camp)
             {
                 var stats = hero.Stats();
@@ -105,14 +105,14 @@ public sealed partial class PartyBoard : IPartyBoard
             var item = run.Gift(gift.Seat, gift.ItemId)!;
             if (seat == gift.To) Fit(lines, run.Heroes[seat], item);
             else lines.AddRange(GearInfo.Describe(item));
-            lines.Add("Повторная передача невозможна.");
+            lines.Add("Подарить эту вещь ещё раз не получится.");
             return lines;
         }
         if (decision is PartyDecision.Propose { Action: Decision.RefundAtlas, Payer: int payer })
         {
             var lines = new Panel
             {
-                $"Сбросить дерево Атласа · вернуть очков {run.Atlas!.Talents.Count}",
+                $"Сбросить таланты Атласа у всего отряда. Очков к возврату · {run.Atlas!.Talents.Count}",
                 $"Герой {payer + 1} платит {Atlas.RefundPrice} золота"
             };
             if (seat == payer) lines.Add($"Останется · {run.Heroes[seat].Gold - Atlas.RefundPrice} золота");
@@ -141,7 +141,7 @@ public sealed partial class PartyBoard : IPartyBoard
     {
         var member = fight.Members[seat];
         lines.Add($"Такт {fight.Round}/{Battle.RoundLimit} · время {TacticalInfo.Time(fight.Time)}");
-        if (member.NextWave is int wave) lines.Add($"Волна на такте {wave}");
+        if (member.NextWave is int wave) lines.Add($"Следующая волна · такт {wave}");
         PrayerScreen.Status(lines, fight.Prayer, fight.PrayerTriggered, fight.Over, fight.PrayerPayer);
         for (int i = 0; i < fight.Enemies.Count; i++)
         {
@@ -225,7 +225,7 @@ public sealed partial class PartyBoard : IPartyBoard
         if (fight.Blocked(new(seat, Command.Guard)) == null)
             yield return new("guard", "Защита", new PartyDecision.Act(seat, Command.Guard));
         if (fight.Blocked(new(seat, Command.Flask)) == null)
-            yield return new("flask", "Фляга · без затраты хода", new PartyDecision.Act(seat, Command.Flask));
+            yield return new("flask", "Фляга · ход не тратится", new PartyDecision.Act(seat, Command.Flask));
     }
 
     public string[]? Preview(PartyCampaign run, int seat, BoardChoice choice, int bagPage = 0, string? section = null)

@@ -86,7 +86,7 @@ public sealed partial class Character
 
     public static Character Create(string name, CharacterClassEnum heroClass, RunRules rules = default)
     {
-        if (!ValidName(name)) throw new ArgumentException("Недопустимое имя.", nameof(name));
+        if (!ValidName(name)) throw new ArgumentException("Выберите имя от 1 до 18 знаков. Используйте буквы, цифры, пробел, дефис, апостроф и подчёркивание.", nameof(name));
         return new Character(name.Trim(), heroClass, rules);
     }
 

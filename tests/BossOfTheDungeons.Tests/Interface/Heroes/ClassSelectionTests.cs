@@ -34,6 +34,7 @@ public sealed class ClassSelectionTests
             Assert.Contains(Skill.Get(profile.Second).Name, frame.Text);
             Assert.Contains(Rhythm.For(kind).Resource, frame.Text);
             string details = string.Join('\n', page.Details((int)kind).Select(line => line.Text));
+            Assert.Contains(profile.Opening, details);
             Assert.All(Talents.Paths(kind), path => Assert.Contains(Talents.Describe(path).Name, details));
             var terminal = new ScriptedTerminal($"{(int)kind + 1}") { Width = width, Height = height };
             Assert.Equal((int)kind, new Menu(terminal).Choose(page));

@@ -39,6 +39,27 @@ public sealed class PartyScreenTests
     }
 
     [Theory]
+    [InlineData(42, 16)]
+    [InlineData(75, 16)]
+    [InlineData(76, 16)]
+    [InlineData(120, 36)]
+    public void HandoffShowsTheRecipientAndConsequencesBeforeConfirmation(int width, int height)
+    {
+        var view = new RoomView(Guid.NewGuid(), 1, 84, 121, 0,
+            ["Предлагает · Герой 2", "Ход · Герой 1"],
+            [new("handoff:1", "Передать хост · Лада"), new("cancel", "Назад")]);
+        var page = PartyTerminal.PageFor(view, null, null);
+        var terminal = new ScriptedTerminal("]", "]", "0") { Width = width, Height = height };
+        Assert.Equal(-1, new Menu(terminal).Choose(page));
+        Assert.Contains("Передать хост · Лада", terminal.Frames[0]);
+        Assert.Contains("Начало передачи отменит голосование.", terminal.Frames[0]);
+        Assert.Contains("Enter", terminal.Frames[0]);
+        Assert.Contains(terminal.Frames, f => f.Contains("историю решений"));
+        Assert.Matches(@"только\s+с\s+новой\s+копии\.", terminal.Frames[^1]);
+        Assert.Equal(0, terminal.Remaining);
+    }
+
+    [Theory]
     [InlineData("6", true)]
     [InlineData("7", false)]
     public void MainMenuReturnsTheNetworkRoleAndReleasesSoloFileBeforeConnection(string input, bool host)

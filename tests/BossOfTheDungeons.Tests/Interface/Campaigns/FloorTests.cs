@@ -59,7 +59,7 @@ public sealed class FloorTests
         Assert.Contains(drops, preview);
         Assert.Contains($"{gold} золота · {xp} опыта", preview);
         Assert.Contains($"Лечение {heal}%", preview);
-        if (shards > 0) Assert.Contains($"{shards} осколка", preview);
+        if (shards > 0) Assert.Contains($"Осколки {shards}", preview);
         Assert.Contains("Этаж 1/16 · Такт 2/30", terminal.Frames[battle]);
         string victory = terminal.Frames[^2];
         Assert.Contains("Победа · Этаж 1 пройден", victory);
@@ -84,7 +84,7 @@ public sealed class FloorTests
             && row.Contains("Редкая вещь или реликвия"));
         Assert.Contains(rows, row => row.Contains("15 золота · 49 опыта") && row.Contains("22 золота · 61 опыта")
             && row.Contains("15 золота · 73 опыта"));
-        Assert.Contains(rows, row => row.Contains("Лечение 40%") && row.Contains("Лечение 15% · 3 осколка"));
+        Assert.Contains(rows, row => row.Contains("Лечение 40%") && row.Contains("Лечение 15% · Осколки 3"));
     }
 
     [Theory]

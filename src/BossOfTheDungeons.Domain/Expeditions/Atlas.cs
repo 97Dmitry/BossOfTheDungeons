@@ -116,10 +116,10 @@ public sealed class Atlas
 
     public static Node Describe(District district) => district switch
     {
-        District.Foundry => new("Литейная", "Оружие и щиты. Снимайте поджог до Отливки."),
-        District.Gardens => new("Солёные сады", "Кольца, пояса и амулеты. Яд питает хозяина садов."),
-        District.Observatory => new("Обсерватория", "Доспехи. Храните ману для срыва Затмения."),
-        District.Heart => new("Сердце города", "Именник. Чем больше на вас состояний, тем опаснее Забвение."),
+        District.Foundry => new("Литейная", "Оружие и щиты. Снимите поджог до «Отливки»."),
+        District.Gardens => new("Солёные сады", "Кольца, пояса и амулеты. Пока вы отравлены, «Цветение» лечит Садовницу."),
+        District.Observatory => new("Обсерватория", "Доспехи. Оставьте ману, чтобы сорвать «Затмение»."),
+        District.Heart => new("Сердце города", "Чем больше на вас состояний, тем опаснее «Забвение» Именника."),
         _ => throw new ArgumentOutOfRangeException(nameof(district))
     };
 

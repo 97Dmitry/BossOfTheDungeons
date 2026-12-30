@@ -64,7 +64,7 @@ public sealed partial class PartyBattle
     public static PartyBattle Begin(IReadOnlyList<Character> heroes, Dungeon room, int seed, bool scaleLife = true,
         Prayer prayer = Prayer.None, int? prayerPayer = null)
     {
-        if (!CanBegin(heroes)) throw new ArgumentException("Нужны 2–4 разных героя и не более одного Вызова.", nameof(heroes));
+        if (!CanBegin(heroes)) throw new ArgumentException("В отряде должно быть от 2 до 4 разных героев. Среди живых героев лишь один может выбрать ауру «Вызов».", nameof(heroes));
         if (!room.Enemies.Any(e => e.Alive)) throw new ArgumentException("В зале нет противников.", nameof(room));
         if (!Enum.IsDefined(prayer) || (prayer == Prayer.None ? prayerPayer != null :
             prayerPayer is not int payer || (uint)payer >= heroes.Count || !heroes[payer].Alive))
@@ -149,20 +149,20 @@ public sealed partial class PartyBattle
         if (!Skill.IsPartyOnly(action.Skill)) return new Combat(Heroes[seat], Members[seat], _random.Seed).Blocked(action);
 
         if (action.Kind != ActionKind.Attack || !Heroes[seat].Skills.Contains(action.Skill))
-            return "Для ручного приёма нужна ячейка активного набора.";
-        if (Members[seat].Mana < Skill.Get(action.Skill).Cost) return "Недостаточно маны.";
+            return "Поместите приём в активный набор.";
+        if (Members[seat].Mana < Skill.Get(action.Skill).Cost) return "Не хватает маны.";
         int target = action.Target;
         if (action.Skill == SkillId.Shout)
         {
             if (target < 0 || target >= Enemies.Count || !Enemies[target].Alive) return "Выберите живого врага.";
-            if (Enemies[target].TauntImmune) return "Не поддаётся провокации.";
-            if (ShoutCooldown(seat) > 0) return "Окрик доступен через один ход.";
+            if (Enemies[target].TauntImmune) return "Этот враг не поддаётся провокации.";
+            if (ShoutCooldown(seat) > 0) return "«Окрик» будет доступен через ход.";
             if (Members[seat].Provoker is int required && required != target) return "Выберите провокатора.";
             return null;
         }
         if (target < 0 || target >= Members.Count || target == seat || Members[target].Life == 0)
             return "Выберите другого живого героя.";
-        return AidAmount(target, action.Skill) > 0 ? null : "Помощь сейчас ничего не даст.";
+        return AidAmount(target, action.Skill) > 0 ? null : "Сейчас помощь не подействует. Выберите другую цель или приём.";
     }
 
     public PartyForecast? Preview(PartyCommand command)

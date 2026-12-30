@@ -34,7 +34,7 @@ internal static class DefeatScreen
         var report = review.Defeat!;
         var header = new Panel();
         Summary(header, report);
-        var panel = new Panel { "В журнале показан фактический исход. Сравнить можно только своё действие." };
+        var panel = new Panel { "Журнал показывает фактический исход боя. В разборе можно выбрать другое действие и сравнить его с вашим." };
         panel.Space();
         panel.Title($"В походе: {Labels.ActionName(report.Fatal.Command)}");
         BattleLog.Append(panel, report.Fatal.Result);

@@ -71,7 +71,9 @@ public sealed class EssenceScreenTests
         Assert.Equal(stock - 3, hero.EssenceCount(MagicalDamage));
         Assert.Contains("T2: 75%", terminal.Frames[6]);
         Assert.Contains("T1: 25%", terminal.Frames[6]);
-        Assert.Contains("раз на вещь", terminal.Frames[6]);
+        Assert.Contains("«Магия» ×1 · 4 оск.", terminal.Frames[6]);
+        Assert.Contains("Смена типа урона — раз на вещь.", terminal.Frames[6]);
+        Assert.Contains("Кузня, перенос и руны", terminal.Frames[^2]);
         Assert.Contains("навсегда", terminal.Frames[^2]);
         Assert.Contains("20%: +47% → +16%", terminal.Frames[^2]);
         Assert.Contains("«Магия» ×2 · 12 оск.", terminal.Frames[^2]);

@@ -4,10 +4,10 @@ internal sealed partial class AtlasScreen
 {
     private static readonly (AtlasTalent Id, string Name, string Effect)[] Nodes =
     [
-        (AtlasTalent.Supplies, "Снабжение I", "За каждый отряд +1 осколок в добычу вылазки."),
-        (AtlasTalent.Essences, "Снабжение II", "Удвоить первую эссенцию вылазки по порядку врагов."),
-        (AtlasTalent.Guides, "Проводники I", "Обычный путь. После первого отряда снять одно деление тревоги."),
-        (AtlasTalent.Recovery, "Проводники II", $"Прямой путь. Перед боем с правителем вернуть {AtlasRoute.DirectRecovery}% максимальной жизни."),
+        (AtlasTalent.Supplies, "Снабжение I", "За победу над каждым отрядом вы получите ещё 1 осколок."),
+        (AtlasTalent.Essences, "Снабжение II", "Первую эссенцию в вылазке вы получите вдвойне. Считается порядок врагов в зале."),
+        (AtlasTalent.Guides, "Проводники I", "На обычном пути после первого боя тревога снизится на одно деление."),
+        (AtlasTalent.Recovery, "Проводники II", $"На прямом пути вы восстановите {AtlasRoute.DirectRecovery}% жизни перед боем с правителем."),
         (AtlasTalent.Cartography, "Картография I", $"+{AtlasRoute.MapGold} золота за правителя на карте с одной или двумя опасностями."),
         (AtlasTalent.DoubleHazard, "Картография II", "Можно включить сразу обе опасности карты.")
     ];
@@ -17,8 +17,8 @@ internal sealed partial class AtlasScreen
     private Panel TreeOverview() => new()
     {
         { $"Дерево Атласа · свободно очков: {City.Points}", Tone.Teal },
-        "Одно очко за открытие Атласа и ещё по одному за первую победу в каждом из трёх районов.",
-        "Узел стоит одно очко. Второй требует первого. Узлы действуют во всех кругах, кроме Сердца и испытания.",
+        "За открытие Атласа вы получаете одно очко. За первую победу над правителем каждого из трёх районов — ещё по одному.",
+        "Каждый узел стоит одно очко. Сначала откройте первый узел ветви. В Сердце города и в испытании дерево не действует.",
         $"Полный сброс за {Atlas.RefundPrice} золота. Боевые таланты сохраняются."
     };
 
@@ -42,7 +42,7 @@ internal sealed partial class AtlasScreen
             {
                 var panel = new Panel();
                 if (i < Nodes.Length) panel.Add(Nodes[i].Effect, Tone.Gold);
-                else panel.Title($"Вернуть очков: {City.Talents.Count}");
+                else panel.Title($"Вернётся очков: {City.Talents.Count}");
                 panel.AddRange(TreeOverview());
                 return panel;
             }
@@ -75,15 +75,15 @@ internal sealed partial class AtlasScreen
     {
         var panel = new Panel();
         if (selected == 2 && !route.Direct)
-            panel.Add($"Прямой путь пропустит второй отряд и его добычу. После первого боя +{AtlasRoute.AlarmCost} тревоги.");
+            panel.Add($"На прямом пути вы пропустите второй отряд и его добычу. После первого боя тревога вырастет на {AtlasRoute.AlarmCost} деления.");
         if (selected == 3 && !route.Siege)
             panel.Add($"Осада · жизнь врагов ×1,2. За правителя +{AtlasRoute.SiegeGold} з.");
         if (selected == 4 && !route.RaisedAlarm)
-            panel.Add($"Поднятая тревога · начать с {AtlasRoute.AlarmCost} делений. За правителя +{AtlasRoute.AlarmShards} оск.");
+            panel.Add($"Поднятая тревога · в начале {AtlasRoute.AlarmCost} деления. За правителя +{AtlasRoute.AlarmShards} оск.");
         RouteRules(panel, route, 1);
         panel.Hint(Run.Rules.OneLife
-            ? "3–5 — сменить путь или опасности. 2 — начать бой в Проломе. Esc отменит настройку."
-            : "3–5 — сменить путь или опасности. 1–2 — выбрать ставку и начать бой. Esc отменит настройку.");
+            ? "3–5 — сменить путь или опасности. 2 — начать бой в Проломе. Esc — назад без боя."
+            : "3–5 — сменить путь или опасности. 1–2 — выбрать ставку и начать бой. Esc — назад без боя.");
         return panel;
     }
 
@@ -92,21 +92,21 @@ internal sealed partial class AtlasScreen
         if (route.Direct)
         {
             if (stage == 1)
-                panel.Add($"Прямой путь · после отряда +{AtlasRoute.AlarmCost} тревоги. Второй отряд и его добыча пропущены.", Tone.Ember);
+                panel.Add($"Прямой путь · после боя +{AtlasRoute.AlarmCost} деления тревоги. Вы пропустите второй отряд и его добычу.", Tone.Ember);
             panel.Add($"В Проломе у правителя +{AtlasRoute.DirectBreachPower}% силы после учёта тревоги.", Tone.Ember);
             if (City.Has(AtlasTalent.Recovery))
             {
                 int max = session.Hero.Stats().Life;
                 int gain = Math.Min(max - session.Hero.Health, max * AtlasRoute.DirectRecovery / 100);
-                panel.Add(stage == 1 ? $"Перед правителем +{AtlasRoute.DirectRecovery}% жизни."
+                panel.Add(stage == 1 ? $"Перед боем с правителем +{AtlasRoute.DirectRecovery}% жизни."
                     : $"При входе +{gain} жизни ({AtlasRoute.DirectRecovery}%).", Tone.Green);
             }
-            else panel.Add("Перед правителем лечения нет.", Tone.Ember);
+            else panel.Add("Перед боем с правителем лечения нет.", Tone.Ember);
         }
         else if (stage < route.Battles)
         {
             panel.Add($"Обычный путь · после боя +{Atlas.Recovery}% жизни.", Tone.Teal);
-            if (stage == 1 && City.Has(AtlasTalent.Guides)) panel.Add("После первого боя −1 тревога.", Tone.Teal);
+            if (stage == 1 && City.Has(AtlasTalent.Guides)) panel.Add("После первого боя −1 деление тревоги.", Tone.Teal);
         }
         if (route.Siege) panel.Add("Осада · жизнь врагов ×1,2.", Tone.Ember);
         if (route.RaisedAlarm) panel.Add($"Поднятая тревога · старт {route.StartingAlarm}/{Atlas.MaxAlarm}.", Tone.Ember);
@@ -119,9 +119,9 @@ internal sealed partial class AtlasScreen
         }
         if (stage >= route.Battles) return;
         panel.Hint(AlarmRule);
-        panel.Hint("Досрочный выход сохранит добычу без новой печати и награды правителя.");
+        panel.Hint("Досрочный выход сохранит добычу. Печать и награду правителя вы не получите.");
     }
 
     private static string AlarmRule =>
-        $"Каждый такт сверх {Atlas.Pace} даёт +1 тревоги. За деление +{Atlas.AlarmPower}% силы врагов, предел {Atlas.MaxAlarm} деления.";
+        $"За каждый такт боя сверх {Atlas.Pace} тревога растёт на одно деление. Каждое даёт врагам +{Atlas.AlarmPower}% силы. Предел — {Atlas.MaxAlarm} деления.";
 }

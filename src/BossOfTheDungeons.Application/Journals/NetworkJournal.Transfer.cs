@@ -75,7 +75,7 @@ public sealed partial record NetworkJournal
     private TransferStamp Seal(TransferStamp stamp)
     {
         var run = ReplayThrough(stamp.Revision);
-        if (!run.Alive(stamp.To)) throw new InvalidDataException("Новый хост должен быть жив.");
+        if (!run.Alive(stamp.To)) throw new InvalidDataException("Выберите участника с живым героем.");
         return stamp with { Digest = _integrity.TransferDigest(this, stamp, run) };
     }
 }

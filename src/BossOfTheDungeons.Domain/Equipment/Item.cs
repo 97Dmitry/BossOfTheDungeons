@@ -43,9 +43,9 @@ public sealed record Modifier(ItemPropertyType Stat, int Value, int Tier = 0, bo
         ItemPropertyType.Power => " к силе умений",
         ItemPropertyType.HitDamage => "% урона ударами",
         ItemPropertyType.Affliction => "% урона состояниями",
-        ItemPropertyType.MagicResistance => "% защиты от магии",
-        ItemPropertyType.ChaosResistance => "% защиты от хаоса",
-        ItemPropertyType.CriticalChance => "% шанса крита",
+        ItemPropertyType.MagicResistance => " п. п. к сопротивлению магии",
+        ItemPropertyType.ChaosResistance => " п. п. к сопротивлению хаосу",
+        ItemPropertyType.CriticalChance => " п. п. к шансу крита",
         ItemPropertyType.Mana => " к запасу маны",
         ItemPropertyType.AddedPhysical => " физического урона к умениям",
         ItemPropertyType.AddedMagic => " магического урона к умениям",
@@ -83,12 +83,12 @@ public sealed record Item(ItemTypeEnum Type, WeaponItemTypeEnum? Weapon, int Lev
 
     public string Effect => Unique != UniqueId.None ? Uniques.Effect(Unique) : Relic switch
     {
-        Relic.Bell => "Смерть врага: взрыв на 20% его здоровья по остальным (хаос). −2 маны.",
-        Relic.Salt => "Кровотечение также отравляет. −20% урона ударами.",
-        Relic.Rod => "Критические удары накладывают шок. −20% защиты от магии.",
-        Relic.Furnace => "Начало боя: барьер на 30% здоровья. −15% максимума здоровья.",
-        Relic.Ink => "Фляга заполняет ману, но лечит на 15% максимума меньше.",
-        Relic.Cinder => "Поджог также вызывает излом. −15% защиты от хаоса.",
+        Relic.Bell => "При гибели врага взрыв наносит остальным урон хаосом в размере 20% его максимального здоровья. Запас маны −2.",
+        Relic.Salt => "Удары, вызывающие кровотечение, также отравляют цель. Урон ударов −20%.",
+        Relic.Rod => "Критические удары накладывают шок. Сопротивление магии −20 п. п.",
+        Relic.Furnace => "В начале боя даёт барьер на 30% здоровья. Максимум здоровья −15%.",
+        Relic.Ink => "Фляга полностью восстанавливает ману, но лечение уменьшается на 15% максимального здоровья.",
+        Relic.Cinder => "Поджигающие удары также накладывают излом. Сопротивление хаосу −15 п. п.",
         _ => ""
     };
 

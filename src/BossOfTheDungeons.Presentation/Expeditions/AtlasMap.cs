@@ -10,7 +10,7 @@ internal static class AtlasMap
         int next = 1;
         if (view.Width >= 63 && view.Bottom >= 18)
             next = Districts(view, city, selected);
-        string subtitle = selected is { } id ? $"Хозяин · {Bestiary.Get(Atlas.Ruler(id)).Name}" : "ПОДРОБНОСТИ";
+        string subtitle = selected is { } id ? $"Правитель · {Bestiary.Get(Atlas.Ruler(id)).Name}" : "ПОДРОБНОСТИ";
         view.ListAndDetails(next, "КАРТА", subtitle);
     }
 

@@ -52,7 +52,7 @@ internal sealed partial class JournalRepository
                 more = actions.MoveNext();
             }
             if (batch.Count == 0 || batch[^1].Seat != request.Seat)
-                throw new InvalidDataException("Неверный автор сетевого запроса.");
+                throw new InvalidDataException("Запрос не совпадает с последним решением участника.");
             commits[revision - 1] = new(request.Seat, request.RequestId, request.ActionId, batch.ToImmutable());
         }
         if (more || revision != commits.Length)
@@ -66,7 +66,7 @@ internal sealed partial class JournalRepository
 
     internal void WriteNetwork(NetworkJournal journal, bool createOnly)
     {
-        if (createOnly && db.Campaigns.Any()) throw new IOException("База уже содержит поход.");
+        if (createOnly && db.Campaigns.Any()) throw new IOException("В этом файле уже есть поход. Выберите свободное имя файла.");
         var previous = Cursor?.Source as NetworkJournal;
         if (previous == null && Header("network") is { } row) previous = Network(row);
         var (digest, bytes) = NetworkJournalJson.Measure(journal);
@@ -93,7 +93,7 @@ internal sealed partial class JournalRepository
                     .SetProperty(o => o.Transfer, transfer)
                     .SetProperty(o => o.Revision, journal.Revision)
                     .SetProperty(o => o.Digest, digest)) != 1)
-                throw new InvalidDataException("Сетевой журнал перешёл другому хосту или изменился.");
+                throw new InvalidDataException("Журнал отряда изменился или права перешли другому хосту. Проверьте, у кого действующее сохранение.");
         }
 
         // The owner change and every vote of a new request share a transaction.

@@ -53,7 +53,7 @@ public sealed partial class PartyBoard
         {
             fitting.Choice.Label,
             $"{plan.Material.Name} · {hero.EssenceCount(plan.Material.Type)}/{plan.Units} · осколки {hero.Shards}/{plan.Shards}",
-            plan.CanPay(hero) ? "Для оплаты выберите действие кузни." : "Не хватает эссенций или осколков."
+            plan.CanPay(hero) ? "Для ковки выберите «Изменить» или «Закалить»." : "Не хватает эссенций или осколков."
         };
         EssencePreview(lines, hero, plan, fitting.Slot);
         return Text(lines);
@@ -89,7 +89,7 @@ public sealed partial class PartyBoard
         foreach (int donor in BagIndices(hero, page).Where(i => i != index))
             foreach (var plan in TransferPlan.Options(item, bag[donor]))
             {
-                string target = plan.Replace is int replace ? $"вместо №{replace + 1}" : "в свободное место";
+                string target = plan.Replace is int replace ? $"вместо №{replace + 1}" : "в свободную ячейку";
                 string source = $"{donor + 1} {bag[donor].Name} · {bag[donor].Affixes[plan.Source]}";
                 yield return Personal($"transfer:{index}:{donor}:{plan.Source}:{plan.Replace?.ToString() ?? "new"}",
                     $"Перенос · {source} {target} · {TransferPlan.Cost} оск.",
@@ -100,19 +100,19 @@ public sealed partial class PartyBoard
     private static void ForgeInfo(Panel lines, PartyCampaign run, Character hero, int index)
     {
         var item = hero.Inventory.Bag[index];
-        lines.Add($"Кузня · предмет {index + 1}");
+        lines.Add($"Кузня · предмет №{index + 1}");
         lines.AddRange(GearInfo.Describe(item));
         if (item.CanUpgrade) lines.Add($"Добавить свойство · {item.UpgradeCost} оск.");
-        lines.Add($"Заменить незакреплённое свойство · {ItemGenerator.ReforgeCost} оск.");
+        lines.Add($"Случайная замена незакреплённого свойства · {ItemGenerator.ReforgeCost} оск.");
         if (!item.HasImprint)
-            lines.Add($"Перенос · {TransferPlan.Cost} оск. Вещь-донор исчезнет. Листайте сумку для выбора донора.");
+            lines.Add($"Перенос · {TransferPlan.Cost} оск. Донор исчезнет, а свойство закрепится навсегда. Выберите донора в сумке.");
         if (Sigils.Accepts(item))
-            lines.Add(run.Cleared >= Sigils.UnlockFloor ? $"Одна руна · {Sigils.Cost} оск."
+            lines.Add(run.Cleared >= Sigils.UnlockFloor ? $"Нанести руну · {Sigils.Cost} оск. Новая руна заменит прежнюю."
                 : $"Руны откроются после этажа {Sigils.UnlockFloor}.");
         if (EssencePlan.Accepts(item))
         {
             EssenceScreen.Stock(lines, hero);
-            lines.Add("Выберите «Примерка» для сравнения в нужном слоте без оплаты.");
+            lines.Add("Выберите «Примерка», чтобы бесплатно сравнить результат в нужной ячейке.");
             for (int i = 0; i < item.Affixes.Length; i++)
                 foreach (var plan in Plans(item, i).Where(p => !p.CanPay(hero)))
                 {
@@ -121,7 +121,7 @@ public sealed partial class PartyBoard
                     Bands(lines, plan);
                 }
         }
-        else lines.Add($"Для эссенций нужен редкий клинок, секира, амулет или кольцо от ур. {EssencePlan.MinimumLevel}.");
+        else lines.Add($"Эссенции подходят для редких клинков, секир, амулетов и колец с уровня {EssencePlan.MinimumLevel}.");
     }
 
     private static void Bands(Panel lines, EssencePlan plan)
@@ -138,8 +138,8 @@ public sealed partial class PartyBoard
     private static void EssencePreview(Panel lines, Character hero, EssencePlan plan, Slot? selected = null)
     {
         lines.Add($"Вместо «{plan.Original.Affixes[plan.Affix]}»");
-        lines.Add(plan.Temper ? "Закалка может ослабить вещь и навсегда закрывает кузню."
-            : "Выбрать тип урона можно только раз на вещь.");
+        lines.Add(plan.Temper ? "Закалка необратима. Вещь может стать слабее. Кузня больше не примет её."
+            : "Изменить тип урона этой вещи за эссенцию можно только один раз.");
         Bands(lines, plan);
         // Show both ends of each possible roll without touching the random stream.
         foreach (var slot in Inventory.Slots(plan.Original))

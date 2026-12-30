@@ -57,7 +57,7 @@ internal sealed partial class JournalRepository(SaveDbContext db)
             return null;
         }
         if (row.Kind is not ("solo" or "party" or "network") || expected != null && row.Kind != expected)
-            throw new InvalidDataException("Этот файл предназначен для другого типа похода.");
+            throw new InvalidDataException("Это сохранение другого режима. Проверьте, выбран ли файл одиночного похода или отряда.");
         if (row.Version != RulesEdition.Version)
             throw new InvalidDataException($"Версия журнала {row.Version} несовместима с игрой.");
         if (row.Revision != (row.Kind == "solo" ? RulesEdition.Solo : RulesEdition.Party))
@@ -109,7 +109,7 @@ internal sealed partial class JournalRepository(SaveDbContext db)
             bytes = WithDecision(bytes, i, item.Payload);
             actions[i++] = Projection.Decode<T>(item.Payload);
         }
-        if (i != actions.Length) throw new InvalidDataException("Неверная длина истории решений.");
+        if (i != actions.Length) throw new InvalidDataException("Число решений в журнале не совпадает с записью о походе.");
         return actions;
     }
 
@@ -154,7 +154,7 @@ internal sealed partial class JournalRepository(SaveDbContext db)
             if (start == count) return;
             if (start > count || db.Campaigns.Where(c => c.Attempt == id && c.HistoryLength == start)
                 .ExecuteUpdate(update => update.SetProperty(c => c.HistoryLength, count)) != 1)
-                throw new InvalidDataException("Изменилась длина журнала.");
+                throw new InvalidDataException("Журнал изменился. Откройте поход заново.");
         }
         else
         {

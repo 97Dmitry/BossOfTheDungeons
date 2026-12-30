@@ -78,7 +78,7 @@ internal sealed class Menu(ITerminal terminal)
         {
             var page = new Page("Имя героя", [new("В путь", Color: Tone.Gold)], _ => new Panel
             {
-                $"Буквы, цифры, пробелы, дефис, апостроф или _. До {Character.NameLimit} знаков.",
+                $"До {Character.NameLimit} знаков. Можно использовать буквы, цифры, пробелы, дефис, апостроф и _.",
                 "",
                 { $"Оставьте поле пустым, чтобы взять имя «{fallback}».", Tone.Dim }
             })

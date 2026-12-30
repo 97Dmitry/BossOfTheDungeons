@@ -63,8 +63,8 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         if (battle.HeroActions != 0 || battle.Drank || battle.OpeningEvents.Count == 0) return null;
         var hit = battle.OpeningEvents.FirstOrDefault(e => e.Kind == EventKind.EnemyStrike);
         return hit.Kind == EventKind.EnemyStrike
-            ? Layout.Clip($"До хода: {battle.Enemies[hit.Subject].Name} −{hit.Amount}", width)
-            : Layout.Clip("До хода · см. журнал боя", width);
+            ? Layout.Clip($"До хода · {battle.Enemies[hit.Subject].Name} наносит вам {hit.Amount}", width)
+            : Layout.Clip("До хода · откройте журнал боя", width);
     }
 
     // Compare settled states: damage events also include hits absorbed by the barrier.
@@ -299,7 +299,7 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         {
             const int charge = 13;
             GuardianMoves.Charge(view, y, charge, battle.InterruptSpent, interrupt);
-            c.Text(charge, y++, c.Width - charge, interrupt ? "Метка на одно действие" : "Ставка на тяжёлый приём", Tone.Gold, true);
+            c.Text(charge, y++, c.Width - charge, interrupt ? "Метка на одно действие" : "Срыв тяжёлого приёма", Tone.Gold, true);
         }
         if (result != null)
         {

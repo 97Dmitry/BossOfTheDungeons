@@ -12,15 +12,15 @@ internal static partial class NetworkGame
     {
         if (RelayAddress.TryParse(address, true, out var relay))
             Console.WriteLine($"{Privacy} Адрес оператора {relay.Origin}");
-        string pin = Ask("Введите отпечаток SHA-256 с экрана хоста, сверив его по доверенному каналу.", token) ?? "";
-        if (pin.Length != 64 || !pin.All(Uri.IsHexDigit)) return Error("Нужны 64 знака отпечатка SHA-256.");
+        string pin = Ask("Сверьте отпечаток игрового хоста с другом по отдельному каналу. Введите 64 знака после SHA-256.", token) ?? "";
+        if (pin.Length != 64 || !pin.All(Uri.IsHexDigit)) return Error("Введите ровно 64 знака отпечатка без подписи SHA-256.");
 
         Console.WriteLine(Trust);
         var existing = recovery == null ? null : new SaveStore(recovery);
         using var session = existing?.OpenSession();
         var copy = existing?.ReadNetwork();
         if (recovery != null && (copy?.Transfer == null || copy.Status == HostStatus.Transferred))
-            return Error("Нужна полученная копия передачи.");
+            return Error("После --recover укажите файл, полученный при передаче хоста.");
         var hero = copy == null ? Choose(token) : copy.Roster[copy.Transfer!.To];
         if (hero == null) return Error("Проверьте имя и номер класса.");
         for (int attempt = 0; ; attempt++)
@@ -56,10 +56,10 @@ internal static partial class NetworkGame
             token.ThrowIfCancellationRequested();
             terminal.ShowUncertain();
             if (terminal.Current?.Transferred == true)
-                return Error("Хост сменился. Получите новое приглашение. Для повторной доставки используйте --recover.");
+                return Error("Хост сменился. Попросите у него новое приглашение. Если вы ждёте разрешения стать хостом, подключитесь к прежнему хосту с --recover ФАЙЛ.");
             if (terminal.Current?.Ticket == null || attempt >= 4)
-                return Error("Соединение закрыто. Запросите новый допуск у хоста.");
-            Console.WriteLine("Связь потеряна. Восстанавливаем место. Пропущенные действия не повторяются.");
+                return Error("Связь прервалась. Подключитесь заново и сверьте код с хостом.");
+            Console.WriteLine("Связь потеряна. Пробуем вернуть ваше место. Игра не отправит команду повторно.");
             await Task.Delay(TimeSpan.FromSeconds(attempt + 1), token);
         }
     }
@@ -69,9 +69,9 @@ internal static partial class NetworkGame
     {
         var stamp = ReceiveHandoff.Match(view, copy);
         if (stamp == null)
-            return Error("Поколение, поход или получатель не совпали.");
+            return Error("Данные передачи не совпали. Сверьте с хостом поход, поколение и место получателя.");
         Console.WriteLine($"Передача · место {stamp.To + 1} · ревизия {stamp.Revision} · поколение {stamp.Generation}");
-        if (!Confirm("Готовы хранить историю отряда и принимать подключения?", token)) return null;
+        if (!Confirm("Стать хостом? Вы будете хранить историю отряда и принимать подключения.", token)) return null;
 
         ReceiveHandoff? handoff = null;
         try
@@ -79,14 +79,14 @@ internal static partial class NetworkGame
             var store = existing;
             if (store == null)
             {
-                var path = Ask("Укажите свободный путь к новому файлу SQLite отряда. Enter · отказ от передачи.", token);
+                var path = Ask("Укажите путь к новому файлу отряда. Enter · отказаться от передачи.", token);
                 if (string.IsNullOrEmpty(path)) return null;
                 store = new SaveStore(path);
             }
             using var session = existing == null ? store.OpenSession() : null;
             if (existing == null && Path.Exists(store.Location))
             {
-                Console.WriteLine("Путь занят. Отказ от передачи.");
+                Console.WriteLine("Путь уже занят. Для передачи выберите новое имя файла.");
                 return null;
             }
             CheckPath(store);
@@ -98,23 +98,23 @@ internal static partial class NetworkGame
             if (next.Disconnected?.IsCompleted == true) throw new IOException();
             Console.WriteLine("Копия проверена. Запрашиваем разрешение прежнего хоста.");
             if (!await handoff.ActivateAsync(copy, token))
-                return Error("Нет разрешения. Проверьте статус у прежнего хоста. Ожидающая копия не даёт права играть.");
+                return Error("Разрешение не получено. По этой копии пока нельзя продолжить поход. Уточните у прежнего хоста, завершилась ли передача.");
             if (handoff.ArchiveFailed) Console.WriteLine(ArchiveWarning);
-            Console.WriteLine($"Хост принят · поколение {stamp.Generation}. Сохраните этот файл для продолжения.");
+            Console.WriteLine($"Хост принят · поколение {stamp.Generation}. Продолжайте поход с этим файлом.");
             bool acknowledged;
             try { acknowledged = await handoff.AcknowledgeAsync(); }
             catch (Exception error) when (PartyClient.ConnectionError(error)) { acknowledged = false; }
             if (!acknowledged)
-                Console.WriteLine("Подтверждение могло потеряться. Прежний файл уже закрыт для игры.");
+                Console.WriteLine("Прежний хост мог не получить подтверждение. Продолжайте поход с новой копии.");
             await client.DisposeAsync();
             if (next.Disconnected?.IsCompleted == true) throw new IOException();
             return await Serve(terminal.ForHost(), next, store, null, null, null, token);
         }
         catch (Exception error) when (PartyClient.ConnectionError(error) || error is UnauthorizedAccessException or InvalidDataException or ArgumentException)
         {
-            if (handoff?.Activated == true) return Error("Запустите новый журнал через --host. Права уже переданы.");
-            if (handoff?.PermissionRequested == true) return Error("Проверьте статус сохранения через --host. Если оно ожидает передачи, повторите --adr АДРЕС --recover ФАЙЛ с прежним хостом.");
-            Console.WriteLine("Передача прервана до разрешения. Проверьте свободное место, адрес и целостность копии.");
+            if (handoff?.Activated == true) return Error("Вы уже стали хостом. Запустите игру с --host IP:ПОРТ --save ФАЙЛ, где ФАЙЛ — путь к новой копии.");
+            if (handoff?.PermissionRequested == true) return Error("Неясно, завершилась ли передача. Откройте копию с --host IP:ПОРТ --save ФАЙЛ. Если она ждёт разрешения, подключитесь к прежнему хосту с --adr АДРЕС --recover ФАЙЛ.");
+            Console.WriteLine("Передача прервалась до запроса разрешения. Проверьте адрес, свободное место и целостность копии.");
             return null;
         }
     }

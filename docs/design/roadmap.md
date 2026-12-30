@@ -132,6 +132,19 @@
 
 ### Сборка героя и управление
 
+**Реализация в кандидате v18**
+
+- [x] [Управление геймпадом и сохранение выбора](../../tests/BossOfTheDungeons.Tests/Desktop/GamePadTests.cs).
+- [x] [Перетаскивание и отмена при изменении сумки](../../tests/BossOfTheDungeons.Tests/Desktop/FittingTests.cs).
+- [x] [Сравнение в терминале и выбор кольца после возврата](../../tests/BossOfTheDungeons.Tests/Interface/Heroes/GearFocusTests.cs).
+- [x] [Дерево и резервы](../../tests/BossOfTheDungeons.Tests/Desktop/GrowthTests.cs),
+  [портреты подклассов](../../tests/BossOfTheDungeons.Tests/Desktop/PathGalleryTests.cs)
+  и [связи энциклопедии](../../tests/BossOfTheDungeons.Tests/Interface/GuideLinkTests.cs).
+- [x] [Награда, закалка, смена набора и разбор после загрузки](../../tests/BossOfTheDungeons.Tests/Desktop/ForgeJourneyTests.cs)
+  и [сетевые прогнозы](../../tests/BossOfTheDungeons.Tests/Network/Board/PartySetPreviewTests.cs).
+
+[Как попробовать](../player/combat/desktop.md#примерка-и-развитие-героя) · [Клавиши терминала](../player/controls.md)
+
 **Цель.** Игрок примеряет вещь к обоим наборам, проверяет худший результат
 закалки и закрывает кузню без расходов, если риск велик.
 

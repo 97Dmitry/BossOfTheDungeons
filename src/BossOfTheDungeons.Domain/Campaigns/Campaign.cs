@@ -101,6 +101,7 @@ public sealed partial class Campaign
     private bool AtCamp(Decision decision) => decision switch
     {
         Decision.Enter d when Atlas == null => Enter(d.Route, d.Prayer),
+        Decision.Cache d => ResolveCache(d.Open),
         Decision.LearnAtlas d when Atlas != null => Atlas.Learn(d.Talent),
         Decision.RefundAtlas when Atlas != null => Atlas.Refund(Hero),
         Decision.Sign d => Sign(d),
@@ -215,7 +216,9 @@ public sealed partial class Campaign
     {
         if (!Dungeon.Routes(Depth).Contains(route)) return false;
         var room = Scout(route);
-        return PreparePrayer(room, prayer) && BeginFight(room);
+        if (!PreparePrayer(room, prayer)) return false;
+        if (Cache is { } cache) CacheResult = cache with { Opened = false };
+        return BeginFight(room);
     }
 
     private bool BeginFight(Dungeon room)

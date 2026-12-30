@@ -44,6 +44,13 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
     public static Route[] Routes(int depth) => depth % BossInterval == 0
         ? [Route.Boss] : [Route.Shelter, Route.Treasury, Route.Altar];
 
+    public static string Gate(int seed, int depth)
+    {
+        if (depth is < 1 or > FinalDepth) throw new ArgumentOutOfRangeException(nameof(depth));
+        int gate = (RegionIndex(depth) + 1) * BossInterval;
+        return string.Join(" и ", Guardians(new RunRandom(seed), gate).Select(kind => Bestiary.Get(kind).Name));
+    }
+
     private static EnemyKind[] Guardians(RunRandom streams, int depth)
     {
         if (depth <= CampaignDepth) return [Bosses[RegionIndex(depth)]];

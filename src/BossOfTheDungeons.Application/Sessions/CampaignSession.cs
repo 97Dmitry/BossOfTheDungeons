@@ -67,6 +67,7 @@ public sealed class CampaignSession : IDisposable
         int needed = decision switch
         {
             Decision.Enter => FightBudget,
+            Decision.Cache => FightBudget + 1,
             Decision.Venture or Decision.Trial => FightBudget + 1,
             Decision.SwitchSkills when run.State == CampaignState.Crossroads => 2,
             _ => 1

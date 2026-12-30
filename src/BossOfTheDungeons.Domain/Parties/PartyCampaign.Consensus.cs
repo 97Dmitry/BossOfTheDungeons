@@ -16,6 +16,7 @@ public sealed partial class PartyCampaign
             Decision.Venture or Decision.Trial => PartyBattle.CanBegin(Heroes) && AtlasRoom(Leader, p.Action) != null,
             Decision.Extract => State == CampaignState.Crossroads,
             Decision.EnterEcho => State == CampaignState.Crowned,
+            Decision.Cache choice => Cache is { } cache && (!choice.Open || Living.All(i => cache.CanOpen(Heroes[i]))),
             Decision.Sign sign => OffersContracts && Living.All(i =>
                 Heroes[i].Shards >= EchoContract.Price && Offer(i, sign) != null),
             _ => false
@@ -29,6 +30,26 @@ public sealed partial class PartyCampaign
 
     private int ExitBudget => 1 + Living.Count();
 
+    public bool CanProposeCache(bool open)
+    {
+        var proposal = new PartyDecision.Propose(Leader, new Decision.Cache(open));
+        return Pending?.Decision is not PartyDecision.Revive && Valid(proposal) &&
+            DecisionsLeft >= ProposalBudget(proposal, Living.Count());
+    }
+
+    private int ProposalBudget(PartyDecision decision, int votes)
+    {
+        // Only reserve on proposal. Each reply consumes one reserved entry.
+        // A cache vote must still leave room to choose and fight the next hall.
+        int fight = decision is PartyDecision.Propose { Action: Decision.Encounter or Decision.Cache }
+            ? 2 * Initiative.MaxActions * votes : 0;
+        int reserve = decision is PartyDecision.Propose { Action: Decision.Venture or Decision.Trial or Decision.Cache } ||
+            State == CampaignState.Crossroads && decision is not PartyDecision.Propose { Action: Decision.Extract }
+            ? ExitBudget : 0;
+        if (decision is PartyDecision.Revive) reserve = RevivalBudget();
+        return 1 + votes + fight + reserve;
+    }
+
     private bool Propose(PartyDecision decision)
     {
         if (!Valid(decision)) return false;
@@ -41,15 +62,7 @@ public sealed partial class PartyCampaign
             PartyDecision.OfferGift gift => [gift.To],
             _ => [.. Living]
         };
-        // The only accepted intervening actions either vote or invalidate the
-        // proposal. Reserve the entire fight, including a flask per action.
-        int fight = decision is PartyDecision.Propose { Action: Decision.Enter or Decision.Venture or Decision.Trial }
-            ? 2 * Initiative.MaxActions * required.Length : 0;
-        int reserve = decision is PartyDecision.Propose { Action: Decision.Venture or Decision.Trial } ||
-            State == CampaignState.Crossroads && decision is not PartyDecision.Propose { Action: Decision.Extract }
-            ? ExitBudget : 0;
-        if (decision is PartyDecision.Revive) reserve = RevivalBudget();
-        if (DecisionsLeft <= required.Length + fight + reserve) return false;
+        if (DecisionsLeft < ProposalBudget(decision, required.Length)) return false;
         Pending = new PartyProposal(History.Count + 1, decision, required, []);
         return true;
     }
@@ -78,7 +91,11 @@ public sealed partial class PartyCampaign
                 TransferGift(gift);
                 break;
             case PartyDecision.Propose { Action: Decision.Encounter } entry:
+                if (Cache != null) ResolveCache(false);
                 Enter(entry);
+                break;
+            case PartyDecision.Propose { Action: Decision.Cache choice }:
+                ResolveCache(choice.Open);
                 break;
             case PartyDecision.Propose { Action: Decision.EnterEcho }:
                 foreach (var camp in _camps) camp.EnterEcho();

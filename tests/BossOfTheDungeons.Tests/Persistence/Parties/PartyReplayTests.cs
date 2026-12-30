@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using BossOfTheDungeons.Tests.Progression;
 
 namespace BossOfTheDungeons.Tests.Persistence;
 
@@ -31,6 +32,43 @@ public sealed class PartyReplayTests : IDisposable
     }
 
     private static PartyCampaign Reload(PartyCampaign run) => PartyReplay.Read(new MemoryStream(Save(run)));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheWellSurvivesInterruptedVotingAndCanBeSettledOnlyOnce(bool open)
+    {
+        var run = PartyCampaignTests.AtCache();
+        var offer = run.Cache;
+        var balances = run.Heroes.Select(h => (h.Gold, h.Shards)).ToArray();
+        var choice = new Decision.Cache(open);
+        Assert.True(run.Play(new PartyDecision.Propose(0, choice)));
+        int proposal = run.Pending!.Number;
+        Assert.True(run.Play(new PartyDecision.Confirm(1, proposal)));
+        var store = Store;
+        using var session = store.OpenSession();
+        store.WriteParty(run);
+        var resumed = store.ReadParty()!;
+        Assert.Null(resumed.Pending);
+        Assert.False(resumed.Play(new PartyDecision.Confirm(0, proposal)));
+        Assert.Equal(offer, resumed.Cache);
+        Assert.Equal(balances, resumed.Heroes.Select(h => (h.Gold, h.Shards)));
+
+        PartyCampaignTests.Agree(resumed, choice);
+        store.WriteParty(resumed);
+        var copy = Reload(store.ReadParty()!);
+        Assert.Equal(resumed.History, copy.History);
+        Assert.Null(copy.Cache);
+        Assert.Equal(open, copy.CacheResult!.Opened);
+        Assert.Equal(balances.Select(b => open ? (b.Gold - 6, b.Shards + 2) : b),
+            copy.Heroes.Select(h => (h.Gold, h.Shards)));
+        Assert.False(copy.Play(new PartyDecision.Propose(0, new Decision.Cache(true))));
+        PartyCampaignTests.Agree(copy, new Decision.Enter(Route.Shelter));
+        PartyCampaignTests.Win(copy);
+        Assert.Equal(4, copy.DisplayDepth);
+        Assert.Equal([Route.Boss], Dungeon.Routes(copy.DisplayDepth));
+        Assert.Equal(copy.CacheResult, Reload(copy).CacheResult);
+    }
 
     private static void Compare(PartyCampaign expected, PartyCampaign restored)
     {

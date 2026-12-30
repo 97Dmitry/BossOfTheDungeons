@@ -26,6 +26,7 @@ public abstract record Decision
     public sealed record Carry(Keepsake Keepsake) : Decision;
     public sealed record Sign(ContractKind Kind, Slot Slot, WeaponItemTypeEnum? Weapon = null) : Decision;
     public sealed record Rest : Decision;
+    public sealed record Cache(bool Open) : Decision;
     public sealed record Infuse(Infusion Infusion) : Decision;
     public sealed record Learn(Talent Talent) : Decision;
     public sealed record Refund : Decision;

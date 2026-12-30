@@ -38,6 +38,7 @@ public static class WatchScreen
         if (!hasRun || choice == 1) campaign.Start(alias, watch.HeroClass, watch.Seed, replace: hasRun);
 
         var run = campaign.Current!;
+        watch.Bind(run);
         void Status()
         {
             string target = run.Cleared < watch.Order.Length ? Dungeon.Describe(watch.Order[run.Cleared], run.Depth).Name : "Итог";

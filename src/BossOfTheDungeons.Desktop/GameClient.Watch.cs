@@ -118,6 +118,7 @@ internal sealed partial class GameClient
         var watch = _assignment!.Watch;
         if (_active!.Current == null || replace)
             _active.Start(_assignment.Player, watch.HeroClass, watch.Seed, replace: replace);
+        watch.Bind(_active.Current!);
         if (DailyWatch.Finished(_active.Current!)) Summary();
         else Solo = new(_active, watch.Seed);
     }

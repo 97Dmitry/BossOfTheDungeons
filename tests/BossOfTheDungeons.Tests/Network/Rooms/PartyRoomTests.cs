@@ -286,6 +286,42 @@ public sealed class PartyRoomTests
     }
 
     [Fact]
+    public void TheLastVoteForTheCacheIsTheOnlyChargeEvenAfterAHostRestart()
+    {
+        for (int floor = 1; floor <= 2; floor++)
+        {
+            Take(Owner, "enter:shelter");
+            Take(Owner, "yes-");
+            Take(Guest, "yes-");
+            while (_guest.Battle is { } battle)
+            {
+                string actor = battle.ActiveSeat == 0 ? Owner : Guest;
+                var hits = (actor == Owner ? _room.HostView() : _guest).Choices.Where(c => c.Id.StartsWith("hit:"));
+                Take(actor, hits.First().Id);
+            }
+        }
+        var saved = _disk!;
+        var balances = saved.Restore().Heroes.Select(h => (h.Gold, h.Shards)).ToArray();
+        Take(Owner, "cache:open");
+        Assert.Contains(_guest.Lines, l => l.Contains("Тайник у колодца"));
+        Take(Guest, "yes-");
+        Assert.Same(saved, _disk);
+        Take(Owner, "no-");
+        Assert.Same(saved, _disk);
+        Take(Owner, "cache:open");
+        Take(Owner, "yes-");
+        var last = Take(Guest, "yes-");
+        Assert.Equal(saved.Revision + 1, _disk!.Revision);
+        Assert.Equal(3, _disk.Commits[^1].Decisions.Length);
+        _room = Create(resume: true);
+        Admit();
+        Assert.Equal(_disk.Revision, _room.Send(Guest, last).AppliedAt);
+        Assert.True(_disk.Restore().CacheResult!.Opened);
+        Assert.Equal(balances.Select(b => (b.Gold - 6, b.Shards + 2)),
+            _disk.Restore().Heroes.Select(h => (h.Gold, h.Shards)));
+    }
+
+    [Fact]
     public void TheLastStrikeSurvivesTheTransitionToCampButNotTheNextDecision()
     {
         Take(Owner, "enter:shelter");

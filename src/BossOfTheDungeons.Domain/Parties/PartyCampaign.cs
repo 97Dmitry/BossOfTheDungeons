@@ -35,6 +35,9 @@ public sealed partial class PartyCampaign
     public int DisplayDepth => _camps[0].DisplayDepth;
     public int RestPrice => _camps[0].RestPrice;
     public bool EnteredEcho => _camps[0].EnteredEcho;
+    public CampCache? Cache => CacheResult == null && State == CampaignState.Camp
+        ? CampCache.At(Seed, DisplayDepth) : null;
+    public CampCache? CacheResult { get; private set; }
     public bool OffersContracts => State == CampaignState.Camp && _camps[Leader].OffersContracts &&
         _contract == null;
 
@@ -122,6 +125,15 @@ public sealed partial class PartyCampaign
     private Dungeon Floor(Route route) => Dungeon.Generate(new RunRandom(Seed), Depth, route);
 
     public Dungeon Scout(Route route) => PartyBattle.Scale(Floor(route), Heroes.Count);
+
+    private void ResolveCache(bool open)
+    {
+        var cache = Cache!;
+        // Confirm has rechecked all balances and the set of living voters.
+        if (open)
+            foreach (int seat in Living) cache.Grant(Heroes[seat]);
+        CacheResult = cache with { Opened = open };
+    }
 
     public EchoContract? Offer(int seat, Decision.Sign order) =>
         OffersContracts && Alive(seat) ? _camps[seat].Offer(order) : null;

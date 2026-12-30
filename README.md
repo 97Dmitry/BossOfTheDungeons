@@ -12,11 +12,12 @@
 
 [Карта проектов](docs/development/architecture.md) · [Тесты](docs/development/README.md) · [Поставка](docs/development/publishing.md)
 
-## v17 в разработке · два клиента
+## v17 · два клиента, один поход
 
-Терминал сохраняет полную игру. В оконном клиенте на MonoGame доступны восемь
-классов и первые четыре этажа, включая Ключника в цепях. Начните со второго
-этажа за мага без сохранения или откройте [инструкцию для обоих клиентов](docs/player/combat/desktop.md).
+Начните в MonoGame, продолжите в терминале или соберите [смешанный отряд](docs/player/network.md).
+Оба клиента открывают кампанию, Эхо, Атлас, испытания и Дозор. У них общий
+формат сохранения и одни правила. В окне можно [повторить ход по событиям](docs/player/combat/desktop.md). Для знакомства
+с боем запустите второй этаж за мага без сохранения.
 
 ```sh
 dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --demo
@@ -25,7 +26,7 @@ dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --demo
 ![Учебный бой в MonoGame на сиде 37. Искра выбирает «Огненный шар».](docs/player/combat/images/desktop-gates.png)
 
 [Тот же бой в терминале](docs/player/combat/images/terminal-gates.png) ·
-[План версий v17–v23](docs/design/roadmap.md) · [Что войдёт в первый эпизод](docs/design/specs/interface/desktop.md)
+[План версий v17–v23](docs/design/roadmap.md) · [Устройство боевой сцены](docs/design/specs/interface/desktop.md)
 
 ## Дозор · ежедневная экспедиция
 
@@ -52,18 +53,25 @@ dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --demo
 проверяют зависимости в файлах проектов и собранных DLL. Правила игры можно
 запускать без терминала, ASP.NET Core и базы данных.
 
-## Запуск в терминале
+## Запуск на Windows и Linux
 
 Откройте [GitHub Releases](https://github.com/97Dmitry/BossOfTheDungeons/releases)
 и распакуйте архив для своей системы из раздела **Assets**.
 
 | Система | Архив | Как запустить |
 | --- | --- | --- |
-| Windows x64 | `BossOfTheDungeons-win-x64.zip` | Откройте `BossOfTheDungeons.exe` |
-| Linux x64 с glibc | `BossOfTheDungeons-linux-x64.tar.gz` | Выполните `./BossOfTheDungeons` |
+| Windows x64 · окно | `BossOfTheDungeons.Desktop-win-x64.zip` | В папке игры откройте `BossOfTheDungeons.Desktop.exe` |
+| Linux x64 с glibc · окно | `BossOfTheDungeons.Desktop-linux-x64.tar.gz` | В папке игры выполните `./BossOfTheDungeons.Desktop` |
+| Windows x64 · терминал | `BossOfTheDungeons-win-x64.zip` | Откройте `BossOfTheDungeons.exe` |
+| Linux x64 с glibc · терминал | `BossOfTheDungeons-linux-x64.tar.gz` | Выполните `./BossOfTheDungeons` |
 
-В [однофайловую игру](docs/development/publishing.md) уже входят .NET и SQLite.
+В [обе поставки](docs/development/publishing.md) входят .NET и SQLite.
+Для MonoGame нужен драйвер OpenGL. Сохраните все файлы распакованной папки.
+Терминал запускается одним файлом.
 Архивы `botd-relay` и `botd-expeditions` предназначены для операторов серверов.
+
+### Игра в терминале
+
 Чтобы запустить игру из исходников, установите **.NET SDK 11**.
 Выполните команду в корне репозитория.
 
@@ -174,9 +182,8 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --host 127.0.0.1:0 --sa
 
 ## Устройство решения
 
-В [решении](BossOfTheDungeons.sln) четыре программы. Терминал запускает
-комнату на компьютере хоста, оконный клиент ведёт одиночный поход
-в первом регионе, ретранслятор соединяет игроков, а сервер Дозора
+В [решении](BossOfTheDungeons.sln) четыре программы. Оба клиента могут
+запустить комнату на компьютере хоста. Ретранслятор соединяет игроков, сервер Дозора
 проверяет результаты и ведёт рейтинг. [Граф зависимостей](docs/development/architecture.md)
 показывает, какие библиотеки входят в каждую поставку. Игра, сервер Дозора
 и [симуляции баланса](tests/BossOfTheDungeons.Simulation.Tests) используют одни правила.
@@ -227,7 +234,7 @@ flowchart LR
     player["Игрок"] -->|Клавиатура| app
     player -->|Мышь или клавиатура| desktop
     subgraph current ["Boss of the Dungeons"]
-        desktop["MonoGame · .NET 11<br/>Первые четыре этажа"]
+        desktop["MonoGame · .NET 11<br/>Ввод, сцена и разбор"]
         desktop <-->|EF Core| save
         app["Терминальная игра<br/>Процесс .NET 11<br/>Ввод, правила и разбор"]
         save[("Файл SQLite<br/>Журнал решений и хроника")]
@@ -252,11 +259,11 @@ EF Core и SQLite в процессе игры. База не открывает
 
 ```mermaid
 flowchart LR
-    owner["Игрок-хост"] -->|Клавиатура| host
-    friends["1–3 друга"] -->|Клавиатура| guest
+    owner["Игрок-хост"] --> host
+    friends["1–3 друга"] --> guest
     subgraph hostmode ["Boss of the Dungeons · локальная сеть"]
-        guest["Клиент · .NET<br/>Терминал друга<br/>Ввод и показ игры"]
-        host["Хост · ASP.NET Core<br/>Терминал и Listen Server<br/>Проверка и расчёт хода"]
+        guest["Клиент · .NET<br/>Терминал или MonoGame<br/>Ввод и показ игры"]
+        host["Хост · ASP.NET Core<br/>Любой клиент и Listen Server<br/>Проверка и расчёт хода"]
         log[("Файл SQLite хоста<br/>Журнал отряда и хроника")]
         guest -->|SignalR| host
         host <-->|EF Core| log
@@ -266,9 +273,9 @@ flowchart LR
 Показан прямой путь по локальной сети. У каждого друга свой клиент.
 Клиент отправляет команды, хост рассылает обновления по тому же соединению.
 У каждого игрока один герой.
-Сервер запускает только хост, одновременно играющий в своём терминале.
-Игра поставляется одним файлом на платформу. Оператор может установить
-[самостоятельный ретранслятор](deploy/README.md) или запустить игру с `--relay`.
+Хост играет на том же компьютере, где работает комната.
+Оператор может установить
+[самостоятельный ретранслятор](deploy/README.md) или запустить терминал с `--relay`.
 Адрес даёт возможность связаться с игрой. Занятие места подтверждает хост.
 
 Если хост записал покупку и связь оборвалась до ответа,

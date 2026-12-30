@@ -4,9 +4,9 @@
 
 ## Как читать решение
 
-В решении четыре точки входа и шесть библиотек. Терминал поддерживает
-одиночный поход, хоста и гостя. Оконный клиент на MonoGame использует
-те же правила и SQLite на первых четырёх этажах. Две службы оператора развёртываются
+В решении четыре точки входа и шесть библиотек. Терминал и окно MonoGame
+поддерживают одиночную игру, Дозор и сетевой поход в роли хоста или гостя.
+Они используют общие правила и SQLite. Две службы оператора развёртываются
 независимо. Ретранслятор соединяет игроков через интернет, Дозор проверяет
 результаты ежедневной экспедиции. Для игры в локальной сети обе службы можно отключить.
 
@@ -18,6 +18,9 @@ flowchart TD
     Desktop["Окно · MonoGame"] --> Application
     Desktop --> Domain
     Desktop --> Infrastructure
+    Desktop --> Presentation
+    Desktop --> Relay
+    Desktop --> Contracts
     Cli["Игра · CLI"] --> Presentation
     Cli --> Infrastructure
     Cli --> Contracts
@@ -43,8 +46,8 @@ flowchart TD
 | [Domain](../../src/BossOfTheDungeons.Domain) | Правила похода, боя, героев, торговли, кузни, Атласа и Дозора. Зависит только от стандартной библиотеки |
 | [Application](../../src/BossOfTheDungeons.Application) | Сеансы, допуск в комнату, подтверждение хода, права хоста, хроника, проверка попыток Дозора и [интерфейсы адаптеров](../../src/BossOfTheDungeons.Application/Ports) |
 | [Contracts](../../src/BossOfTheDungeons.Contracts) | Общий [формат решений](../../src/BossOfTheDungeons.Contracts/Replays/DecisionCodec.cs) и [сообщения HTTP](../../src/BossOfTheDungeons.Contracts/Watch) для игры и Дозора |
-| [Desktop](../../src/BossOfTheDungeons.Desktop) | Оконная игра. Play управляет выбором, Rendering рисует кадры, Controls отвечает за ввод |
-| [Presentation](../../src/BossOfTheDungeons.Presentation) | Терминал, размеры экрана, текст, проекция похода в меню. `ConsoleGame` и `PartyBoard` |
+| [Desktop](../../src/BossOfTheDungeons.Desktop) | Оконная игра. GameClient переключает режимы, Play ведёт поход, Network управляет комнатой, Rendering рисует кадры, Controls отвечает за ввод |
+| [Presentation](../../src/BossOfTheDungeons.Presentation) | Терминал, размеры экрана, текст, проекция похода в меню. `ConsoleGame` ведёт игру в терминале. Оба клиента используют `PartyBoard`, справочник и осмотр врагов |
 | [Infrastructure](../../src/BossOfTheDungeons.Infrastructure) | [Локальная база](../../src/BossOfTheDungeons.Infrastructure/Persistence), [комната SignalR и сетевые подключения](../../src/BossOfTheDungeons.Infrastructure/Multiplayer), [клиент Дозора](../../src/BossOfTheDungeons.Infrastructure/Watch) |
 | [Relay](../../src/BossOfTheDungeons.Relay) | Служба ASP.NET Core и протокол туннеля. `RelayBroker` соединяет пару сокетов, `RelayIdentity` управляет ключами оператора |
 | [Игра](../../src/BossOfTheDungeons/Program.cs) | Выбор режима и сборка зависимостей для интерактивной игры, разбора, хоста, гостя и `--relay` |

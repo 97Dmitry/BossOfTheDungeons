@@ -1,4 +1,4 @@
-# Однофайловая сборка и ретранслятор
+# Поставка двух клиентов, Дозора и ретранслятора
 
 [Разработка](README.md) · [Инструкция игроку](../player/network.md) · [Инструкция оператору](../../deploy/README.md) · [Спецификация](../design/specs/network/connection.md)
 
@@ -6,7 +6,7 @@
 
 Номер версии задаёт `<Version>` в [Directory.Build.props](../../Directory.Build.props).
 Для нового выпуска сначала внесите изменение версии в `master` через PR.
-Например, версии `16.0.0` соответствует тег `v16.0.0`. Для предварительных
+Например, версии `17.0.0` соответствует тег `v17.0.0`. Для предварительных
 сборок допустимы суффиксы `-alpha.1`, `-beta.1` и `-rc.1` с номером итерации.
 GitHub помечает такие выпуски как **Pre-release** и сохраняет текущий **Latest**.
 
@@ -29,8 +29,8 @@ GitHub помечает такие выпуски как **Pre-release** и со
 
 ```sh
 git fetch origin master
-git tag -a v16.0.0 origin/master -m "Boss of the Dungeons v16.0.0"
-git push origin refs/tags/v16.0.0
+git tag -a v17.0.0 origin/master -m "Boss of the Dungeons v17.0.0"
+git push origin refs/tags/v17.0.0
 ```
 
 [Release](../../.github/workflows/release.yml) проверяет версию и коммит,
@@ -43,16 +43,17 @@ git push origin refs/tags/v16.0.0
 
 Если тег указывает на другой коммит или для версии уже существует выпуск
 либо черновик, публикация остановится. Откройте имеющийся черновик и проверьте
-все четыре архива и `SHA256SUMS` перед публикацией. Если загрузка оборвалась,
+все шесть архивов и `SHA256SUMS` перед публикацией. Если загрузка оборвалась,
 неполный черновик можно удалить и повторить запуск для того же коммита.
 Для исправления уже опубликованной версии выпустите следующую.
 
 ### Файлы релиза
 
+- `BossOfTheDungeons.Desktop-win-x64.zip` и `BossOfTheDungeons.Desktop-linux-x64.tar.gz` содержат папку игры с MonoGame, нативными библиотеками и лицензиями. Распакуйте её целиком.
 - `BossOfTheDungeons-win-x64.zip` и `BossOfTheDungeons-linux-x64.tar.gz` содержат по одному исполняемому файлу игры.
 - `botd-relay-linux-x64.tar.gz` содержит [ретранслятор и файлы службы](../../deploy/README.md).
 - `botd-expeditions.tar.gz` предназначен для [развёртывания Дозора с PostgreSQL](expeditions.md).
-- `SHA256SUMS` содержит суммы четырёх архивов. Чтобы проверить скачанные файлы в Linux, выполните `sha256sum --check --ignore-missing SHA256SUMS` в папке загрузки. В PowerShell сравните `Get-FileHash .\BossOfTheDungeons-win-x64.zip -Algorithm SHA256` со строкой этого архива.
+- `SHA256SUMS` содержит суммы шести архивов. Чтобы проверить скачанные файлы в Linux, выполните `sha256sum --check --ignore-missing SHA256SUMS` в папке загрузки. В PowerShell сравните `Get-FileHash .\BossOfTheDungeons-win-x64.zip -Algorithm SHA256` со строкой этого архива.
 
 Для локальной проверки после сборки и проверки игры и ретранслятора
 из следующего раздела выполните из корня репозитория команды ниже.
@@ -71,13 +72,14 @@ scripts/package-release.sh artifacts/release artifacts/github-release
 
 Запустите [скрипт публикации](../../scripts/publish.sh) из корня решения
 на Linux x64. Потребуются SDK .NET 11 из [global.json](../../global.json),
-Bash, GNU coreutils, tar, gzip и доступ к NuGet.
+Bash, GNU coreutils, tar, gzip, zip, unzip, file, Mesa с OpenGL и доступ к NuGet.
 
 ```sh
 scripts/publish.sh artifacts/release
 scripts/verify-release.sh artifacts/release
 cd artifacts/release
 sha256sum --check SHA256SUMS
+sha256sum --check desktop.sha256
 tar -tzf botd-relay-linux-x64.tar.gz
 ./linux-x64/BossOfTheDungeons --licenses
 ./relay-linux-x64/BossOfTheDungeons.RelayHost --licenses
@@ -90,6 +92,10 @@ tar -tzf botd-relay-linux-x64.tar.gz
 На копии проверяет `--check-save` и продолжение похода в другом процессе.
 Затем запускает извлечённую службу на локальном динамическом порту
 и проверяет связь через `--check-relay` из опубликованной игры.
+Затем [проверка Desktop](../../scripts/verify-desktop.sh) распаковывает оба
+архива, сверяет библиотеки и лицензии. Версия Linux запускается с программным
+OpenGL и выводит PNG учебного боя. Формат PE и вид подсистемы Windows
+проверяются на Linux. Запуск с `--help` на Windows входит в отдельное задание CI.
 Для новой поставки выберите пустой каталог.
 Публикуйте контрольные суммы по доверенному каналу.
 
@@ -99,7 +105,9 @@ tar -tzf botd-relay-linux-x64.tar.gz
 | `linux-x64/BossOfTheDungeons` | Игра и режим `--relay` под Linux x64 с glibc |
 | `relay-linux-x64/BossOfTheDungeons.RelayHost` | Отдельный сервер оператора для Linux x64 без игровых сборок |
 | `botd-relay-linux-x64.tar.gz` | Сервер оператора, инструкция, [служба systemd](../../deploy/botd-relay.service) и [пример конфигурации](../../deploy/botd-relay.conf.example) |
-| `SHA256SUMS` | Контрольные суммы трёх программ и архива |
+| `BossOfTheDungeons.Desktop-*` | [Сборки оконного клиента](../../scripts/publish-desktop.sh) для обеих платформ |
+| `desktop.sha256` | Суммы двух архивов Desktop до общей упаковки |
+| `SHA256SUMS` | До упаковки содержит суммы трёх исполняемых файлов и архива ретранслятора |
 
 В Windows выполните `Get-FileHash .\BossOfTheDungeons.exe -Algorithm SHA256`.
 В Linux при потере признака исполняемого файла выполните `chmod u+x ./BossOfTheDungeons`.

@@ -102,6 +102,16 @@ sequenceDiagram
 обходит локальную защиту. При потере единственного активного журнала
 автоматического выбора нового хоста нет.
 
+## Передача между клиентами
+
+[Мастер Desktop](../../src/BossOfTheDungeons.Desktop/Network/NetworkSession.Guest.cs)
+вызывает тот же `ReceiveHandoff`, что и [терминал](../../src/BossOfTheDungeons/Multiplayer).
+До запроса разрешения получатель открывает новый адрес и проверяет связь.
+После активации он ведёт комнату в своём клиенте с блокировкой нового
+файла. Для повторной доставки откройте в Desktop «Сетевой поход» →
+«Восстановить передачу» или запустите любой клиент с `--adr` и `--recover`.
+Смена клиента не переносит право записи сама по себе.
+
 ## Тесты
 
 [Переходы и восстановление](../../tests/BossOfTheDungeons.Tests/Persistence/Parties/NetworkJournalTransferTests.cs)
@@ -109,8 +119,11 @@ sequenceDiagram
 ход перед волной и вывоз добычи после возврата молитвой.
 [Комната](../../tests/BossOfTheDungeons.Tests/Network/Rooms/PartyRoomHandoffTests.cs)
 проверяет допуск, одновременную отмену и отказ от прав, сбой записи
-и повторную доставку.
+и повторную доставку. [Проверка между клиентами](../../tests/BossOfTheDungeons.Tests/Network/Processes/PartyProcessTests.Desktop.cs)
+охватывает оба направления передачи и запись в хроники прежнего и нового
+хоста.
 
 ```sh
 dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-class BossOfTheDungeons.Tests.Persistence.NetworkJournalTransferTests BossOfTheDungeons.Tests.Network.PartyRoomHandoffTests
+dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-class BossOfTheDungeons.Tests.Network.PartyProcessTests BossOfTheDungeons.Tests.Desktop.NetworkTests
 ```

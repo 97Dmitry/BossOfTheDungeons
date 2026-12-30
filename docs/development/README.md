@@ -114,7 +114,7 @@ dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-class Bo
 
 ## Проверка оконного клиента
 
-[Первый эпизод](../player/combat/desktop.md) собирается вместе с решением.
+[Оконный клиент](../player/combat/desktop.md) собирается вместе с решением.
 Воспроизведение похода, ввод и преобразование координат проверяются без GPU.
 
 ```sh
@@ -132,7 +132,14 @@ SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null \
 ```
 
 В [Assets](../../src/BossOfTheDungeons.Desktop/Assets) хранятся оригинальные
-иллюстрации для этого эпизода, созданные с помощью генератора изображений,
+иллюстрации героев, врагов, регионов и приёмов, созданные с помощью генератора изображений,
 и шрифты DejaVu с [условиями распространения](../../src/BossOfTheDungeons.Desktop/Assets/DejaVu-LICENSE.txt).
 PNG и TTF встроены в сборку. При замене листа с фигурами проверьте границы
-спрайтов в [Illustrations](../../src/BossOfTheDungeons.Desktop/Rendering/Illustrations.cs).
+спрайтов в [Illustrations](../../src/BossOfTheDungeons.Desktop/Rendering/Illustrations.cs)
+и привязку суставов в [Skeleton](../../src/BossOfTheDungeons.Desktop/Rendering/Skeleton.cs).
+
+Для проверки позднего боя добавьте `--save /путь/к/походу.sqlite` вместо `--demo`.
+Убедитесь, что на снимке видны новый регион, фазы хранителей и все ячейки
+умений. [Проверка передачи комнаты](handoff.md#передача-между-клиентами)
+запускает терминальный процесс с сетевым клиентом Desktop. Проверка
+[поставки](publishing.md) отдельно запускает графику из распакованного архива.

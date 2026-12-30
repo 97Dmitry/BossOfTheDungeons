@@ -9,7 +9,7 @@ namespace BossOfTheDungeons.Cli;
 internal static class Program
 {
     private const string Usage = """
-        Boss of the Dungeons · тактическое подземелье
+        Boss of the Dungeons · Собор безымянных
         dotnet run --project src/BossOfTheDungeons -- [параметры]
           --seed N       сид подземелья для новых походов (целое 32-битное число)
           --save ПУТЬ    сохранять поход в файл SQLite (по умолчанию run.sqlite)

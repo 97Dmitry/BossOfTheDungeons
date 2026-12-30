@@ -107,7 +107,7 @@ jobs:
             echo "::error::Release or draft $TAG already exists. Nothing overwritten."
             exit 1
           fi
-          options=(--target "$GITHUB_SHA" --generate-notes --title "Boss of the Dungeons $TAG")
+          options=(--target "$GITHUB_SHA" --generate-notes --title "Boss of the Dungeons · Собор безымянных $TAG")
           refs=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq '.[].ref')
           if [[ "$GITHUB_EVENT_NAME" == push ]] || grep -Fxq "refs/tags/$TAG" <<< "$refs"; then
             current=$(gh api "repos/$GH_REPO/commits/refs/tags/$TAG" --jq .sha)

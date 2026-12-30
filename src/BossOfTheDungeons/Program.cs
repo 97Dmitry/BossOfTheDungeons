@@ -51,7 +51,7 @@ internal static class Program
                 using var reader = new StreamReader(input);
                 Console.WriteLine(reader.ReadToEnd());
             }
-            PGlite.PGliteLicenses.Write(Console.Out);
+            PGliteLicenses.Write(Console.Out);
             return 0;
         }
         string? recovery = null;

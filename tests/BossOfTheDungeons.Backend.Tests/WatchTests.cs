@@ -1,20 +1,19 @@
-using System.Net;
 using System.Net.Http.Json;
+using System.Net;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
+using System.Text;
 using BossOfTheDungeons.Application.Watch;
-using BossOfTheDungeons.Client.Watch;
+using BossOfTheDungeons.Contracts.Replays;
+using BossOfTheDungeons.Contracts.Watch;
 using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Watch;
-using BossOfTheDungeons.Postgres;
-using BossOfTheDungeons.Replays;
-using BossOfTheDungeons.Transport.Watch;
+using BossOfTheDungeons.ExpeditionHost.Infrastructure.Postgres;
+using BossOfTheDungeons.Infrastructure.Watch;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
-using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using ServerProgram = BossOfTheDungeons.ExpeditionHost.Program;
 
@@ -29,7 +28,7 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
         public override DateTimeOffset GetUtcNow() => new(Day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
     }
 
-    private static async Task<string> Register(WatchDatabase db, string name)
+    private static async Task<string> Register(IWatchAccounts db, string name)
     {
         var key = RandomNumberGenerator.GetHexString(64);
         Assert.True(await db.RegisterAsync(name, SHA256.HashData(Encoding.ASCII.GetBytes(key)), Token));
@@ -40,7 +39,6 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
     {
         var host = ServerProgram.Build(["--urls", "http://127.0.0.1:0", "--Logging:LogLevel:Default", "Warning"],
             database, new Clock());
-        await ServerProgram.InitializeAsync(host);
         await host.StartAsync(Token);
         return host;
     }
@@ -73,7 +71,6 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
         await using var app = ServerProgram.Build(
             ["--urls", "http://127.0.0.1:0", "--Watch:TrustedProxy", proxy], await fixture.NewDatabase(), new Clock());
         app.MapGet("/test/address", (HttpContext http) => http.Connection.RemoteIpAddress!.ToString());
-        await ServerProgram.InitializeAsync(app);
         await app.StartAsync(Token);
         using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
         client.DefaultRequestHeaders.Add("X-Forwarded-For", "192.0.2.99, 192.0.2.50");
@@ -87,11 +84,12 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
         string database = await fixture.NewDatabase();
         var run = Play(new DailyWatch(Day), false);
         var request = new EntryRequest(Day, run.AttemptId, DecisionCodec.Encode(run.History));
+        await using var operatorPool = NpgsqlDataSource.Create(database);
+        var accounts = new WatchAccounts(operatorPool);
         string key;
         await using (var app = await Start(database))
         {
-            var db = Assert.IsType<WatchDatabase>(app.Services.GetRequiredService<IWatchStore>());
-            key = await Register(db, "Сокол");
+            key = await Register(accounts, "Сокол");
             Uri address = new(app.Urls.Single());
             using var raw = new HttpClient { BaseAddress = address };
             using var client = new WatchClient(address, key);
@@ -120,7 +118,7 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
             Assert.Equal("Сокол", Assert.Single(board.Leaders).Player);
             Assert.Equal(receipt.Result.Damage, board.Damage);
 
-            raw.DefaultRequestHeaders.Authorization = new("Bearer", await Register(db, "Ива"));
+            raw.DefaultRequestHeaders.Authorization = new("Bearer", await Register(accounts, "Ива"));
             Assert.Equal(HttpStatusCode.NotFound,
                 (await raw.GetAsync($"{WatchProtocol.Entries}/{request.Attempt:D}", Token)).StatusCode);
             Assert.Equal(HttpStatusCode.BadRequest, (await raw.PostAsJsonAsync(WatchProtocol.Entries,
@@ -135,7 +133,6 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
         using var next = new WatchClient(new Uri(restarted.Urls.Single()), key);
         Assert.Equal("Verified", (await next.SubmitAsync(request, Token)).State);
         Assert.Equal(1, (await next.LeadersAsync(Day, Token)).Participants);
-        var accounts = Assert.IsType<WatchDatabase>(restarted.Services.GetRequiredService<IWatchStore>());
         Assert.True(await accounts.RevokeAsync("Сокол", Token));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => next.ProfileAsync(Token));
         await restarted.StopAsync(Token);
@@ -144,9 +141,11 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
     [Fact]
     public async Task ConcurrentAdmissionDeduplicatesBeforeTheDailyCutoffAndRollbackLeavesJobRecoverable()
     {
-        await using var db = new WatchDatabase(await fixture.NewDatabase());
-        await Task.WhenAll(db.InitializeAsync(Token), db.InitializeAsync(Token));
-        await Register(db, "Караул");
+        await using var pool = NpgsqlDataSource.Create(await fixture.NewDatabase());
+        var db = new WatchDatabase(pool);
+        var accounts = new WatchAccounts(pool);
+        await Task.WhenAll(WatchDatabase.InitializeAsync(pool, Token), WatchDatabase.InitializeAsync(pool, Token));
+        await Register(accounts, "Караул");
         var entry = new Submission("Караул", Guid.NewGuid(), Day, "[]"u8.ToArray());
         var replies = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => db.AdmitAsync(entry, Day, Token)));
         Assert.Single(replies, r => r.Outcome == Admission.Created);
@@ -160,7 +159,7 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
         Assert.Equal(VerificationStep.Rejected, await service.ProcessNextAsync(Token));
         Assert.Equal(ReceiptState.Rejected, (await service.ReceiptAsync(entry.Player, entry.Attempt, Token))!.State);
         Assert.Empty((await service.LeadersAsync(null, 10, Token)).Leaders);
-        Assert.True(await db.RevokeAsync(entry.Player, Token));
+        Assert.True(await accounts.RevokeAsync(entry.Player, Token));
         Assert.Equal(Admission.Disabled, (await service.SubmitAsync(entry, Token)).Outcome);
     }
 
@@ -168,11 +167,13 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
     public async Task WorkersCompeteForDifferentJobsAndTheWholePartyContributesEvenOutsideTopOne()
     {
         var connection = await fixture.NewDatabase();
-        await using var db = new WatchDatabase(connection);
-        await db.InitializeAsync(Token);
+        await using var pool = NpgsqlDataSource.Create(connection);
+        var db = new WatchDatabase(pool);
+        var accounts = new WatchAccounts(pool);
+        await WatchDatabase.InitializeAsync(pool, Token);
         foreach (var name in new[] { "Ива", "Лис", "Ворон", "Крот" })
         {
-            await Register(db, name);
+            await Register(accounts, name);
             for (byte i = 1; i <= 3; i++)
             {
                 var outcome = await db.AdmitAsync(new(name, Guid.NewGuid(), Day, [i]), Day, Token);
@@ -209,9 +210,11 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
     [InlineData(false)]
     public async Task APersonalRecordCannotHealTheBossRegardlessOfFinishOrder(bool damageFirst)
     {
-        await using var db = new WatchDatabase(await fixture.NewDatabase());
-        await db.InitializeAsync(Token);
-        await Register(db, "Сокол");
+        await using var pool = NpgsqlDataSource.Create(await fixture.NewDatabase());
+        var db = new WatchDatabase(pool);
+        var accounts = new WatchAccounts(pool);
+        await WatchDatabase.InitializeAsync(pool, Token);
+        await Register(accounts, "Сокол");
         var seals = new WatchScore(3, 3, 31, 33_968, 6);
         var speed = new WatchScore(4, 0, 25, 40_974, 4);
         foreach (var score in damageFirst ? new[] { seals, speed } : [speed, seals])
@@ -232,9 +235,11 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
     public async Task AnUnexpectedVerifierFaultIsIsolatedAndEventuallyTerminatesWithoutReward()
     {
         string connection = await fixture.NewDatabase();
-        await using var db = new WatchDatabase(connection);
-        await db.InitializeAsync(Token);
-        await Register(db, "Лис");
+        await using var pool = NpgsqlDataSource.Create(connection);
+        var db = new WatchDatabase(pool);
+        var accounts = new WatchAccounts(pool);
+        await WatchDatabase.InitializeAsync(pool, Token);
+        await Register(accounts, "Лис");
         var bad = new Submission("Лис", Guid.NewGuid(), Day, [1]);
         await db.AdmitAsync(bad, Day, Token);
         static WatchScore? Fault(Submission _) => throw new ArithmeticException();
@@ -268,9 +273,11 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
     [Fact]
     public async Task InvalidOrTruncatedRunsCannotWinAndDoNotPoisonFollowingJobs()
     {
-        await using var db = new WatchDatabase(await fixture.NewDatabase());
-        await db.InitializeAsync(Token);
-        await Register(db, "Ива");
+        await using var pool = NpgsqlDataSource.Create(await fixture.NewDatabase());
+        var db = new WatchDatabase(pool);
+        var accounts = new WatchAccounts(pool);
+        await WatchDatabase.InitializeAsync(pool, Token);
+        await Register(accounts, "Ива");
         var service = new WatchService(db, new Clock(), DecisionCodec.Decode);
         var run = Play(new DailyWatch(Day), true);
         byte[][] malformed =

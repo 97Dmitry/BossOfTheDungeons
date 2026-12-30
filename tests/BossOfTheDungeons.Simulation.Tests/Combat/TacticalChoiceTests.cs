@@ -1,4 +1,4 @@
-using BossOfTheDungeons.Replays;
+using BossOfTheDungeons.Contracts.Replays;
 
 namespace BossOfTheDungeons.Tests.Simulation;
 

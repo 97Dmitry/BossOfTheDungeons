@@ -6,18 +6,16 @@
     <ServerGarbageCollection>true</ServerGarbageCollection>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/BossOfTheDungeons.PGlite/BossOfTheDungeons.PGlite.csproj" />
     <ProjectReference Include="../../src/BossOfTheDungeons.Application/BossOfTheDungeons.Application.csproj" />
-    <ProjectReference Include="../../src/BossOfTheDungeons.Client/BossOfTheDungeons.Client.csproj" />
+    <ProjectReference Include="../../src/BossOfTheDungeons.Contracts/BossOfTheDungeons.Contracts.csproj" />
     <ProjectReference Include="../../src/BossOfTheDungeons.Domain/BossOfTheDungeons.Domain.csproj" />
+    <ProjectReference Include="../../src/BossOfTheDungeons.Infrastructure/BossOfTheDungeons.Infrastructure.csproj" />
     <ProjectReference Include="../../src/BossOfTheDungeons.Presentation/BossOfTheDungeons.Presentation.csproj" />
     <ProjectReference Include="../../src/BossOfTheDungeons.Relay/BossOfTheDungeons.Relay.csproj" />
     <ProjectReference Include="../../src/BossOfTheDungeons.RelayHost/BossOfTheDungeons.RelayHost.csproj" />
-    <ProjectReference Include="../../src/BossOfTheDungeons.Server/BossOfTheDungeons.Server.csproj" />
-    <ProjectReference Include="../../src/BossOfTheDungeons.Storage/BossOfTheDungeons.Storage.csproj" />
-    <ProjectReference Include="../../src/BossOfTheDungeons.Transport/BossOfTheDungeons.Transport.csproj" />
     <ProjectReference Include="../../src/BossOfTheDungeons/BossOfTheDungeons.csproj" />
     <ProjectReference Include="../BossOfTheDungeons.TestSupport/BossOfTheDungeons.TestSupport.csproj" />
+    <PackageReference Include="NetArchTest.Rules" PrivateAssets="all" />
     <PackageReference Include="xunit.v3" />
     <Using Include="Xunit" />
   </ItemGroup>

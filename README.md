@@ -17,8 +17,8 @@
 
 [Развернуть сервер и сыграть](docs/development/expeditions.md) ·
 [Правила](src/BossOfTheDungeons.Domain/Watch/DailyWatch.cs) ·
-[HTTP API](src/BossOfTheDungeons.Server/Watch/WatchApi.cs) ·
-[Транзакции рейтинга](src/BossOfTheDungeons.Postgres/WatchDatabase.Worker.cs)
+[HTTP API](src/BossOfTheDungeons.ExpeditionHost/Api/WatchApi.cs) ·
+[Транзакции рейтинга](src/BossOfTheDungeons.ExpeditionHost/Infrastructure/Postgres/WatchDatabase.Worker.cs)
 
 ## Как проверить архитектуру
 
@@ -26,7 +26,7 @@
 | --- | --- | --- |
 | Сервер перезапустился после приёма заявки | PostgreSQL хранит очередь и квитанции. Проверяющие процессы разбирают задания через `SKIP LOCKED` | [Kestrel и PostgreSQL в Testcontainers](tests/BossOfTheDungeons.Backend.Tests/WatchTests.cs) |
 | Прогноз хода совпадает с результатом атаки | [Правила боя](src/BossOfTheDungeons.Domain) применяются к копии состояния и к реальному бою | [Смена вариантов перед подтверждением](tests/BossOfTheDungeons.Domain.Tests/Battles/Timing/TurnTests.cs) |
-| Ошибка записи при замене похода сохраняет прежний состав и историю | [Транзакция PostgreSQL](src/BossOfTheDungeons.Storage/PGlite/Sql/journal.sql) и [границы хранения](docs/development/decisions.md#adr-005--локальный-postgresql-и-журнал-решений) | [Тест с принудительной ошибкой вставки](tests/BossOfTheDungeons.Tests/Persistence/SaveStoreTests.cs) |
+| Ошибка записи при замене похода сохраняет прежний состав и историю | [Транзакция PostgreSQL](src/BossOfTheDungeons.Infrastructure/Persistence/Sql/journal.sql) и [границы хранения](docs/development/decisions.md#adr-005--локальный-postgresql-и-журнал-решений) | [Тест с принудительной ошибкой вставки](tests/BossOfTheDungeons.Tests/Persistence/SaveStoreTests.cs) |
 | Хост аварийно завершился во время передачи прав | [Протокол передачи](docs/development/handoff.md) фиксирует смену владельца независимо от сетевого ответа | [Запуск двух процессов и восстановление](tests/BossOfTheDungeons.Tests/Network/Processes/PartyProcessTests.Handoff.cs) |
 
 [Архитектурные тесты](tests/BossOfTheDungeons.Tests/Architecture/DependencyTests.cs)
@@ -60,8 +60,7 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --no-save
 ```
 
 **Сохранения.** Поход и хроника хранятся в одной локальной базе PGlite.
-После перехода с JSON начните новый поход. Игра не читает и не переносит
-старые журналы и рекорды. Для отдельного похода выберите свободный путь
+Для отдельного похода выберите свободный путь к каталогу
 через `--save ./second.pglite`. Завершив игру, откройте
 [разбор](docs/player/saves.md) командой с `--review ./second.pglite`.
 Ключ `--check-save ./second.pglite` проверяет весь поход и хронику без запуска игры.
@@ -140,20 +139,21 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --host 127.0.0.1:0 --sa
 
 ## Устройство решения
 
-[Четырнадцать проектов игры и серверов](docs/development/architecture.md) собраны в
-[одном решении](BossOfTheDungeons.sln). Движок воспроизводит поход по сиду и
-принятым решениям. Тот же расчёт используется для прогноза, игры, разбора и
-[симуляций баланса](tests/BossOfTheDungeons.Simulation.Tests).
+В [решении](BossOfTheDungeons.sln) три программы. Игра запускает комнату
+на компьютере хоста, ретранслятор соединяет игроков, а сервер Дозора
+проверяет результаты и ведёт рейтинг. [Граф зависимостей](docs/development/architecture.md)
+показывает, какие библиотеки входят в каждую поставку. Игра, сервер Дозора
+и [симуляции баланса](tests/BossOfTheDungeons.Simulation.Tests) используют одни правила.
 
 | Задача | С чего начать |
 | --- | --- |
 | Изменить правила боя или отряда | [Domain](src/BossOfTheDungeons.Domain) |
-| Разобрать повтор запроса, запись хода или передачу хоста | [Application](src/BossOfTheDungeons.Application) и [Storage](src/BossOfTheDungeons.Storage) |
-| Проверить хранение похода и хроники | [SaveStore](src/BossOfTheDungeons.Storage/PGlite/SaveStore.cs) и [PGlite](src/BossOfTheDungeons.PGlite) |
+| Разобрать повтор запроса, запись хода или передачу хоста | [Комната](src/BossOfTheDungeons.Application/Rooms) и [сетевой журнал](src/BossOfTheDungeons.Application/Journals) |
+| Проверить хранение похода и хроники | [SaveStore](src/BossOfTheDungeons.Infrastructure/Persistence/SaveStore.cs) и [PGlite](src/BossOfTheDungeons.Infrastructure/Persistence/PGlite) |
 | Изменить интерфейс и примерку | [Presentation](src/BossOfTheDungeons.Presentation) |
-| Проверить подключение | [Server](src/BossOfTheDungeons.Server), [Client](src/BossOfTheDungeons.Client) и [Transport](src/BossOfTheDungeons.Transport) |
-| Изменить правила проверки результатов | [WatchService](src/BossOfTheDungeons.Application/Watch/WatchService.cs) и [Replays](src/BossOfTheDungeons.Replays) |
-| Поднять сервер Дозора | [ExpeditionHost](src/BossOfTheDungeons.ExpeditionHost), [Postgres](src/BossOfTheDungeons.Postgres) и [Docker Compose](deploy/expeditions/compose.yaml) |
+| Проверить подключение | [Хост и клиент](src/BossOfTheDungeons.Infrastructure/Multiplayer) и [протокол ретранслятора](src/BossOfTheDungeons.Relay/Transport) |
+| Изменить проверку результатов | [WatchService](src/BossOfTheDungeons.Application/Watch/WatchService.cs) и [формат решений](src/BossOfTheDungeons.Contracts/Replays/DecisionCodec.cs) |
+| Поднять сервер Дозора | [ExpeditionHost](src/BossOfTheDungeons.ExpeditionHost), [схема рейтинга](src/BossOfTheDungeons.ExpeditionHost/Infrastructure/Postgres/schema.sql) и [Docker Compose](deploy/expeditions/compose.yaml) |
 | Запустить службу оператора отдельно от игры | [RelayHost](src/BossOfTheDungeons.RelayHost) и [Relay](src/BossOfTheDungeons.Relay) |
 
 [Архитектурные решения](docs/development/decisions.md) ·
@@ -197,7 +197,7 @@ flowchart LR
     end
 ```
 
-[Хранилище](src/BossOfTheDungeons.Storage) обращается к PGlite через
+[Хранилище](src/BossOfTheDungeons.Infrastructure/Persistence) обращается к PGlite через
 локальный процесс Node.js. Для обмена с игрой он использует стандартные
 потоки. База не открывает сетевой порт. В режиме `--no-save` игра обходится
 без базы.

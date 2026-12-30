@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Text;
-using BossOfTheDungeons.PGlite;
+using BossOfTheDungeons.Infrastructure.Persistence.PGlite;
 
 namespace BossOfTheDungeons.Tests.Persistence;
 

@@ -13,18 +13,13 @@ public sealed class DependencyTests
     {
         ["Domain"] = [],
         ["Application"] = ["Domain"],
-        ["PGlite"] = [],
-        ["Replays"] = ["Domain"],
-        ["Storage"] = ["Application", "Domain", "PGlite", "Replays"],
-        ["Postgres"] = ["Application", "Domain"],
-        ["ExpeditionHost"] = ["Application", "Domain", "Postgres", "Replays", "Server", "Transport"],
+        ["Contracts"] = ["Domain"],
         ["Presentation"] = ["Application", "Domain"],
-        ["Transport"] = [],
-        ["Relay"] = ["Transport"],
+        ["Infrastructure"] = ["Application", "Contracts", "Domain", "Relay"],
+        ["Relay"] = [],
         ["RelayHost"] = ["Relay"],
-        ["Server"] = ["Application", "Domain", "Transport"],
-        ["Client"] = ["Application", "Transport"],
-        ["Cli"] = ["Application", "Client", "Domain", "PGlite", "Presentation", "Relay", "Replays", "Server", "Storage", "Transport"]
+        ["ExpeditionHost"] = ["Application", "Contracts", "Domain"],
+        ["Cli"] = ["Application", "Contracts", "Domain", "Infrastructure", "Presentation", "Relay"]
     };
 
     private static string AssemblyName(string module) => module == "Cli" ? Game : $"{Game}.{module}";
@@ -53,37 +48,31 @@ public sealed class DependencyTests
                 project.Descendants(item).Select(e => e.Attribute("Include")!.Value);
             Assert.Equal(dependencies.Select(AssemblyName).Order(), Includes("ProjectReference")
                 .Select(p => Path.GetFileNameWithoutExtension(p)).Order());
-            Assert.Equal(module is "Server" or "Relay" ? ["Microsoft.AspNetCore.App"] : Array.Empty<string>(), Includes("FrameworkReference"));
+            Assert.Equal(module is "Infrastructure" or "Relay" ? ["Microsoft.AspNetCore.App"] : Array.Empty<string>(), Includes("FrameworkReference"));
             string[] packages = module switch
             {
-                "Client" => ["Microsoft.AspNetCore.SignalR.Client", "Polly.Core"],
-                "Server" => ["FluentValidation"],
-                "Postgres" => ["Dapper", "Npgsql"],
+                "Infrastructure" => ["Microsoft.AspNetCore.SignalR.Client", "Polly.Core"],
                 "ExpeditionHost" =>
                 [
-                    "Microsoft.AspNetCore.OpenApi", "OpenTelemetry.Extensions.Hosting",
+                    "Dapper", "Npgsql", "FluentValidation", "Microsoft.AspNetCore.OpenApi", "OpenTelemetry.Extensions.Hosting",
                     "OpenTelemetry.Instrumentation.AspNetCore", "OpenTelemetry.Exporter.OpenTelemetryProtocol"
                 ],
                 _ => []
             };
             Assert.Equal(packages.Order(), Includes("PackageReference").Order());
             Assert.All(Includes("InternalsVisibleTo"), name =>
-                Assert.Contains(name, new[] { $"{Game}.Tests", $"{Game}.Domain.Tests", $"{Game}.Simulation.Tests", $"{Game}.TestSupport" }));
+                Assert.Contains(name, new[] { $"{Game}.Tests", $"{Game}.Domain.Tests", $"{Game}.Simulation.Tests", $"{Game}.TestSupport", $"{Game}.Backend.Tests" }));
         }
     }
 
     [Theory]
     [InlineData("Domain")]
     [InlineData("Application")]
-    [InlineData("PGlite")]
-    [InlineData("Storage")]
-    [InlineData("Replays")]
-    [InlineData("Transport")]
+    [InlineData("Contracts")]
+    [InlineData("Infrastructure")]
     [InlineData("Presentation")]
-    [InlineData("Client")]
     [InlineData("Relay")]
     [InlineData("RelayHost")]
-    [InlineData("Server")]
     [InlineData("Cli")]
     public void CompiledModulesRespectLayerBoundaries(string module)
     {
@@ -95,17 +84,15 @@ public sealed class DependencyTests
         foreach (string reference in assemblies.Where(name => name.StartsWith(Game, StringComparison.Ordinal)))
             Assert.Contains(reference, Allowed[module].Select(AssemblyName));
 
-        if (module is not ("Server" or "Relay"))
+        if (module is not ("Infrastructure" or "Relay"))
             Assert.DoesNotContain(assemblies, name => name.StartsWith("Microsoft.AspNetCore.Server", StringComparison.Ordinal));
-        if (module is "Cli" or "RelayHost" or "Client" or "Server" or "Relay" or "Transport") return;
+        if (module is "Cli" or "RelayHost" or "Infrastructure" or "Relay") return;
 
         Assert.DoesNotContain(assemblies, name => name.StartsWith("Microsoft.AspNetCore", StringComparison.Ordinal)
             || name.StartsWith("System.Net.", StringComparison.Ordinal));
-        if (module is not ("Storage" or "PGlite" or "Replays")) Assert.DoesNotContain("System.Text.Json", assemblies);
+        if (module != "Contracts") Assert.DoesNotContain("System.Text.Json", assemblies);
         if (module != "Presentation") Assert.DoesNotContain("System.Console", assemblies);
-        if (module == "PGlite") return;
         Assert.DoesNotContain("System.Diagnostics.Process", assemblies);
-        if (module == "Storage") return;
 
         var types = metadata.TypeReferences.Select(h => metadata.GetTypeReference(h))
             .Select(t => $"{metadata.GetString(t.Namespace)}.{metadata.GetString(t.Name)}").ToHashSet();

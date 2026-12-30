@@ -154,6 +154,39 @@ public sealed class RelayOperationsTests : IDisposable
         Assert.Equal(relay.Status, await RelayMonitor.ReadAsync(directory, Token));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AbortedWebSocketIsAConnectionFailureInEitherDirection(bool writing)
+    {
+        using var socket = WebSocket.CreateFromStream(new MemoryStream(), false, null, Timeout.InfiniteTimeSpan);
+        using var remote = WebSocketStream.Create(socket, WebSocketMessageType.Binary);
+        using var local = new MemoryStream([1]);
+        // Both pumps start synchronously. Choose which operation observes the abort first.
+        socket.Abort();
+        var bridge = writing ? RelayWire.BridgeAsync(local, remote, Token) : RelayWire.BridgeAsync(remote, local, Token);
+        var error = await Assert.ThrowsAsync<IOException>(() => bridge);
+        Assert.True(ConnectionErrors.IsConnectionFailure(error));
+    }
+
+    [Fact]
+    public async Task ClosingTheTunnelAfterLocalEofDrainsAnAlreadyAbortedWebSocket()
+    {
+        using var socket = WebSocket.CreateFromStream(new MemoryStream(), false, null, Timeout.InfiniteTimeSpan);
+        using var remote = WebSocketStream.Create(socket, WebSocketMessageType.Binary);
+        using var local = new MemoryStream();
+        socket.Abort();
+        await RelayWire.BridgeAsync(local, remote, Token);
+    }
+
+    [Fact]
+    public async Task NonWritableStreamsStillReportProgrammingErrors()
+    {
+        using var source = new MemoryStream([1]);
+        using var readOnly = new MemoryStream([], writable: false);
+        await Assert.ThrowsAsync<NotSupportedException>(() => RelayWire.BridgeAsync(source, readOnly, Token));
+    }
+
     private sealed class SlowPeer : MemoryStream
     {
         internal int Writes { get; private set; }

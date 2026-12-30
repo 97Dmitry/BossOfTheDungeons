@@ -1,5 +1,5 @@
 using System.Net;
-using BossOfTheDungeons.Transport.Relay;
+using BossOfTheDungeons.Relay.Transport;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Server.Kestrel.Core;

@@ -1,4 +1,5 @@
 global using BossOfTheDungeons.Application.Journals;
-global using BossOfTheDungeons.Client.SignalR;
-global using BossOfTheDungeons.Storage.PGlite;
-global using BossOfTheDungeons.Transport.Relay;
+global using BossOfTheDungeons.Infrastructure.Multiplayer.Client;
+global using BossOfTheDungeons.Infrastructure.Persistence;
+global using BossOfTheDungeons.Relay.Transport;
+global using BossOfTheDungeons.Infrastructure.Multiplayer;

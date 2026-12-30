@@ -1,0 +1,44 @@
+<Project>
+  <!-- npm runs in obj, never in the player's installation. A development build
+       uses Node from PATH. Single-file publishing embeds the target executable. -->
+  <PropertyGroup>
+    <PGliteRuntime Condition="'$(PGliteRuntime)' == '' and '$(PublishSingleFile)' == 'true'">$(RuntimeIdentifier)</PGliteRuntime>
+    <PGliteOptions>--omit=optional</PGliteOptions>
+    <PGliteOptions Condition="'$(PGliteRuntime)' == 'win-x64'">--include=optional --os=win32 --cpu=x64</PGliteOptions>
+    <PGliteOptions Condition="'$(PGliteRuntime)' == 'linux-x64'">--include=optional --os=linux --cpu=x64</PGliteOptions>
+    <PGliteBuild>$(BaseIntermediateOutputPath)pglite/$(Configuration)/$(PGliteRuntime)/</PGliteBuild>
+    <PGliteModules>$(PGliteBuild)node_modules/</PGliteModules>
+    <PGliteDist>$(PGliteModules)@electric-sql/pglite/dist/</PGliteDist>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PGliteManifest Include="$(MSBuildThisFileDirectory)package.json;$(MSBuildThisFileDirectory)package-lock.json" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../worker.cjs;$(PGliteDist)index.cjs;$(PGliteDist)pglite.data;$(PGliteDist)pglite.wasm;$(PGliteDist)initdb.wasm"
+                      LogicalName="PGlite.%(Filename)%(Extension)" WithCulture="false" />
+    <EmbeddedResource Condition="'$(PGliteRuntime)' == 'linux-x64'"
+                      Include="$(PGliteModules)node-linux-x64/bin/node" LogicalName="PGlite.node" />
+    <EmbeddedResource Condition="'$(PGliteRuntime)' == 'win-x64'"
+                      Include="$(PGliteModules)node-win-x64/bin/node.exe" LogicalName="PGlite.node" />
+    <EmbeddedResource Include="$(PGliteModules)@electric-sql/pglite/LICENSE" LogicalName="PGlite.License" />
+    <!-- PostgreSQL REL_19_0/COPYRIGHT and nodejs/node v24.22.3/LICENSE.
+         The Windows npm distribution only includes the executable. -->
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)PostgreSQL.LICENSE" LogicalName="PostgreSQL.License" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)Node.LICENSE" LogicalName="Node.License" />
+  </ItemGroup>
+
+  <!-- The SDK normally removes RuntimeIdentifier on references to libraries.
+       Keep the guard independent of npm's incremental restore stamp. -->
+  <Target Name="ValidatePGliteRuntime" BeforeTargets="PrepareForBuild">
+    <Error Condition="('$(PublishSingleFile)' == 'true' or '$(PGliteRuntime)' != '') and '$(PGliteOptions)' == '--omit=optional'"
+           Text="Use scripts/publish.sh or pass -p:PGliteRuntime=win-x64 or -p:PGliteRuntime=linux-x64 matching the target RID." />
+    <Error Condition="'$(PGliteRuntime)' != '' and '$(RuntimeIdentifier)' != '' and '$(PGliteRuntime)' != '$(RuntimeIdentifier)'"
+           Text="PGliteRuntime must match RuntimeIdentifier." />
+  </Target>
+
+  <Target Name="InstallPGlite" BeforeTargets="PrepareForBuild"
+          Inputs="@(PGliteManifest);$(MSBuildThisFileFullPath)" Outputs="$(PGliteBuild)installed">
+    <Copy SourceFiles="@(PGliteManifest)" DestinationFolder="$(PGliteBuild)" />
+    <Exec WorkingDirectory="$(PGliteBuild)" Command="npm ci --ignore-scripts --no-audit --no-fund $(PGliteOptions)" />
+    <Touch Files="$(PGliteBuild)installed" AlwaysCreate="true" />
+  </Target>
+</Project>

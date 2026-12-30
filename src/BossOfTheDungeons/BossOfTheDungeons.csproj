@@ -3,16 +3,12 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../BossOfTheDungeons.Replays/BossOfTheDungeons.Replays.csproj" />
-    <ProjectReference Include="../BossOfTheDungeons.PGlite/BossOfTheDungeons.PGlite.csproj" />
     <ProjectReference Include="../BossOfTheDungeons.Application/BossOfTheDungeons.Application.csproj" />
-    <ProjectReference Include="../BossOfTheDungeons.Client/BossOfTheDungeons.Client.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.Contracts/BossOfTheDungeons.Contracts.csproj" />
     <ProjectReference Include="../BossOfTheDungeons.Domain/BossOfTheDungeons.Domain.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.Infrastructure/BossOfTheDungeons.Infrastructure.csproj" />
     <ProjectReference Include="../BossOfTheDungeons.Presentation/BossOfTheDungeons.Presentation.csproj" />
     <ProjectReference Include="../BossOfTheDungeons.Relay/BossOfTheDungeons.Relay.csproj" />
-    <ProjectReference Include="../BossOfTheDungeons.Server/BossOfTheDungeons.Server.csproj" />
-    <ProjectReference Include="../BossOfTheDungeons.Storage/BossOfTheDungeons.Storage.csproj" />
-    <ProjectReference Include="../BossOfTheDungeons.Transport/BossOfTheDungeons.Transport.csproj" />
     <InternalsVisibleTo Include="BossOfTheDungeons.Tests" />
     <EmbeddedResource Include="ThirdPartyNotices.txt" LogicalName="Client.Licenses" />
     <EmbeddedResource Include="$(NetCoreRoot)LICENSE.txt" LogicalName="Runtime.License" />

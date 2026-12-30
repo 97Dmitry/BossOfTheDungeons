@@ -30,10 +30,20 @@ trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 tar --no-same-owner -xzf "$archive" -C "$work"
 app="$work/botd-expeditions/app"
-test -s "$app/BossOfTheDungeons.ExpeditionHost.dll"
 test -s "$app/BossOfTheDungeons.ExpeditionHost.runtimeconfig.json"
-test -s "$app/ThirdPartyNotices.txt"
-for excluded in BossOfTheDungeons.PGlite.dll BossOfTheDungeons.Storage.dll BossOfTheDungeons.dll libcoreclr.so; do
+# Only shared rules and contracts belong alongside the API. In particular,
+# the game infrastructure would bring Node.js and the local database with it.
+diff -u - <(find "$app" -name 'BossOfTheDungeons*.dll' -printf '%f\n' | LC_ALL=C sort) <<'MODULES'
+BossOfTheDungeons.Application.dll
+BossOfTheDungeons.Contracts.dll
+BossOfTheDungeons.Domain.dll
+BossOfTheDungeons.ExpeditionHost.dll
+MODULES
+for component in Dapper Npgsql FluentValidation OpenTelemetry; do
+    test -s "$app/$component.dll"
+    grep -Fxq "$component" "$app/ThirdPartyNotices.txt"
+done
+for excluded in libcoreclr.so Microsoft.AspNetCore.SignalR.Client.dll Polly.Core.dll; do
     test ! -e "$app/$excluded"
 done
 : > "$work/empty.env"

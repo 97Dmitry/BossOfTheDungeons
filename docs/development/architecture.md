@@ -4,78 +4,86 @@
 
 ## Как читать решение
 
-Игра — модульный монолит. В одиночном походе точка входа собирает интерфейс,
-сеанс и хранилище. При создании комнаты она дополнительно запускает Kestrel.
-Гость открывает исходящее соединение. Для сохранения игра запускает локальный процесс PGlite.
-Для связи через интернет оператор разворачивает независимый ретранслятор.
+В решении три точки входа и шесть библиотек. Игрок запускает одну программу
+для одиночного похода, хоста и гостя. Две службы оператора развёртываются
+независимо. Ретранслятор соединяет игроков через интернет, Дозор проверяет
+результаты ежедневной экспедиции. Для игры в локальной сети обе службы можно отключить.
 
-Стрелка показывает прямой `ProjectReference`. Точки входа в систему — CLI, RelayHost и ExpeditionHost. Пространства имён и имена сборок начинаются с `BossOfTheDungeons`.
+Стрелка показывает прямой `ProjectReference`. Префикс имён сборок
+`BossOfTheDungeons` опущен. Игровая программа обозначена как CLI.
 
 ```mermaid
 flowchart TD
     Cli["Игра · CLI"] --> Presentation
-    Cli --> Storage
-    Cli --> Replays
-    Storage --> Replays
-    Replays --> Domain
-    ExpeditionHost --> Server
-    ExpeditionHost --> Application
-    ExpeditionHost --> Domain
-    ExpeditionHost --> Transport
-    ExpeditionHost --> Replays
-    ExpeditionHost --> Postgres
-    Postgres --> Domain
-    Postgres --> Application
-    Server --> Domain
-    Cli -->|Лицензии| PGlite
-    Storage --> PGlite
-    Cli --> Server
-    Cli --> Client
+    Cli --> Infrastructure
+    Cli --> Contracts
     Cli --> Relay
-    Cli --> Transport
     Cli --> Application
     Cli --> Domain
-    RelayHost["Программа оператора · RelayHost"] --> Relay
-    Relay --> Transport
-    Server --> Transport
-    Client --> Transport
-    Server --> Application
-    Client --> Application
+    ExpeditionHost["Дозор · ExpeditionHost"] --> Contracts
+    ExpeditionHost --> Application
+    ExpeditionHost --> Domain
+    RelayHost["Ретранслятор · RelayHost"] --> Relay
     Presentation --> Application
-    Storage --> Application
     Presentation --> Domain
-    Storage --> Domain
+    Infrastructure --> Relay
+    Infrastructure --> Contracts
+    Infrastructure --> Application
+    Infrastructure --> Domain
+    Contracts --> Domain
     Application --> Domain
 ```
 
-| Проект | Ответственность и точка входа |
+| Проект | Ответственность |
 | --- | --- |
-| [Domain](../../src/BossOfTheDungeons.Domain) | Правила похода, боя, героев, торговли, кузни и Атласа. Зависит только от стандартной библиотеки |
-| [Application](../../src/BossOfTheDungeons.Application) | Сеансы, допуск в комнату, подтверждение хода, права хоста, хроника и [интерфейсы адаптеров](../../src/BossOfTheDungeons.Application/Ports) |
+| [Domain](../../src/BossOfTheDungeons.Domain) | Правила похода, боя, героев, торговли, кузни, Атласа и Дозора. Зависит только от стандартной библиотеки |
+| [Application](../../src/BossOfTheDungeons.Application) | Сеансы, допуск в комнату, подтверждение хода, права хоста, хроника, проверка попыток Дозора и [интерфейсы адаптеров](../../src/BossOfTheDungeons.Application/Ports) |
+| [Contracts](../../src/BossOfTheDungeons.Contracts) | Общий [формат решений](../../src/BossOfTheDungeons.Contracts/Replays/DecisionCodec.cs) и [сообщения HTTP](../../src/BossOfTheDungeons.Contracts/Watch) для игры и Дозора |
 | [Presentation](../../src/BossOfTheDungeons.Presentation) | Терминал, размеры экрана, текст, проекция похода в меню. `ConsoleGame` и `PartyBoard` |
-| [Storage](../../src/BossOfTheDungeons.Storage) | Блокировка сеанса, SQL-схема, запись и восстановление решений, хроника и контрольные суммы |
-| [Replays](../../src/BossOfTheDungeons.Replays) | Строгий контракт решений для восстановления похода и проверки результатов на сервере |
-| [Postgres](../../src/BossOfTheDungeons.Postgres) | Пул Npgsql, запросы Dapper, очередь проверки и проекция лучших результатов |
-| [ExpeditionHost](../../src/BossOfTheDungeons.ExpeditionHost) | Kestrel, выпуск и отзыв ключей, фоновые проверки, OpenAPI и OpenTelemetry |
-| [PGlite](../../src/BossOfTheDungeons.PGlite) | Запуск PostgreSQL в WebAssembly, обмен с дочерним процессом через каналы ввода-вывода. У проекта нет ссылок на игровые сборки |
-| [Transport](../../src/BossOfTheDungeons.Transport) | Адреса, лимиты сообщений и обмен через WebSocket. Не требует игровых сборок |
-| [Server](../../src/BossOfTheDungeons.Server) | Адаптер игрового хоста на ASP.NET Core. `PartyHub` передаёт запросы в `IPartyEndpoint` |
-| [Client](../../src/BossOfTheDungeons.Client) | Клиент SignalR и исходящий туннель хоста. `PartyClient` реализует `IHandoffSource` |
-| [Relay](../../src/BossOfTheDungeons.Relay) | Служба ASP.NET Core. `RelayBroker` соединяет пару сокетов, `RelayIdentity` управляет ключами оператора |
-| [Игра](../../src/BossOfTheDungeons/Program.cs) | Разбор аргументов и сборка зависимостей для интерактивного режима, разбора, хоста, гостя и `--relay` |
-| [RelayHost](../../src/BossOfTheDungeons.RelayHost/Program.cs) | Самостоятельная точка входа оператора. В поставку входят только `RelayHost`, `Relay`, `Transport` и их среда выполнения |
+| [Infrastructure](../../src/BossOfTheDungeons.Infrastructure) | [Локальная база](../../src/BossOfTheDungeons.Infrastructure/Persistence), [комната SignalR и сетевые подключения](../../src/BossOfTheDungeons.Infrastructure/Multiplayer), [клиент Дозора](../../src/BossOfTheDungeons.Infrastructure/Watch) |
+| [Relay](../../src/BossOfTheDungeons.Relay) | Служба ASP.NET Core и протокол туннеля. `RelayBroker` соединяет пару сокетов, `RelayIdentity` управляет ключами оператора |
+| [Игра](../../src/BossOfTheDungeons/Program.cs) | Выбор режима и сборка зависимостей для интерактивной игры, разбора, хоста, гостя и `--relay` |
+| [ExpeditionHost](../../src/BossOfTheDungeons.ExpeditionHost) | [HTTP API](../../src/BossOfTheDungeons.ExpeditionHost/Api) на ASP.NET Core, ключи игроков, фоновые проверки, [база рейтинга](../../src/BossOfTheDungeons.ExpeditionHost/Infrastructure/Postgres), OpenAPI и OpenTelemetry |
+| [RelayHost](../../src/BossOfTheDungeons.RelayHost/Program.cs) | Команды оператора и метрики. Из библиотек решения поставляется только `Relay` |
+
+### Где проходят границы
+
+Игровая команда поступает в `Application` с клавиатуры или по сети.
+Правила в `Domain` решают, допустим ли ход. При успешном ходе сеанс вызывает
+порт хранения. Реализацию выбирает точка входа. Поэтому сценарий можно
+проверить с подставным хранилищем без запуска PostgreSQL и Kestrel.
+
+В игре [хост SignalR](../../src/BossOfTheDungeons.Infrastructure/Multiplayer/Hosting)
+принимает запросы отряда, а [клиент](../../src/BossOfTheDungeons.Infrastructure/Multiplayer/Client)
+открывает соединение и получает состояние комнаты. Переход между ролями
+при передаче хоста происходит в том же процессе. Сетевой код и локальная
+база входят в одну игровую библиотеку `Infrastructure`.
+
+| Данные | Кто записывает | Где хранятся |
+| --- | --- | --- |
+| Поход, состав, решения, хроника | Игра на машине владельца сохранения | Один [каталог PGlite](replays.md) на профиль |
+| Заявки Дозора, квитанции, лучшие результаты | Сервер Дозора через Npgsql и Dapper | [PostgreSQL оператора](expeditions.md) |
+| Активные пары подключений | Ретранслятор | В памяти процесса до закрытия комнаты |
+
+JSON задаёт формат отдельного решения в столбце `decision.payload`.
+При загрузке SQL собирает журнал из строк, а игра проверяет его и воспроизводит
+ходы. При [передаче хоста](handoff.md) новый владелец получает журнал по сети.
+Отдельного JSON-файла сохранения нет. В Дозор игрок отправляет решения
+конкретной попытки. Сервер сам вычисляет очки. Каталог PGlite и хроника
+остаются на машине игрока.
 
 [Версии NuGet](../../Directory.Packages.props) общие для всего решения.
 [Параметры сборки](../../Directory.Build.props) отключают транзитивные ссылки
 между проектами. [Архитектурные тесты](../../tests/BossOfTheDungeons.Tests/Architecture/DependencyTests.cs)
-проверяют граф, пакеты, доступ к `internal` и метаданные скомпилированных сборок.
+проверяют зависимости проектов и скомпилированных сборок.
 Например, обращение к `File` из правила боя нарушит границу даже без новой
-ссылки в `csproj`. Внешние зависимости от ASP.NET Core объявлены в двух серверных
-библиотеках и в веб-проекте Дозора. Server принимает команды SignalR и
-отдельно регистрирует HTTP API Дозора с FluentValidation. Клиент
-использует SignalR для комнаты и HTTP с Polly для Дозора.
-[Работа с очередью и разбор отказов](expeditions.md) описывают
-границу между однопользовательской базой PGlite и серверным PostgreSQL.
+ссылки в `csproj`. Внутри `Infrastructure` [тесты на NetArchTest](../../tests/BossOfTheDungeons.Tests/Architecture/AdapterTests.cs)
+проверяют зависимости между пространствами имён. Драйвер PGlite не должен
+знать типы игровых решений, а код сохранений не должен вызывать SignalR.
+[Тесты сервера](../../tests/BossOfTheDungeons.Backend.Tests/BoundaryTests.cs)
+контролируют разделение SQL-схем и клиентских зависимостей.
+Проверки [игры и ретранслятора](../../scripts/verify-release.sh)
+и [архива Дозора](../../scripts/verify-expeditions.sh) сверяют состав поставок.
 
 ## Кто отвечает за инварианты
 
@@ -97,6 +105,34 @@ flowchart TD
 В [модели C4](https://c4model.com/diagrams) контейнер здесь означает процесс
 или хранилище. Следующие схемы показывают вызовы во время игры. Вызов через
 интерфейс может идти в направлении, обратном ссылке между проектами.
+
+## C3 · Проверка результата Дозора
+
+[Program](../../src/BossOfTheDungeons.ExpeditionHost/Program.cs) собирает приложение ASP.NET Core.
+[AddWatchPersistence](../../src/BossOfTheDungeons.ExpeditionHost/Infrastructure/Postgres/WatchPersistence.cs)
+регистрирует общий пул соединений и проверку готовности.
+[Доступ к учётным записям](../../src/BossOfTheDungeons.Application/Watch/IWatchAccounts.cs)
+отделён от [очереди и рейтинга](../../src/BossOfTheDungeons.Application/Watch/IWatchStore.cs).
+Команды выдачи и отзыва ключа могут работать без запуска HTTP-сервера и обработчиков очереди.
+Если инициализация схемы завершается ошибкой, запуск прерывается до приёма запросов.
+
+1. [HTTP API](../../src/BossOfTheDungeons.ExpeditionHost/Api/WatchApi.cs) определяет игрока
+   по ключу, проверяет форму заявки через FluentValidation и передаёт её в
+   [WatchService](../../src/BossOfTheDungeons.Application/Watch/WatchService.cs).
+2. [WatchDatabase](../../src/BossOfTheDungeons.ExpeditionHost/Infrastructure/Postgres/WatchDatabase.cs)
+   блокирует запись игрока. [AdmissionPolicy](../../src/BossOfTheDungeons.Application/Watch/AdmissionPolicy.cs)
+   решает, принять ли заявку в очередь. Ответ `202 Accepted` подтверждает приём.
+   Повтор тех же данных с тем же идентификатором возвращает текущую квитанцию
+   даже после смены суток.
+3. [VerificationWorker](../../src/BossOfTheDungeons.ExpeditionHost/Operations/VerificationWorker.cs)
+   вызывает `WatchService.ProcessNextAsync`. Внутри [транзакции проверки](../../src/BossOfTheDungeons.ExpeditionHost/Infrastructure/Postgres/WatchDatabase.Worker.cs)
+   доменный объект [DailyWatch](../../src/BossOfTheDungeons.Domain/Watch/DailyWatch.cs)
+   воспроизводит поход по решениям игрока. Результат и изменения рейтинга
+   фиксируются вместе. Откат оставляет заявку в очереди.
+
+[Интеграционные тесты](../../tests/BossOfTheDungeons.Backend.Tests/WatchTests.cs)
+проверяют повтор после потери ответа, перезапуск сервера и одновременную
+обработку попыток на PostgreSQL. [Условия зачёта, запуск и диагностика](expeditions.md).
 
 ## C3 · Терминальное приложение
 
@@ -147,8 +183,8 @@ flowchart TB
    события по инициативе до хода героя или конца боя. При победе поход
    обрабатывает награду. В историю
    попадают только принятые решения.
-3. `CampaignSession.Checkpoint` передаёт поход [SaveStore](../../src/BossOfTheDungeons.Storage/PGlite/SaveStore.cs).
-   Под блокировкой сеанса [репозиторий](../../src/BossOfTheDungeons.Storage/PGlite/JournalRepository.cs)
+3. `CampaignSession.Checkpoint` передаёт поход [SaveStore](../../src/BossOfTheDungeons.Infrastructure/Persistence/SaveStore.cs).
+   Под блокировкой сеанса [репозиторий](../../src/BossOfTheDungeons.Infrastructure/Persistence/JournalRepository.cs)
    проверяет размер и добавляет новые решения в транзакции. Сбой записи
    оставляет более новое состояние в памяти с предупреждением «Не сохранено».
    `--no-save` обходится без хранилища.
@@ -156,7 +192,7 @@ flowchart TB
    обновляет [хронику](../../src/BossOfTheDungeons.Application/Chronicle/RunBook.cs) под той же
    блокировкой. Ошибка второй записи не мешает загрузить героя. Хроника
    не участвует в расчёте боя.
-5. При открытии [Replay](../../src/BossOfTheDungeons.Storage/Json/Replay.cs)
+5. При открытии [Replay](../../src/BossOfTheDungeons.Infrastructure/Persistence/Serialization/Replay.cs)
    проверяет версию, редакцию, режим и идентификатор попытки до разбора
    действий, создаёт героя по имени, классу, режиму и сиду и повторяет решения через `Campaign.Play`. [RunRandom](../../src/BossOfTheDungeons.Domain/Randomness/RunRandom.cs)
    отделяет случайность боёв, лавки и добычи. Восстановление зависит от
@@ -188,9 +224,9 @@ flowchart TB
 ## C3 · Хост
 
 [NetworkGame](../../src/BossOfTheDungeons/Multiplayer/NetworkGame.cs) запускает
-[PartyServer](../../src/BossOfTheDungeons.Server/SignalR/PartyServer.cs) при создании игры, `--host` или приёме хоста.
+[PartyServer](../../src/BossOfTheDungeons.Infrastructure/Multiplayer/Hosting/PartyServer.cs) при создании игры, `--host` или приёме хоста.
 В локальной сети хост слушает один выбранный IP и порт. Клиенты подключаются
-через [PartyClient](../../src/BossOfTheDungeons.Client/SignalR/PartyClient.cs) по HTTPS
+через [PartyClient](../../src/BossOfTheDungeons.Infrastructure/Multiplayer/Client/PartyClient.cs) по HTTPS
 с проверкой отпечатка и SignalR поверх WebSocket. До допуска каждый гость
 сверяет с хостом одноразовый код конкретной заявки. Секрет возврата
 действует в пределах запущенного процесса и меняется при переподключении.
@@ -333,14 +369,14 @@ flowchart TB
 одноразовые номера подключений. Он связывает два уже открытых WebSocket
 в одной комнате. При потере управляющего соединения все пары закрываются.
 
-[Хост](../../src/BossOfTheDungeons.Client/Relay/RelayTunnel.cs) пересылает байты
-только на свой игровой порт. [Гость](../../src/BossOfTheDungeons.Client/SignalR/PartyClient.cs)
+[Хост](../../src/BossOfTheDungeons.Infrastructure/Multiplayer/Client/RelayTunnel.cs) пересылает байты
+только на свой игровой порт. [Гость](../../src/BossOfTheDungeons.Infrastructure/Multiplayer/Client/PartyClient.cs)
 устанавливает внутреннее TLS-соединение с этим портом поверх внешнего WSS.
 Внешний сертификат сверяется с адресом оператора, внутренний — с отпечатком
 от хоста. SignalR работает внутри второго соединения. В локальной сети
 гость подключается к игровому порту напрямую.
 
-[PartyHost](../../src/BossOfTheDungeons/Multiplayer/PartyHost.cs) до выдачи приглашения
+[PartyHost](../../src/BossOfTheDungeons.Infrastructure/Multiplayer/PartyHost.cs) до выдачи приглашения
 проходит тот же путь, проверяет идентификатор своего сервера и получение
 уведомления с одноразовым числом. До активации игровая комната недоступна.
 [Поставка и границы проверки](publishing.md) · [Инструкция оператору](../../deploy/README.md).

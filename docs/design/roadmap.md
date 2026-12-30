@@ -181,6 +181,18 @@
 
 ### Лагерь, карта и тайники
 
+**Реализация в кандидате v19**
+
+- [x] [Прогулка и быстрые переходы](../../tests/BossOfTheDungeons.Tests/Desktop/CourtyardTests.cs)
+  и [план терминала от 42×16](../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/CampPlanTests.cs).
+- [x] Маршрут до врат, награды залов и ставки Атласа в [двух клиентах](../player/combat/desktop.md#лагерь-и-карта)
+  и на [доске отряда](../../tests/BossOfTheDungeons.Tests/Network/Board/PartyCacheTests.cs).
+- [x] [Тайник у колодца](specs/interface/camp.md), [повтор и сбой записи](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/WellJournalTests.cs),
+  [согласие отряда](../../tests/BossOfTheDungeons.Tests/Progression/PartyCampaignTests.Cache.cs)
+  и [проверка Дозора](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/WellWatchTests.cs).
+- [x] [Доход и победы над Ключником](../balance/camp-cache.md) на двух тактиках.
+- [ ] Тайный проход, секретный босс и другие варианты встреч.
+
 **Цель.** Из лагеря видно, какой путь ведёт к хранителю, где можно восстановиться
 и чем придётся заплатить за отклонение от маршрута.
 

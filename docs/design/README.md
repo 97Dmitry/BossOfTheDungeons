@@ -9,6 +9,7 @@
 | Область | Спецификации |
 | --- | --- |
 | Дозор | [Ежедневный маршрут, очки и общий хранитель](specs/modes/daily-watch.md) |
+| Лагерь | [Карта, службы и тайник у колодца](specs/interface/camp.md) |
 | Поход | [Режимы и испытания](specs/modes/challenges.md) · [Хроника и энциклопедия](specs/interface/chronicle.md) · [Предпросмотр и отмена решения](specs/interface/visible-choices.md) |
 | Порядок боя | [Инициатива и время](specs/combat/initiative.md) · [Выбор действия противником](specs/combat/enemy-ai.md) · [Взаимодействия врагов и фазы хранителей](specs/combat/coordinated-enemies.md) |
 | Расчёт боя | [Мана и ауры](specs/combat/mana-and-auras.md) · [Урон и состояния](specs/combat/mixed-damage.md) · [Влияние сборки и способы противодействия](specs/combat/build-counters.md) |

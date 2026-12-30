@@ -20,6 +20,7 @@ dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --filt
 | Вопрос | Класс симуляции |
 | --- | --- |
 | Как [тайник у колодца](camp-cache.md) влияет на доход, кузню и победы над Ключником? | [CacheEconomyTests](../../tests/BossOfTheDungeons.Simulation.Tests/Economy/CacheEconomyTests.cs) |
+| Чем отличается риск в [Затопленном склепе](flooded-crypt.md) и Сокровищнице? | [CryptBalanceTests](../../tests/BossOfTheDungeons.Simulation.Tests/Economy/CryptBalanceTests.cs) |
 | Что меняет выбор таланта на одном поле боя? | [TacticalChoiceTests](../../tests/BossOfTheDungeons.Simulation.Tests/Combat/TacticalChoiceTests.cs) |
 | Можно ли пройти три круга каждым подклассом с кузней и без неё? | [TacticalReleaseTests и TacticalForgeReleaseTests](../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/BuildDiversityTests.cs) |
 | Как на исход влияют маршрут и ставка? | [AtlasRouteComparisonTests](../../tests/BossOfTheDungeons.Simulation.Tests/Expeditions/AtlasRouteComparisonTests.cs) |

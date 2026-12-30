@@ -181,7 +181,7 @@
 
 ### Лагерь, карта и тайники
 
-**Реализация в кандидате v19**
+**Реализация в v19**
 
 - [x] [Прогулка и быстрые переходы](../../tests/BossOfTheDungeons.Tests/Desktop/CourtyardTests.cs)
   и [план терминала от 42×16](../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/CampPlanTests.cs).
@@ -191,7 +191,12 @@
   [согласие отряда](../../tests/BossOfTheDungeons.Tests/Progression/PartyCampaignTests.Cache.cs)
   и [проверка Дозора](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/WellWatchTests.cs).
 - [x] [Доход и победы над Ключником](../balance/camp-cache.md) на двух тактиках.
-- [ ] Тайный проход, секретный босс и другие варианты встреч.
+- [x] [Две сделки и тайный проход](../../tests/BossOfTheDungeons.Domain.Tests/Campaigns/SecretRouteTests.cs),
+  [Сборщик долгов](../../tests/BossOfTheDungeons.Domain.Tests/Battles/Encounters/TollkeeperTests.cs)
+  и [сравнение риска](../balance/flooded-crypt.md).
+- [x] Склеп в [MonoGame](../../tests/BossOfTheDungeons.Tests/Desktop/CryptTests.cs),
+  [терминале](../../tests/BossOfTheDungeons.Tests/Interface/Campaigns/SecretPassageTests.cs)
+  и [отряде](../../tests/BossOfTheDungeons.Tests/Progression/PartyCampaignTests.Passage.cs).
 
 **Цель.** Из лагеря видно, какой путь ведёт к хранителю, где можно восстановиться
 и чем придётся заплатить за отклонение от маршрута.

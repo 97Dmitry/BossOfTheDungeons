@@ -7,22 +7,32 @@ using BossOfTheDungeons.Domain.Heroes;
 
 namespace BossOfTheDungeons.Desktop;
 
-internal sealed record Launch(bool Save, string? Path, int? Seed, bool Still, string? Capture, bool Demo)
+internal sealed record Launch(bool Save, string? Path, int? Seed, bool Still, string? Capture, bool Demo,
+    string? Review = null, string? Host = null, string? Guest = null, int? Players = null,
+    string? Recovery = null, string? Watch = null, string? KeyFile = null, DateOnly? Day = null)
 {
     public const string Help = """
-        Собор безымянных · Ржавые врата · MonoGame
+        Собор безымянных · MonoGame
         --seed N        сид нового похода
         --save ФАЙЛ     открыть одиночный поход SQLite или начать новый
-        --no-save       играть без чтения и записи похода
+        --no-save       одиночный поход в памяти
+        --review ФАЙЛ   разбор похода без изменения сохранения
+        --host IP:ПОРТ|internet --save ФАЙЛ [--players 2..4]   создать или продолжить отряд
+        --adr АДРЕС [--recover ФАЙЛ]   присоединиться или завершить передачу хоста
+        --expedition АДРЕС --key-file ФАЙЛ [--save ФАЙЛ]   начать или продолжить Дозор
+        --standings АДРЕС [ГГГГ-ММ-ДД]   рейтинг Дозора
         --demo          учебный бой мага на втором этаже без сохранения
         --still         отключить движение и вспышки
-        --capture PNG   записать первый кадр в новый файл .png и выйти
+        --capture PNG   снимок меню, одиночного похода или разбора в новый файл .png и выход
         """;
 
     public static Launch? Parse(string[] args)
     {
         bool save = true, still = false, demo = false;
-        int? seed = null;
+        int? seed = null, players = null;
+        string? review = null, host = null, guest = null, recovery = null, watch = null, key = null;
+        bool standings = false;
+        DateOnly? day = null;
         string? path = null, capture = null;
         for (int i = 0; i < args.Length; i++)
         {
@@ -33,6 +43,24 @@ internal sealed record Launch(bool Save, string? Path, int? Seed, bool Still, st
                 case "--seed" when value && !demo && seed == null && int.TryParse(args[i + 1], out int n):
                     seed = n; i++; break;
                 case "--save" when value && save && path == null: path = args[++i]; break;
+                case "--review" when value && review == null: review = args[++i]; break;
+                case "--host" when value && host == null: host = args[++i]; break;
+                case "--adr" when value && guest == null: guest = args[++i]; break;
+                case "--recover" when value && recovery == null: recovery = args[++i]; break;
+                case "--players" when value && players == null && int.TryParse(args[i + 1], out int count) && count is >= 2 and <= 4:
+                    players = count; i++; break;
+                case "--key-file" when value && key == null: key = args[++i]; break;
+                case "--expedition" when value && watch == null: watch = args[++i]; break;
+                case "--standings" when value && watch == null:
+                    watch = args[++i];
+                    standings = true;
+                    if (i + 1 < args.Length && !args[i + 1].StartsWith("--", StringComparison.Ordinal))
+                    {
+                        if (!DateOnly.TryParseExact(args[++i], "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                            System.Globalization.DateTimeStyles.None, out var date)) return null;
+                        day = date;
+                    }
+                    break;
                 case "--no-save" when path == null: save = false; break;
                 case "--demo" when path == null && seed == null: save = false; demo = true; break;
                 case "--still": still = true; break;
@@ -41,7 +69,14 @@ internal sealed record Launch(bool Save, string? Path, int? Seed, bool Still, st
                 default: return null;
             }
         }
-        return new Launch(save, path, seed, still, capture, demo);
+        int modes = new[] { review, host, guest, watch }.Count(s => s != null);
+        if (modes > 1 || modes > 0 && !save || players != null && host == null ||
+            capture != null && (host != null || guest != null || watch != null) ||
+            host != null && path == null || recovery != null && guest == null ||
+            (guest != null || review != null || standings) && path != null ||
+            modes > 0 && host == null && seed != null ||
+            (key != null) != (watch != null && !standings)) return null;
+        return new Launch(save, path, seed, still, capture, demo, review, host, guest, players, recovery, watch, key, day);
     }
 
     public Journey Begin(CampaignSession session)

@@ -28,7 +28,24 @@ internal static class Stage
     public static Rectangle Accept => new(828, 629, 438, 62);
     public static Rectangle Option(int row) => new(72, 179 + row * 62, 544, 56);
     public static int First(int selection, int total) => Math.Clamp(selection - 4, 0, Math.Max(total - 8, 0));
-    public static Rectangle Skill(int slot, int count) => new(40 + slot * (count > 5 ? 87 : 102), 639, count > 5 ? 76 : 90, 90);
-    public static int EnemyX(int slot, int count) => count == 1 ? 1090 : 886 + slot * 357;
-    public static Rectangle Target(int slot, int count) => new(EnemyX(slot, count) - 162, 110, 324, 463);
+    public static Rectangle Skill(int slot, int count) => count switch
+    {
+        <= 5 => new(40 + slot * 102, 639, 90, 90),
+        6 => new(40 + slot * 87, 639, 76, 90),
+        _ => new(40 + slot * 75, 639, 68, 90)
+    };
+
+    // Slots are fixed even after a death. Never pack the surviving targets to the left.
+    public static int EnemyX(int slot, int count) => count switch
+    {
+        1 => 1090,
+        2 => 886 + slot * 357,
+        _ => 655 + slot * 310
+    };
+
+    public static Rectangle Target(int slot, int count)
+    {
+        int half = count > 2 ? 145 : 162;
+        return new(EnemyX(slot, count) - half, 110, half * 2, 463);
+    }
 }

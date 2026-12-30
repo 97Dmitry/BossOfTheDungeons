@@ -13,8 +13,10 @@ internal sealed partial class Journey
     public Combat? Combat { get; private set; }
     public Command? Action => (Choices[Selected].Order as Decision.Act)?.Command;
     public Forecast? Preview => Choices[Selected].Forecast;
-    public PlayedTurn? LastTurn => Screen is Screen.Battle or Screen.Log or Screen.Loot or Screen.Defeat or Screen.Victory
-        ? Run?.LastAction : null;
+    public bool HasLog => Run is { Encounters.Count: > 0 } &&
+        (Screen is Screen.Battle or Screen.Defeat or Screen.Victory or Screen.Crowned or Screen.Completed ||
+            Screen == Screen.Loot && Run.History[^1] is Decision.Act or Decision.Encounter or Decision.Extract);
+    public PlayedTurn? LastTurn => HasLog || Screen == Screen.Log ? Run?.LastAction : null;
 
     // Freeze the forecast with its label. Painting a frame never resolves a combat action.
     private void BattleMenu(int selected = 0)
@@ -28,6 +30,8 @@ internal sealed partial class Journey
         {
             var forecast = Combat.Preview(command);
             string detail = forecast == null ? "" : $"Прогноз  {Changes(battle, forecast.Next)}";
+            if (battle.Contract is { Active: true } && forecast?.Next.Contract is { Broken: true })
+                detail += " · Контракт сорвётся";
             string? blocked = forecast == null ? Combat.Blocked(command) : null;
             string hint;
             if (command.TargetsEnemy())
@@ -45,7 +49,7 @@ internal sealed partial class Journey
             return new Choice(Name(command), detail, blocked, new Decision.Act(command), Forecast: forecast, Hint: hint);
         }
         Choice Attack(SkillId skill) => Describe(new Command(_mode, skill, Target));
-        Show(Screen.Battle, Dungeon.Region(Run.DisplayDepth),
+        Show(Screen.Battle, battle.Room.Visit?.Name ?? Dungeon.Region(Run.DisplayDepth),
             [Attack(SkillId.Basic), .. Run.Hero.Skills.Select(Attack), Describe(Command.Guard), Describe(Command.Flask)],
             selected);
     }
@@ -62,6 +66,7 @@ internal sealed partial class Journey
 
     private static string Name(Command command) => command.Kind switch
     {
+        ActionKind.Revive => $"Воскрешение · Герой {command.Target + 1}",
         ActionKind.Guard => "Защита",
         ActionKind.Flask => "Фляга",
         ActionKind.Interrupt => $"Срыв · {Skill.Get(command.Skill).Name}",
@@ -121,24 +126,19 @@ internal sealed partial class Journey
             CloseLog();
             return;
         }
-        if (Screen is not (Screen.Battle or Screen.Loot or Screen.Defeat or Screen.Victory)) return;
+        if (!HasLog) return;
         _beforeLog = (Screen, Selected);
         var review = new BattleReview(Run!, Run!.Encounters[^1]);
-        var entries = review.Turns.Select((turn, i) =>
-        {
-            string detail = Changes(turn.Before, turn.Result.Next);
-            int periodic = turn.Result.Events.Where(e => e.Kind == EventKind.Ailment).Sum(e => e.Amount);
-            if (periodic > 0) detail += $". Урон состояниями {periodic}.";
-            return new Choice($"{i + 1} · {Name(turn.Command)}", detail);
-        }).Reverse();
-        var opening = review.Opening;
-        string start = $"Здоровье {opening.Life} · Барьер {opening.Barrier} · Мана {opening.Mana}";
-        Show(Screen.Log, "Журнал боя", [.. entries, new("До первого хода", start)]);
+        Show(Screen.Log, "Журнал боя", ReviewRows(review));
     }
 
     private void CloseLog()
     {
         if (_beforeLog.Screen == Screen.Battle) BattleMenu(_beforeLog.Selected);
-        else Resume(_beforeLog.Screen == Screen.Loot);
+        else
+        {
+            Resume(_beforeLog.Screen == Screen.Loot);
+            Select(_beforeLog.Selected);
+        }
     }
 }

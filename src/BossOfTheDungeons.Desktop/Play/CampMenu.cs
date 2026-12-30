@@ -1,82 +1,132 @@
 using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Campaigns;
+using BossOfTheDungeons.Domain.Crafting;
+using BossOfTheDungeons.Domain.Equipment;
 using BossOfTheDungeons.Domain.Heroes;
 
 namespace BossOfTheDungeons.Desktop.Play;
 
 internal static class CampMenu
 {
-    public static Choice[] Choices(Campaign run)
+    public static IEnumerable<Choice> Choices(Campaign run)
     {
         var hero = run.Hero;
         var life = hero.Stats().Life;
-        var routes = Dungeon.Routes(run.DisplayDepth).Select(route =>
+        if (run.Atlas == null)
         {
-            var room = run.Scout(route);
-            var (gold, experience, shards, heal) = Rewards.Guaranteed(room);
-            string roster = string.Join(", ", room.Enemies.Select(e => e.Name));
-            string hazards = string.Join(", ", room.Hazards.Select(h => Dungeon.Describe(h).Name));
-            string risk = hazards.Length == 0 ? "" : $" · {hazards}";
-            var node = Dungeon.Describe(route, run.DisplayDepth);
-            string detail = $"{roster}{risk}. Золото +{gold} · Опыт +{experience} · Лечение {heal}%";
-            if (shards > 0) detail += $" · Осколки +{shards}";
-            return new Choice(node.Name, detail, Order: new Decision.Enter(route));
+            foreach (var route in Dungeon.Routes(run.DisplayDepth))
+            {
+                var room = run.Scout(route);
+                var (gold, experience, shards, heal) = Rewards.Guaranteed(room);
+                var node = Dungeon.Describe(route, run.DisplayDepth);
+                string detail = $"{Scout(room)}. Золото +{gold} · Опыт +{experience} · Лечение {heal}%";
+                if (shards > 0) detail += $" · Осколки +{shards}";
+                if (room.Hunt != null) detail += $" · Охота за «{room.Hunt.Prize.Name}»";
+                if (room.LeavesSeal) detail += $" · Печать −{Dungeon.SealPenalty} п. п. сопротивлений";
+                bool violation = run.Contract?.BreaksOn(route) == true;
+                string? warning = violation ? $"Вход в зал «{node.Name}» сорвёт контракт «Три тропы»." : null;
+                if (run.Contract != null)
+                    detail = violation ? $"Контракт сорвётся! {detail}" : $"{Progress(run.Contract)}. {detail}";
+                yield return Encounter(run, node.Name, detail, new Decision.Enter(route), warning);
+            }
+        }
+        else
+            foreach (var option in AtlasMenu.Refuge(run)) yield return option;
+
+        yield return new("Снаряжение", $"Вещей в сумке {hero.Inventory.Bag.Count}. Примерьте находки перед боем.",
+            hero.Inventory.Bag.Count == 0 ? "Сумка пуста." : null, Open: () => Workshop.Gear(hero));
+        yield return new("Таланты", $"Свободных очков {hero.Points}. Изучите доступный талант.",
+            hero.Points == 0 ? "Нет свободных очков." : null, Open: () => Growth.TalentsFor(hero));
+        yield return new("Отдых", $"Восстановить до половины запаса здоровья за {run.RestPrice} золота.",
+            hero.LifeAt(life) == life ? "Здоровье уже полное." : hero.Gold < run.RestPrice ? "Недостаточно золота." : null,
+            new Decision.Rest());
+        yield return new("Герой", $"{run.Rules.Name} · {run.Rules.Goal}. Характеристики, снятие вещей, настои и сброс талантов.",
+            Open: () => Growth.Hero(run));
+        yield return new("Путь героя", $"Очков пути {hero.PathPoints}. Подкласс определяет доступные умения пути.",
+            run.Cleared < Dungeon.BossInterval ? "Победите Ключника." : null, Open: () => Growth.Path(hero));
+        yield return new("Умения", $"Набор {hero.ActiveSet.Number} · Связи, грани и ауры. Измените набор перед боем.",
+            Open: () => Growth.Abilities(hero));
+        yield return new("Лавка", "Купить оружие, доспехи, умения и молитвы. Продать вещи или разобрать на осколки.",
+            Open: () => Workshop.ShopFor(run));
+        yield return new("Кузня", "Улучшения, перековка, руны, перенос свойств и работа с эссенциями. Выберите вещь из сумки.",
+            hero.Inventory.Bag.Count == 0 ? "Сначала снимите вещь в разделе «Герой»." : null, Open: () => Workshop.Forge(run));
+        if (run.OffersContracts)
+            yield return new("Контракты", $"До следующих врат. Награду можно примерить. Цена — {EchoContract.Price} осколка.",
+                Open: () => Contracts(run));
+        if (run.Contract is { } contract)
+            yield return new("Контракт", Progress(contract), Open: () => new(Screen.Contracts, "Контракт", [
+                new(contract.Reward.Name, $"{Rule(contract.Kind).Effect} {Workshop.ItemInfo(contract.Reward)}")]));
+    }
+
+    public static string Scout(Dungeon room)
+    {
+        string roster = string.Join(", ", room.Enemies.Select(e => e.Name));
+        string hazards = string.Join(", ", room.Hazards.Select(h => Dungeon.Describe(h).Name));
+        return hazards.Length == 0 ? roster : $"{roster} · {hazards}";
+    }
+
+    public static Choice Encounter(Campaign run, string name, string detail, Decision.Encounter order, string? warning = null)
+    {
+        if (run.Rules.HasGoal) return new(name, detail, Order: order, Confirmation: warning);
+        Prayer[] options = [Prayer.None, .. Prayers.All.Where(p => run.Hero.Count(p) > 0)];
+        return Choice.Cycle(options, 0, "Выбрать молитву", prayer =>
+        {
+            var cost = prayer == Prayer.None ? "" : $"Потратить молитву «{Prayers.Name(prayer)}»? В запасе {run.Hero.Count(prayer)}.";
+            var confirm = prayer == Prayer.None ? warning : $"{warning} {cost}".Trim();
+            string selected = options.Length == 1 ? "" : $"{Prayers.Name(prayer)}. ";
+            return new(name, selected + detail, Order: order.WithPrayer(prayer), Confirmation: confirm);
         });
-        return
-        [
-            .. routes,
-            new("Снаряжение", $"Вещей в сумке {hero.Inventory.Bag.Count}. Примерьте находки перед боем.",
-                hero.Inventory.Bag.Count == 0 ? "Сумка пуста." : null, Next: Screen.Gear),
-            new("Таланты", $"Свободных очков {hero.Points}. Изучите доступный талант.",
-                hero.Points == 0 ? "Нет свободных очков." : null, Next: Screen.Talents),
-            new("Отдых", $"Восстановить до половины запаса здоровья за {run.RestPrice} золота.",
-                hero.LifeAt(life) == life ? "Здоровье уже полное." : hero.Gold < run.RestPrice ? "Недостаточно золота." : null,
-                new Decision.Rest())
-        ];
     }
 
-    public static Choice[] TalentsFor(Character hero) => Talents.Branches
-        .SelectMany(branch => branch.Nodes
-            .Where(id => Talents.CanReach(id, hero.Learned))
-            .Select(id =>
-            {
-                var node = Talents.Describe(id);
-                string excludes = Talents.Rule(id).Excludes is { } other
-                    ? $" Исключит «{Talents.Describe(other).Name}»." : "";
-                return new Choice(node.Name, $"{branch.Name} · {node.Effect}{excludes}", Order: new Decision.Learn(id));
-            })).ToArray();
-
-    public static Choice[] Gear(Character hero, Slot[] slots)
+    private static Node Rule(ContractKind kind) => kind switch
     {
-        var bag = hero.Inventory;
-        var before = hero.Stats();
-        return bag.Bag.Select((item, index) =>
+        ContractKind.Pilgrimage => new("Три тропы", "Три победы в трёх разных залах."),
+        ContractKind.Abstinence => new("Сухая чаша", $"Без фляги. После действий и ран оставляйте минимум {EchoContract.LifePercent}% жизни."),
+        ContractKind.Haste => new("До звона", $"Три победы за {EchoContract.TurnLimit} тактов."),
+        _ => throw new ArgumentOutOfRangeException(nameof(kind))
+    };
+
+    private static string Progress(EchoContract contract) =>
+        $"{Rule(contract.Kind).Name} · Побед {contract.Wins}/{EchoContract.Rooms}" +
+        (contract.Kind == ContractKind.Haste ? $" · Тактов {contract.Turns}/{EchoContract.TurnLimit}" : "");
+
+    private static Sheet Contracts(Campaign run) =>
+        new(Screen.Contracts, "Контракты", Enum.GetValues<ContractKind>().Select(kind =>
         {
-            var slot = slots[index];
-            var after = HeroStats.Calculate(hero, bag.Preview(item, slot));
-            var removed = bag.Displaced(item, slot).Where(bag.Equipped.ContainsKey).Select(s => bag.Equipped[s].Name);
-            string location = slot switch
-            {
-                Slot.Ring1 => "Первое кольцо",
-                Slot.Ring2 => "Второе кольцо",
-                Slot.Weapon1 => "Правая рука",
-                Slot.Weapon2 => "Левая рука",
-                _ => item.BaseName
-            };
-            string detail = $"{location} · {string.Join(", ", removed.DefaultIfEmpty("свободно"))}. " +
-                $"Здоровье {before.Life} → {after.Life} · Броня {before.Defense.Armor} → {after.Defense.Armor} · " +
-                $"Сила умений {before.Power} → {after.Power}. {string.Join(", ", item.Affixes.Prepend(item.Base))}";
-            string hint = Inventory.Slots(item).Length == 1 ? "" :
-                slot is Slot.Ring1 or Slot.Ring2 ? "Другая ячейка кольца" : "Сменить руку";
-            return new Choice(item.Name, detail, Order: new Decision.Equip(index, slot), Hint: hint);
-        }).ToArray();
+            var rule = Rule(kind);
+            return new Choice(rule.Name, rule.Effect, Open: () => new Sheet(Screen.Contracts, rule.Name,
+                EchoContract.Options(kind).Select(order =>
+                {
+                    var item = run.Offer(order)!.Reward;
+                    string cost = $"Подписать «{rule.Name}» за {EchoContract.Price} осколка? {rule.Effect}";
+                    return new Choice($"{Workshop.Position(order.Slot)} · {item.BaseName}",
+                        $"{rule.Effect} {Workshop.Fit(run.Hero, item, order.Slot)}",
+                        Workshop.Price(run.Hero.Shards, EchoContract.Price, "осколков"), order, Confirmation: cost);
+                }).ToArray()));
+        }).ToArray());
+
+    public static string Cargo(Rewards rewards) =>
+        $"Золото {rewards.Gold} · Осколки {rewards.Shards} · Вещи {rewards.Drops.Length} · " +
+        $"Страницы {rewards.Trophies.Length} · Эссенции {rewards.Essences.Length}";
+
+    public static Choice[] RewardsFor(Campaign run, Rewards reward)
+    {
+        var detail = run.Atlas != null
+            ? $"В груз добавлено. {Cargo(reward)}. Заберите добычу на развилке или победите правителя."
+            : $"Золото +{reward.Gold} (всего {run.Hero.Gold}) · Опыт +{reward.Experience} · Осколки +{reward.Shards}.";
+        if (run.LastTurn?.Next.Contract is { } contract && !contract.Active)
+            detail += contract.Fulfilled ? " Контракт выполнен." : " Контракт сорван.";
+        return [new("Продолжить", detail), .. Contents(reward)];
     }
 
-    public static Choice[] RewardsFor(Character hero, Rewards reward)
+    public static IEnumerable<Choice> Contents(Rewards rewards)
     {
-        var drops = reward.Drops.Select(i => i.Name).Concat(reward.Trophies.Select(s => Skill.Get(s).Name));
-        string detail = $"Золото +{reward.Gold} (всего {hero.Gold}) · Опыт +{reward.Experience} · " +
-            $"Осколки +{reward.Shards}. {string.Join(", ", drops)}";
-        return [new("Продолжить", detail)];
+        foreach (var item in rewards.Drops) yield return new(item.Name, Workshop.ItemInfo(item));
+        foreach (var skill in rewards.Trophies) yield return new(Skill.Get(skill).Name, Skill.Get(skill).Description);
+        foreach (var essence in Essence.All)
+        {
+            int amount = rewards.Essences.Count(type => type == essence.Type);
+            if (amount > 0) yield return new($"{essence.Name} ×{amount}", "Эссенция для направленной замены свойства и закалки.");
+        }
     }
 }

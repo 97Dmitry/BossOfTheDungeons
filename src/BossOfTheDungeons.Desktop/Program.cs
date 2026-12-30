@@ -1,5 +1,3 @@
-using BossOfTheDungeons.Application.Sessions;
-using BossOfTheDungeons.Infrastructure.Persistence;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace BossOfTheDungeons.Desktop;
@@ -22,13 +20,11 @@ internal static class Program
 
         try
         {
-            var store = launch.Save ? new SaveStore(launch.Path ?? SaveStore.DefaultPath) : null;
-            using var session = CampaignSession.Open(store);
-            var journey = launch.Begin(session);
-            using var window = new DungeonGame(journey, launch);
+            using var client = new GameClient(launch);
+            using var window = new DungeonGame(client, launch);
             window.Run();
-            if (session.Flush()) return 0;
-            Console.Error.WriteLine($"Не удалось записать поход. {session.SaveError}");
+            if (client.Flush()) return 0;
+            Console.Error.WriteLine("Не удалось записать поход.");
             return 1;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException

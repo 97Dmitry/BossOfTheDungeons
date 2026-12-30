@@ -117,7 +117,7 @@ public sealed class PlayTests
     }
 
     [Fact]
-    public void GuardianVictoryCanContinueInConsoleAndNeverOverwritesLaterFloors()
+    public void GuardianVictoryUnlocksTheSecondRegionAndResumesItsBattle()
     {
         using var session = CampaignSession.Open();
         var game = SecondFloor(session);
@@ -155,15 +155,16 @@ public sealed class PlayTests
             Play(game, Expedition.Move(run.Hero, battle, run.Seed, Strategy.Tactical, empower: true));
         Assert.Equal(Screen.Loot, game.Screen);
         game.Confirm();
-        Assert.Equal(Screen.Victory, game.Screen);
+        Assert.Equal(Screen.Camp, game.Screen);
         Assert.Equal(5, run.DisplayDepth);
-        Assert.Equal(DecisionStatus.Accepted, session.Play(new Decision.Enter(Route.Shelter)).Status);
-        var later = new Journey(session, -1);
-        Assert.Equal(Screen.Error, later.Screen);
+        Pick(game, 0);
         var history = run.History.Count;
-        later.Confirm();
+        var later = new Journey(session, -1);
+        Assert.Equal(Screen.Battle, later.Screen);
+        Assert.Equal(Dungeon.Region(5), later.Title);
         Assert.Equal(history, run.History.Count);
-        Assert.True(later.Exiting);
+        later.Confirm();
+        Assert.Equal(history + 1, run.History.Count);
     }
 
     [Fact]

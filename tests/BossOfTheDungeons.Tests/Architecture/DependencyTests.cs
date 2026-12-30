@@ -19,7 +19,7 @@ public sealed class DependencyTests
         ["Relay"] = [],
         ["RelayHost"] = ["Relay"],
         ["ExpeditionHost"] = ["Application", "Contracts", "Domain"],
-        ["Desktop"] = ["Application", "Domain", "Infrastructure"],
+        ["Desktop"] = ["Application", "Contracts", "Domain", "Infrastructure", "Presentation", "Relay"],
         ["Cli"] = ["Application", "Contracts", "Domain", "Infrastructure", "Presentation", "Relay"]
     };
 

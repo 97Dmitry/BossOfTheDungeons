@@ -1,0 +1,88 @@
+using BossOfTheDungeons.Domain.Abilities;
+using BossOfTheDungeons.Domain.Battles;
+using BossOfTheDungeons.Domain.Campaigns;
+using BossOfTheDungeons.Domain.Enemies;
+using BossOfTheDungeons.Domain.Heroes;
+using Microsoft.Xna.Framework;
+using static BossOfTheDungeons.Desktop.Rendering.Canvas;
+
+namespace BossOfTheDungeons.Desktop.Rendering;
+
+internal sealed partial class BattlePainter
+{
+    private TurnFilm? _film;
+    public Dungeon? Room => _film?.Before.Room;
+    public bool Playing => _film != null;
+
+    // A replay and a live move use the exact same start and end snapshots.
+    public void Play(PlayedTurn turn, CharacterClassEnum hero) => _film = new(turn, hero);
+
+    public void PlayOpening(Battle battle, CharacterClassEnum hero) => _film = TurnFilm.Opening(battle, hero);
+
+    public void Skip() => _film = null;
+
+    public void Advance(float deltaSeconds)
+    {
+        if (_film == null) return;
+        _film.Advance(deltaSeconds);
+        if (_film.Ended) Skip();
+    }
+
+    public void DrawMotion(float seconds)
+    {
+        if (_film is not { } film) return;
+        var before = film.Before;
+        var room = before.Room;
+        var action = film.Current;
+        int n = before.Enemies.Count;
+        int X(int actor) => actor < 0 ? HeroX : Stage.EnemyX(actor, n);
+        int Height(int actor) => actor < 0 ? 304 : Size(before.Enemies[actor], n);
+        int Dashing(int actor)
+        {
+            int home = X(actor);
+            if (action.Actor != actor || action.Gesture != Gesture.Swing) return home;
+            int gap = X(action.Target) - home;
+            int reach = (int)(.39f * (Height(actor) + Height(action.Target)));
+            return home + (int)(Math.Sign(gap) * Math.Max(0, Math.Abs(gap) - reach) * film.Sample(actor).Dash);
+        }
+
+        void DrawActor(int i)
+        {
+            var pose = film.Sample(i);
+            if (i == TurnFilm.Hero)
+                Hero(film.Class, Dashing(i), Floor, Height(i), seconds, false, pose);
+            else if (before.Enemies[i] is { Alive: true } enemy)
+                Enemy(enemy.Kind, film.Enraged(i), Dashing(i), Floor, Height(i), seconds, false, pose);
+        }
+
+        // Keep the striking actor in front throughout a lunge across other slots.
+        for (int i = TurnFilm.Hero; i < n; i++)
+            if (i != action.Actor) DrawActor(i);
+        DrawActor(action.Actor);
+        Impact.Draw(c, film, HeroX, Floor);
+
+        string actorName = action.Actor < 0 ? Archetypes.For(film.Class).Name : before.Enemies[action.Actor].Name;
+        string title = action.Gesture switch
+        {
+            Gesture.Stagger => "Срыв",
+            _ when action.Move is { } move => Intent.NameOf(move),
+            Gesture.Guard => "Защита",
+            Gesture.Drink => "Фляга",
+            _ => Skill.Get(action.Skill).Name
+        };
+        c.Fill(0, 0, Stage.Width, 66, Ink * .95f);
+        c.Fill(0, 65, Stage.Width, 1, Gold);
+        c.Label(room.Visit?.Name ?? Dungeon.Region(room.Depth), 42, 12, 38, Paper, 496, title: true);
+        c.Label(Position(room), 784, 20, 26, Gold, 301, true);
+        c.Label($"Такт {before.Round} / {Battle.RoundLimit}", 1192, 20, 26, Gold, 183);
+        c.Fill(0, 610, Stage.Width, 200, Ink);
+        c.Fill(0, 610, Stage.Width, 2, Brass);
+        c.Label(actorName, 55, 636, 28, Teal, 760);
+        c.Label(title, 55, 666, 44, Gold, 760, title: true);
+        c.Label("Нажмите, чтобы пропустить", 1145, 676, 26, Muted, 488, true);
+        int progress = (int)(1330 * film.Time / film.Duration);
+        c.Fill(55, 754, 1330, 4, Brass);
+        c.Fill(55, 754, progress, 4, Gold);
+        c.Gem(55 + progress, 756, 9, Paper);
+    }
+}

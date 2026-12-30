@@ -9,7 +9,7 @@ namespace BossOfTheDungeons.Desktop;
 internal sealed class DungeonGame : Game
 {
     private readonly GraphicsDeviceManager _graphics;
-    private readonly Journey _game;
+    private readonly GameClient _client;
     private readonly Launch _launch;
     private readonly Controls _controls = new();
     private SpriteBatch _batch = null!;
@@ -18,20 +18,28 @@ internal sealed class DungeonGame : Game
     private RenderTarget2D _scene = null!;
     private MenuPainter _menu = null!;
     private BattlePainter _battle = null!;
-    private float _impact = 1;
+    private Scenery _scenery = null!;
+    private RoomPainter _room = null!;
     private bool _captured;
 
-    public DungeonGame(Journey game, Launch launch)
+    public DungeonGame(GameClient client, Launch launch)
     {
-        _game = game;
+        _client = client;
         _launch = launch;
         _graphics = new GraphicsDeviceManager(this)
         {
             PreferredBackBufferWidth = 1280,
             PreferredBackBufferHeight = 720
         };
-        Window.Title = "Собор безымянных   ·   Ржавые врата";
+        Window.Title = "Собор безымянных";
         Window.AllowUserResizing = true;
+        Window.TextInput += (_, e) =>
+        {
+            var state = Keyboard.GetState();
+            if (IsActive && !state.IsKeyDown(Keys.LeftControl) && !state.IsKeyDown(Keys.RightControl))
+                _controls.Type(e.Character);
+        };
+        _controls.BeginInput(_client);
         IsMouseVisible = true;
     }
 
@@ -41,8 +49,10 @@ internal sealed class DungeonGame : Game
         _scene = new RenderTarget2D(GraphicsDevice, Stage.Width, Stage.Height);
         _art = new Illustrations(GraphicsDevice);
         _canvas = new Canvas(_batch, _art);
-        _menu = new MenuPainter(_batch, _art, _canvas);
         _battle = new BattlePainter(_batch, _art, _canvas);
+        _menu = new MenuPainter(_battle, _canvas);
+        _scenery = new Scenery(_batch, _art, _canvas);
+        _room = new RoomPainter(_battle, _canvas);
     }
 
     private Rectangle Bounds => Stage.Fit(GraphicsDevice.PresentationParameters.BackBufferWidth,
@@ -52,30 +62,57 @@ internal sealed class DungeonGame : Game
     {
         if (_launch.Capture == null)
         {
-            var last = _game.LastTurn;
-            _controls.Read(_game, Bounds, Keyboard.GetState(), Mouse.GetState(), IsActive);
-            if (!_launch.Still && _game.LastTurn != null && !ReferenceEquals(last, _game.LastTurn))
-                _impact = 0;
-            else _impact = Math.Min(1, _impact + (float)time.ElapsedGameTime.TotalSeconds / .60f);
-            if (_game.Exiting) Exit();
+            float delta = (float)time.ElapsedGameTime.TotalSeconds;
+            var mouse = Mouse.GetState();
+            var run = _client.Solo?.Run;
+            var before = run?.Battle;
+            var last = run?.LastAction;
+            var cursor = Stage.Map(Bounds, mouse.Position);
+            _scenery.Track(cursor?.X ?? Stage.Width / 2, delta, _client.Still);
+            _controls.Read(_client, _battle, _room, Bounds, Keyboard.GetState(), mouse, IsActive);
+            _battle.Advance(delta);
+            if (!_client.Still && run != null && ReferenceEquals(run, _client.Solo?.Run))
+            {
+                if (before != null && run.LastAction is { } turn && !ReferenceEquals(last, turn))
+                    _battle.Play(turn, run.Hero.Class);
+                else if (before == null && run.Battle is { } opened)
+                    _battle.PlayOpening(opened, run.Hero.Class);
+            }
+            _client.Poll();
+            _room.Update(_client.Network?.Room, delta, _client.Still);
+            _controls.BeginInput(_client);
+            if (_client.Exiting) Exit();
         }
         base.Update(time);
     }
 
     protected override void Draw(GameTime time)
     {
-        bool battle = _game.Screen == Screen.Battle;
+        var game = _client.Solo;
+        var net = _client.Network;
+        var party = net?.Room?.Battle ?? _room.Ending;
+        var room = _battle.Room ?? game?.Run?.Battle?.Room;
+        bool battle = _battle.Playing || game?.Screen == Screen.Battle;
+        bool still = _client.Still;
+        float seconds = still ? 0 : (float)time.TotalGameTime.TotalSeconds;
+        var region = Scenery.At(party?.Depth ?? room?.Depth ?? game?.Run?.DisplayDepth ?? 1,
+            party?.Atlas ?? (room?.Visit != null || game?.Run?.Atlas != null),
+            party?.Trial ?? room?.Visit?.Trial ?? false);
         GraphicsDevice.SetRenderTarget(_scene);
         GraphicsDevice.Clear(Canvas.Ink);
         _batch.Begin(samplerState: SamplerState.LinearClamp);
-        _batch.Draw(_art.Gate, new Rectangle(0, 0, Stage.Width, battle ? 614 : Stage.Height), Color.White);
-        if (!_launch.Still) Embers((float)time.TotalGameTime.TotalSeconds);
-        if (battle) _battle.Draw(_game, _impact);
-        else _menu.Draw(_game);
-        if (_game.Notice is { } notice)
+        _scenery.Draw(region, battle ? 614 : party != null ? RoomPainter.Height : Stage.Height, seconds, still);
+        if (_battle.Playing) _battle.DrawMotion(seconds);
+        else if (battle) _battle.Draw(game!, seconds, still);
+        else if (game != null) _menu.Draw(game, seconds, still, _client.WatchStatus);
+        else if (party != null) _room.Draw(net!, party, seconds, still);
+        else _menu.Landing(_client, _controls, seconds);
+        if ((net?.Notice ?? game?.Notice ?? _client.Notice) is { } notice)
         {
-            _canvas.Fill(0, 750, Stage.Width, 60, Canvas.Ink);
-            _canvas.Paragraph(notice, 35, 751, 1370, 22, Canvas.Coral, maxHeight: 55);
+            int width = battle ? BattlePainter.Inspect.Left - 8 :
+                party != null ? RoomPainter.Back.Left - 8 : Stage.Adjust.Left - 8;
+            _canvas.Fill(0, 750, width, 60, Canvas.Ink);
+            _canvas.Paragraph(notice, 25, 751, width - 40, 22, Canvas.Coral, maxHeight: 55);
         }
         _batch.End();
         GraphicsDevice.SetRenderTarget(null);
@@ -93,21 +130,9 @@ internal sealed class DungeonGame : Game
         base.Draw(time);
     }
 
-    private void Embers(float seconds)
-    {
-        for (int i = 0; i < 80; i++)
-        {
-            float age = (i * .318f + seconds * (.08f + .02f * (i % 6))) % 1;
-            int x = (int)(i * 277 % Stage.Width + 22 * MathF.Sin(i + age * 5));
-            int y = (int)(552 - 463 * age);
-            Color color = Canvas.Gold * (.8f * MathF.Sin(MathF.PI * age));
-            _canvas.Fill(x, y, 2, 3, color);
-            _canvas.Light(x, y, 9, color * .65f);
-        }
-    }
-
     protected override void UnloadContent()
     {
+        _battle?.Dispose();
         _scene?.Dispose();
         _art?.Dispose();
         _batch?.Dispose();

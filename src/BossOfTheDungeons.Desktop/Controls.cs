@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework.Input;
 
 namespace BossOfTheDungeons.Desktop;
 
-internal sealed class Controls
+internal sealed partial class Controls
 {
     private KeyboardState _keys;
     private MouseState _mouse;
@@ -28,6 +28,7 @@ internal sealed class Controls
         else if (Pressed(Keys.X)) game.Interrupt();
         else if (Pressed(Keys.F)) game.Empower();
         else if (Pressed(Keys.J)) game.Log();
+        else if (Pressed(Keys.I)) game.Inspect();
         else
         {
             for (int i = 0; i < Math.Min(9, game.Choices.Count); i++)
@@ -49,7 +50,7 @@ internal sealed class Controls
 
     private static void Pointer(Journey game, Point point)
     {
-        if (Stage.Journal.Contains(point) && game.Screen is Screen.Battle or Screen.Loot or Screen.Defeat or Screen.Victory)
+        if (Stage.Journal.Contains(point) && game.HasLog)
         {
             game.Log();
             return;
@@ -60,6 +61,8 @@ internal sealed class Controls
             for (int i = 0; i < count; i++)
                 if (Stage.Skill(i, count).Contains(point)) game.Select(i);
             if (Stage.Apply.Contains(point)) game.Confirm();
+            else if (BattlePainter.Inspect.Contains(point)) game.Inspect();
+            else if (BattlePainter.ToMenu.Contains(point)) game.Back();
             else if (Stage.Empower.Contains(point)) game.Empower();
             else if (Stage.Interrupt.Contains(point)) game.Interrupt();
             else
@@ -73,7 +76,7 @@ internal sealed class Controls
 
         if (Stage.Accept.Contains(point)) game.Confirm();
         else if (Stage.Back.Contains(point)) game.Back();
-        else if (game.Screen == Screen.Gear && Stage.Adjust.Contains(point)) game.Adjust(1);
+        else if (game.AdjustHint.Length > 0 && Stage.Adjust.Contains(point)) game.Adjust(1);
         else
         {
             int first = Stage.First(game.Selected, count);

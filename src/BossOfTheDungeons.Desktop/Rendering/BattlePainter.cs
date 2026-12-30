@@ -2,17 +2,44 @@ using BossOfTheDungeons.Desktop.Play;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Enemies;
+using BossOfTheDungeons.Domain.Heroes;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using static BossOfTheDungeons.Desktop.Rendering.Canvas;
 
 namespace BossOfTheDungeons.Desktop.Rendering;
 
-internal sealed class BattlePainter(SpriteBatch batch, Illustrations art, Canvas c)
+internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art, Canvas c) : IDisposable
 {
     private const int HeroX = 288, Floor = 544;
 
-    public void Draw(Journey game, float impact)
+    public static Rectangle Inspect => new(509, 757, 201, 46);
+    public static Rectangle ToMenu => new(726, 757, 211, 46);
+    private readonly ActorRig _actors = new(batch, art);
+
+    public void Hero(CharacterClassEnum hero, int x, int baseline, int size, float seconds, bool still, Pose pose = default) =>
+        _actors.Draw(art.HeroFrame(hero), Skeleton.For(hero), false, x, baseline, size, seconds, still, pose);
+
+    public void Enemy(EnemyKind kind, bool enraged, int x, int baseline, int size, float seconds, bool still, Pose pose = default) =>
+        _actors.Draw(art.EnemyFrame(kind, enraged), Skeleton.For(kind), true, x, baseline, size,
+            seconds + (int)kind * .31f, still, pose);
+
+    public void Dispose() => _actors.Dispose();
+
+    private static int Size(Enemy enemy, int count) => count switch
+    {
+        3 => enemy.Kind == EnemyKind.Viper ? 225 : 267,
+        2 when enemy.Boss => 318,
+        _ when enemy.Boss => 333,
+        _ => enemy.Kind == EnemyKind.Viper ? 241 : 289
+    };
+
+    private static string Position(Dungeon room) => room.Visit is { } visit
+        ? $"{(visit.Trial ? "Испытание" : "Атлас")} · {visit.Position}"
+        : room.Depth <= Dungeon.CampaignDepth ? $"Этаж {room.Depth} / {Dungeon.CampaignDepth}"
+        : $"Эхо {room.Depth - Dungeon.CampaignDepth} / {Dungeon.FinalDepth - Dungeon.CampaignDepth}";
+
+    public void Draw(Journey game, float seconds, bool still)
     {
         var run = game.Run!;
         var battle = run.Battle!;
@@ -24,7 +51,7 @@ internal sealed class BattlePainter(SpriteBatch batch, Illustrations art, Canvas
         c.Fill(0, 65, Stage.Width, 1, Gold);
         c.Gem(31, 33, 7, Gold);
         c.Label(game.Title, 54, 11, 39, Paper, 330, title: true);
-        c.Label($"Этаж {run.DisplayDepth} / {Dungeon.CampaignDepth}", 405, 20, 26, Gold, 170);
+        c.Label(Position(battle.Room), 405, 20, 26, Gold, 170);
         c.Label($"Такт {battle.Round} / {Battle.RoundLimit}", 1010, 20, 26, Gold, 175);
         c.Button(Stage.Journal, "J   Журнал", false);
 
@@ -37,21 +64,25 @@ internal sealed class BattlePainter(SpriteBatch batch, Illustrations art, Canvas
         }
         else c.Label("Ваш ход", 785, 18, 27, Teal, 360, true);
 
-        art.Hero(batch, hero.Class, HeroX, Floor, 304);
-        Panel(HeroX, 92, 322, 138);
-        c.Label(hero.Name, HeroX, 95, 29, Paper, 294, true, true);
+        Readiness(next ?? battle, next != null);
+        Hero(hero.Class, HeroX, Floor, 304, seconds, still);
+        Panel(HeroX, 100, 322, 133);
+        c.Label(hero.Name, HeroX, 101, 28, Paper, 294, true, true);
         Meter(HeroX, 132, 294, battle.Life, stats.Life, next?.Life);
         Meter(HeroX, 165, 294, battle.Mana, stats.Mana, next?.Mana, true);
         c.Label($"Барьер {battle.Barrier}   ·   {charge.Resource} {battle.Charge}/{charge.Limit}",
             HeroX, 199, 22, Teal, 302, true);
         Conditions(HeroX, battle.Wounds);
-        if (battle.Room.Hazards.Count > 0)
+        var dangers = battle.Room.Hazards.Select(h => Dungeon.Describe(h).Name).ToList();
+        if (battle.NextWave is { } wave) dangers.Add($"Волна · такт {wave}");
+        if (battle.Prayer != Prayer.None && !battle.PrayerTriggered) dangers.Add($"Молитва «{Prayers.Name(battle.Prayer)}»");
+        if (dangers.Count > 0)
         {
-            string hazards = string.Join("   ·   ", battle.Room.Hazards.Select(h => Dungeon.Describe(h).Name));
-            Panel(600, 552, 300, 35);
-            c.Label(hazards, 600, 558, 22, Coral, 280, true);
+            Panel(HeroX, 545, 462, 31);
+            c.Label(string.Join("   ·   ", dangers), HeroX, 549, 22, Coral, 445, true);
         }
 
+        int panelWidth = battle.Enemies.Count == 3 ? 294 : 318;
         for (int i = 0; i < battle.Enemies.Count; i++)
         {
             var enemy = battle.Enemies[i];
@@ -61,35 +92,56 @@ internal sealed class BattlePainter(SpriteBatch batch, Illustrations art, Canvas
             bool primary = game.Target == i && game.Action!.Value.TargetsEnemy();
             bool affected = projected < enemy.Health;
             bool selected = primary || affected;
-            int size = enemy.Boss ? 370 : enemy.Kind == EnemyKind.Viper ? 241 : 289;
-            art.Enemy(batch, enemy, x, Floor, size);
-            int top = enemy.Boss ? 84 : 130;
-            Panel(x, top, 318, 100, selected);
-            string name = enemy.Boss ? $"{enemy.Name}   ·   {(enemy.Enraged ? "II" : "I")}" : enemy.Name;
-            c.Label(name, x, top + 5, 28, selected ? Gold : Paper, 301, true, true);
-            Meter(x, top + 40, 290, enemy.Health, enemy.MaxHealth, projected);
+            int size = Size(enemy, battle.Enemies.Count);
+            if (enemy.Enraged && !still)
+                c.Light(x, Floor - size / 2, size * 2 / 3, Color.OrangeRed * (.6f + .2f * MathF.Sin(seconds * 4)));
+            Enemy(enemy.Kind, enemy.Enraged, x, Floor, size, seconds, still);
+            int top = enemy.Boss ? 100 : 112;
+            Panel(x, top, panelWidth, 100, selected);
+            string phase = enemy.Phase switch { 3 => "III", 2 => "II", _ => "I" };
+            string name = enemy.Boss ? $"{enemy.Name}   ·   {phase}" : enemy.Name;
+            c.Label(name, x, top + 5, 28, selected ? Gold : Paper, panelWidth - 16, true, true);
+            Meter(x, top + 40, panelWidth - 28, enemy.Health, enemy.MaxHealth, projected);
             int ready = Math.Min(100, enemy.Readiness * 100 / Initiative.Threshold);
             string detail = $"Инициатива {enemy.Initiative:0.##}   ·   Готовность {ready}%";
             if (enemy.Blocking) detail += "   ·   Блок";
-            c.Label(detail, x, top + 72, 21, Muted, 300, true);
+            c.Label(detail, x, top + 72, 21, Muted, panelWidth - 18, true);
             if (selected)
             {
                 c.Gem(x, 567, 13, Ink);
                 c.Gem(x, 567, 11, Gold);
                 if (!primary) c.Gem(x, 567, 7, Ink);
             }
-            if (enemy.Trait != Trait.None)
+            string traits = enemy.Trait == Trait.None ? "" : Bestiary.TraitInfo(enemy.Trait).Name;
+            if (enemy.Catalyst != Catalyst.None) traits = $"{traits}   {Bestiary.Aura(enemy.Catalyst).Name}".Trim();
+            if (traits.Length > 0)
             {
                 c.Fill(x - 137, top + 102, 274, 28, Ink * .95f);
-                c.Label(Bestiary.TraitInfo(enemy.Trait).Name, x, top + 103, 23, Gold, 269, true);
+                c.Label(traits, x, top + 103, 23, Gold, 269, true);
             }
             Conditions(x, enemy.Effects);
         }
 
-        if (impact is >= 0 and < 1 && game.LastTurn is { } turn)
-            Impact.Draw(c, turn, impact, HeroX);
-
         DrawActions(game, battle);
+    }
+
+    private Battle? _orderState;
+    private string _order = "";
+
+    private void Readiness(Battle battle, bool preview)
+    {
+        if (!ReferenceEquals(_orderState, battle))
+        {
+            _orderState = battle;
+            var order = TurnOrder.Read(battle);
+            string Actor(TurnOrder turn) => turn.Actor < 0 ? "Вы" : battle.Enemies[turn.Actor].Name;
+            _order = battle.Over ? (battle.Won ? "Победа" : "Гибель") :
+                string.Join("      ›      ", order.GroupBy(a => a.Delay).Select(group =>
+                $"{string.Join(" + ", group.Select(Actor))}   {group.Key / (double)Initiative.Tick:0.###} т."));
+        }
+        c.Fill(0, 66, Stage.Width, 30, Ink * .88f);
+        c.Label(battle.Over ? "Итог приёма" : preview ? "После приёма  ≈" : "Готовность  ≈", 29, 68, 22, Teal, 179);
+        c.Label(_order, 222, 68, 22, Paper, 1184);
     }
 
     private void Panel(int x, int y, int width, int height, bool selected = false)
@@ -156,8 +208,10 @@ internal sealed class BattlePainter(SpriteBatch batch, Illustrations art, Canvas
         c.Button(Stage.Apply, "Применить", choice.Blocked == null);
         c.Fill(40, 751, 1356, 1, Brass * .7f);
         string target = battle.Provoker is { } id ? $"Провокация · {battle.Enemies[id].Name}" : "← →   Цель";
-        c.Label($"↑ ↓   Приём       {target}       Enter   Применить       J   Журнал       Esc   Выход",
-            43, 765, 23, battle.Provoker != null ? Coral : Muted, 884);
+        c.Label($"↑ ↓   Приём      {target}      Enter   Ход",
+            43, 765, 23, battle.Provoker != null ? Coral : Muted, 451);
+        c.Button(Inspect, "I   Осмотр", false);
+        c.Button(ToMenu, "Esc   Меню", false);
         if (battle.CanEmpower(game.Run!.Hero)) c.Button(Stage.Empower, "F   Усиление", game.Action?.Kind == ActionKind.Empower);
         if (battle.CanInterrupt(game.Target)) c.Button(Stage.Interrupt, "X   Срыв", game.Action?.Kind == ActionKind.Interrupt);
     }

@@ -1,0 +1,39 @@
+using BossOfTheDungeons.Domain.Battles;
+using BossOfTheDungeons.Domain.Campaigns;
+using BossOfTheDungeons.Domain.Heroes;
+
+namespace BossOfTheDungeons.Desktop.Play;
+
+internal enum Screen
+{
+    Classes, Camp, Gear, Talents, Battle, Log, Loot, Victory, Defeat, Replace, Error,
+    Inspect, Crowned, Completed, Crossroads, Skills, Forge, Shop, Hero, Path,
+    Contracts, Atlas, Trial, Review, Archive, Confirmation
+}
+
+// Only the selected branch is built. No screen keeps a journal or resolves a decision.
+internal sealed record Sheet(Screen Screen, string Title, IReadOnlyList<Choice> Rows, int Selected = 0);
+
+internal sealed record Choice(string Name, string Detail, string? Blocked = null,
+    Decision? Order = null, Forecast? Forecast = null, string Hint = "",
+    Func<Sheet>? Open = null, Func<int, Choice>? Adjust = null, string? Confirmation = null,
+    PlayedTurn? Replay = null, Character? ReplayHero = null)
+{
+    public Action? OnAccept { get; init; }
+    public bool SharedSlot { get; init; }
+
+    public static Choice Cycle<T>(IReadOnlyList<T> values, int initial, string hint, Func<T, Choice> show)
+    {
+        Choice At(int index)
+        {
+            var row = show(values[index]);
+            if (values.Count == 1) return row;
+            return row with
+            {
+                Hint = hint,
+                Adjust = delta => At((index + delta % values.Count + values.Count) % values.Count)
+            };
+        }
+        return At(initial);
+    }
+}

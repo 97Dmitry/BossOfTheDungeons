@@ -1,36 +1,32 @@
 using BossOfTheDungeons.Desktop.Play;
-using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Heroes;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
 using static BossOfTheDungeons.Desktop.Rendering.Canvas;
 
 namespace BossOfTheDungeons.Desktop.Rendering;
 
-internal sealed class MenuPainter(SpriteBatch batch, Illustrations art, Canvas c)
+internal sealed class MenuPainter(BattlePainter actors, Canvas c)
 {
-    public void Draw(Journey game)
+    public static Rectangle Replay => new(1020, 10, 376, 48);
+    public static Rectangle Extra => Stage.Adjust;
+
+    private void List(string title, IReadOnlyList<Choice> choices, int selected, bool home = false)
     {
-        var run = game.Run;
-        bool classes = game.Screen == Screen.Classes;
-        var chosen = game.Choices[game.Selected];
-        var hero = classes ? (CharacterClassEnum)game.Selected : run?.Hero.Class;
-        c.Fill(0, 0, Stage.Width, Stage.Height, Ink * .30f);
+        c.Fill(0, 0, Stage.Width, Stage.Height, Ink * .24f);
         c.Fill(0, 0, 665, Stage.Height, Ink * .89f);
         c.Fill(664, 0, 1, Stage.Height, Brass);
-        c.Label("СОБОР БЕЗЫМЯННЫХ", 78, 42, 25, Gold, 536, title: true);
-        c.Label(game.Title, 75, 83, 48, Paper, 538, title: true);
+        c.Label(home ? "BOSS OF THE DUNGEONS     ·     17" : "СОБОР БЕЗЫМЯННЫХ", 78, 42, 25, Gold, 536, title: true);
+        c.Label(title, 75, 83, 48, Paper, 538, title: true);
         c.Fill(78, 154, 532, 1, Brass);
         c.Gem(78, 154, 5, Gold);
         c.Gem(610, 154, 5, Gold);
-
-        int first = Stage.First(game.Selected, game.Choices.Count);
-        for (int row = 0; row < 8 && first + row < game.Choices.Count; row++)
+        int first = Stage.First(selected, choices.Count);
+        for (int row = 0; row < 8 && first + row < choices.Count; row++)
         {
             var rect = Stage.Option(row);
             int i = first + row;
-            var option = game.Choices[i];
-            bool current = i == game.Selected;
+            var option = choices[i];
+            bool current = i == selected;
             Color tone = current ? Gold : option.Blocked == null ? Paper : Muted * .68f;
             if (current)
             {
@@ -41,53 +37,108 @@ internal sealed class MenuPainter(SpriteBatch batch, Illustrations art, Canvas c
             c.Label($"{i + 1:D2}", 111, rect.Y + 15, 24, current ? Gold : Muted, 41, true);
             c.Label(option.Name, 150, rect.Y + 11, 30, tone, 445, title: current);
         }
-        c.Label($"{game.Selected + 1} / {game.Choices.Count}     ↑ ↓  Выбор     Enter  Подтвердить",
+        c.Label($"{selected + 1} / {choices.Count}     ↑ ↓  Выбор     Enter  Подтвердить",
             78, 712, 23, Muted, 532);
+    }
 
-        bool log = game.Screen is Screen.Loot or Screen.Defeat or Screen.Victory;
-        if (log) c.Button(Stage.Journal, "J   Журнал", false);
+    private void Card(Choice choice, string heading, string label, int top)
+    {
+        c.Fill(698, top, 708, 707 - top, Ink * .94f);
+        c.Frame(new Rectangle(698, top, 708, 707 - top), Brass);
+        c.Label(heading, 1052, top + 16, 32, Gold, 650, true, true);
+        c.Paragraph(choice.Detail, 735, top + 62, 632, 25, Paper, maxHeight: 560 - top);
+        if (choice.Blocked != null) c.Label(choice.Blocked, 1052, 646, 27, Coral, 650, true);
+        else c.Button(Stage.Accept, label, true);
+    }
+
+    private void Bottom(string text)
+    {
+        c.Fill(700, 732, 460, 40, Ink * .8f);
+        c.Label(text, 930, 739, 23, Paper, 435, true);
+    }
+
+    public void Draw(Journey game, float time, bool still, string? watch)
+    {
+        var run = game.Run;
+        bool classes = game.Screen == Screen.Classes;
+        var chosen = game.Choices[game.Selected];
+        var hero = classes ? (CharacterClassEnum)game.Selected : game.ReviewHero?.Class ?? run?.Hero.Class;
+        List(game.Title, game.Choices, game.Selected);
+        if (game.HasLog) c.Button(Stage.Journal, "J   Журнал", false);
+        if (watch != null && (chosen.Replay == null || still))
+        {
+            c.Fill(681, 14, 510, 40, Ink * .9f);
+            c.Label(watch, 936, 20, 23, Teal, 498, true);
+        }
+        bool inspect = game.Screen == Screen.Inspect;
+        int top = chosen.Detail.Length switch { > 310 => 316, > 170 => 382, _ => 441 };
         if (hero is { } id && game.Screen != Screen.Error)
         {
             var profile = Archetypes.For(id);
-            string caption = classes ? profile.Style : $"{run!.Hero.Name}   ·   Ур. {run.Hero.Level}";
-            c.Label(caption, 1052, 69, 32, Gold, 675, true, true);
-            if (!classes)
-                c.Label($"Золото {run!.Hero.Gold}   ·   Осколки {run.Hero.Shards}   ·   Фляга ×{run.Battle?.Flasks ?? run.Hero.Flasks}",
-                    1052, 103, 23, Paper, 640, true);
-            c.Light(1053, 292, 248, new Color(78, 167, 193) * .75f);
-            art.Hero(batch, id, 1052, 420, 283);
+            if (inspect && run?.Battle?.Enemies[game.Target] is { } foe)
+            {
+                c.Label($"Сила {foe.Strength}  ·  Здоровье {foe.Health}/{foe.MaxHealth}", 1052, 63, 26, Gold, 645, true);
+                actors.Enemy(foe.Kind, foe.Enraged, 1052, top - 8, top - 108, time, still);
+            }
+            else
+            {
+                string caption = classes || run == null ? profile.Style : $"{run.Hero.Name}   ·   Ур. {run.Hero.Level}";
+                c.Label(caption, 1052, 69, 32, Gold, 675, true, true);
+                if (!classes && run != null)
+                    c.Label($"Золото {run.Hero.Gold}   ·   Осколки {run.Hero.Shards}   ·   Фляга ×{run.Battle?.Flasks ?? run.Hero.Flasks}",
+                        1052, 103, 23, Paper, 640, true);
+                c.Light(1053, top - 150, 248, new Color(78, 167, 193) * .75f);
+                actors.Hero(id, 1052, top - 16, top - 148, time, still);
+            }
         }
+        string heading = game.Screen == Screen.Camp ? $"Этаж {run!.DisplayDepth}   ·   {chosen.Name}" : chosen.Name;
+        Card(chosen, heading, game.AcceptLabel, top);
+        c.Button(Stage.Back, game.CanGoBack ? "Esc   Назад" : "Esc   В меню", false);
+        if (!still && chosen.Replay != null) c.Button(Replay, "R   Повторить ход", false);
+        if (game.AdjustHint.Length > 0) c.Button(Stage.Adjust, $"← →   {game.AdjustHint}", false);
+        else if (classes) Bottom(game.Rules.Name);
+        else if (run != null) Bottom($"Здоровье {run.Battle?.Life ?? run.Hero.Health}/{run.Hero.Stats().Life}   ·   Сид {run.Seed}");
+    }
 
-        string heading = classes ? chosen.Name : game.Screen == Screen.Camp ? $"Этаж {run!.DisplayDepth}   ·   {chosen.Name}" : game.Title;
-        c.Fill(698, 441, 708, 266, Ink * .94f);
-        c.Frame(new Rectangle(698, 441, 708, 266), Brass);
-        c.Label(heading, 1052, 458, 32, Gold, 650, true, true);
-        c.Paragraph(chosen.Detail, 735, 503, 632, 25, Paper, maxHeight: 120);
-        if (chosen.Blocked != null) c.Label(chosen.Blocked, 1052, 646, 27, Coral, 650, true);
-        else c.Button(Stage.Accept, game.Screen switch
+    public void Landing(GameClient client, Controls input, float time)
+    {
+        var net = client.Network;
+        var page = client.Page;
+        var rows = net?.Choices ?? page.Rows;
+        int selected = net?.Selected ?? page.Selected;
+        var chosen = rows[selected];
+        bool home = net == null && page.Title == "Собор безымянных";
+        List(net?.Title ?? page.Title, rows, selected, home);
+        if ((net?.Prompt ?? page.Prompt) is { } prompt)
         {
-            Screen.Classes => "Начать поход",
-            Screen.Log => "Вернуться",
-            Screen.Gear => "Надеть",
-            Screen.Talents => "Изучить",
-            _ when chosen.Order is Decision.Enter => "Войти в зал",
-            _ => chosen.Name
-        }, true);
-
-        bool back = game.Screen is Screen.Gear or Screen.Talents or Screen.Loot or Screen.Log or Screen.Replace ||
-            classes && run != null;
-        c.Button(Stage.Back, back ? "Esc   Назад" : "Esc   Выйти", false);
-        string info = game.Screen switch
-        {
-            Screen.Classes => "Первый регион   ·   4 этажа",
-            _ when run != null => $"Здоровье {run.Battle?.Life ?? run.Hero.Health}/{run.Hero.Stats().Life}   ·   Сид {run.Seed}",
-            _ => ""
-        };
-        if (game.Screen == Screen.Gear && chosen.Hint.Length > 0) c.Button(Stage.Adjust, $"← →   {chosen.Hint}", false);
+            c.Fill(698, 196, 708, 511, Ink * .96f);
+            c.Frame(new Rectangle(698, 196, 708, 511), Brass);
+            c.Label(prompt, 1052, 223, 35, Gold, 635, true, true);
+            c.Paragraph(chosen.Detail, 732, 293, 632, 26, Paper, 138);
+            var field = new Rectangle(730, 447, 642, 64);
+            c.Fill(field.X, field.Y, field.Width, field.Height, Ink);
+            c.Frame(field, Teal);
+            string value = input.DisplayText(net?.IsSecret ?? false);
+            int first = Math.Clamp(value.IndexOf('│') - 32, 0, Math.Max(0, value.Length - 40));
+            c.Label(value.Substring(first, Math.Min(value.Length - first, 40)), 744, 463, 27, Paper, 609);
+            c.Label("Ctrl+V   Вставить        Ctrl+A   Заменить всё", 1052, 539, 23, Muted, 632, true);
+            c.Button(Stage.Accept, "Продолжить", true);
+        }
         else
         {
-            c.Fill(700, 732, 460, 40, Ink * .8f);
-            c.Label(info, 930, 739, 23, Paper, 435, true);
+            if (home)
+            {
+                actors.Hero(CharacterClassEnum.Warrior, 907, 407, 271, time, client.Still);
+                actors.Hero(CharacterClassEnum.Mage, 1146, 426, 308, time, client.Still);
+            }
+            else if (net?.Title == "Класс героя" && selected < 8)
+                actors.Hero((CharacterClassEnum)selected, 1052, 404, 295, time, client.Still);
+            int top = chosen.Detail.Length > 165 ? 220 : 433;
+            Card(chosen, chosen.Name, net == null ? "Выбрать" : net.Busy ? "Подождите…" : "Подтвердить", top);
         }
+        c.Button(Stage.Back, home ? "Esc   Выйти" : "Esc   Назад", false);
+        if (net?.ClipboardText != null) c.Button(Extra, "Ctrl+C   Скопировать", false);
+        else if (net?.ActionId != null) c.Button(Extra, "P   Предпросмотр", false);
+        else Bottom(client.Still ? "F8   Включить движение" : "F8   Отключить движение");
     }
 }

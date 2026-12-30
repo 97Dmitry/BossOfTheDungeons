@@ -57,8 +57,27 @@ internal sealed class Canvas(SpriteBatch batch, Illustrations art)
         var font = art.Text.GetFont(size);
         var lines = new List<string>();
         string line = "";
-        foreach (var word in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+        foreach (var token in text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
         {
+            string word = token;
+            // Invitations and paths can span the whole card without a single space.
+            if (font.MeasureString(word).X > maxWidth)
+            {
+                if (line.Length > 0) lines.Add(line);
+                line = "";
+                while (word.Length > 1 && font.MeasureString(word).X > maxWidth)
+                {
+                    int lo = 1, hi = word.Length;
+                    while (hi > lo + 1)
+                    {
+                        int mid = (hi + lo) / 2;
+                        if (font.MeasureString(word[..mid]).X <= maxWidth) lo = mid;
+                        else hi = mid;
+                    }
+                    lines.Add(word[..lo]);
+                    word = word[lo..];
+                }
+            }
             string joined = line == "" ? word : line + " " + word;
             if (line.Length > 0 && font.MeasureString(joined).X > maxWidth)
             {

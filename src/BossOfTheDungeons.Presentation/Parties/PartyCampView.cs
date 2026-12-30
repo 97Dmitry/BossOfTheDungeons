@@ -27,22 +27,22 @@ internal sealed class PartyCampView
             { $"Вы · Герой {viewer + 1}   Лидер · Герой {run.Leader + 1}", Tone.Teal }
         };
         if (proposal != null)
-            header.Add($"Ждём ответ · {string.Join(", ", proposal.Waiting.Select(i => i + 1))}", Tone.Gold);
+            header.Add($"Ждём ответа · {string.Join(", ", proposal.Waiting.Select(i => i + 1))}", Tone.Gold);
         if (proposal != null && !readOnly)
         {
             bool asked = proposal.Required.Contains(viewer);
             if (proposal.Waiting.Contains(viewer)) _actions.Add(0, new PartyDecision.Confirm(viewer, proposal.Number));
             if (asked || proposal.Decision.Seat == viewer) _actions.Add(1, new PartyDecision.Decline(viewer, proposal.Number));
             options.Add(new("Подтвердить", "", Tone.Green,
-                _actions.ContainsKey(0) ? null : asked ? "Голос учтён." : "Решает получатель."));
-            options.Add(new("Отказаться", "", Tone.Red, !_actions.ContainsKey(1) ? "Только участники предложения." : null));
+                _actions.ContainsKey(0) ? null : asked ? "Вы уже дали согласие." : "Решает получатель."));
+            options.Add(new("Отказаться", "", Tone.Red, !_actions.ContainsKey(1) ? "Вы не участвуете в голосовании." : null));
             pages.Add(summary);
             pages.Add(summary);
         }
         else
         {
             options.Add(proposal == null
-                ? new("Отряд", "", Tone.Gold, "Общих предложений нет.", "·")
+                ? new("Отряд", "", Tone.Gold, "Пока никто ничего не предложил.", "·")
                 : new("Условия", "", Tone.Gold));
             pages.Add(summary);
         }
@@ -95,26 +95,26 @@ internal sealed class PartyCampView
                 break;
             case PartyDecision.PassLead pass:
                 panel.Title($"Лидерство · Герой {pass.Seat + 1} → Герой {pass.To + 1}");
-                panel.Hint("После смены лидера хост и очередь боя останутся прежними.");
+                panel.Hint("Лидер выбирает маршрут. Хост и порядок ходов останутся прежними.");
                 break;
             case PartyDecision.OfferGift gift:
                 var item = run.Gift(gift.Seat, gift.ItemId)!;
                 var recipient = run.Heroes[gift.To];
                 panel.Title($"Подарок · Герой {gift.Seat + 1} → Герой {gift.To + 1}");
                 panel.AddRange(GearInfo.Compare(recipient, item, recipient.Inventory.PreferredSlot(item)));
-                panel.Hint($"Предмет №{gift.ItemId}. Повторная передача невозможна.");
+                panel.Hint($"Предмет №{gift.ItemId} можно подарить только один раз.");
                 break;
             case PartyDecision.Propose { Action: Decision.Enter } when room != null:
                 panel.Title($"{Labels.Encounter(room)} · {Labels.Hall(room)}");
                 Risks(panel, room);
-                panel.Add("Каждому вошедшему", Tone.Gold);
+                panel.Add("За победу каждому, кто вступил в бой", Tone.Gold);
                 panel.AddRange(Labels.Prize(room));
                 break;
             case PartyDecision.Propose { Action: Decision.Sign sign }:
                 panel.Title($"Контракт · {ContractScreen.Name(sign.Kind)}");
-                panel.Add($"Каждый участник заплатит {EchoContract.Price} оск.", Tone.Gold);
+                panel.Add($"Каждый живой герой заплатит {EchoContract.Price} оск.", Tone.Gold);
                 panel.Add(ContractScreen.Rule(sign.Kind));
-                panel.Hint("Нарушение условий одним героем срывает контракт для всех.");
+                panel.Hint("Если один герой нарушит условия, весь отряд лишится награды за контракт.");
                 break;
             case PartyDecision.Propose { Action: Decision.EnterEcho }:
                 panel.Title("Войти в Эхо · этажи 17–24");
@@ -124,23 +124,23 @@ internal sealed class PartyCampView
                 break;
             case PartyDecision.Propose { Action: Decision.LearnAtlas learn }:
                 panel.Title($"Дерево Атласа · {AtlasScreen.TalentName(learn.Talent)}");
-                panel.Add("Стоимость · 1 общее очко");
+                panel.Add("Отряд потратит 1 очко Атласа.");
                 break;
             case PartyDecision.Propose { Action: Decision.RefundAtlas, Payer: int payer }:
-                panel.Title("Сбросить общее дерево Атласа");
+                panel.Title("Сбросить таланты Атласа у всего отряда");
                 panel.Add($"Герой {payer + 1} платит {Atlas.RefundPrice} золота", Tone.Gold);
                 panel.Hint($"Останется · {run.Heroes[payer].Gold - Atlas.RefundPrice} золота");
                 break;
             case PartyDecision.Propose { Action: Decision.Extract }:
-                panel.Title("Выйти с добычей в убежище");
-                panel.Add("Каждый получит свою добычу, включая павших.");
+                panel.Title("Вернуться с добычей в убежище");
+                panel.Add("Каждый получит свою добычу, даже если пал в бою.");
                 break;
             case PartyDecision.Propose when room?.Visit is { } visit:
                 panel.Title(Labels.Encounter(room));
                 panel.Add(visit.Trial ? "Испытание" : Labels.AtlasRoute(visit.Route));
                 panel.Add($"{(visit.Peril ? "Пролом" : "Дозор")} · тревога {visit.Alarm}/{Atlas.MaxAlarm}", Tone.Ember);
                 if (visit.Peril)
-                    panel.Add($"Каждый {Crossing.WaveInterval}-й такт волна отнимает {Crossing.WavePercent}% жизни. Защита действует только на себя.");
+                    panel.Add($"Каждый {Crossing.WaveInterval}-й такт волна наносит каждому герою урон в {Crossing.WavePercent}% от его максимума жизни. Защита спасает только самого героя, а срыв в этот такт спасает весь отряд.");
                 if (visit.Route.Direct && visit.Ruler && run.Atlas!.Has(AtlasTalent.Recovery))
                     panel.Add($"Перед боем +{AtlasRoute.DirectRecovery}% жизни", Tone.Green);
                 Risks(panel, room);
@@ -151,8 +151,8 @@ internal sealed class PartyCampView
                 break;
             default:
                 panel.Title(Labels.Floor(run.DisplayDepth));
-                panel.Hint("Опыт за победу получают все. Личная добыча достанется каждому, кто вошёл в бой живым.");
-                panel.Hint("Павший решает только своё возвращение. При гибели всех спасает только заранее выбранная молитва о возврате.");
+                panel.Hint("За пройденный этаж все получают опыт. Добычу получают все, кто вступил в бой, даже если они пали.");
+                panel.Hint("Павший голосует только за своё воскрешение. Если погибнут все, отряд спасёт лишь выбранная до боя молитва «О возврате».");
                 break;
         }
         if (room != null && decision is PartyDecision.Propose proposal)
@@ -182,17 +182,17 @@ internal sealed class PartyCampView
         var after = revival.After;
         panel.Title($"{Rescues.Name(request.Item)} · −1");
         panel.Add($"{request.Seat + 1} {owner.Name} → {request.To + 1} {target.Name}", Tone.Teal);
-        panel.Add($"Вернётся с жизнью {revival.Life}/{after.Life}", Tone.Green);
+        panel.Add($"После воскрешения · жизнь {revival.Life}/{after.Life}", Tone.Green);
         if (request.Item == Rescue.Spark)
         {
             var member = run.Battle!.Members[request.To];
             panel.Add("Цена · один ход и Искра. Штрафа нет.");
-            panel.Add("Без ран, барьера и готовности. Один подъём за бой.");
+            panel.Add("Раны, барьер и готовность исчезнут. Искра поднимает каждого героя лишь раз за бой.");
             panel.Add($"Мана {member.Mana} · фляга {member.Flasks}");
         }
         else
         {
-            panel.Add($"Штраф до конца похода у героя {request.To + 1} · Печать №{revival.Resurrections}", Tone.Red);
+            panel.Add($"Штраф до конца похода · герой {request.To + 1} · Печать №{revival.Resurrections}", Tone.Red);
             panel.Add($"Сила {before.Strength} → {after.Strength} · Ловкость {before.Dexterity} → {after.Dexterity}");
             panel.Add($"Интеллект {before.Intelligence} → {after.Intelligence} · жизнь {before.Life} → {after.Life}");
             panel.Add($"Мана {before.Mana} → {after.Mana} · резерв {before.ReservedMana} → {after.ReservedMana}");
@@ -201,9 +201,9 @@ internal sealed class PartyCampView
             panel.Add($"Защита от хаоса {before.Defense.Chaos} → {after.Defense.Chaos}%");
             if (target.ActiveSet.Aura == Aura.Challenge &&
                 run.Heroes.Any(hero => hero.Alive && hero.ActiveSet.Aura == Aura.Challenge))
-                panel.Add("У двух героев «Вызов». До входа смените ауру или набор.", Tone.Red);
+                panel.Add("У нескольких героев «Вызов». Перед боем оставьте эту ауру не более чем у одного героя.", Tone.Red);
         }
-        panel.Hint($"Останется у героя {request.Seat + 1} · {owner.Count(request.Item) - 1}. Нужно согласие обоих.");
+        panel.Hint($"У героя {request.Seat + 1} останется {owner.Count(request.Item) - 1}. Нужно согласие обоих игроков.");
     }
 
     private static void Risks(Panel panel, Dungeon room)
@@ -229,7 +229,7 @@ internal sealed class PartyCampView
             return current;
         }
         var panel = Labels.Overview(hero);
-        if (hero.Resurrections > 0) panel.Add($"Печатей воскрешения применено · {hero.Resurrections}", Tone.Red);
+        if (hero.Resurrections > 0) panel.Add($"Воскрешений с Печатью · {hero.Resurrections}", Tone.Red);
         panel.Add($"Искры {hero.Count(Rescue.Spark)} · Печати {hero.Count(Rescue.Seal)}", Tone.Teal);
         panel.Add($"Набор {hero.ActiveSet.Number} · {Auras.Describe(hero.ActiveSet.Aura).Name}", Tone.Teal);
         if (run.Depth >= Prayers.UnlockDepth && run.Alive(seat)) PrayerScreen.Stock(panel, hero);
@@ -237,7 +237,7 @@ internal sealed class PartyCampView
         {
             panel.Add(ContractScreen.Status(contract), Tone.Violet);
             if (action is Decision.Enter route && contract.BreaksOn(route.Route))
-                panel.Add("Повтор зала сорвёт контракт.", Tone.Red);
+                panel.Add("Повторный вход в этот зал сорвёт контракт.", Tone.Red);
         }
         if (room != null && action is Decision.Enter)
         {

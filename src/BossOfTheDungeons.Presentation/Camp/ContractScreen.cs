@@ -12,17 +12,17 @@ internal static class ContractScreen
 
     internal static string Rule(ContractKind kind) => kind switch
     {
-        ContractKind.Pilgrimage => "За три этажа победите в каждом из трёх залов по разу. Порядок любой.",
-        ContractKind.Abstinence => $"Без фляги. После каждого действия и урона состояний — минимум {EchoContract.LifePercent}% жизни до лечения за победу.",
-        ContractKind.Haste => $"Выиграйте три боя за {EchoContract.TurnLimit} тактов суммарно.",
+        ContractKind.Pilgrimage => "За три этажа победите в трёх разных залах. Порядок любой.",
+        ContractKind.Abstinence => $"Без фляги. После каждого действия и урона от ран — минимум {EchoContract.LifePercent}% жизни до лечения за победу.",
+        ContractKind.Haste => $"На три победы у вас всего {EchoContract.TurnLimit} тактов.",
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
     public static string Violation(ContractKind kind, Command command, int maximumLife) => kind switch
     {
         ContractKind.Abstinence when command.Kind == ActionKind.Flask => "Фляга сорвёт контракт.",
-        ContractKind.Abstinence => $"Жизнь ниже порога ({EchoContract.MinimumLife(maximumLife)}). Контракт будет сорван.",
-        ContractKind.Haste => $"Лимит в {EchoContract.TurnLimit} тактов исчерпан. Контракт будет сорван.",
+        ContractKind.Abstinence => $"Жизнь упадёт ниже порога ({EchoContract.MinimumLife(maximumLife)}). Вы сорвёте контракт.",
+        ContractKind.Haste => $"Вы не уложитесь в {EchoContract.TurnLimit} тактов и сорвёте контракт.",
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
@@ -97,8 +97,8 @@ internal static class ContractScreen
                 var panel = new Panel { { Rule(offer.Kind), Tone.Teal } };
                 panel.AddRange(GearInfo.Compare(run.Hero, offer.Reward, offer.Order.Slot));
                 panel.Space();
-                panel.Hint("Вручат после третьей победы. Одно место для ковки свободно.");
-                panel.Hint("При нарушении условия вы сохраните обычную добычу. Взнос не возвращается.");
+                panel.Hint("Вы получите вещь после третьей победы. В кузне можно добавить одно свойство.");
+                panel.Hint("Если сорвёте контракт, обычная добыча останется у вас. Взнос не вернут.");
                 return panel;
             }
             return new Page($"Контракты Эха · Этажи {run.Depth}–{lastDepth}", choices, Details)

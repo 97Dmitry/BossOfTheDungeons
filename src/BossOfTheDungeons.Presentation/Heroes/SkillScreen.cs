@@ -31,10 +31,10 @@ internal sealed class SkillScreen(Session session)
                 }
                 panel.Space();
                 if (i == Hero.Skills.Count) panel.Hint("Enter — выбрать новое умение.");
-                if (Hero.Level < Facets.UnlockLevel) panel.Hint($"Грани умений и ауры с уровня {Facets.UnlockLevel}.");
+                if (Hero.Level < Facets.UnlockLevel) panel.Hint($"Грани и ауры откроются на уровне {Facets.UnlockLevel}.");
                 else panel.Add($"C · {Auras.Describe(Hero.ActiveSet.Aura).Name} · Мана {Hero.Stats().Mana}", Tone.Blue);
-                if (!Hero.CanSwitchSkills) panel.Hint($"Второй набор и вторая поддержка с уровня {SkillSet.UnlockLevel}.");
-                if (Hero.SkillSlots < 3) panel.Hint("Третье умение с уровня 5.");
+                if (!Hero.CanSwitchSkills) panel.Hint($"На уровне {SkillSet.UnlockLevel} откроются второй набор и вторая поддержка.");
+                if (Hero.SkillSlots < 3) panel.Hint("Третье место откроется на уровне 5.");
                 if (Hero.SkillSlots < 4) panel.Hint("Четвёртое место откроется после этажа 8.");
                 return panel;
             }
@@ -94,7 +94,7 @@ internal sealed class SkillScreen(Session session)
             if (aura == Aura.Miasma)
                 panel.Add($"Урон состояний: {before.DotBonus:+0;-0;0}% → {stats.DotBonus:+0;-0;0}%", Tone.Violet);
             panel.Space();
-            panel.Hint("Аура действует на весь набор. Смена в лагере бесплатна. Выберите «Без ауры», чтобы освободить ману.");
+            panel.Hint("В каждом наборе своя аура. В лагере её можно сменить бесплатно. Выберите «Без ауры», чтобы освободить ману.");
             return panel;
         })
         { Tag = "ОДНА АУРА НА НАБОР", Footer = "↑↓ аура  Enter выбрать  [ ]  Esc назад" };
@@ -189,7 +189,7 @@ internal sealed class SkillScreen(Session session)
     {
         if (support == Support.Kindling && Hero.Supports(source).Contains(Support.Rot) &&
             !Skill.Compatible(Support.Rot, source, [], Hero.Level))
-            panel.Add("Гниение тоже будет снято: оно требует поджог от Огнива.", Tone.Red);
+            panel.Add("Без поджога от «Огнива» у этого умения снимется и «Гниение».", Tone.Red);
     }
 
     private void Replace(int slot)
@@ -205,7 +205,7 @@ internal sealed class SkillScreen(Session session)
                 string guardian = Bestiary.Get(source).Name;
                 bool known = Hero.Knows(id);
                 return new Option(skill.Name, known ? "трофей" : guardian, known ? Tone.Gold : Tone.Dim,
-                    !known ? $"Трофей: {guardian}. Страница может выпасть после победы." :
+                    !known ? $"Трофей может выпасть после победы. Один из источников — {guardian}." :
                     Hero.Skills.Contains(id) ? "Уже на панели." : null);
             }
             return new Option(skill.Name, Hero.Profile.StartsWith(id) ? "старт" : Hero.Knows(id) ? "изучено" : "лавка", Blocked:
@@ -221,7 +221,7 @@ internal sealed class SkillScreen(Session session)
             if (slot < Hero.Skills.Count)
             {
                 panel.Space();
-                panel.Hint($"Заменит: {Skill.Get(Hero.Skills[slot]).Name}. Связи и грань будут сняты.");
+                panel.Hint($"Заменит «{Skill.Get(Hero.Skills[slot]).Name}». Умение потеряет связи и грань.");
             }
             return panel;
         })

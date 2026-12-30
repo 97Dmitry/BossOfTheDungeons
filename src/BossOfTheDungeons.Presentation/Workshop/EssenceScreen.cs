@@ -28,7 +28,7 @@ internal sealed class EssenceScreen(Session session)
             if (mod.IsPrefix != (item.Type == ItemTypeEnum.Weapon))
                 return item.Type == ItemTypeEnum.Weapon ? "Выберите префикс." : "Выберите суффикс.";
             if (item.Refined && EssencePlan.Create(item, i, null) == null)
-                return "Тип уже выбирали. Для закалки нужен урон T1.";
+                return "Тип урона уже выбран. Закалить можно только урон T1.";
             return null;
         }
         var options = item.Affixes.Select((mod, i) => new Option($"№{i + 1} · {mod}", GearInfo.Tier(mod.Tier),
@@ -37,7 +37,7 @@ internal sealed class EssenceScreen(Session session)
         {
             var panel = GearInfo.Describe(item, i);
             panel.Space();
-            panel.Hint("Меняется только выбранное свойство. Руны и отпечатки сохранятся.");
+            panel.Hint("Изменится только выбранное свойство. Руна и закреплённое свойство сохранятся.");
             Stock(panel, Hero);
             return panel;
         });
@@ -85,8 +85,8 @@ internal sealed class EssenceScreen(Session session)
             string same = plan.Temper && band.Tier == 1 ? " · без изменения" : "";
             panel.Add($"{band.Chance}% · {GearInfo.Tier(band.Tier)} · {amount}{unit}{same}", band.Tier == 4 ? Tone.Red : Tone.Paper);
         }
-        if (plan.Temper) panel.Add("Любой исход навсегда закроет кузню, перенос и руны.", Tone.Red);
-        else panel.Hint("Значения внутри ранга равновероятны. Выбрать тип можно лишь раз на вещь.");
+        if (plan.Temper) panel.Add("При любом исходе вещь запечатается навсегда. Её нельзя будет перековать, перенести с неё свойство или сменить руну.", Tone.Red);
+        else panel.Hint("Тип урона можно выбрать один раз на вещь. В пределах ранга все значения одинаково вероятны.");
         return panel;
     }
 
@@ -114,7 +114,7 @@ internal sealed class EssenceScreen(Session session)
             {
                 { $"До: {plan.Original.Affixes[plan.Affix]}", Tone.Dim },
                 { $"После: {result.Affixes[plan.Affix]}", Tone.Gold },
-                "Пример исхода. Выбрать результат нельзя."
+                "Это пример. Результат определит случай."
             };
             GearInfo.CompareForge(panel, Hero, plan.Original, result, slot);
             return panel;
@@ -155,7 +155,7 @@ internal sealed class EssenceScreen(Session session)
         else
         {
             panel.Add(string.Join(" · ", plan.Bands.Select(b => $"T{b.Tier}: {b.Chance}%")) + " · сила случайна");
-            panel.Add("Тип урона выбирают раз на вещь.", Tone.Red);
+            panel.Add("Смена типа урона — раз на вещь.", Tone.Red);
         }
         return panel;
     }

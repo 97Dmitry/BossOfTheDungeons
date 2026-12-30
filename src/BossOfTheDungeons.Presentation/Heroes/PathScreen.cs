@@ -18,7 +18,7 @@ internal static class PathScreen
             panel.Add(node.Name, Tone.Teal);
             if (details) panel.Add(node.Effect);
         }
-        panel.Hint("По очку за этажи 4, 8, 12 и 16.");
+        panel.Hint("По очку за прохождение этажей 4, 8, 12 и 16.");
     }
 
     public static void Branches(Panel panel, Ascendancy path)
@@ -83,7 +83,7 @@ internal static class PathScreen
             GearInfo.CompareBuild(panel, hero, candidate, hero.Stats(), candidate.Stats(), [.. hero.Inventory.Equipped.Values]);
             panel.Add("Цена: 1 очко подкласса.", Tone.Teal);
         }
-        panel.Hint("По очку за этажи 4, 8, 12 и 16. Действует в обоих наборах.");
+        panel.Hint("Талант действует в обоих наборах. За прохождение этажей 4, 8, 12 и 16 вы получите по очку подкласса.");
         panel.Hint($"R — вернуть очки подкласса за {PathTalents.RefundPrice} золота.");
         return panel;
     }
@@ -96,13 +96,13 @@ internal static class PathScreen
         if (hero.Disciplines.Count == 0 || hero.Gold < price)
         {
             session.Menu.Show(title, new Panel { hero.Disciplines.Count == 0
-                ? "В подкласс ещё не вложены очки." : $"Нужно {price} золота. У вас {hero.Gold}." });
+                ? "Вы ещё не изучили таланты подкласса." : $"Нужно {price} золота. У вас {hero.Gold}." });
             return;
         }
         var confirm = new Panel
         {
             $"Вернуть {hero.Disciplines.Count} очк. за {price} золота?",
-            "Подкласс и общие таланты сохранятся."
+            "Сбросятся только эти таланты."
         };
         foreach (var id in PathTalents.For(hero.Path).Where(hero.Has))
             confirm.Add($"Утрата: {PathTalents.Describe(id).Name}", Tone.Red);

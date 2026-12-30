@@ -45,7 +45,7 @@ internal static class PartyReview
             else if (run.State == CampaignState.Fallen) panel.Add("Отряд погиб", Tone.Red);
             else panel.Add($"Побед {run.Cleared} · Лидер {run.Leader + 1}", Tone.Teal);
             if (run.Pending is { } proposal)
-                panel.Add($"Ждём ответ · {string.Join(", ", proposal.Waiting.Select(n => n + 1))}", Tone.Gold);
+                panel.Add($"Ждём ответа · {string.Join(", ", proposal.Waiting.Select(n => n + 1))}", Tone.Gold);
             for (int j = 0; j < run.Heroes.Count; j++)
             {
                 var hero = run.Heroes[j];
@@ -61,7 +61,7 @@ internal static class PartyReview
         var page = new Page("Разбор отряда", rows, Details)
         {
             Tag = "ТОЛЬКО ЧТЕНИЕ",
-            Footer = rescues.Count == 0 ? "Enter Итог · F Прогноз · Esc Назад" : "Enter Итог · F Прогноз · R Спасение",
+            Footer = rescues.Count == 0 ? "Enter итог · F прогноз · Esc назад" : "Enter итог · F прогноз · R спасение",
             Shortcuts = rescues.Count == 0 ? [Key.F] : [Key.F, Key.R]
         };
         while (!menu.Exiting)
@@ -97,7 +97,7 @@ internal static class PartyReview
             {
                 Tag = "ТОЛЬКО ЧТЕНИЕ",
                 Options = detail.Options.Select(option => option with { Blocked = null }).ToArray(),
-                Footer = "↑↓ Просмотр · Esc Назад"
+                Footer = "↑↓ просмотр · [ ] текст · Esc назад"
             });
         }
     }
@@ -110,10 +110,10 @@ internal static class PartyReview
         PartyDecision.Propose d when d.Action.ChosenPrayer != Prayer.None =>
             $"{Describe(d.Action)} · {Prayers.Name(d.Action.ChosenPrayer)} · Герой {d.Payer + 1}",
         PartyDecision.Propose d => $"Предложение · {Describe(d.Action)}",
-        PartyDecision.Confirm d => $"Согласие №{d.Proposal}",
-        PartyDecision.Decline d => $"Отказ №{d.Proposal}",
+        PartyDecision.Confirm d => $"За предложение №{d.Proposal}",
+        PartyDecision.Decline d => $"Отказ от предложения №{d.Proposal}",
         PartyDecision.PassLead d => $"Лидерство → {d.To + 1}",
-        PartyDecision.OfferGift d => $"Дар №{d.ItemId} → {d.To + 1}",
+        PartyDecision.OfferGift d => $"Подарок №{d.ItemId} → {d.To + 1}",
         _ => throw new ArgumentOutOfRangeException(nameof(decision))
     };
 
@@ -125,7 +125,7 @@ internal static class PartyReview
         Decision.OpenAtlas => "Открыть Атлас",
         Decision.Venture d => Atlas.Describe(d.District).Name + (d.Peril ? " · Пролом" : " · Дозор"),
         Decision.Trial d => $"Испытание · {Atlas.Describe(d.District).Name}",
-        Decision.Extract => "Вывоз добычи",
+        Decision.Extract => "Возвращение с добычей",
         Decision.LearnAtlas d => AtlasScreen.TalentName(d.Talent),
         Decision.RefundAtlas => "Сброс дерева Атласа",
         Decision.Sign => "Контракт",

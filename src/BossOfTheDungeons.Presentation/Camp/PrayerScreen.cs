@@ -12,7 +12,7 @@ internal static class PrayerScreen
         var owned = Prayers.All.Where(p => hero.Count(p) > 0)
             .Select(p => $"{Prayers.Name(p)} ×{hero.Count(p)}").ToArray();
         if (owned.Length > 0) panel.Add("Молитвы · " + string.Join(" · ", owned), Tone.Violet);
-        else panel.Hint("Без молитвы · купить можно в лавке.");
+        else panel.Hint("Запас пуст. Купите молитву в лавке.");
     }
 
     internal sealed record Offer(Option Row, Panel Details, Decision Purchase);
@@ -31,7 +31,7 @@ internal static class PrayerScreen
                 rule
             };
             if (purchase is Decision.BuyPrayer)
-                panel.Hint("Покупка пополнит запас. Выберите одну молитву перед входом в бой.");
+                panel.Hint("Перед боем вы сможете выбрать одну молитву из запаса.");
             return new Offer(row, panel, purchase);
         }
         foreach (var prayer in Prayers.All)
@@ -40,8 +40,8 @@ internal static class PrayerScreen
         if (hero.InParty && shop.RescueOffer is { } item)
             yield return Make(Rescues.Name(item), Rescues.Price(item), true, hero.Count(item),
                 new Decision.BuyRescue(item), item == Rescue.Spark
-                    ? "В свой ход поднимите союзника с 25% жизни. Нужно согласие обоих. Один раз за бой на каждого павшего."
-                    : "Между боями верните союзника с 50% нового максимума жизни. Его характеристики снизятся до конца похода. Нужно согласие обоих.");
+                    ? "В свой ход воскресите союзника с 25% жизни. Нужно согласие обоих. Каждого можно воскресить так лишь раз за бой."
+                    : "Между боями воскресите союзника с 50% нового запаса жизни. Его характеристики снизятся до конца похода. Нужно согласие обоих.");
     }
 
     internal static void Shop(Session session)
@@ -52,7 +52,7 @@ internal static class PrayerScreen
             var offers = Offers(session.Hero, session.Run.Shop).ToArray();
             selected = session.Menu.Choose(new Page("Молитвы", offers.Select(o => o.Row).ToArray(), i => offers[i].Details)
             {
-                Header = new Panel { { $"Золото {session.Hero.Gold} · по одной за обновление", Tone.Copper } },
+                Header = new Panel { { $"Золото {session.Hero.Gold} · по одной каждого вида", Tone.Copper } },
                 Tag = session.Hero.Name
             }, selected);
             if (selected < 0) return;
@@ -78,11 +78,11 @@ internal static class PrayerScreen
         {
             { $"Молитва «{Prayers.Name(prayer)}»", Tone.Violet },
             { $"{payer} · запас {count} → {count - 1}", Tone.Gold },
+            { "Молитва расходуется при входе в бой, даже если она не сработает.", Tone.Dim },
             Prayers.Description(prayer)
         };
         if (prayer == Prayer.Return)
             panel.Add($"Возврат {Destination(city)}.", Tone.Teal);
-        panel.Hint("Спишется при входе. Если условие не наступит, молитва пропадёт.");
         return panel;
     }
 
@@ -100,7 +100,7 @@ internal static class PrayerScreen
         var choices = new List<Choice>
         {
             new(Prayer.None, null, new Option("Без молитвы", Color: Tone.Teal),
-                new Panel { "Запасы останутся у владельцев. После входа добавить молитву нельзя." })
+                new Panel { "Вы сохраните запас. В бою выбрать молитву уже нельзя." })
         };
         for (int i = 0; i < heroes.Count; i++)
         {
@@ -161,12 +161,12 @@ internal static class PrayerScreen
         var panel = new Panel
         {
             { "Молитва о возврате сработала.", Tone.Gold },
-            $"Вы вернулись {Destination(run.Atlas)}. Для нового боя выберите условия заново.",
+            $"Вы вернулись {Destination(run.Atlas)}. Снова выберите условия боя.",
             $"Жизнь {run.Hero.Health} · фляга {run.Hero.Flasks}/{Character.MaxFlasks}",
-            $"Потрачена одна молитва. Осталось {run.Hero.Count(Prayer.Return)}."
+            $"Молитв о возврате в запасе · {run.Hero.Count(Prayer.Return)}"
         };
         if (run.Atlas?.Active != null) panel.Add(AtlasScreen.AtRisk(run.Atlas), Tone.Copper);
-        panel.Hint("Бой сохранён в разборе с отметкой «Возврат».");
+        panel.Hint("В разборе у этого боя стоит отметка «Возврат».");
         session.Menu.Show("Возврат", panel, "К выбору");
     }
 
@@ -175,7 +175,7 @@ internal static class PrayerScreen
         if (prayer == Prayer.None) return;
         string state = triggered ? "сработала" : over ? "не сработала" : "действует";
         panel.Add($"Молитва «{Prayers.Name(prayer)}» · {state}", Tone.Violet);
-        if (payer is int seat) panel.Add($"Заплатил герой {seat + 1}", Tone.Copper);
+        if (payer is int seat) panel.Add($"Молитву дал герой {seat + 1}", Tone.Copper);
         if (!over && !triggered) panel.Hint(Prayers.Description(prayer));
     }
 }

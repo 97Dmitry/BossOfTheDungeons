@@ -33,6 +33,7 @@ public sealed class WatchScreenTests
         Assert.Contains(Watch.Seed.ToString(), frames);
         Assert.Contains(DailyWatch.Limit.ToString(), frames);
         Assert.Contains("1–3", frames);
+        Assert.Contains("999", frames);
         for (int i = 0; i < Watch.Order.Length; i++)
             Assert.Contains($"{i + 1}. {Dungeon.Describe(Watch.Order[i], i + 1).Name}", frames);
         Assert.Null(store.Journal);

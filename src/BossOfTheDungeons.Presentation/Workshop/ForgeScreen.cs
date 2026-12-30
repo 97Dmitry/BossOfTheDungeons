@@ -51,7 +51,7 @@ internal sealed class ForgeScreen(Session session)
                 continue;
             }
             if (selected > 0 && !Menu.Confirm("Перековка",
-                    $"Потратить {ItemGenerator.ReforgeCost} оск. и потерять «{item.Affixes[selected - 1]}»?", "Заменить"))
+                    $"За {ItemGenerator.ReforgeCost} оск. свойство «{item.Affixes[selected - 1]}» заменится случайным. Отменить замену нельзя.", "Заменить"))
                 continue;
             session.Play(new Decision.Forge(index, selected == 0 ? null : selected - 1));
         }
@@ -64,24 +64,24 @@ internal sealed class ForgeScreen(Session session)
         info.Space();
         if (choice == 0)
         {
-            info.Hint($"Случайное свойство, лучший ранг на этой основе — T{item.BestTier}. Третье свойство сделает предмет редким.");
+            info.Hint($"Новое свойство выпадет случайно. Лучший ранг для этой основы — T{item.BestTier}. С третьим свойством вещь станет редкой.");
             info.Hint("П — префикс · С — суффикс · T1 — лучший обычный ранг.");
         }
         else if (choice == essence)
         {
-            if (!item.Refined) info.Add("Раз на вещь можно заменить одно свойство на урон выбранного типа.", Tone.Teal);
-            info.Add("Закалка свойства T1 может ослабить вещь и всегда закрывает кузню.", Tone.Red);
-            info.Hint("Примерка бесплатна, даже если запас пуст.");
+            if (!item.Refined) info.Add("Выберите тип урона взамен одного свойства. Это можно сделать лишь раз на вещь.", Tone.Teal);
+            info.Add("Закалка урона T1 может ослабить вещь. При любом исходе вещь запечатается навсегда.", Tone.Red);
+            info.Hint("Для примерки не нужны ни эссенции, ни осколки.");
             EssenceScreen.Stock(info, Hero);
         }
         else if (choice == item.Affixes.Length + 2)
         {
             info.Add("Одна руна на вещь. Для неё не нужна свободная ячейка свойства.", Tone.Violet);
-            info.Hint("Условия проверяются на всём комплекте. Одинаковые руны не складываются.");
+            info.Hint("Условие руны учитывает всё надетое снаряжение. Эффекты одинаковых рун не складываются.");
         }
         else if (choice > item.Affixes.Length)
         {
-            info.Add("Закрепите одно свойство другой вещи без изменения его силы. Та вещь исчезнет.", Tone.Gold);
+            info.Add("Перенесите одно свойство с другой вещи. Его сила сохранится, а та вещь исчезнет.", Tone.Gold);
             info.Hint($"На этой основе допустимы свойства от T4 до T{item.BestTier}. Закреплённое свойство нельзя заменить или перенести снова.");
         }
         else if (!item.Affixes[choice - 1].Bound)
@@ -108,9 +108,9 @@ internal sealed class ForgeScreen(Session session)
                     after.Has(rune) ? Tone.Green : Tone.Dim);
                 panel.Title(rule.Condition);
                 panel.Add(rule.Bonus);
-                if (gear.Count(g => g.Sigil == rune) > 1) panel.Hint("Эта руна не складывается с такой же.");
+                if (gear.Count(g => g.Sigil == rune) > 1) panel.Hint("Вторая такая руна не усилит эффект.");
                 panel.Space();
-                panel.Hint("После экипировки вместо текущей вещи:");
+                panel.Hint("Если надеть эту вещь");
                 GearInfo.Changes(panel, Hero, gear);
                 return panel;
             })
@@ -177,7 +177,7 @@ internal sealed class ForgeScreen(Session session)
         var chosen = plans[selected];
         string loss = chosen.Replace is int r ? $" вместо «{Bag[index].Affixes[r]}»" : "";
         return Menu.Confirm("Закрепить свойство?",
-            $"Разобрать «{source.Name}» за {TransferPlan.Cost} оск. и закрепить «{source.Affixes[chosen.Source]}»{loss} на предмете «{Bag[index].Name}»? Отменить перенос нельзя.",
+            $"Перенос необратим. Вы потратите {TransferPlan.Cost} оск. Вещь «{source.Name}» исчезнет. На предмете «{Bag[index].Name}» закрепится свойство «{source.Affixes[chosen.Source]}»{loss}.",
             "Перенести") ? chosen : null;
     }
 }

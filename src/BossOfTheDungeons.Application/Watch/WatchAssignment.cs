@@ -21,14 +21,14 @@ public sealed class WatchAssignment
         if (seed != Watch.Seed || heroClass != Watch.HeroClass.ToString() ||
             limit != DailyWatch.Limit || bossLife != DailyWatch.BossLife ||
             order == null || !order.SequenceEqual(Watch.Order.Select(route => route.ToString())))
-            throw new InvalidDataException("Условия сервера расходятся с правилами игры.");
+            throw new InvalidDataException("Условия Дозора на сервере и в игре различаются. Сверьте версию игры с оператором.");
     }
 
     public WatchAttempt PrepareSubmission(Campaign run, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (run.Hero.Name != Player || !Watch.Matches(run) || !DailyWatch.Finished(run))
-            throw new InvalidDataException("Нужна завершённая попытка этого игрока в текущем Дозоре.");
+            throw new InvalidDataException("Отправить можно только свою завершённую попытку в сегодняшнем Дозоре.");
 
         // A regular campaign can continue past the guardian. Verify the exact
         // sequence to be submitted, including the final decision boundary.

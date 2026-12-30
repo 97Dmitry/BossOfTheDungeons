@@ -24,7 +24,7 @@ public sealed class PartyLobbyViewTests
         Assert.Contains($"Готовы {size - 1}/{size}", text);
         Assert.Contains("Хост · Герой 1", text);
         Assert.Contains(Labels.Seed(int.MinValue, compact: true), text);
-        Assert.Contains("Находки личные", text);
+        Assert.Contains("У каждого своя добыча", text);
         Assert.Contains("до конца похода", text);
         Assert.Contains("поражение", text);
         Assert.Null(lobby.Campaign);

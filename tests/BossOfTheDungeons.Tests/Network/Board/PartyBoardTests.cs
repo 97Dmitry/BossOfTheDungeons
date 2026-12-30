@@ -199,7 +199,7 @@ public sealed class PartyBoardTests(ITestOutputHelper output)
         var lines = Board.Describe(run, 2);
         Assert.Contains(lines, line => line.Contains(Rescues.Name(item)));
         Assert.Contains(lines, line => line.Contains("Ива") && line.Contains("Огонь"));
-        Assert.Contains(lines, line => line.Contains("Вернётся с жизнью"));
+        Assert.Contains(lines, line => line.Contains("После воскрешения · жизнь"));
         Assert.Contains(lines, line => line.Contains(item == Rescue.Seal ? "Штраф до конца" : "один ход"));
         Assert.Empty(Board.Choices(run, 0));
     }

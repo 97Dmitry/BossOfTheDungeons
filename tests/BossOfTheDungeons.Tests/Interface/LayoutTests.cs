@@ -5,6 +5,26 @@ namespace BossOfTheDungeons.Tests.Interface;
 public sealed class LayoutTests
 {
     [Theory]
+    [InlineData(42, 16, "Выбор класса")]
+    [InlineData(75, 16, "Кто спустится к собору?")]
+    [InlineData(76, 16, "Кто спустится к собору?")]
+    [InlineData(120, 36, "Кто спустится к собору?")]
+    public void FirstChapterExplainsProgressAndReturnsToTheSameClass(int width, int height, string heading)
+    {
+        var terminal = new ScriptedTerminal("?", "0", "enter") { Width = width, Height = height };
+        const int shadow = (int)CharacterClassEnum.Shadow;
+        Assert.Equal(shadow, new Menu(terminal).Choose(TitleScreen.Classes(int.MinValue), shadow));
+        Assert.Contains(heading, terminal.Frames[0]);
+        Assert.Contains("Двойной удар", terminal.Frames[0]);
+        Assert.Contains("Первый поход", terminal.Frames[1]);
+        Assert.Contains("Enter/Esc", terminal.Frames[1]);
+        Assert.Contains("В кампании 16 этажей. Чтобы пройти", terminal.Frames[1]);
+        Assert.Contains("этаж, выиграйте один бой.", terminal.Frames[1]);
+        Assert.Equal(terminal.Frames[0], terminal.Frames[2]);
+        Assert.Equal(0, terminal.Remaining);
+    }
+
+    [Theory]
     [InlineData(42, 16)]
     [InlineData(75, 24)]
     [InlineData(76, 16)]

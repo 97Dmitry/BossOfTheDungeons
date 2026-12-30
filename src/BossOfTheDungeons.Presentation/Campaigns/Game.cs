@@ -14,7 +14,7 @@ internal sealed class Game(Menu menu, ICampaignStore? store, int? seed)
             menu.Show("Не удалось открыть поход", new Panel
             {
                 { Terminal.SafeText(error), Tone.Red },
-                "Перед новым походом выйдите из игры и скопируйте файл сохранения.",
+                "Если файл доступен, выйдите из игры и сделайте резервную копию перед новым походом.",
                 { Terminal.SafeText(store!.Location), Tone.Dim }
             });
         }
@@ -76,7 +76,7 @@ internal sealed class Game(Menu menu, ICampaignStore? store, int? seed)
         if (replace)
         {
             var warning = campaign.LoadError != null
-                ? "Старый журнал не удалось прочитать. Новый поход перезапишет его."
+                ? "Не удалось прочитать журнал. Сохранение нового похода перезапишет его. Отменить замену нельзя."
                 : $"Поход героя «{campaign.Current!.Hero.Name}» будет заменён. Вернуться к нему уже нельзя.";
             if (!menu.Confirm("Новый поход", warning, "Заменить поход")) return false;
         }
@@ -146,14 +146,14 @@ internal sealed class Session(CampaignSession campaign, Menu menu, Action refres
         }
         if (result.Status == DecisionStatus.Unavailable)
         {
-            menu.Show("Действие недоступно", new Panel { "Условия не выполнены. Ход не потрачен." });
+            menu.Show("Действие недоступно", new Panel { "Ход не потрачен. Выберите другое действие." });
             return false;
         }
         var message = result.Status switch
         {
             DecisionStatus.JournalFull => "Доступен только просмотр похода.",
-            DecisionStatus.ExitReserved => "Последняя запись оставлена на выход с добычей.",
-            _ => $"Для боя в журнале нужно свободных записей: {result.RequiredEntries}."
+            DecisionStatus.ExitReserved => "Последняя запись нужна, чтобы выйти с добычей.",
+            _ => $"Для боя не хватает места в журнале. Нужно свободных записей — {result.RequiredEntries}."
         };
         var panel = new Panel { message };
         if (Run.State == CampaignState.Crossroads) panel.Add("Заберите добычу в убежище.", Tone.Gold);

@@ -365,7 +365,7 @@ public sealed class GameTests
         Assert.DoesNotContain("Повторить поход", terminal.Frames[0]);
         Assert.Contains("Жизнь 3  ·  Барьер 0  ·  Мана 7", terminal.Frames[^1]);
         Assert.Contains("Жизнь 36  ·  Барьер 0  ·  Мана 7", terminal.Frames[^1]);
-        Assert.Contains("Фляга: +33 здоровья", terminal.Frames[^1]);
+        Assert.Contains("Фляга · жизнь +33", terminal.Frames[^1]);
         Assert.Contains("Вариант: Фляга", terminal.Frames[^1]);
         Assert.Contains("Только свои действия", terminal.Frames[^1]);
         Assert.DoesNotContain("Тиски", terminal.Frames[^1]);

@@ -38,7 +38,7 @@ public sealed class Inventory
 
     public Slot[] Displaced(Item item, Slot slot)
     {
-        if (!Slots(item).Contains(slot)) throw new ArgumentException("Предмет не подходит.", nameof(slot));
+        if (!Slots(item).Contains(slot)) throw new ArgumentException("Эту вещь нельзя надеть в выбранную ячейку.", nameof(slot));
         if (item.Weapon == WeaponItemTypeEnum.TwoHanded ||
             slot == Slot.Weapon2 && Equipped.GetValueOrDefault(Slot.Weapon1)?.Weapon == WeaponItemTypeEnum.TwoHanded)
             return [Slot.Weapon1, Slot.Weapon2];

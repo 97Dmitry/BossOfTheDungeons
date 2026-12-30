@@ -26,8 +26,8 @@ internal static class PartyBattleView
         }
 
         var field = new Panel();
-        if (member.NextWave is int wave) field.Add($"Волна · такт {wave}", Tone.Ember);
-        field.Hint($"Обвал после такта {Battle.RoundLimit}");
+        if (member.NextWave is int wave) field.Add($"Следующая волна · такт {wave}", Tone.Ember);
+        field.Hint($"Обвал в конце такта {Battle.RoundLimit}");
         PrayerScreen.Status(field, battle.Prayer, battle.PrayerTriggered, battle.Over, battle.PrayerPayer);
         Inspect("Поле", Labels.Encounter(battle.Room), field);
         var log = new Panel();
@@ -86,25 +86,25 @@ internal static class PartyBattleView
             $"Набор {hero.ActiveSet.Number} · {Auras.Describe(stats.Aura).Name}",
             string.Join(" · ", hero.Skills.Select(id => Skill.Get(id).Name))
         };
-        if (member.Raised) panel.Hint("Искра в этом бою уже использована.");
+        if (member.Raised) panel.Hint("В этом бою героя уже подняли Искрой.");
         if (hero.Resurrections > 0) panel.Hint($"Воскрешений с Печатью · {hero.Resurrections}");
         if (member.Life == 0)
         {
             if (battle.Over) panel.Add("Пал.", Tone.Red);
             else if (!member.Raised && hero.Alive &&
                 battle.ActiveSeat is int actor && battle.Heroes[actor].Count(Rescue.Spark) > 0)
-                panel.Add($"Герой {actor + 1} может поднять Искрой · жизнь {Math.Max(1, stats.Life / 4)}.", Tone.Green);
-            else panel.Add("Пал · после боя возможна Печать.", Tone.Red);
+                panel.Add($"Герой {actor + 1} может поднять союзника Искрой. Жизнь после подъёма · {Math.Max(1, stats.Life / 4)}.", Tone.Green);
+            else panel.Add("Герой пал. Между боями его можно воскресить Печатью.", Tone.Red);
             return panel;
         }
         if (member.Provoker is int foe) panel.Add($"Провокатор · Враг {foe + 1}", Tone.Red);
-        if (battle.ShoutCooldown(seat) > 0) panel.Hint("Окрик · один ход перерыва.");
-        if (member.Guarded) panel.Add("В защите", Tone.Green);
+        if (battle.ShoutCooldown(seat) > 0) panel.Hint("Окрик вернётся через один ход.");
+        if (member.Guarded) panel.Add("Под защитой", Tone.Green);
         var rhythm = Rhythm.For(hero.Class);
         panel.Add($"{rhythm.Resource} · {member.Charge}/{rhythm.Limit}");
         if (member.BuffTurns > 0) panel.Add($"Усиление · {member.BuffTurns} х.", Tone.Gold);
         if (member.LastAttack is { } last && member.LastTarget is int target)
-            panel.Add($"Прошлая атака · {Skill.Get(last).Name} → Враг {target + 1}");
+            panel.Add($"Последняя атака · {Skill.Get(last).Name} → Враг {target + 1}");
         if (member.Wounds.Active.Count > 0) panel.Add(Labels.Effects(member.Wounds, battle.Time), Tone.Red);
         TacticalInfo.HeroDetails(panel, member, stats, hero.Has(Discipline.Providence));
         return panel;
@@ -123,7 +123,7 @@ internal static class PartyBattleView
         if (turn == null) return panel;
 
         var result = turn.Next.Members[seat];
-        if (turn.ManaCost > 0) panel.Add($"Цена · {turn.ManaCost} маны · останется {result.Mana}", Tone.Blue);
+        if (turn.ManaCost > 0) panel.Add($"Расход маны · {turn.ManaCost} · останется {result.Mana}", Tone.Blue);
         else panel.Add($"Мана · {battle.Members[seat].Mana} → {result.Mana}", Tone.Blue);
         if (action.TargetsEnemy())
         {
@@ -196,14 +196,14 @@ internal static class PartyBattleView
                 };
                 panel[^1] = panel[^1] with { Text = $"{at} · {who} · {skill}{panel[^1].Text}" };
             }
-            if (e.Spent.Count > 0) panel.Hint("Расход состояний");
+            if (e.Spent.Count > 0) panel.Hint("Потраченные состояния");
             foreach (var effect in e.Spent) Dose(panel, effect);
         }
     }
 
     private static void Dose(Panel panel, Effect effect)
     {
-        string owner = effect.Owner is int seat ? $"Герой {seat + 1}" : "без владельца";
+        string owner = effect.Owner is int seat ? $"Герой {seat + 1}" : "источник не указан";
         panel.Add($"{Labels.StatusName(effect.Kind)} #{effect.Id} · {owner} · сила {effect.Power} × {effect.Turns} т.", Tone.Violet);
     }
 }

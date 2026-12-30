@@ -11,7 +11,7 @@ public sealed class HuntScreenTests
         const string second = "3 d 1 1 0 1 1 3 2 2 1";
         const string third = "3 d 1 2 0 4 w e 0 1 1 3 2 2 1";
         const string keeper = "1 1 2 x 2 2 4 5 f 2 2 2 1 1";
-        const string hunt = "1 d d ] ] ] ] ] ] ] ] ] ] ] ] ] ] enter 4 2 d f 3 5 a 3 q";
+        const string hunt = "1 d d ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] ] enter 4 2 d f 3 5 a 3 q";
         var keys = $"{start} {second} {third} {keeper} {hunt}".Split(' ');
         var terminal = new ScriptedTerminal(keys) { Width = 120, Height = 36 };
         Assert.Equal(0, new Game(new Menu(terminal), null, 37).Run());
@@ -24,7 +24,7 @@ public sealed class HuntScreenTests
         Assert.Contains("Добыча · Кровяная гадюка", drops);
         Assert.Contains("по 0,6%, всего 2,4%", drops);
         Assert.Contains("Парные клыки", drops);
-        Assert.Contains("на ход меньше.", drops);
+        Assert.Matches(@"Копия\s+длится\s+на\s+такт\s+меньше\.", drops);
         Assert.Contains("Открыт этаж 6", frames[^1]);
         Assert.Contains("Веретено охоты", frames[^1]);
         Assert.Contains("128/168", frames[^1]);

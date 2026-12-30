@@ -160,8 +160,8 @@ internal sealed class BattleView
                 after.Life < battle.Life ? Tone.Red : Tone.Teal, $"{life}  Б {after.Barrier}  М {after.Mana}");
             foreach (var e in turn.Events)
             {
-                if (e.Kind == EventKind.Purge) panel.Add($"Чистильщик снимет ран с отряда: {e.Amount}.", Tone.Red);
-                if (e.Kind == EventKind.Antidote) panel.Add($"Противоядие: расход доз яда — {e.Amount}.", Tone.Teal);
+                if (e.Kind == EventKind.Purge) panel.Add($"Чистильщик снимет раны у врагов. Всего — {e.Amount}.", Tone.Red);
+                if (e.Kind == EventKind.Antidote) panel.Add($"Противоядие · потребуется доз яда — {e.Amount}.", Tone.Teal);
                 if (e.Kind is EventKind.WoundSpent or EventKind.CopiedPoison || e is { Kind: EventKind.Extend, Status: Status.Burn })
                     panel.Add(BattleLog.Exchange(e, after.Enemies[e.Subject].Name), Tone.Teal);
                 if (e.Kind == EventKind.Reaction) panel.Add($"↳ {Skill.Get(e.Skill).Name} · −{e.Amount} м.", Tone.Teal);
@@ -173,8 +173,8 @@ internal sealed class BattleView
             }
             if (action.Kind == ActionKind.Interrupt)
                 panel.Add(after.Enemies[action.Target].Alive
-                    ? "Метка срыва до действия цели. Остановит только тяжёлый приём."
-                    : "Цель погибнет. Срыв будет потрачен.", Tone.Gold);
+                    ? "Метка срыва исчезнет после первого действия цели. Она остановит только тяжёлый приём."
+                    : "Цель погибнет. Вы потратите срыв впустую.", Tone.Gold);
             var rhythm = Rhythm.For(Hero.Class);
             if (action.Kind == ActionKind.Empower || battle.BuffTurns > 0)
                 panel.Add($"{rhythm.Name}: {rhythm.Effect} После хода: {after.BuffTurns} х.", Tone.Gold);
@@ -190,7 +190,7 @@ internal sealed class BattleView
                     (next.Initiative == enemy.Initiative && next.AllySource == enemy.AllySource)) continue;
                 if (next.Alive && enemy.AllySource != next.AllySource)
                     panel.Add($"{enemy.Name}: связь разорвётся.", Tone.Teal);
-                string delta = next.Alive ? $"{enemy.Health} → {next.Health}" : $"повержен (−{enemy.Health})";
+                string delta = next.Alive ? $"{enemy.Health} → {next.Health}" : $"погибнет (−{enemy.Health})";
                 panel.Add($"{enemy.Name}: {delta}", next.Alive ? Tone.Paper : Tone.Green);
                 if (next.Alive && next.Initiative != enemy.Initiative)
                     panel.Add($"  Инициатива {TacticalInfo.Speed(enemy.Initiative)} → {TacticalInfo.Speed(next.Initiative)}", Tone.Teal);
@@ -203,7 +203,7 @@ internal sealed class BattleView
             if (turn.Events.Any(e => e.Kind == EventKind.Enrage))
                 panel.Add("Смена фазы · сила атак +25%", Tone.Red);
             if (after.Contract is { Active: true, Kind: ContractKind.Abstinence })
-                panel.Add($"Без фляги · минимум {EchoContract.MinimumLife(combat.Stats.Life)} жизни после каждого действия или раны", Tone.Violet);
+                panel.Add($"Без фляги · минимум {EchoContract.MinimumLife(combat.Stats.Life)} жизни после каждого действия и урона от ран", Tone.Violet);
             panel.Space();
         }
         PrayerScreen.Status(panel, battle.Prayer, battle.PrayerTriggered, battle.Over);
@@ -222,8 +222,8 @@ internal sealed class BattleView
         {
             case ActionKind.Guard:
                 panel.Title("Защита  ·  −75% от ударов");
-                panel.Add("До следующего личного хода. Нельзя защищаться дважды подряд.");
-                panel.Add("Предотвращает новые состояния и кражу маны. Уже полученные раны продолжают действовать.");
+                panel.Add("Действует до вашего следующего хода. Защищаться дважды подряд нельзя.");
+                panel.Add("Удары врага не наложат новые состояния и не отнимут ману. Старые раны продолжат наносить урон.");
                 if (Hero.Has(Talent.Riposte)) panel.Add(Talents.Describe(Talent.Riposte).Effect, Tone.Violet);
                 if (Hero.Path == Ascendancy.Guardian) panel.Add(Talents.Describe(Hero.Path).Effect, Tone.Violet);
                 break;
@@ -236,12 +236,14 @@ internal sealed class BattleView
                     panel.Add($"{infusion.Name} · {infusion.Effect}", Tone.Violet);
                 }
                 if (Hero.Wears(Relic.Ink)) panel.Add("Чернильный омут восстановит всю ману.", Tone.Violet);
-                if (battle.Flasks < Character.MaxFlasks) panel.Hint($"До заряда: {battle.KillsToCharge} убийств.");
+                if (battle.Flasks < Character.MaxFlasks)
+                    panel.Hint(Hero.Keepsake == Keepsake.Lens ? "С Линзой убийства не пополняют флягу."
+                        : $"Убийств до заряда фляги · {battle.KillsToCharge}");
                 break;
             default:
                 var skill = SkillPlan.Build(Hero, combat.Stats, action.Skill);
                 if (action.Kind == ActionKind.Interrupt)
-                    panel.Add($"Срыв: ещё {Battle.InterruptCost} маны до удара. Один раз за бой, только для цели.", Tone.Gold);
+                    panel.Add($"Срыв стоит ещё {Battle.InterruptCost} маны до удара. Один раз за бой, только по выбранной цели.", Tone.Gold);
                 SkillInfo.Append(panel, Hero, skill);
                 if (battle.Guarded && Hero.Has(Talent.Riposte)) panel.Add("Ответный выпад ×1,7", Tone.Violet);
                 if (skill.Cost > 0 && Rhythm.OpeningMana(Hero, combat.Stats, battle, action) == combat.Stats.Mana && Hero.Has(Talent.Overload))
@@ -275,7 +277,7 @@ internal sealed class BattleView
             var panel = BattleLog.Inspect(battle, _alive[i], Combat.Stats, Hero.Has(Discipline.Providence));
             panel.Space();
             panel.Hint(battle.Provoker is int provoker && _alive[i] != provoker
-                ? "Провокация не позволяет выбрать эту цель." : "Enter — выбрать целью");
+                ? "Вас спровоцировал другой враг. Вы можете атаковать только его." : "Enter — выбрать целью");
             return panel;
         })
         { Aside = i => Illustrations.Target(battle.Enemies[_alive[i]], battle.Time) }, Array.IndexOf(_alive, Target));

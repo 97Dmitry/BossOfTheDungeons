@@ -8,16 +8,16 @@ public sealed partial class PartyRoom
         {
             int seat = SeatOf(connection);
             if (string.IsNullOrEmpty(connection) || seat < 0)
-                return new(false, "Сначала подтвердите место у хоста.");
+                return new(false, "Сверьте код и дождитесь допуска хоста.");
             if (request == null || request.Id == Guid.Empty || request.Action is not { Length: > 0 and <= 64 })
                 return new(false, "Некорректный запрос.");
             Reply Refuse(string reason) => new(false, reason, View(seat), request.Id);
             if (_stopped) return Refuse("Игра остановлена.");
             if (request.Attempt != Attempt || request.Generation != Generation)
-                return Refuse("Сменился поход или хост.");
+                return Refuse("Поход или хост сменился.");
 
             if (_requests.Lookup(seat, request) is { } reply) return reply with { State = View(seat) };
-            if (request.Revision != Revision) return Refuse("Состояние изменилось. Выберите действие заново.");
+            if (request.Revision != Revision) return Refuse("Ситуация изменилась. Выберите заново.");
 
             return request.Preview ? Preview(seat, request) : Execute(seat, request);
         }
@@ -52,7 +52,7 @@ public sealed partial class PartyRoom
                 Attach(applicant.Connection, applicant.Seat);
             }
         }
-        else if (Transferred) return Refuse("Хост уже передан. Запись запрещена.");
+        else if (Transferred) return Refuse("Попросите приглашение у нового хоста.");
         else if (_offered is { } offered)
         {
             if (action != $"cancel-{offered.Id:N}" || seat != Owner && seat != offered.To)
@@ -66,7 +66,7 @@ public sealed partial class PartyRoom
         }
         else if (_run == null)
         {
-            if (!Seats.All(Present)) return Refuse("Нужен полный состав.");
+            if (!Seats.All(Present)) return Refuse("Дождитесь, пока все подключатся.");
             if (action == $"reset-{_vote:N}") ResetLobby();
             else if (action != $"ready-{_vote:N}" || !_lobby.Confirm(seat, _lobby.Revision))
                 return Refuse("Состав изменился или голос уже принят.");
@@ -84,7 +84,7 @@ public sealed partial class PartyRoom
         else if (_paused)
         {
             if (action != $"resume-{_vote:N}" || !_run.Alive(seat) || _seats[seat].Resumed || !Living.All(Present))
-                return Refuse("Поход на паузе.");
+                return Refuse("Поход на паузе. Ждём остальных.");
             _seats[seat].Resumed = true;
             if (Living.All(i => _seats[i].Resumed))
             {
@@ -100,11 +100,11 @@ public sealed partial class PartyRoom
             else if (action == $"yes-{_vote:N}" && pending.Waiting.Contains(seat))
             {
                 var consent = new PartyDecision.Confirm(seat, pending.Number);
-                if (!_discussion.Play(seat, consent)) return Refuse("Это согласие уже недействительно.");
+                if (!_discussion.Play(seat, consent)) return Refuse("Предложение больше не действует.");
                 if (_discussion.Pending == null)
                     return Commit(seat, request, _discussion);
             }
-            else return Refuse("Это предложение закрыто или ответ уже принят.");
+            else return Refuse("Голосование закрыто или вы ответили.");
         }
         else if (action.StartsWith("section-", StringComparison.Ordinal))
         {
@@ -122,9 +122,9 @@ public sealed partial class PartyRoom
         else
         {
             var option = Available(_run, seat).FirstOrDefault(c => c.Id == action);
-            if (option == null) return Refuse("Недоступное действие.");
+            if (option == null) return Refuse("Выберите действие из списка.");
             var candidate = _journal!.Restore();
-            if (!candidate.Play(seat, option.Decision)) return Refuse("Правила похода не допускают это действие.");
+            if (!candidate.Play(seat, option.Decision)) return Refuse("Сейчас это действие недоступно.");
             if (candidate.Pending == null) return Commit(seat, request, candidate);
             foreach (var member in _seats) member.CloseSection();
             _discussion = candidate;

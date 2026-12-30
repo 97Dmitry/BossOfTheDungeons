@@ -16,7 +16,7 @@ public sealed partial class PartyTerminal
             {
                 panel.Title(view.Choices.Length > 0 && view.Choices[selected].PreviewOnly()
                     ? "Примерка · без оплаты · Esc закрыть"
-                    : "Прогноз · Enter применить · Esc закрыть");
+                    : "Прогноз · Enter принять · Esc закрыть");
                 foreach (string line in preview) panel.Add(Terminal.SafeText(line), Tone.Teal);
                 panel.Space();
             }
@@ -24,7 +24,7 @@ public sealed partial class PartyTerminal
             {
                 panel.Title(options[selected].Label);
                 if (view.Choices[selected].Id.StartsWith("handoff:", StringComparison.Ordinal))
-                    panel.Add("Получатель увидит имена, сид и всю историю решений, включая покупки и награды.", Tone.Ember);
+                    panel.Add(HandoffWarning, Tone.Ember);
             }
             foreach (string line in view.Lines)
             {
@@ -33,7 +33,7 @@ public sealed partial class PartyTerminal
                     text.StartsWith("Ход", StringComparison.Ordinal) ? Tone.Teal : Tone.Paper);
             }
             if (view.LastRequest != null)
-                panel.Hint($"Ваш запрос {view.LastRequest:N} принят на ревизии {view.LastAppliedAt}");
+                panel.Hint($"Ваш запрос {view.LastRequest:N} · принят · ревизия {view.LastAppliedAt}");
             return panel;
         }
         var status = view.Lines.FirstOrDefault(line => line.StartsWith("Заявка ", StringComparison.Ordinal)
@@ -45,7 +45,7 @@ public sealed partial class PartyTerminal
             Header = status == null ? [] : new Panel { { Terminal.SafeText(status), Tone.Teal } },
             Tag = $"ПОКОЛЕНИЕ {view.Generation}",
             Notice = notice == null ? null : Terminal.SafeText(notice),
-            Footer = "↑↓ выбор · ? прогноз · F поиск · [] · Q"
+            Footer = "↑↓ Enter  ? прогноз  F поиск  [ ]  Q"
         };
     }
 
@@ -89,7 +89,7 @@ public sealed partial class PartyTerminal
                     Accept(update);
                     selected = scroll = 0;
                     preview = null;
-                    if (fresh) _notice = "Поле обновлено · выберите действие";
+                    if (fresh) _notice = "Состояние изменилось. Проверьте выбор.";
                 }
                 if (Current == null) continue;
                 screen ??= new Terminal(false, ascii, true);
@@ -123,7 +123,7 @@ public sealed partial class PartyTerminal
                                 var receipt = await send(query);
                                 _notice = receipt.Message;
                             }
-                            else _notice = "Нужен номер из 32 знаков";
+                            else _notice = "Введите 32 знака номера запроса.";
                             editing = Key.Ignore;
                             break;
                     }

@@ -23,21 +23,21 @@ public sealed partial class PartyBoard
     {
         if (map.Direct)
         {
-            lines.Add($"Два боя. После первого +{AtlasRoute.AlarmCost} тревоги. Второй отряд и его добычу пропускаем.");
-            lines.Add($"В Проломе у правителя +{AtlasRoute.DirectBreachPower}% силы сверх тревоги.");
+            lines.Add($"Два боя. После первого +{AtlasRoute.AlarmCost} к тревоге. Вы пропустите второй отряд и его добычу.");
+            lines.Add($"В Проломе тревога усиливает правителя, а прямой путь даёт ему ещё +{AtlasRoute.DirectBreachPower}% силы.");
             if (city.Has(AtlasTalent.Recovery))
-                lines.Add($"Перед правителем +{AtlasRoute.DirectRecovery}% жизни.");
+                lines.Add($"Перед боем с правителем +{AtlasRoute.DirectRecovery}% жизни.");
         }
         else
         {
-            lines.Add($"Три боя. После каждого отряда +{Atlas.Recovery}% жизни.");
-            if (city.Has(AtlasTalent.Guides)) lines.Add("После первого боя −1 тревога.");
+            lines.Add($"Три боя. После первых двух побед +{Atlas.Recovery}% жизни за каждую.");
+            if (city.Has(AtlasTalent.Guides)) lines.Add("После первого боя −1 к тревоге, минимум 0.");
         }
         if (map.Siege) lines.Add("Осада · жизнь врагов ×1,2.");
         if (map.RaisedAlarm) lines.Add($"Поднятая тревога · старт {map.StartingAlarm}/{Atlas.MaxAlarm}.");
         if (map.Modified)
-            lines.Add($"За правителя ещё {map.RulerGold(city.Has(AtlasTalent.Cartography))} з. · {map.RulerShards} оск.");
-        lines.Add($"Каждый такт сверх {Atlas.Pace} даёт +1 тревоги. За деление +{Atlas.AlarmPower}% силы врагов.");
+            lines.Add($"За победу над правителем ещё {map.RulerGold(city.Has(AtlasTalent.Cartography))} з. · {map.RulerShards} оск.");
+        lines.Add($"За каждый такт после {Atlas.Pace}-го +1 к тревоге. Каждое деление даёт врагам в следующем бою +{Atlas.AlarmPower}% силы.");
     }
 
     private static void AddTerms(Panel lines, PartyCampaign run, int seat, Decision decision, Dungeon? room)
@@ -49,19 +49,19 @@ public sealed partial class PartyBoard
                 lines.AddRange(GearInfo.Compare(run.Heroes[seat], contract.Reward, sign.Slot));
                 break;
             case Decision.Enter entry when run.Contracts[seat]?.BreaksOn(entry.Route) == true:
-                lines.Add("Повтор зала сорвёт контракт для всего отряда.");
+                lines.Add("Повторный вход в этот зал сорвёт контракт для всего отряда.");
                 break;
             case Decision.LearnAtlas learn:
                 lines.Add(learn.Talent switch
                 {
-                    AtlasTalent.Supplies => "Каждый отряд даёт ещё один осколок в вылазке.",
-                    AtlasTalent.Essences => "Удвоить первую эссенцию вылазки.",
-                    AtlasTalent.Guides => "На обычном пути после первого боя −1 тревога.",
-                    AtlasTalent.Recovery => $"На прямом пути перед правителем +{AtlasRoute.DirectRecovery}% жизни.",
-                    AtlasTalent.Cartography => $"Карта с опасностями · ещё {AtlasRoute.MapGold} золота за правителя.",
+                    AtlasTalent.Supplies => "За каждый побеждённый отряд в вылазке вы получите ещё один осколок.",
+                    AtlasTalent.Essences => "Первую эссенцию в вылазке вы получите в двойном количестве.",
+                    AtlasTalent.Guides => "На обычном пути после первого боя −1 к тревоге, минимум 0.",
+                    AtlasTalent.Recovery => $"На прямом пути перед боем с правителем +{AtlasRoute.DirectRecovery}% жизни.",
+                    AtlasTalent.Cartography => $"На карте с опасностями победа над правителем принесёт ещё {AtlasRoute.MapGold} золота.",
                     _ => "Можно совместить Осаду и Поднятую тревогу."
                 });
-                lines.Add("В Сердце и испытании дерево не действует.");
+                lines.Add("В Сердце и в испытании таланты Атласа не действуют.");
                 break;
             case Decision.Venture or Decision.Trial when room?.Visit is { } visit:
                 if (!visit.Trial && visit.District != District.Heart && visit.Stage == 1)

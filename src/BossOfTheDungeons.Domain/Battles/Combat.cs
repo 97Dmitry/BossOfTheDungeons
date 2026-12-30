@@ -12,7 +12,7 @@ public sealed class Combat(Character hero, Battle battle, int seed)
     {
         flask = null;
         if (battle.Over) return "Бой уже завершён.";
-        if (Skill.IsPartyOnly(command.Skill)) return "Выберите адресата в бою отряда.";
+        if (Skill.IsPartyOnly(command.Skill)) return "Этот приём доступен только в бою отряда.";
         if (battle.HeroReadiness < Initiative.Threshold) return "Герой ещё не готов.";
         if (!command.TargetsEnemy() && (command.Skill != SkillId.Basic || command.Target != 0))
             return "Для этого действия не нужны умение и цель.";
@@ -21,17 +21,17 @@ public sealed class Combat(Character hero, Battle battle, int seed)
             case ActionKind.Guard:
                 return battle.Guarded ? "Нельзя защищаться два хода подряд." : null;
             case ActionKind.Flask:
-                if (hero.Rules.NoFlask) return "Испытание «Без фляги» запрещает пить из фляги.";
+                if (hero.Rules.NoFlask) return "В испытании «Без фляги» пить нельзя.";
                 if (battle.Room.Hazards.Contains(Hazard.Drought)) return "Засуха: фляга запечатана.";
-                if (battle.Drank) return "Фляга уже использована на этом ходу.";
-                if (battle.Flasks == 0) return "Нет зарядов.";
+                if (battle.Drank) return "В этот ход вы уже пили из фляги.";
+                if (battle.Flasks == 0) return "Во фляге нет зарядов.";
                 flask = FlaskEffect.Preview(hero, Stats, battle);
                 return flask == null ? "Фляга сейчас ничего не даст." : null;
             case ActionKind.Attack:
             case ActionKind.Interrupt:
             case ActionKind.Empower:
                 if (command.Skill != SkillId.Basic && !hero.Skills.Contains(command.Skill))
-                    return "Умение не установлено.";
+                    return "В активном наборе нет этого умения.";
                 var plan = SkillPlan.Build(hero, Stats, command.Skill);
                 if (command.Target < 0 || command.Target >= battle.Enemies.Count ||
                     !battle.Enemies[command.Target].Alive) return "Выберите живую цель.";
@@ -43,8 +43,8 @@ public sealed class Combat(Character hero, Battle battle, int seed)
                 if (command.Kind == ActionKind.Empower && !battle.CanEmpower(hero))
                     return "Для усиления нужна полная шкала класса.";
                 int price = command.ManaCost(plan);
-                if (price > Rhythm.OpeningMana(hero, Stats, battle, command)) return $"Требуется {price} маны.";
-                if (plan.LifeCost >= battle.Life) return "Не хватает здоровья.";
+                if (price > Rhythm.OpeningMana(hero, Stats, battle, command)) return $"Не хватает маны. Нужно {price}.";
+                if (plan.LifeCost >= battle.Life) return "На этот приём уйдёт вся жизнь. Сначала восстановите её.";
                 return null;
             default:
                 return "Неизвестное действие.";

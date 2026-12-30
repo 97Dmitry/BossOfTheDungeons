@@ -49,7 +49,7 @@ internal static class WatchCommand
                     default: throw new ArgumentException("Проверьте параметры Дозора.");
                 }
             }
-            if (file == null || new FileInfo(file).Length > 128) throw new ArgumentException("Укажите --key-file с ключом Дозора.");
+            if (file == null || new FileInfo(file).Length > 128) throw new ArgumentException("Укажите путь к личному ключу Дозора через --key-file.");
             using var client = new WatchClient(address, File.ReadAllText(file).Trim());
             var profile = await client.ProfileAsync(stop.Token);
             var plan = await client.TodayAsync(stop.Token);
@@ -65,7 +65,7 @@ internal static class WatchCommand
             if (receipt.State == "Rejected") throw new InvalidDataException("Сервер отклонил журнал Дозора.");
             if (receipt.Result == null)
             {
-                Console.WriteLine("Заявка в очереди. Повторная отправка этой попытки вернёт её квитанцию.");
+                Console.WriteLine("Заявка в очереди. Чтобы узнать результат, откройте итог и отправьте эту попытку ещё раз до полуночи UTC.");
                 return 0;
             }
             Console.WriteLine($"Проверено · очки {receipt.Result.Points} · урон {receipt.Result.Damage}");
@@ -76,9 +76,9 @@ internal static class WatchCommand
         {
             Console.Error.WriteLine(error.StatusCode switch
             {
-                HttpStatusCode.Conflict => "Дозор завершён или номер попытки уже занят.",
-                HttpStatusCode.TooManyRequests => "Лимит заявок исчерпан. Повторите позже.",
-                _ => "Нет подтверждения от сервера. Проверьте адрес и соединение."
+                HttpStatusCode.Conflict => "Дозор уже завершён или под этим номером отправлены другие решения. Проверьте дату и выбранное сохранение.",
+                HttpStatusCode.TooManyRequests => "Достигнут лимит заявок. Попробуйте позже.",
+                _ => "Нет подтверждения от сервера Дозора. Проверьте адрес и соединение. Если вы отправляли результат, повторите отправку той же попытки."
             });
             return 1;
         }
@@ -104,12 +104,12 @@ internal static class WatchCommand
     {
         if (board.Leaders == null || board.Leaders.Length > WatchProtocol.MaxRows ||
             board.Leaders.Any(row => row == null || !Character.ValidName(row.Player)))
-            throw new InvalidDataException("Неверная таблица лидеров.");
+            throw new InvalidDataException("Сервер вернул некорректный рейтинг. Попробуйте запросить его позже.");
         int left = Math.Max(0, board.BossLife - board.Damage);
         Console.WriteLine($"Дозор · {board.Day:dd.MM.yyyy} UTC · участников {board.Participants}");
         Console.WriteLine(left == 0 ? "Хранитель повержен!" : $"Здоровье хранителя {left}/{board.BossLife}");
         int rank = 0;
         foreach (var row in board.Leaders)
-            Console.WriteLine($"{++rank}. {row.Player} · {row.Points} очков · вклад {row.Damage} · этажей {row.Floors} · печатей {row.Seals} · тактов {row.Ticks}");
+            Console.WriteLine($"{++rank}. {row.Player} · очки {row.Points} · вклад {row.Damage} · этажей {row.Floors} · печатей {row.Seals} · тактов {row.Ticks}");
     }
 }

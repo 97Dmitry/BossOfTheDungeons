@@ -40,10 +40,10 @@ internal sealed class SaveDatabase : IDisposable
             }
             if (Scalar("PRAGMA application_id") is not ApplicationId ||
                 Scalar("PRAGMA user_version") is not Edition)
-                throw new InvalidDataException("Нужен файл сохранения SQLite текущей версии игры.");
+                throw new InvalidDataException("Этот файл не подходит. Выберите сохранение SQLite текущей версии игры.");
             if (Scalar("PRAGMA journal_mode") is not "delete" || Scalar("PRAGMA synchronous") is not 2L ||
                 Scalar("PRAGMA foreign_keys") is not 1L)
-                throw new InvalidDataException("Неверные настройки надёжной записи SQLite.");
+                throw new InvalidDataException("Настройки SQLite не позволяют безопасно сохранить поход. Откройте резервную копию или выберите новый файл.");
             Journal = new JournalRepository(_context);
             Chronicle = new ChronicleRepository(_context);
         }
@@ -72,7 +72,7 @@ internal sealed class SaveDatabase : IDisposable
     {
         Execute("PRAGMA query_only = ON;");
         if (Scalar("PRAGMA integrity_check") is not "ok" || Scalar("PRAGMA foreign_key_check") != null)
-            throw new InvalidDataException("Нарушена целостность базы SQLite или связей между записями.");
+            throw new InvalidDataException("В файле SQLite повреждены данные или связи между записями. Воспользуйтесь резервной копией.");
     }
 
     internal void Write(Action<SaveDatabase> write)

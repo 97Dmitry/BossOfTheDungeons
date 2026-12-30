@@ -56,7 +56,7 @@ internal static class GearInfo
         }
         if (item.TemperedAffix is int tempered)
             panel.Add($"Закалка №{tempered + 1} · Кузня, перенос и руны закрыты навсегда.", Tone.Copper);
-        else if (item.Refined) panel.Hint("Тип урона уже выбирали. Для закалки нужен урон T1.");
+        else if (item.Refined) panel.Hint("Тип урона уже выбран. Закалить можно только урон T1.");
         else if (item.Sealed) panel.Add(item.Effect, Color(item));
         return panel;
     }
@@ -137,9 +137,9 @@ internal static class GearInfo
             else if (!after.Has(item.Unique) && before.Has(item.Unique))
                 panel.Add($"Погаснет: {item.Name}", Tone.Red);
             else if (count > current && !after.Has(item.Unique))
-                panel.Hint($"Только характеристики. Для особого свойства нужен путь «{Talents.Describe(item.RequiredPath).Name}».");
+                panel.Hint($"Только характеристики. Для особого свойства нужен подкласс «{Talents.Describe(item.RequiredPath).Name}».");
             else if (after.Has(item.Unique))
-                panel.Hint($"{item.Name}: свойство остаётся, эффект двух копий не суммируется.");
+                panel.Hint($"Особое свойство «{item.Name}» действует один раз. Эффект двух копий не суммируется.");
         }
         CompareBuild(panel, hero, hero, before, after, gear);
     }
@@ -186,8 +186,8 @@ internal static class GearInfo
         Change("Рассечение по крови", after.GreatCutBonus - before.GreatCutBonus, true);
         Change("экономия маны", before.SkillCostModifier - after.SkillCostModifier);
         Change("броня", after.Defense.Armor - before.Defense.Armor);
-        Change("маг. защ.", after.Defense.Magic - before.Defense.Magic, true);
-        Change("хаос защ.", after.Defense.Chaos - before.Defense.Chaos, true);
+        Change("сопр. магии", after.Defense.Magic - before.Defense.Magic, true);
+        Change("сопр. хаосу", after.Defense.Chaos - before.Defense.Chaos, true);
         Change("сила", after.Strength - before.Strength);
         Change("ловкость", after.Dexterity - before.Dexterity);
         Change("инт.", after.Intelligence - before.Intelligence);
@@ -277,7 +277,7 @@ internal static class GearInfo
             if (plan.Cost > after.Mana && (old.Cost <= before.Mana || changes.Count > 0))
                 changes.Add("не хватит маны");
             if (changes.Count == 0) continue;
-            if (!shown) panel.Hint("За одно попадание до защиты цели");
+            if (!shown) panel.Hint("За попадание до учёта защиты");
             shown = true;
             panel.Add($"{Skill.Get(id).Name}: {string.Join(" · ", changes)}",
                 plan.Cost > after.Mana ? Tone.Red : Tone.Blue);

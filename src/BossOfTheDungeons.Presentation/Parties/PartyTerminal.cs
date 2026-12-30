@@ -7,6 +7,7 @@ namespace BossOfTheDungeons.Presentation.Parties;
 public sealed partial class PartyTerminal(bool ascii, bool plain = false, CancellationToken stop = default)
 {
     private const int PageSize = 9;
+    private const string HandoffWarning = "Начало передачи отменит голосование. Получатель увидит имена, сид и всю историю решений, включая покупки и награды. После передачи игра продолжится только с новой копии.";
     private Channel<RoomView?> _updates = Queue();
     private Task<string?>? _input;
     private int _page;
@@ -37,7 +38,11 @@ public sealed partial class PartyTerminal(bool ascii, bool plain = false, Cancel
     public void Update(RoomView view) => _updates.Writer.TryWrite(view);
     public void ShowUncertain()
     {
-        if (_unanswered != null) Print($"Проверьте запрос !{_unanswered.Id:N} после подключения.");
+        if (_unanswered == null) return;
+        Print(Interactive
+            ? "Ответа нет. Подключитесь снова, нажмите R и введите номер запроса."
+            : "Ответа нет. Подключитесь снова и введите команду для проверки запроса.");
+        Print($"{(Interactive ? "" : "!")}{_unanswered.Id:N}");
     }
 
     public void Closed() => _updates.Writer.TryWrite(null);
@@ -67,7 +72,7 @@ public sealed partial class PartyTerminal(bool ascii, bool plain = false, Cancel
         Console.WriteLine();
         Print($"Отряд · место {view.Seat + 1} · ревизия {view.Revision} · экран {view.Sequence}");
         foreach (var line in view.Lines) Print(line);
-        if (view.LastRequest != null) Print($"Ваш запрос {view.LastRequest:N} · принят на ревизии {view.LastAppliedAt}");
+        if (view.LastRequest != null) Print($"Ваш запрос {view.LastRequest:N} · принят · ревизия {view.LastAppliedAt}");
         var options = Options();
         int last = Math.Max(0, (options.Length - 1) / PageSize);
         _page = Math.Clamp(_page, 0, last);
@@ -116,7 +121,7 @@ public sealed partial class PartyTerminal(bool ascii, bool plain = false, Cancel
         {
             _notice = view.LastRequest == sent.Id
                 ? $"Последнее действие принято · ревизия {view.LastAppliedAt}."
-                : "Проверьте состояние после обрыва. Команда не отправлена повторно.";
+                : "Ответа нет. Команду не повторяем.";
             if (!Interactive) Print(_notice);
             _unanswered = null;
         }
@@ -186,7 +191,7 @@ public sealed partial class PartyTerminal(bool ascii, bool plain = false, Cancel
                 if (TakeOver(request)) return true;
                 if (!request.Preview && request.Action.StartsWith("handoff:", StringComparison.Ordinal))
                 {
-                    Print("Получатель увидит имена, сид и всю историю решений, включая покупки и награды. Передать хост? Введите да.");
+                    Print(HandoffWarning + " Передать хост? Введите «да».");
                     confirm = request;
                     continue;
                 }
@@ -201,7 +206,7 @@ public sealed partial class PartyTerminal(bool ascii, bool plain = false, Cancel
                 reply.Preview is { } forecast && Current.Choices.FirstOrDefault(c => c.Id == request.Action) is { } choice)
             {
                 foreach (var detail in forecast) Print(detail);
-                if (!choice.PreviewOnly()) Print("Для применения введите номер без знака вопроса.");
+                if (!choice.PreviewOnly()) Print("Чтобы выполнить действие, введите номер без знака вопроса.");
             }
         }
     }

@@ -71,7 +71,7 @@ internal sealed class CampScreen(Session session)
         var path = Talents.Describe(Hero.Path);
         var room = Run.Atlas == null ? Run.Scout(Dungeon.Routes(Run.Depth)[_route]) : null;
         bool locked = Run.Cleared < Dungeon.BossInterval;
-        string? rest = Hero.Health == Hero.Stats().Life ? "Здоровье уже полное."
+        string? rest = Hero.Health == Hero.Stats().Life ? "Жизнь уже восстановлена."
             : Hero.Gold < Run.RestPrice ? "Не хватает золота." : null;
         Option[] options =
         [
@@ -109,7 +109,7 @@ internal sealed class CampScreen(Session session)
                     foreach (var item in bag.Reverse().Take(6))
                         panel.Add($"{item.Name}  ·  ур. {item.Level}", GearInfo.Color(item));
                     panel.Space();
-                    panel.Hint("Примеряйте вещи, меняйте свойства, продавайте или разбирайте находки на осколки.");
+                    panel.Hint("Примеряйте находки, меняйте их свойства в кузне, продавайте или разбирайте вещи на осколки.");
                     if (Run.Depth >= Essence.FirstFloor) EssenceScreen.Stock(panel, Hero);
                     break;
                 case 4:
@@ -130,20 +130,20 @@ internal sealed class CampScreen(Session session)
                     foreach (var item in Run.Shop.Products)
                         panel.Add($"{item.Name}  ·  {item.Price} з.", GearInfo.Color(item));
                     panel.Space();
-                    panel.Hint(Run.Atlas == null ? "Новые товары после каждого боя. Продажа — из сумки."
-                        : "Новые товары после возвращения. Продажа — из сумки.");
+                    panel.Hint(Run.Atlas == null ? "После боя в лавке появятся новые товары. Продавайте вещи из сумки."
+                        : "После возвращения в лавке появятся новые товары. Продавайте вещи из сумки.");
                     break;
                 case 6 when Run.Atlas != null:
                     var charm = Keepsakes.Describe(Hero.Keepsake);
                     panel.Title(charm.Name);
                     panel.Add(charm.Effect);
-                    panel.Hint("Каждый хозяин открывает свой оберег. Сменить его можно в убежище.");
+                    panel.Hint("За победу над правителем вы получите его оберег. Сменить оберег можно в убежище.");
                     break;
                 case 6:
                     int life = Hero.Stats().Life;
                     panel.Title("У костра");
                     panel.Add($"Жизнь {Hero.Health} → {Math.Min(Hero.Health + life / 2, life)} из {life}", Tone.Green);
-                    panel.Add($"Отдых вернёт до 50% здоровья за {Run.RestPrice} золота.");
+                    panel.Add($"Отдых восстановит до 50% жизни за {Run.RestPrice} золота.");
                     panel.Hint(Run.Rules.NoFlask ? "В испытании без фляги отдых разрешён." : "Фляга заряжается за убийства.");
                     break;
                 case 7: return Profile();
@@ -200,7 +200,7 @@ internal sealed class CampScreen(Session session)
             var node = Talents.Describe(id);
             panel.Add($"{node.Name} · {node.Effect}");
         }
-        panel.Hint("Выбор подкласса необратим. Перед выбором можно изучить все три ветви.");
+        panel.Hint("Изучите все три ветви. Сменить подкласс после выбора нельзя.");
         return panel;
     }
 
@@ -229,7 +229,7 @@ internal sealed class CampScreen(Session session)
                 var id = recipes[index - 1];
                 var recipe = Infusions.Describe(id);
                 var panel = new Panel { { recipe.Name, Tone.Gold }, recipe.Effect, "" };
-                if (Run.Rules.NoFlask) panel.Add("Настой можно менять, пить из фляги запрещено.", Tone.Ember);
+                if (Run.Rules.NoFlask) panel.Add("В этом испытании можно менять настой, но нельзя пить из фляги.", Tone.Ember);
                 panel.Add($"Сейчас: {Labels.Flask(Hero, Hero.Infusion)}");
                 if (id != Hero.Infusion)
                     panel.Add($"Станет: {Labels.Flask(Hero, id)}", Tone.Teal);
@@ -326,7 +326,7 @@ internal sealed class CampScreen(Session session)
     private void Enter(Route route)
     {
         if (Run.Contract?.BreaksOn(route) == true &&
-            !Menu.Confirm("Повтор зала", "Вы уже выбирали этот зал в рамках контракта. Войти в бой и потерять награду за контракт?",
+            !Menu.Confirm("Повтор зала", "Вы уже были в этом зале. Если войдёте снова, потеряете награду за контракт.",
                 "Войти и сорвать контракт")) return;
         PrayerScreen.Enter(session, new Decision.Enter(route));
     }
@@ -379,9 +379,9 @@ internal sealed class CampScreen(Session session)
             if (MonsterLoot.For(room, enemy) is not { } pool) continue;
             panel.Space();
             panel.Title($"Добыча · {enemy.Name}");
-            panel.Add($"Одна вещь: по {Chance(pool.PerThousand)}, всего {Chance(pool.PerThousand * pool.Items.Length)}.", Tone.Gold);
-            panel.Hint(room.Visit == null ? "Только за победу над всем отрядом."
-                : "Бросок уже учтён в ставке. Заберите добычу вылазки.");
+            panel.Add($"Может выпасть одна вещь. Шанс по {Chance(pool.PerThousand)}, всего {Chance(pool.PerThousand * pool.Items.Length)}.", Tone.Gold);
+            panel.Hint(room.Visit == null ? "Чтобы получить добычу, победите весь отряд."
+                : "Бросок уже учтён. Вернитесь с добычей в убежище.");
             bool Matches(Item item) => hero.Path != Ascendancy.None && item.RequiredPath == hero.Path;
             foreach (var item in pool.Items.OrderByDescending(Matches))
             {

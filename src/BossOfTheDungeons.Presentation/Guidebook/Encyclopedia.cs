@@ -9,14 +9,14 @@ internal static class Encyclopedia
         Section[] sections =
         [
             new("Враги", Enum.GetValues<EnemyKind>().Length,
-                [.. known.Enemies.Order().Select(DiscoveryGuide.Enemy)], "Войдите в бой с новым противником."),
+                [.. known.Enemies.Order().Select(DiscoveryGuide.Enemy)], "Противник появится здесь, когда вы встретите его в бою."),
             new("Механики", DiscoveryGuide.Mechanics.Count,
                 [.. DiscoveryGuide.Mechanics.Where(known.Events.Contains).Select(DiscoveryGuide.Mechanic)],
                 "Правило откроется после первого срабатывания в бою."),
             new("Редкие приёмы", Grimoire.All.Length,
-                [.. Grimoire.All.Where(known.Skills.Contains).Select(DiscoveryGuide.Rare)], "Получите страницу в награду."),
+                [.. Grimoire.All.Where(known.Skills.Contains).Select(DiscoveryGuide.Rare)], "Чтобы открыть приём, получите страницу с ним в награду."),
             new("Уникальные вещи", Enum.GetValues<UniqueId>().Length - 1,
-                [.. known.Items.Order().Select(DiscoveryGuide.Unique)], "Получите вещь в награду или вывезите её в убежище.")
+                [.. known.Items.Order().Select(DiscoveryGuide.Unique)], "Получите вещь в награду. В Атласе её нужно принести в убежище.")
         ];
         var page = new Page("Энциклопедия", sections.Select(s => new Option(s.Name, $"{s.Entries.Length}/{s.Total}")).ToArray(),
             i => new Panel { sections[i].Hint, { "Разведка и прогноз ничего не открывают.", Tone.Dim } });

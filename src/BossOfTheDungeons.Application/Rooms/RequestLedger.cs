@@ -50,14 +50,14 @@ internal sealed class RequestLedger
             Guid.TryParseExact(request.Action.AsSpan(8), "N", out var check))
         {
             if (!_committed.TryGetValue((seat, check), out var receipt))
-                return new(false, "В журнале этого места запроса нет.", Id: request.Id);
-            return new(true, $"Принято на ревизии {receipt.Revision} · {receipt.Action}.",
+                return new(false, "В журнале нет вашего запроса.", Id: request.Id);
+            return new(true, $"Принято · ревизия {receipt.Revision} · {receipt.Action}.",
                 Id: request.Id, AppliedAt: receipt.Revision);
         }
 
         if (_committed.TryGetValue((seat, request.Id), out var old))
             return old.Action == request.Action && !request.Preview
-                ? new(true, $"Уже принято на ревизии {old.Revision}.", Id: request.Id, AppliedAt: old.Revision)
+                ? new(true, $"Уже принято · ревизия {old.Revision}.", Id: request.Id, AppliedAt: old.Revision)
                 : Conflict();
         if (_temporary.TryGetValue((seat, request.Id), out var prior))
             return prior == request.Action && !request.Preview

@@ -13,7 +13,7 @@ public sealed partial class PartyRoom
         {
             if (_stopped || string.IsNullOrEmpty(connection) || SeatOf(connection) >= 0 ||
                 _applicants.Any(a => a.Connection == connection))
-                return new(false, "Подключение уже использовано или игра остановлена.");
+                return new(false, "Вы уже подключены или игра остановлена.");
             if (request is not { Protocol: 2, Rules: RulesEdition.Version, Edition: RulesEdition.Party })
                 return new(false, $"Версии не совпадают. У хоста протокол 2 и правила v{RulesEdition.Version}.{RulesEdition.Party}. " +
                     (request == null || request.Protocol < 2 || request.Rules < RulesEdition.Version ||
@@ -25,22 +25,22 @@ public sealed partial class PartyRoom
             if (Transferred)
             {
                 if (request.Recovery != _journal!.Transfer || member != _lobby.Roster[_journal.Transfer!.To] || request.Ticket != null)
-                    return new(false, "Хост передан. Только повторная доставка по совпадающей копии.");
+                    return new(false, "Хост уже передан. Чтобы снова получить разрешение, укажите копию этой передачи.");
             }
-            else if (request.Recovery != null) return new(false, "Передача ещё не подтверждена прежним хостом.");
+            else if (request.Recovery != null) return new(false, "Прежний хост ещё не подтвердил передачу.");
             if (request.Ticket != null)
             {
                 int seat = Array.FindIndex(_seats, s => s.Ticket == request.Ticket);
                 if (seat < 0 || seat == Owner || _lobby.Roster[seat] != member || request.Seen > Revision)
-                    return new(false, "Право возврата утрачено. Нужна новая сверка с хостом.");
+                    return new(false, "Не удалось вернуть место. Подключитесь заново и сверьте код с хостом.");
                 if (_seats[seat].Connection is { } old)
                 {
                     Disconnected(seat);
-                    Updated?.Invoke(old, new(Guid.Empty, 0, 0, ++_sequence, -1, ["Место восстановлено в другом соединении."], []));
+                    Updated?.Invoke(old, new(Guid.Empty, 0, 0, ++_sequence, -1, ["Ваше место занято в другом сеансе."], []));
                 }
                 Attach(connection, seat);
                 Publish();
-                return new(true, "Возвращение подтверждено.", View(seat));
+                return new(true, "Вы снова в отряде.", View(seat));
             }
             int free = _run == null ? Seats.FirstOrDefault(i => !Present(i), -1)
                 : Seats.FirstOrDefault(i => !Present(i) && _lobby.Roster[i] == member, -1);
@@ -53,7 +53,7 @@ public sealed partial class PartyRoom
             while (_applicants.Any(a => a.Code == code));
             _applicants.Add(new(connection, member, free, code, Guid.NewGuid()));
             Publish();
-            return new(true, $"Сверьте с хостом код {code} · {member.Name}. Ждём допуска.");
+            return new(true, $"Сверьте с хостом код {code} и имя «{member.Name}». Ждём решения хоста.");
         }
     }
 
@@ -73,7 +73,7 @@ public sealed partial class PartyRoom
     private void Reject(Applicant applicant)
     {
         _applicants.Remove(applicant);
-        Updated?.Invoke(applicant.Connection, new(Guid.Empty, 0, 0, ++_sequence, -1, ["Заявка закрыта."], []));
+        Updated?.Invoke(applicant.Connection, new(Guid.Empty, 0, 0, ++_sequence, -1, ["Заявка закрыта. Уточните у хоста, свободно ли место."], []));
     }
 
     public void Leave(string connection)

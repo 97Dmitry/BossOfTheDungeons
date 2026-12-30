@@ -25,7 +25,7 @@ public sealed class PartyBattleViewTests
         Assert.Contains($"Ход · Герой {actor + 1}", text);
         Assert.Contains($"Цель · Герой {target + 1}", text);
         Assert.Contains("Перевязка", text);
-        Assert.Contains("4 маны", text);
+        Assert.Contains("Расход маны · 4", text);
         Assert.Contains("Жизнь +5", text);
         Assert.DoesNotContain("ответ", text);
         Assert.Equal(before, patient.Life);
@@ -58,13 +58,13 @@ public sealed class PartyBattleViewTests
         var order = new PartyCommand(seat, Command.Attack(SkillId.Cover, target));
         var blocked = PartyBattleView.Build(battle, seat, order);
         Assert.NotNull(blocked.Options[0].Blocked);
-        Assert.Contains("Помощь сейчас ничего не даст", Render(blocked, 0, 42, 16));
+        Assert.Contains("Сейчас помощь не подействует", Render(blocked, 0, 42, 16));
         ally.Barrier = cap - 1;
         var page = PartyBattleView.Build(battle, seat, order);
         var text = Render(page, 0, 42, 16);
         Assert.Contains("Прикрытие", text);
         Assert.Contains("Барьер +1", text);
-        Assert.Contains("3 маны", text);
+        Assert.Contains("Расход маны · 3", text);
         Assert.False(ally.Guarded);
         Assert.True(battle.Play(order));
         Assert.Equal(cap, ally.Barrier);
@@ -104,7 +104,7 @@ public sealed class PartyBattleViewTests
 
         var blocked = PartyBattleView.Build(battle, seat, new PartyCommand(seat, Command.Attack(SkillId.Shout, 1)));
         Assert.NotNull(blocked.Options[0].Blocked);
-        Assert.Contains("Не поддаётся провокации", Render(blocked, 0, 42, 16));
+        Assert.Contains("Этот враг не поддаётся провокации", Render(blocked, 0, 42, 16));
     }
 
     [Fact]

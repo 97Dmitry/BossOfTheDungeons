@@ -69,9 +69,9 @@ internal sealed class TalentScreen(Session session)
             int spent = group.Nodes.Count(hero.Has);
             if (spent > 0) panel.Add($"{group.Name} · {spent}/{Talents.PointsPerBranch}", Tone.Teal);
         }
-        panel.Add($"Групп для всех классов: {branches.Length}. Начните с любой.");
+        panel.Add($"Групп талантов — {branches.Length}. Начните с любой, независимо от класса.");
         panel.Hint("←→ разделы: " + string.Join(", ", Sections.Select(s => s.Name)) + ".");
-        panel.Hint("Каждый уровень даёт одно очко. R — сброс общих талантов.");
+        panel.Hint("За каждый новый уровень вы получаете 1 очко. R — сброс общих талантов.");
     }
 
     private void Refund()
@@ -79,7 +79,7 @@ internal sealed class TalentScreen(Session session)
         if (Hero.Learned.Count == 0 || Hero.Gold < Hero.RefundCost)
         {
             Menu.Show("Сброс талантов", new Panel { Hero.Learned.Count == 0
-                ? "Вы ещё не изучали таланты."
+                ? "Вы ещё не изучили общие таланты."
                 : $"Нужно {Hero.RefundCost} золота. У вас {Hero.Gold}." });
             return;
         }
@@ -127,11 +127,11 @@ internal sealed class TalentScreen(Session session)
 
         return id switch
         {
-            Talent.LightStep when stats.HasShield => "Бонус начнёт действовать после снятия щита.",
-            Talent.BarrierStride when stats.Barrier == 0 => "В начале боя нет барьера. Получите его в бою для ускорения.",
+            Talent.LightStep when stats.HasShield => "Снимите щит, чтобы получить бонус.",
+            Talent.BarrierStride when stats.Barrier == 0 => "Вы начинаете бой без барьера. Чтобы ускориться, получите барьер в бою.",
             Talent.LingeringChill when !hero.Skills.Any(skill => SkillPlan.Build(hero, stats, skill).SlowPercent > 0) =>
                 "Добавьте «Замедление» или «Тяжёлый воздух» без «Жестокости».",
-            Talent.Shieldcraft when hero.Has(Talent.Conduit) => "Проводник обнуляет броню. Щит не даст барьер.",
+            Talent.Shieldcraft when hero.Has(Talent.Conduit) => "«Проводник» снижает броню до нуля. Щит не даст барьера.",
             Talent.Shieldcraft or Talent.ShieldLine or Talent.Buckler or Talent.IronWall when !stats.HasShield =>
                 "Сейчас щит не надет.",
             Talent.Heavy or Talent.Haft or Talent.Counterweight or Talent.HeavyGuard or Talent.CrushArmor or
@@ -139,21 +139,21 @@ internal sealed class TalentScreen(Session session)
             Talent.TwinBlades or Talent.Balance or Talent.PairedFangs or Talent.Parry or Talent.OpenVeins or
                 Talent.TwinFocus or Talent.TwinDrain when !stats.DualWield =>
                 "Сейчас не хватает второго клинка.",
-            Talent.Conduit when hero.Has(Talent.Shieldcraft) => "Щитовик перестанет давать барьер.",
-            Talent.Meteor when hero.Path == Ascendancy.Assassin => "Метеор полностью отключает способность Ассасина.",
+            Talent.Conduit when hero.Has(Talent.Shieldcraft) => "«Щитовик» перестанет давать барьер.",
+            Talent.Meteor when hero.Path == Ascendancy.Assassin => "Из-за «Метеора» способность Ассасина не сработает.",
             Talent.Meteor when hero.Has(Talent.Needle) || hero.Links.ContainsKey(Support.OnCritical) || hero.Wears(Relic.Rod) =>
                 "Эффекты, зависящие от крита, перестанут срабатывать.",
             Talent.Needle or Talent.Precision or Talent.Ambush or Talent.ChargedEdge or Talent.Stiletto or
                 Talent.QuickHands or Talent.CrushArmor when hero.Has(Talent.Meteor) =>
-                "Метеор отключает критические удары.",
+                "«Метеор» исключает критические удары.",
             Talent.Riposte when hero.Links.ContainsKey(Support.OnGuard) =>
-                "Дозору понадобится мана, оставшаяся с прошлого хода.",
+                "Оставьте ману с прошлого хода, чтобы сработал «Дозор».",
             Talent.Shatter or Talent.FractureIgnition when !CanApply(Status.Fracture) =>
-                "Текущие удары не накладывают излом. Попробуйте Разлом.",
-            Talent.Thirst when !CanApply(Status.Bleed) => "Для кровотечения пригодится Стальной удар.",
+                "Ваши удары не накладывают излом. Попробуйте «Разлом».",
+            Talent.Thirst when !CanApply(Status.Bleed) => "«Стальной удар» вызывает кровотечение.",
             Talent.Corrosion or Talent.Outbreak or Talent.VenomFocus when !CanApply(Status.Poison) =>
-                "Для отравления подойдут Двойной удар и Споровый дождь.",
-            Talent.Storm when !CanApply(Status.Shock) => "Для шока подойдёт Грозовая сеть.",
+                "«Двойной удар» и «Споровый дождь» отравляют врагов.",
+            Talent.Storm when !CanApply(Status.Shock) => "«Грозовая сеть» накладывает шок.",
             Talent.Pyre or Talent.Tinder when hero.Has(Talent.BurnToPoison) => "Поджог от попаданий заменён ядом.",
             Talent.Pyre or Talent.Tinder or Talent.MagicToFire or Talent.BurnToPoison
                 when !CanApply(Status.Burn) && !hero.Has(Talent.FractureIgnition) =>
@@ -315,9 +315,9 @@ internal sealed class TalentScreen(Session session)
         int choice = Menu.Choose(new Page("Подкласс", options, i =>
         {
             var path = Talents.Describe(paths[i]);
-            var panel = new Panel { { path.Name, Tone.Gold }, path.Effect, "", { "Нельзя изменить до конца похода.", Tone.Red } };
+            var panel = new Panel { { path.Name, Tone.Gold }, path.Effect, "", { "До конца похода сменить подкласс нельзя.", Tone.Red } };
             if (paths[i] == Ascendancy.Assassin && Hero.Has(Talent.Meteor))
-                panel.Add("Сначала сбросьте Метеор: он отключает критические удары.", Tone.Red);
+                panel.Add("«Метеор» исключает критические удары. Чтобы способность работала, сбросьте общие таланты.", Tone.Red);
             AppendPathItem(panel, paths[i]);
             PathScreen.Branches(panel, paths[i]);
             return panel;
@@ -325,7 +325,7 @@ internal sealed class TalentScreen(Session session)
         { Header = Labels.Overview(Hero) });
         if (choice < 0) return;
         var node = Talents.Describe(paths[choice]);
-        if (Menu.Confirm(node.Name, $"{node.Effect} Это решение необратимо.", "Выбрать"))
+        if (Menu.Confirm(node.Name, $"До конца похода сменить подкласс нельзя. {node.Effect}", "Выбрать"))
             session.Play(new Decision.Specialize(paths[choice]));
     }
 }

@@ -13,10 +13,10 @@ public sealed partial class PartyBoard
         var hero = run.Heroes[seat];
         var sections = new List<MenuChoice>
         {
-            new("section-hero", "Герой · развитие и подготовка"),
+            new("section-hero", "Герой · развитие и отдых"),
             new("section-skills", "Умения · наборы и связи"),
             new("section-bag", "Сумка · снаряжение и подарки"),
-            new("section-shop", "Лавка · цены и условия")
+            new("section-shop", "Лавка · товары и цены")
         };
         if (seat == run.Leader && run.OffersContracts)
             sections.Add(new("section-contracts", "Контракты Эха · выбрать награду"));
@@ -81,9 +81,9 @@ public sealed partial class PartyBoard
             if (run.Cleared < Dungeon.BossInterval)
                 lines.Add($"Подкласс и первая настойка откроются после этажа {Dungeon.BossInterval}.");
             foreach (var talent in hero.Learned.Order()) lines.Add($"Талант · {Talents.Describe(talent).Name}");
-            foreach (var node in hero.Disciplines.Order()) lines.Add($"Подкласс · {PathTalents.Describe(node).Name}");
+            foreach (var node in hero.Disciplines.Order()) lines.Add($"Талант подкласса · {PathTalents.Describe(node).Name}");
             if (hero.Learned.Count > 0) lines.Add($"Сброс талантов · {hero.RefundCost} з.");
-            if (hero.Disciplines.Count > 0) lines.Add($"Сброс умений подкласса · {PathTalents.RefundPrice} з.");
+            if (hero.Disciplines.Count > 0) lines.Add($"Сброс талантов подкласса · {PathTalents.RefundPrice} з.");
             if (run.Contracts[seat] is { } contract)
                 lines.AddRange(GearInfo.Compare(hero, contract.Reward, contract.Order.Slot));
         }
@@ -99,7 +99,7 @@ public sealed partial class PartyBoard
         }
         else if (section == "bag")
         {
-            lines.Add("Подарить можно свежую добычу, пока её не надевали и не меняли в кузне.");
+            lines.Add("Добычу можно подарить один раз. Вещь нельзя подарить, если её уже надевали или меняли в кузне.");
             foreach (var (slot, item) in hero.Inventory.Equipped.OrderBy(e => e.Key))
             {
                 lines.Add(Labels.SlotName(slot));
@@ -117,7 +117,7 @@ public sealed partial class PartyBoard
                 lines.Add($"Не хватает {item.Price - hero.Gold} з.");
                 Fit(lines, hero, item);
             }
-            lines.Add($"Новые умения · {Shop.SkillPrice} з.");
+            lines.Add($"Цена одного умения · {Shop.SkillPrice} з.");
             if (hero.Gold < Shop.SkillPrice)
                 foreach (var id in Skill.OrdinaryFor(hero).Where(id => !hero.Knows(id)))
                     lines.Add($"{Skill.Get(id).Name} · {Skill.Get(id).Description}");
@@ -128,11 +128,11 @@ public sealed partial class PartyBoard
         }
         else if (section == "contracts" && seat == run.Leader && run.OffersContracts)
         {
-            lines.Add($"Контракт на {EchoContract.Rooms} боя · с каждого живого {EchoContract.Price} оск.");
+            lines.Add($"Боев по контракту · {EchoContract.Rooms}. Взнос каждого живого героя · {EchoContract.Price} оск.");
             foreach (var kind in Enum.GetValues<ContractKind>())
                 lines.Add($"{ContractScreen.Name(kind)} · {ContractScreen.Rule(kind)}");
             if (run.Heroes.Any(h => h.Alive && h.Shards < EchoContract.Price))
-                lines.Add("Не всем хватает осколков. Можно разобрать вещи.");
+                lines.Add("Не всем хватает осколков. Разберите ненужные вещи в сумке.");
         }
         else if (ForgeTarget(hero, section) is int target)
             ForgeInfo(lines, run, hero, target);

@@ -48,19 +48,19 @@ internal sealed partial class AtlasScreen(Session session)
         panel.Add($"Кругов пройдено: {city.Crowns} · Тактов в круге: {city.CircleTurns}");
         if (city.UsedShortcut) panel.Add("В этом круге был прямой путь.", Tone.Ember);
         Records(panel, city);
-        panel.Hint("Один или два отряда, затем хозяин. После каждого отряда можно вернуться с добычей.");
+        panel.Hint("На пути к правителю района вас ждут один или два отряда. После победы над каждым можно вернуться с добычей.");
         if (!oneLife)
         {
-            panel.Hint("Без молитвы о возврате при поражении пропадёт только добыча этой вылазки.");
-            panel.Hint("В Сердце ждёт один бой с Именником. Победите трижды, чтобы покорить Изнанку.");
+            panel.Hint("Если проиграете без молитвы о возврате, потеряете только добычу этой вылазки.");
+            panel.Hint("За победу над Именником в Сердце города вы получите корону. Соберите три короны, чтобы покорить Изнанку.");
         }
         return panel;
     }
 
     private static void Records(Panel panel, Atlas city)
     {
-        if (city.BestThird is int best) panel.Add($"III · Без сокращений: {best} тактов", Tone.Gold);
-        if (city.BestDirectThird is int direct) panel.Add($"III · С сокращениями: {direct} тактов", Tone.Gold);
+        if (city.BestThird is int best) panel.Add($"III · Без сокращений · тактов {best}", Tone.Gold);
+        if (city.BestDirectThird is int direct) panel.Add($"III · С сокращениями · тактов {direct}", Tone.Gold);
     }
 
     private static string EnemyBonuses(Atlas city) =>
@@ -88,7 +88,7 @@ internal sealed partial class AtlasScreen(Session session)
             {
                 { district.Effect, Tone.Paper },
                 { id == District.Heart ? "Один бой · конец круга"
-                    : City.Seals.Contains(id) ? "Печать получена · повтор за добычей" : "Два или три боя · награда: печать", Tone.Teal }
+                    : City.Seals.Contains(id) ? "Печать получена · повтор ради добычи" : "Два или три боя · награда: печать", Tone.Teal }
             };
             panel.Space();
             panel.Add($"{(City.Unlocked.Contains(charm) ? "Открыт" : "Первый трофей")} · {node.Name}", Tone.Violet);
@@ -99,11 +99,11 @@ internal sealed partial class AtlasScreen(Session session)
             {
                 panel.Add(EnemyBonuses(City), Tone.Ember);
                 if (id != District.Heart && !City.Seals.Contains(id))
-                    panel.Hint($"После победы над хозяином: жизнь +{Atlas.EnemyLifeBonus(City.Rank, City.Seals.Count + 1)}% · сила +{Atlas.EnemyPowerBonus(City.Rank, City.Seals.Count + 1)}%.");
+                    panel.Hint($"После победы над правителем у врагов: жизнь +{Atlas.EnemyLifeBonus(City.Rank, City.Seals.Count + 1)}% · сила +{Atlas.EnemyPowerBonus(City.Rank, City.Seals.Count + 1)}%.");
             }
             panel.Space();
             panel.Hint(Run.Rules.OneLife ? "Одна жизнь · только Пролом. Enter — осмотреть врагов."
-                : "Enter — сравнить ставки и осмотреть противников. До выбора ставки бой не начнётся.");
+                : "Enter — сравнить ставки и осмотреть противников. Бой начнётся только после выбора ставки.");
             return panel;
         }
         int selected = 0;
@@ -212,7 +212,7 @@ internal sealed partial class AtlasScreen(Session session)
     {
         options.Add(new("Забрать добычу", Color: Tone.Gold));
         options.Add(new("Осмотреть добычу", $"{City.Cargo.Drops.Length + City.Cargo.Trophies.Length + City.Cargo.Essences.Length}"));
-        options.Add(new("Разобрать бой"));
+        options.Add(new("Разбор боя"));
         if (session.Hero.CanSwitchSkills) options.Add(new("Сменить набор", SkillSets.Name(session.Hero.ActiveSet)));
     }
 
@@ -221,9 +221,9 @@ internal sealed partial class AtlasScreen(Session session)
         switch (action)
         {
             case 0:
-                string question = City.InTrial ? "Забрать добычу и начать испытание заново в другой раз?"
-                    : "Забрать всё и вернуться без новой печати и награды правителя?";
-                if (!Menu.Confirm("Прервать экспедицию", new Panel { AtRisk(City), question }, "Вернуться")) break;
+                string question = City.InTrial ? "Вы заберёте добычу. В следующий раз испытание придётся начать заново."
+                    : "Вы заберёте добычу, но не получите новую печать и награду правителя.";
+                if (!Menu.Confirm("Завершить вылазку", new Panel { AtRisk(City), question }, "Вернуться")) break;
                 return Enter(new Decision.Extract());
             case 1: Cargo(City.Cargo); break;
             case 2: Chronicle.OpenCurrent(Run, Menu); break;
@@ -241,14 +241,14 @@ internal sealed partial class AtlasScreen(Session session)
         {
             { $"За бой: {Amounts(prize)}", Tone.Gold },
             { main.Name, GearInfo.Color(main) },
-            { visit.Peril ? $"Волна −{Crossing.WaveDamage(session.Hero.Stats().Life)} каждый {Crossing.WaveInterval}-й такт" : "Обычный риск · 3 свойства", visit.Peril ? Tone.Ember : Tone.Dim }
+            { visit.Peril ? $"Волна −{Crossing.WaveDamage(session.Hero.Stats().Life)} каждый {Crossing.WaveInterval}-й такт" : "У вещи 3 свойства", visit.Peril ? Tone.Ember : Tone.Dim }
         };
         if (PrayerScreen.Unlocked(Run)) PrayerScreen.Stock(panel, session.Hero);
         foreach (var extra in prize.Drops.Skip(1)) panel.Add($"+ {extra.Name}", GearInfo.Color(extra));
         if (visit.Peril)
         {
-            panel.Add("Волну гасят активная защита или успешный срыв в этом такте.", Tone.Teal);
-            panel.Hint("Лишняя угроза · 4 свойства");
+            panel.Add("Чтобы погасить волну, защититесь или сорвите приём врага в такт волны.", Tone.Teal);
+            panel.Hint("Ещё одна угроза · у вещи 4 свойства");
             if (visit.Trial && !visit.Final) panel.Hint("Без уникальных вещей, страниц и эссенций.");
         }
         foreach (var page in prize.Trophies) panel.Add($"Приём: {Skill.Get(page).Name}", Tone.Violet);
@@ -257,10 +257,10 @@ internal sealed partial class AtlasScreen(Session session)
         else if (visit.District != District.Heart) RouteRules(panel, visit.Route, visit.Stage);
         if (visit.Final)
             panel.Add(Run.Rules.OneLife && visit.District == District.Heart ? "Победа принесёт корону и завершит поход."
-                : "Победа вернёт вас с добычей.", Tone.Teal);
+                : "После победы вы вернётесь в убежище с добычей.", Tone.Teal);
         panel.Add(Run.Rules.OneLife ? "Одна жизнь · поражение завершит поход."
-            : session.Hero.Count(Prayer.Return) > 0 ? "Без молитвы о возврате при поражении пропадёт добыча вылазки."
-            : "Поражение: потеря всей добычи вылазки.", Tone.Red);
+            : session.Hero.Count(Prayer.Return) > 0 ? "Если проиграете без молитвы о возврате, потеряете добычу вылазки."
+            : "Если проиграете, потеряете всю добычу вылазки.", Tone.Red);
         panel.Space();
         CampScreen.AppendThreats(panel, session.Hero, room);
         foreach (var item in prize.Drops)
@@ -288,12 +288,12 @@ internal sealed partial class AtlasScreen(Session session)
             panel.Hint("Enter — проверить каждый ход.");
             return panel;
         }
-        panel.Title(index != 0 ? "Добыча пока под риском"
+        panel.Title(index != 0 ? "Добычу ещё можно потерять"
             : City.InTrial ? "Прогресс испытания сбросится" : "Возвращение без новой печати");
         foreach (var item in City.Cargo.Drops) panel.Add(item.Name, GearInfo.Color(item));
         foreach (var id in City.Cargo.Trophies) panel.Add($"Страница: {Skill.Get(id).Name}", Tone.Violet);
         EssenceScreen.Drops(panel, City.Cargo);
-        panel.Hint("При возвращении вещи попадут в сумку, жизнь и фляга восстановятся полностью.");
+        panel.Hint("В убежище вещи попадут в сумку. Вы восстановите всю жизнь и все заряды фляги.");
         return panel;
     }
 
@@ -314,7 +314,7 @@ internal sealed partial class AtlasScreen(Session session)
                 return new Panel
                 {
                     { $"Эссенция «{material.Name}» · {Bestiary.Get(material.Source).Name}", Tone.Copper },
-                    "После возвращения доступна для перековки и закалки в кузне.",
+                    "В убежище вы сможете потратить её на перековку или закалку.",
                     $"В убежище: {session.Hero.EssenceCount(material.Type)}"
                 };
             }
@@ -340,7 +340,7 @@ internal sealed partial class AtlasScreen(Session session)
             bool unlocked = id == Keepsake.None || City.Unlocked.Contains(id);
             bool active = id == session.Hero.Keepsake;
             return new Option(Keepsakes.Describe(id).Name, active ? "надет" : unlocked ? "" : "закрыт",
-                active ? Tone.Teal : Tone.Violet, active ? "Уже выбран." : unlocked ? null : "Победите хозяина района.");
+                active ? Tone.Teal : Tone.Violet, active ? "Уже выбран." : unlocked ? null : "Победите правителя района.");
         }).ToArray();
         Panel Details(int i)
         {
@@ -349,7 +349,7 @@ internal sealed partial class AtlasScreen(Session session)
             var panel = new Panel { { charm.Name, Tone.Violet }, charm.Effect };
             if (id != Keepsake.None)
                 panel.Hint("Район: " + Atlas.Describe(Districts.Single(d => Keepsakes.From(d) == id)).Name);
-            panel.Hint("Можно носить один оберег. Смена в убежище бесплатна.");
+            panel.Hint("Можно носить один оберег. В убежище его можно сменить бесплатно.");
             return panel;
         }
         int selected = Menu.Choose(new Page("Оберег Изнанки", options, Details));
@@ -395,10 +395,10 @@ internal sealed partial class AtlasScreen(Session session)
         }
         if (trip.Visit.Trial)
             panel.Add(trip.Kind == ReturnKind.TrialWon ? "Отметка за четырёх правителей получена."
-                : "Порядок побед сброшен. Новая попытка начнётся с первого правителя.");
-        if (lost) panel.Add("Герой и печати сохранены. Утрачена только добыча вылазки.");
-        panel.Hint("Жизнь и фляга восстановлены.");
-        var options = new List<Option> { new("Убежище", Color: Tone.Teal), new("Разобрать бой") };
+                : "В следующий раз придётся заново победить всех четырёх правителей.");
+        if (lost) panel.Add("Вы потеряли только добычу вылазки. Герой и печати остались у вас.");
+        panel.Hint("Жизнь и заряды фляги восстановлены.");
+        var options = new List<Option> { new("Убежище", Color: Tone.Teal), new("Разбор боя") };
         if (lost) options.Add(new("Причина поражения", Color: Tone.Gold));
         else options.Add(new("Осмотреть добычу"));
         while (!Menu.Exiting)

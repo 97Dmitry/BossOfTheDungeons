@@ -6,7 +6,7 @@ public readonly record struct Intent(Move Kind, DamageType Type, int Power, Stat
 {
     public string Name => NameOf(Kind);
     public static bool IsHeavy(Move move) => move is Move.Slam or Move.Crush or Move.Feed or Move.Flare or Move.Toll
-        or Move.Cast or Move.Bloom or Move.Eclipse or Move.Oblivion;
+        or Move.Cast or Move.Bloom or Move.Eclipse or Move.Oblivion or Move.Collect;
 
     // Future moves have names but no reliable damage until the preceding turns resolve.
     public static string NameOf(Move move) => move switch
@@ -31,6 +31,7 @@ public readonly record struct Intent(Move Kind, DamageType Type, int Power, Stat
         Move.Sentence => "Приговор",
         Move.Exile => "Отлучение",
         Move.GlassHail => "Град стекла",
+        Move.Collect => "Взыскание",
         Move.Taunt => "Провокация",
         Move.Aid => "Связь",
         Move.Restore => "Лечение союзника",
@@ -66,6 +67,7 @@ public readonly record struct Intent(Move Kind, DamageType Type, int Power, Stat
             Move.Sentence => new(move, PhysicalDamage, Scale(enemy.Effects.Has(Status.Fracture) ? 1.2 : 2.4)),
             Move.Exile => new(move, ChaosDamage, Scale(enemy.Effects.Has(Status.Shock) ? 1 : 2)),
             Move.GlassHail => new(move, MagicalDamage, Scale(enemy.Effects.Has(Status.Bleed) ? 1.1 : 2.2)),
+            Move.Collect => new(move, ChaosDamage, Scale(wounds.Has(Status.Bleed) ? 2.3 : 1.35)),
             _ => throw new ArgumentOutOfRangeException(nameof(enemy))
         };
     }

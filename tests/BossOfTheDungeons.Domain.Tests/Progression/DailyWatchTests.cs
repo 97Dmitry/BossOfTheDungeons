@@ -20,7 +20,8 @@ public sealed class DailyWatchTests
             Assert.Equal(day.Seed, next.Seed);
             Assert.Equal(day.Order.ToArray(), next.Order.ToArray());
             Assert.Equal(Route.Boss, day.Order[^1]);
-            Assert.Equal(Enum.GetValues<Route>().Order(), day.Order.Order());
+            Assert.Equal([Route.Shelter, Route.Treasury, Route.Altar, Route.Boss], day.Order.Order());
+            Assert.DoesNotContain(Route.Secret, day.Order);
         }
     }
 

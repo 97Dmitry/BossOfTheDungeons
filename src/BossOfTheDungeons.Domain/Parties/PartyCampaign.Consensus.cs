@@ -10,13 +10,14 @@ public sealed partial class PartyCampaign
         PartyDecision.Propose p when p.Seat == Leader && ValidPrayer(p) => p.Action switch
         {
             Decision.Enter enter => State == CampaignState.Camp && Atlas == null &&
-                Dungeon.Routes(Depth).Contains(enter.Route) && PartyBattle.CanBegin(Heroes),
+                Routes.Contains(enter.Route) && PartyBattle.CanBegin(Heroes),
             Decision.OpenAtlas => State == CampaignState.Completed,
             Decision.LearnAtlas learn => State == CampaignState.Camp && Atlas?.CanLearn(learn.Talent) == true,
             Decision.Venture or Decision.Trial => PartyBattle.CanBegin(Heroes) && AtlasRoom(Leader, p.Action) != null,
             Decision.Extract => State == CampaignState.Crossroads,
             Decision.EnterEcho => State == CampaignState.Crowned,
             Decision.Cache choice => Cache is { } cache && (!choice.Open || Living.All(i => cache.CanOpen(Heroes[i]))),
+            Decision.Bargain deal => Trade is { } trade && (!deal.Accept || Living.All(i => trade.CanAccept(Heroes[i]))),
             Decision.Sign sign => OffersContracts && Living.All(i =>
                 Heroes[i].Shards >= EchoContract.Price && Offer(i, sign) != null),
             _ => false
@@ -30,9 +31,12 @@ public sealed partial class PartyCampaign
 
     private int ExitBudget => 1 + Living.Count();
 
-    public bool CanProposeCache(bool open)
+    public bool CanProposeCache(bool open) => CanProposeVisit(new Decision.Cache(open));
+    public bool CanProposeTrade(bool accept) => CanProposeVisit(new Decision.Bargain(accept));
+
+    private bool CanProposeVisit(Decision action)
     {
-        var proposal = new PartyDecision.Propose(Leader, new Decision.Cache(open));
+        var proposal = new PartyDecision.Propose(Leader, action);
         return Pending?.Decision is not PartyDecision.Revive && Valid(proposal) &&
             DecisionsLeft >= ProposalBudget(proposal, Living.Count());
     }
@@ -40,10 +44,11 @@ public sealed partial class PartyCampaign
     private int ProposalBudget(PartyDecision decision, int votes)
     {
         // Only reserve on proposal. Each reply consumes one reserved entry.
-        // A cache vote must still leave room to choose and fight the next hall.
-        int fight = decision is PartyDecision.Propose { Action: Decision.Encounter or Decision.Cache }
+        // A camp visit must still leave room to choose and fight the next hall.
+        bool visit = decision is PartyDecision.Propose { Action: Decision.Cache or Decision.Bargain };
+        int fight = visit || decision is PartyDecision.Propose { Action: Decision.Encounter }
             ? 2 * Initiative.MaxActions * votes : 0;
-        int reserve = decision is PartyDecision.Propose { Action: Decision.Venture or Decision.Trial or Decision.Cache } ||
+        int reserve = visit || decision is PartyDecision.Propose { Action: Decision.Venture or Decision.Trial } ||
             State == CampaignState.Crossroads && decision is not PartyDecision.Propose { Action: Decision.Extract }
             ? ExitBudget : 0;
         if (decision is PartyDecision.Revive) reserve = RevivalBudget();
@@ -92,10 +97,14 @@ public sealed partial class PartyCampaign
                 break;
             case PartyDecision.Propose { Action: Decision.Encounter } entry:
                 if (Cache != null) ResolveCache(false);
+                if (Trade != null) ResolveTrade(false);
                 Enter(entry);
                 break;
             case PartyDecision.Propose { Action: Decision.Cache choice }:
                 ResolveCache(choice.Open);
+                break;
+            case PartyDecision.Propose { Action: Decision.Bargain deal }:
+                ResolveTrade(deal.Accept);
                 break;
             case PartyDecision.Propose { Action: Decision.EnterEcho }:
                 foreach (var camp in _camps) camp.EnterEcho();

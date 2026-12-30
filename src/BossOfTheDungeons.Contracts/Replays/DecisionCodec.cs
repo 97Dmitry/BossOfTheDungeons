@@ -77,6 +77,7 @@ public static class DecisionCodec
                 new(typeof(Decision.Sign), "contract"),
                 new(typeof(Decision.Rest), "rest"),
                 new(typeof(Decision.Cache), "cache"),
+                new(typeof(Decision.Bargain), "bargain"),
                 new(typeof(Decision.Infuse), "infuse"),
                 new(typeof(Decision.Learn), "learn"),
                 new(typeof(Decision.Refund), "refund"),

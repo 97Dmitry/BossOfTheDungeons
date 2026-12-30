@@ -10,7 +10,7 @@ internal enum Screen
 {
     Classes, Camp, Gear, Talents, Battle, Log, Loot, Victory, Defeat, Replace, Error,
     Inspect, Crowned, Completed, Crossroads, Skills, Forge, Shop, Hero, Path,
-    Contracts, Atlas, Trial, Review, Archive, Confirmation, Cache
+    Contracts, Atlas, Trial, Review, Archive, Confirmation, Cache, Bargain
 }
 
 // Only the selected branch is built. No screen keeps a journal or resolves a decision.

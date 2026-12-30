@@ -16,7 +16,8 @@ internal sealed partial class TurnResolver
         }
         if (state.Guarded)
         {
-            if (stats.Has(UniqueId.Reprisal) && enemy.Effects.Apply(Status.Shock, 0, 2, owner: state.Seat))
+            int shock = intent.Kind == Move.Collect ? 3 : stats.Has(UniqueId.Reprisal) ? 2 : 0;
+            if (shock > 0 && enemy.Effects.Apply(Status.Shock, 0, shock, owner: state.Seat))
                 _events.Add(new(EventKind.Afflicted, index, Status: Status.Shock) { Owner = state.Seat });
             if (enemy.BreaksOnGuardFor(intent.Kind) && enemy.Effects.Apply(Status.Fracture, 0, 2, owner: state.Seat))
                 _events.Add(new(EventKind.Afflicted, index, Status: Status.Fracture) { Owner = state.Seat });
@@ -39,9 +40,9 @@ internal sealed partial class TurnResolver
             _events.Add(new(EventKind.Forget, index, state.Charge));
             state.Charge = 0;
         }
-        if (intent.Kind is Move.Siphon or Move.Eclipse && state.Mana > 0)
+        if (intent.Kind is Move.Siphon or Move.Eclipse or Move.Collect && state.Mana > 0)
         {
-            int drained = Math.Min(intent.Kind == Move.Siphon ? 2 : 3, state.Mana);
+            int drained = Math.Min(intent.Kind == Move.Eclipse ? 3 : 2, state.Mana);
             state.Mana -= drained;
             _events.Add(new(EventKind.DrainMana, index, drained));
         }

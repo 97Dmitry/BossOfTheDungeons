@@ -46,11 +46,11 @@ internal static class CampPlan
     {
         bool refuge = room == null;
         int depth = run.DisplayDepth;
-        var halls = room == null ? [] : Dungeon.Routes(depth)
+        var halls = room == null ? [] : run.Routes
             .Select(route => route == room.Route ? room : run.Scout(route)).ToArray();
         string destination = refuge ? Labels.Progress(run) : Dungeon.Gate(run.Seed, depth);
         string rest = refuge ? "7 Оберег" : $"7 Отдых · {run.RestPrice} з.";
-        string? side = CacheScreen.Status(run);
+        string? side = CacheScreen.Status(run) ?? TradeScreen.Status(run);
         var hero = run.Hero;
         string wallet = $"{Labels.Wallet(hero)}   ЖЗ {hero.Health}/{hero.Stats().Life}";
         return new Page(refuge ? "План убежища" : $"План лагеря · {Labels.Floor(depth)}", options, details)
@@ -103,6 +103,7 @@ internal static class CampPlan
         bool extra = view.Bottom >= 19;
         foreach (var (column, hall) in halls.Index())
         {
+            if (hall.Route == Route.Secret) continue;
             int width = view.Width / 3;
             int x = Center(view, column) - width / 2;
             bool active = hall.Route == selected;
@@ -121,7 +122,19 @@ internal static class CampPlan
                 view.Screen.Text(x, y + 1, width, prize, Tone.Green, true);
             }
         }
-        return y + (extra ? 3 : 2);
+        y += extra ? 3 : 2;
+        if (halls[^1] is { Route: Route.Secret } crypt)
+        {
+            var prize = Rewards.Guaranteed(crypt);
+            bool active = selected == Route.Secret;
+            if (active) view.Screen.Fill(0, y, view.Width, 1, Tone.Rust);
+            string title = Dungeon.Describe(crypt.Route, depth).Name;
+            string risk = view.Wide ? $" · {crypt.Enemies[0].Name} · Реликвия" : "";
+            string terms = $"+{prize.Gold} з. ЖЗ+{prize.HealPercent}%";
+            view.Screen.Text(0, y++, view.Width, $"{(active ? '▸' : '◇')} {title}{risk} · {terms}",
+                active ? Tone.Gold : Tone.Violet, true);
+        }
+        return y;
     }
 
     private static int Services(Layout view, int y, string rest)

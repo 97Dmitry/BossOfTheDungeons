@@ -34,6 +34,7 @@ public sealed partial class Campaign
         OnWatch = true;
         // A replay of Enter outside the watch treats a missed well as declined.
         CacheResult = null;
+        TradeResult = null;
     }
 
     private bool ResolveCache(bool open)

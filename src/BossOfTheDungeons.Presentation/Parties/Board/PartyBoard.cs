@@ -128,7 +128,7 @@ public sealed partial class PartyBoard : IPartyBoard
             Decision.Venture or Decision.Trial => run.Scout(run.Alive(seat) ? seat : run.Leader, offer.Action),
             _ => null
         };
-        var panel = PartyCampView.Summary(run, decision, room);
+        var panel = PartyCampView.Summary(run, seat, decision, room);
         if (decision is PartyDecision.Propose proposal)
             AddTerms(panel, run, seat, proposal.Action, room);
         return panel;

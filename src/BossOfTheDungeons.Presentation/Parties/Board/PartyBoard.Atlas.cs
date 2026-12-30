@@ -44,12 +44,6 @@ public sealed partial class PartyBoard
     {
         switch (decision)
         {
-            case Decision.Cache { Open: true } when run.Cache is { } cache:
-                var hero = run.Heroes[seat];
-                lines.Add(run.Alive(seat)
-                    ? $"У вас останется {hero.Gold - cache.Price} з. · станет {hero.Shards + cache.Shards} оск."
-                    : "Павшие не платят и не получают осколков.");
-                break;
             case Decision.Sign sign when run.Offer(seat, sign) is { } contract:
                 lines.Add($"Ваша награда · {Labels.SlotName(sign.Slot)}");
                 lines.AddRange(GearInfo.Compare(run.Heroes[seat], contract.Reward, sign.Slot));

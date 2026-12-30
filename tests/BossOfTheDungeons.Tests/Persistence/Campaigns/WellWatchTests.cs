@@ -33,6 +33,27 @@ public sealed class WellWatchTests
     }
 
     [Fact]
+    public async Task TheCompletedWatchEndsBeforeTheTravellerEvenAfterReload()
+    {
+        var (completed, _) = SameDay();
+        var store = new MemoryCampaignStore();
+        store.Write(completed);
+        var run = store.Read()!;
+        Assert.NotNull(run.Trade);
+        Daily.Bind(run);
+        Assert.Null(run.Trade);
+        Assert.False(run.Play(new Decision.Bargain(true)));
+        Assert.False(run.Play(new Decision.Bargain(false)));
+        Assert.Equal(VerificationStep.Verified, await VerifyAsync(run));
+
+        var extended = store.Read()!;
+        Assert.True(extended.Play(new Decision.Bargain(false)));
+        Assert.False(Daily.Matches(extended));
+        Assert.Throws<InvalidDataException>(() => Assignment.ValidateSlot(extended));
+        Assert.Equal(VerificationStep.Rejected, await VerifyAsync(extended));
+    }
+
+    [Fact]
     public void RebindingInsideTheThirdHallDoesNotInventAnImplicitRefusal()
     {
         var (completed, run) = SameDay();

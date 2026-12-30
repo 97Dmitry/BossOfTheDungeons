@@ -92,7 +92,9 @@ public sealed class CampPlanTests
         Assert.Contains("X тайник", frames[0]);
         Assert.Contains(CampCache.Name, frames[1]);
         Assert.Contains("Цена 6 золота · Награда 2 оск.", frames[2]);
+        Assert.Contains("схема склепа · этаж 6", frames[2]);
         Assert.Contains("Заплатить смотрителю", frames[3]);
+        Assert.Contains("схему склепа · этаж 6", frames[3]);
         Assert.Contains("Оставить тайник навсегда?", frames[6]);
         Assert.Equal(frames[1], frames[4]);
         Assert.Equal(frames[1], frames[7]);
@@ -116,6 +118,7 @@ public sealed class CampPlanTests
         Assert.Equal(new Decision.Cache(open), run.History[^1]);
         Assert.Null(run.Cache);
         Assert.Equal(open, run.CacheResult?.Opened);
+        Assert.Equal(open, run.SecretUnlocked);
         Assert.Equal(open ? gold - 6 : gold, run.Hero.Gold);
         Assert.Equal(open ? shards + 2 : shards, run.Hero.Shards);
         Assert.Equal(turns, run.Turns);

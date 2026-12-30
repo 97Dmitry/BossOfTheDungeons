@@ -23,7 +23,7 @@ public static class Initiative
     {
         EnemyKind.Revenant or EnemyKind.Bear or EnemyKind.Smelter => 8,
         EnemyKind.Guard or EnemyKind.Keeper or EnemyKind.Kiln or EnemyKind.Bran => 8.5f,
-        EnemyKind.Chimera or EnemyKind.Briar or EnemyKind.Gardener => 9,
+        EnemyKind.Chimera or EnemyKind.Briar or EnemyKind.Gardener or EnemyKind.Tollkeeper => 9,
         EnemyKind.Leech or EnemyKind.Ringer or EnemyKind.Iva => 9.5f,
         EnemyKind.Oracle or EnemyKind.Cinderling or EnemyKind.Astronomer or EnemyKind.Namesake => 10,
         EnemyKind.Widow or EnemyKind.Roy => 10.5f,

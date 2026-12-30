@@ -15,7 +15,7 @@ internal sealed class CampScreen(Session session)
         var talents = new TalentScreen(session);
         while (Run.State == CampaignState.Camp && Run.DecisionsLeft > 0 && !session.Finished && !Menu.Exiting)
         {
-            var routes = Run.Atlas == null ? Dungeon.Routes(Run.DisplayDepth) : [];
+            var routes = Run.Atlas == null ? Run.Routes : [];
             var (index, key) = Menu.Select(Build, selected, (i, delta) =>
             {
                 if (i == 0 && routes.Length > 0) _route = (_route + delta + routes.Length) % routes.Length;
@@ -34,6 +34,11 @@ internal sealed class CampScreen(Session session)
             if (key == Key.X && Run.Cache is { } cache)
             {
                 CacheScreen.Open(session, cache);
+                continue;
+            }
+            if (key == Key.X && Run.Trade is { } trade)
+            {
+                TradeScreen.Open(session, trade);
                 continue;
             }
             if (key == Key.R || key == Key.Pick && selected == 9)
@@ -86,7 +91,7 @@ internal sealed class CampScreen(Session session)
         var bag = Hero.Inventory.Bag;
         var equipped = Hero.Inventory.Equipped;
         var path = Talents.Describe(Hero.Path);
-        var room = Run.Atlas == null ? Run.Scout(Dungeon.Routes(Run.DisplayDepth)[_route]) : null;
+        var room = Run.Atlas == null ? Run.Scout(Run.Routes[_route]) : null;
         bool locked = Run.Cleared < Dungeon.BossInterval;
         string? rest = Hero.Health == Hero.Stats().Life ? "Жизнь уже восстановлена."
             : Hero.Gold < Run.RestPrice ? "Не хватает золота." : null;
@@ -192,7 +197,7 @@ internal sealed class CampScreen(Session session)
         if (room != null) shortcuts.Add(Key.E);
         if (Run.OffersContracts || Run.Contract != null) shortcuts.Add(Key.C);
         if (Hero.CanSwitchSkills) shortcuts.Add(Key.F);
-        if (Run.Cache != null) shortcuts.Add(Key.X);
+        if (Run.Cache != null || Run.Trade != null) shortcuts.Add(Key.X);
         if (_plan) return CampPlan.Build(Run, room, options, Describe, shortcuts);
         if (room == null) return AtlasScreen.Refuge(Run, options, Describe, shortcuts);
         var entrance = Battle.Begin(Hero, room);
@@ -283,24 +288,38 @@ internal sealed class CampScreen(Session session)
         _ => $"Победа в любом зале откроет этаж {room.Depth + 1}."
     };
 
+    private void RouteHint(Panel panel, Dungeon room)
+    {
+        if (Run.Cache != null) panel.Add("Вход закроет тайник у колодца.", Tone.Gold);
+        if (Run.Trade != null) panel.Add("Вход закроет обмен с путником.", Tone.Gold);
+        if (Run.SecretUnlocked && Run.DisplayDepth < Dungeon.SecretDepth)
+            panel.Add($"Найдена схема склепа · этаж {Dungeon.SecretDepth}.", Tone.Teal);
+        if (room.Route == Route.Secret)
+            panel.Add($"{room.Enemies[0].Name} · две фазы.", Tone.Ember);
+        else if (Run.SecretUnlocked && Run.DisplayDepth == Dungeon.SecretDepth)
+            panel.Add("По схеме открыт четвёртый зал.", Tone.Violet);
+        ContractScreen.RouteHint(panel, Run, room.Route);
+    }
+
     private Panel NextHall(Dungeon room)
     {
         var panel = new Panel();
         string hall = Labels.Hall(room);
         panel.Add(room.Route == Route.Boss ? hall : $"←  {hall}  →", Tone.Gold);
-        if (Run.Cache != null) panel.Add("Вход закроет тайник у колодца.", Tone.Gold);
+        RouteHint(panel, room);
         panel.Add(AfterVictory(room), Tone.Teal);
-        if (!_plan && CacheScreen.Status(Run) is { } status) panel.Add(status, Tone.Gold);
-        ContractScreen.RouteHint(panel, Run, room.Route);
-        panel.Add("Враги: " + string.Join(" · ", room.Enemies.Select(e => e.Name)));
+        if (!_plan && (CacheScreen.Status(Run) ?? TradeScreen.Status(Run)) is { } status) panel.Add(status, Tone.Gold);
+        if (room.Route != Route.Secret)
+            panel.Add("Враги: " + string.Join(" · ", room.Enemies.Select(e => e.Name)));
         if (room.Enemies.FirstOrDefault(e => e.Catalyst != Catalyst.None) is { } host)
             panel.Add($"◆ {host.Name} · {Bestiary.Aura(host.Catalyst).Name}. Enter — разведка.", Tone.Gold);
         if (room.Hazards.Count > 0)
             panel.Add("Угрозы: " + string.Join(" · ", room.Hazards.Select(h => Dungeon.Describe(h).Name)), Tone.Red);
-        else panel.Add("Нет дополнительных угроз", Tone.Green);
+        else if (room.Route != Route.Secret) panel.Add("Нет дополнительных угроз", Tone.Green);
         if (room.LeavesSeal)
             panel.Add($"Печать: −{Dungeon.SealPenalty} п. п. к обоим сопротивлениям.", Tone.Red);
         panel.AddRange(Labels.Prize(room));
+        if (room.Route == Route.Secret) panel.Add(room.Enemies[0].Type.Warning!, Tone.Ember);
         if (PrayerScreen.Unlocked(Run)) PrayerScreen.Stock(panel, Hero);
         panel.Space();
         if (PathScreen.Available(Hero) is { } gift)
@@ -326,13 +345,14 @@ internal sealed class CampScreen(Session session)
 
     private void Scout()
     {
-        var rooms = Dungeon.Routes(Run.DisplayDepth).Select(Run.Scout).ToArray();
-        var options = rooms.Select(r => new Option(Labels.Hall(r), r.Hunt != null ? "Охота" : $"Угроз: {r.Hazards.Count}", r.Route switch
-        {
-            Route.Shelter => Tone.Green,
-            Route.Treasury => Tone.Gold,
-            _ => Tone.Red
-        })).ToArray();
+        var rooms = Run.Routes.Select(Run.Scout).ToArray();
+        var options = rooms.Select(r => new Option(Labels.Hall(r), r.Route == Route.Secret ? "Босс" :
+            r.Hunt != null ? "Охота" : $"Угроз: {r.Hazards.Count}", r.Route switch
+            {
+                Route.Shelter => Tone.Green,
+                Route.Treasury => Tone.Gold,
+                _ => Tone.Red
+            })).ToArray();
         string action = rooms.Length == 1 ? "Обязательный бой" : "Выберите один зал";
         var header = Labels.Overview(Hero);
         header.Add(AfterVictory(rooms[0]), Tone.Teal);
@@ -352,6 +372,20 @@ internal sealed class CampScreen(Session session)
 
     private void Enter(Route route)
     {
+        if (route == Route.Secret)
+        {
+            var room = Run.Scout(route);
+            var boss = room.Enemies[0];
+            var risk = new Panel
+            {
+                { $"{boss.Name} · две фазы", Tone.Ember },
+                "Кровотечение усилит «Взыскание».",
+                "Защита сбережёт ману и наложит",
+                "на Сборщика шок на 3 такта.",
+                { "За склепом этаж 7, затем врата.", Tone.Teal }
+            };
+            if (!Menu.Confirm(Labels.Hall(room), risk, "Войти в склеп")) return;
+        }
         if (Run.Contract?.BreaksOn(route) == true &&
             !Menu.Confirm("Повтор зала", "Вы уже были в этом зале. Если войдёте снова, потеряете награду за контракт.",
                 "Войти и сорвать контракт")) return;
@@ -361,8 +395,7 @@ internal sealed class CampScreen(Session session)
     private Panel Threats(Dungeon room)
     {
         var panel = new Panel();
-        if (Run.Cache != null) panel.Add("Вход закроет тайник у колодца.", Tone.Gold);
-        ContractScreen.RouteHint(panel, Run, room.Route);
+        RouteHint(panel, room);
         if (room.LeavesSeal)
             panel.Add($"После победы оба сопротивления навсегда снизятся на {Dungeon.SealPenalty} п. п.", Tone.Red);
         if (PrayerScreen.Unlocked(Run)) PrayerScreen.Stock(panel, Hero);

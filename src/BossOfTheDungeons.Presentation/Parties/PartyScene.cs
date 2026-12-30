@@ -23,7 +23,8 @@ internal static class PartyScene
         var canvas = view.Screen;
         int middle = view.Width * battle.Heroes.Length / count;
         if (illustrate && canvas.HalfColors)
-            BattleBackdrop.Draw(canvas, battle.Depth, battle.Atlas, battle.Trial, top + 5, floor, middle, view.Phase);
+            BattleBackdrop.Draw(canvas, battle.Depth, battle.Atlas, battle.Trial, top + 5, floor, middle, view.Phase,
+                flooded: battle.Enemies is [{ Kind: EnemyKind.Tollkeeper }]);
 
         void Fighter(int n, string label, int hp, int max, float speed, int ready, RoomEffect[] effects,
             string note, Sprite sprite, Tone accent, Tone ink, bool active)

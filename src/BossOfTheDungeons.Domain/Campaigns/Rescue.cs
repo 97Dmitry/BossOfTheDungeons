@@ -30,7 +30,7 @@ public static class Rescues
     internal static Rescue? Drop(EnemyKind kind, int roll) => kind switch
     {
         EnemyKind.Bran or EnemyKind.Iva or EnemyKind.Roy => Pick(roll, 50, 10),
-        EnemyKind.Keeper or EnemyKind.Widow or EnemyKind.Kiln or EnemyKind.Ringer => Pick(roll, 100, 25),
+        EnemyKind.Keeper or EnemyKind.Widow or EnemyKind.Kiln or EnemyKind.Ringer or EnemyKind.Tollkeeper => Pick(roll, 100, 25),
         EnemyKind.Smelter or EnemyKind.Gardener or EnemyKind.Astronomer or EnemyKind.Namesake => Pick(roll, 200, 50),
         _ => null
     };

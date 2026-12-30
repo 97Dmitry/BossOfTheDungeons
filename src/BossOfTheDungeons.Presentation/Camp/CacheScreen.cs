@@ -40,15 +40,17 @@ internal static class CacheScreen
             Header = new Panel
             {
                 { $"Цена {cache.Price} золота · Награда {cache.Shards} оск.", Tone.Gold },
-                { $"Дальше · {Labels.Floor(session.Run.DisplayDepth)}", Tone.Teal }
+                { $"В свёртке схема склепа · этаж {Dungeon.SecretDepth}.", Tone.Teal }
             },
+            Aside = _ => Illustrations.Well,
             Footer = "1 осмотреть  2 мимо  Esc отложить"
         };
         int choice = session.Menu.Choose(page);
         if (choice < 0) return;
         bool open = choice == 0;
         var question = open
-            ? new Panel { $"Заплатить смотрителю {cache.Price} золота?", { cost, Tone.Gold }, { reward, Tone.Teal } }
+            ? new Panel { $"Заплатить смотрителю {cache.Price} золота?", { cost, Tone.Gold }, { reward, Tone.Teal },
+                $"Получите схему склепа · этаж {Dungeon.SecretDepth}." }
             : new Panel { "Оставить тайник навсегда?", "Золото и осколки не изменятся." };
         if (session.Menu.Confirm(CampCache.Name, question, options[choice].Label))
             session.Play(new Decision.Cache(open));

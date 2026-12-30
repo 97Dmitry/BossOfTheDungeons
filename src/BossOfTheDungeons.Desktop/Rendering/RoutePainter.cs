@@ -39,14 +39,16 @@ internal sealed class RoutePainter(Canvas c)
             var (gold, experience, shards, heal) = Rewards.Guaranteed(choice.Hall!);
             var box = CampLayout.Hall(i, count);
             bool focus = i == game.Selected;
-            var tone = focus ? Gold : Paper;
+            bool secret = choice.Hall!.Route == Route.Secret;
+            var tone = focus ? Gold : secret ? Teal : Paper;
             if (focus) c.Fill(box.X, box.Y, box.Width, box.Height, new Color(57, 39, 27));
-            c.Frame(box, focus ? Gold : Brass * .7f);
+            c.Frame(box, focus ? Gold : secret ? Teal : Brass * .7f);
             int x = box.Center.X;
-            c.Label(choice.Name, x, box.Y + 8, 24, tone, 204, true, true);
-            c.Label($"+{gold} зол.   +{experience} опыта", x, box.Y + 44, 21, Paper, 204, true);
+            int width = box.Width - 12;
+            c.Label(secret ? "Склеп" : choice.Name, x, box.Y + 8, 24, tone, width, true, true);
+            c.Label($"+{gold} зол.   +{experience} опыта", x, box.Y + 44, 21, Paper, width, true);
             string bonus = shards > 0 ? $"   +{shards} оск." : "";
-            c.Label($"Лечение {heal}%{bonus}", x, box.Y + 76, 21, Teal, 204, true);
+            c.Label($"Лечение {heal}%{bonus}", x, box.Y + 76, 21, Teal, width, true);
         }
     }
 

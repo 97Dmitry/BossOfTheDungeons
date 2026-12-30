@@ -408,6 +408,23 @@ internal static class Sprites
         .....##:..##.+.
         ....###...###..
         """);
+    // A brass scale over a deep hood, with two hanging pans and a split, wet cloak.
+    private static readonly Sprite Tollkeeper = new("""
+        .......*.......
+        .*oooo***oooo*.
+        .#....+++....#.
+        #.#..+###+..#.#
+        #.#.+#xxx#+.#.#
+        ***.+x*x*x+.***
+        .o.##+xxx+##.o.
+        ..#o+#***#+o#..
+        .###+##o##+###.
+        .#.##+#*#+##.#.
+        ...#+##:##+#...
+        ..+#:+#x#+:#+..
+        .++::+#.#+::++.
+        :#:.::...::.:#:
+        """);
     private static readonly Sprite Widow = new("""
         ......::.......
         ....:#++##:....
@@ -517,6 +534,7 @@ internal static class Sprites
         EnemyKind.Leech => Leech,
         EnemyKind.Bear => Bear,
         EnemyKind.Keeper => Keeper,
+        EnemyKind.Tollkeeper => Tollkeeper,
         EnemyKind.Widow => Widow,
         EnemyKind.Kiln => Kiln,
         EnemyKind.Ringer => Ringer,
@@ -540,7 +558,7 @@ internal static class Sprites
         EnemyKind.Chimera or EnemyKind.Kiln or EnemyKind.Smelter or EnemyKind.Cinderling => Tone.Ember,
         EnemyKind.Wisp or EnemyKind.Astronomer or EnemyKind.Iva => Tone.Blue,
         EnemyKind.Revenant or EnemyKind.Keeper or EnemyKind.Bran => Tone.Copper,
-        EnemyKind.Roy => Tone.Teal,
+        EnemyKind.Roy or EnemyKind.Tollkeeper => Tone.Teal,
         _ => Tone.Wine
     };
 

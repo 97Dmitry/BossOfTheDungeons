@@ -12,6 +12,7 @@ public sealed class EnemyPolicyTests(ITestOutputHelper output)
     public void CompareWholeFightsOnIdenticalFieldsBeforeTheFirstInput()
     {
         var totals = Enum.GetValues<Policy>().ToDictionary(p => p, _ => new Results());
+        var crypt = Enum.GetValues<Policy>().ToDictionary(p => p, _ => new Results());
         var species = new HashSet<EnemyKind>();
         int starts = 0;
         foreach (var kind in Enum.GetValues<CharacterClassEnum>())
@@ -36,6 +37,8 @@ public sealed class EnemyPolicyTests(ITestOutputHelper output)
                         {
                             Compare(run.Scout(enter.Route));
                             if (run.Depth is 5 or 9 or 13) Compare(run.Scout(Route.Altar));
+                            // Keep the 48 optional fights separate from the original route comparison.
+                            if (run.Depth == Dungeon.SecretDepth) Compare(Dungeon.Generate(new(seed), run.Depth, Route.Secret));
                         }
                         if (decision is Decision.Venture venture) Compare(run.Scout(venture)!);
                         Assert.True(run.Play(decision));
@@ -45,7 +48,7 @@ public sealed class EnemyPolicyTests(ITestOutputHelper output)
                     {
                         species.UnionWith(room.Enemies.Select(e => e.Kind));
                         var initial = Battle.Begin(run.Hero, room);
-                        foreach (var (policy, results) in totals)
+                        foreach (var (policy, results) in room.Route == Route.Secret ? crypt : totals)
                             Play(run.Hero, initial, seed, policy, results);
                         Assert.Equal(0, initial.Time);
                         Assert.All(initial.Enemies, enemy => Assert.Equal(0, enemy.TurnsTaken));
@@ -61,6 +64,10 @@ public sealed class EnemyPolicyTests(ITestOutputHelper output)
             Assert.InRange(results.ImmediateLosses, 0, results.Fights - results.Wins);
             output.WriteLine($"{policy} fights {results.Fights} hero wins {results.Wins} " +
                 $"opening losses {results.ImmediateLosses} enemy actions {results.Actions}");
+            var boss = crypt[policy];
+            Assert.Equal(starts, boss.Fights);
+            Assert.Equal(0, boss.ImmediateLosses);
+            output.WriteLine($"{policy} crypt wins {boss.Wins}/{boss.Fights} enemy actions {boss.Actions}");
         }
         Assert.NotEqual(totals[Policy.Random].Wins, totals[Policy.Tactical].Wins);
     }

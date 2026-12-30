@@ -17,7 +17,7 @@ internal sealed class CampWalk
         new(CampSite.Market, "Торговец", new(1000, 369), new(1040, 141, 222, 40), new(1011, 142, 384, 208)),
         new(CampSite.Archive, "Хранитель хроники", new(435, 560), new(107, 407, 292, 40), new(40, 407, 367, 246)),
         new(CampSite.Fire, "Отдых", new(1010, 560), new(1080, 469, 213, 40), new(1060, 445, 330, 215)),
-        new(CampSite.Well, "Тайник", new(720, 519), new(578, 654, 284, 40), new(641, 545, 158, 118))
+        new(CampSite.Well, "Колодец", new(720, 519), new(578, 654, 284, 40), new(641, 530, 255, 133))
     ];
 
     private const float Speed = 284;

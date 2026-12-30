@@ -1,6 +1,6 @@
 namespace BossOfTheDungeons.Domain.Campaigns;
 
-public enum Route { Shelter, Treasury, Altar, Boss }
+public enum Route { Shelter, Treasury, Altar, Boss, Secret }
 public enum Hazard { Fury, Vitality, Drought, Miasma, Silence, Shackles }
 
 public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazards, IReadOnlyList<Enemy> Enemies)
@@ -9,8 +9,10 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
     public const int FinalDepth = 24;
     public const int BossInterval = 4;
     public const int SealPenalty = 7;
+    public const int SecretDepth = 6;
     public bool LeavesSeal => Route == Route.Boss && Depth < CampaignDepth;
     public Crossing? Visit { get; init; }
+    public string Location => Visit?.Name ?? (Route == Route.Secret ? Describe(Route, Depth).Name : Region(Depth));
     public Hunt? Hunt { get; init; }
     public bool TwinGate => Route == Route.Boss && Depth > CampaignDepth && Visit == null;
     private static readonly string[] Regions =
@@ -25,6 +27,7 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
         Route.Shelter => new("Тихий ход", "Один предмет"),
         Route.Treasury => new("Сокровищница", "Два предмета"),
         Route.Altar => new("Алтарь охоты", "Редкая вещь или реликвия"),
+        Route.Secret => new("Затопленный склеп", "Тайный проход под мостом. Сборщик долгов охраняет реликвию. Победа откроет седьмой этаж без печати."),
         Route.Boss when depth > CampaignDepth => new("Парные врата", "Два хранителя. Если после своего действия у хранителя осталось не больше половины жизни, его атаки усиливаются на 25%. Выживший наследует эффект павшего для всех ударов. За победу вы получите реликвию и редкий предмет, полностью восстановите жизнь и заряды фляги."),
         Route.Boss => new("Врата хранителя", "Если после своего действия у хранителя осталось не больше половины жизни, начинается вторая фаза. Его атаки усиливаются на 25%. За победу вы получите реликвию и редкий предмет, полностью восстановите жизнь и заряды фляги."),
         _ => throw new ArgumentOutOfRangeException(nameof(route))
@@ -41,8 +44,12 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
         _ => throw new ArgumentOutOfRangeException(nameof(hazard))
     };
 
-    public static Route[] Routes(int depth) => depth % BossInterval == 0
-        ? [Route.Boss] : [Route.Shelter, Route.Treasury, Route.Altar];
+    public static Route[] Routes(int depth, bool secretUnlocked = false) => depth switch
+    {
+        SecretDepth when secretUnlocked => [Route.Shelter, Route.Treasury, Route.Altar, Route.Secret],
+        _ when depth % BossInterval == 0 => [Route.Boss],
+        _ => [Route.Shelter, Route.Treasury, Route.Altar]
+    };
 
     public static string Gate(int seed, int depth)
     {
@@ -63,7 +70,19 @@ public sealed record Dungeon(int Depth, Route Route, IReadOnlyList<Hazard> Hazar
     internal static Dungeon Generate(RunRandom streams, int depth, Route route)
     {
         if (depth is < 1 or > FinalDepth) throw new ArgumentOutOfRangeException(nameof(depth));
-        if (!Routes(depth).Contains(route)) throw new ArgumentException("Проход закрыт.", nameof(route));
+        if (!Routes(depth, secretUnlocked: true).Contains(route)) throw new ArgumentException("Проход закрыт.", nameof(route));
+        if (route == Route.Secret)
+        {
+            var keeper = new Enemy
+            {
+                Kind = EnemyKind.Tollkeeper,
+                Health = 720,
+                MaxHealth = 720,
+                Strength = 34,
+                Defense = Bestiary.Get(EnemyKind.Tollkeeper).Defense
+            };
+            return new(depth, route, [], [keeper]);
+        }
         var random = streams.For(StreamId.Passage, depth, (int)route);
         int seals = route switch { Route.Altar => 2, Route.Treasury => 1, _ => 0 };
         if (depth > CampaignDepth) seals++;

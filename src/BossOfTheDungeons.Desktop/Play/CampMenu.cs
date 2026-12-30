@@ -15,7 +15,7 @@ internal static class CampMenu
         var life = hero.Stats().Life;
         if (run.Atlas == null)
         {
-            foreach (var route in Dungeon.Routes(run.DisplayDepth))
+            foreach (var route in run.Routes)
             {
                 var room = run.Scout(route);
                 var (gold, experience, shards, heal) = Rewards.Guaranteed(room);
@@ -25,8 +25,15 @@ internal static class CampMenu
                 if (room.Hunt != null) detail += $" · Охота за «{room.Hunt.Prize.Name}»";
                 if (room.LeavesSeal) detail += $" · Печать −{Dungeon.SealPenalty} п. п. сопротивлений";
                 if (run.Cache != null) detail += ". Вход закроет тайник у колодца.";
+                if (run.Trade != null) detail += ". После входа путник уйдёт.";
+                if (run.SecretUnlocked && run.DisplayDepth == Dungeon.SecretDepth)
+                    detail += route == Route.Secret
+                        ? ". Реликвия без печати. Защититесь от «Взыскания» — сохраните ману и наложите шок."
+                        : ". Победа закроет тайный проход.";
                 bool violation = run.Contract?.BreaksOn(route) == true;
                 string? warning = violation ? $"Вход в зал «{node.Name}» сорвёт контракт «Три тропы»." : null;
+                if (route == Route.Secret)
+                    warning = "Войти в Затопленный склеп? «Взыскание» Сборщика долгов сильнее при кровотечении. За победу — реликвия и проход на седьмой этаж.";
                 if (run.Contract != null)
                     detail = violation ? $"Контракт сорвётся! {detail}" : $"{Progress(run.Contract)}. {detail}";
                 yield return Encounter(run, node.Name, detail, new Decision.Enter(route), warning, room);
@@ -57,8 +64,12 @@ internal static class CampMenu
             Open: () => Workshop.Forge(run))
         { Site = CampSite.Forge };
         if (run.Cache is { } cache)
-            yield return new(CampCache.Name, $"Осмотр стоит {cache.Price} золота. Внутри осколков кузни — {cache.Shards}. " +
+            yield return new(CampCache.Name, $"Осмотр стоит {cache.Price} золота. Внутри схема прохода на шестом этаже и осколки для кузни (×{cache.Shards}). " +
                 "Когда войдёте в следующий зал, тайник закроется.", Open: () => Well(hero, cache))
+            { Site = CampSite.Well };
+        if (run.Trade is { } offer)
+            yield return new(offer.Name, $"{offer.Story} {offer.Terms}. {Clue(run)}",
+                Open: () => Bargain(run, offer))
             { Site = CampSite.Well };
         if (run.OffersContracts)
             yield return new("Контракты", $"До следующих врат. Награду можно примерить. Цена — {EchoContract.Price} осколка.",
@@ -75,10 +86,31 @@ internal static class CampMenu
         string? blocked = Workshop.Price(hero.Gold, cache.Price);
         string detail = blocked == null ? cost : $"Цена {cache.Price} золота. Внутри осколков — {cache.Shards}.";
         return new(Screen.Cache, CampCache.Name, [
-            new("Осмотреть", $"Смотритель достанет свёрток из колодца. {detail} После осмотра вы вернётесь в лагерь.",
+            new("Осмотреть", $"Смотритель достанет свёрток из колодца. {detail} Внутри также схема прохода в Затопленный склеп на шестом этаже.",
                 blocked, new Decision.Cache(true), Confirmation: $"Заплатить смотрителю {cache.Price} золота? {cost}"),
             new("Пройти мимо", "Сохранить золото. Выбрать зал можно будет как обычно.",
                 Order: new Decision.Cache(false), Confirmation: "Оставить тайник навсегда? Золото и осколки не изменятся.")
+        ]);
+    }
+
+    private static string Clue(Campaign run) => run.SecretUnlocked
+        ? "Схема склепа уже у вас. Путь останется открытым."
+        : "В обмен путник покажет проход в Затопленный склеп на шестом этаже.";
+
+    private static Sheet Bargain(Campaign run, CampTrade offer)
+    {
+        var hero = run.Hero;
+        string? blocked = offer.CanAccept(hero) ? null :
+            offer.Gold < 0 ? "Не хватает золота." : "Не хватает осколков.";
+        string terms = blocked == null
+            ? $"Золото {hero.Gold} → {hero.Gold + offer.Gold}. Осколки {hero.Shards} → {hero.Shards + offer.Shards}."
+            : offer.Terms;
+        string pass = run.SecretUnlocked ? "Схема склепа останется у вас." : "Тайный проход в склеп останется закрытым.";
+        return new(Screen.Bargain, offer.Name, [
+            new("Обменять", $"{offer.Story} {terms} {Clue(run)}", blocked,
+                new Decision.Bargain(true), Confirmation: $"Заключить сделку? {terms} {Clue(run)}"),
+            new("Отказаться", $"Путник уйдёт. {pass}", Order: new Decision.Bargain(false),
+                Confirmation: $"Отказаться от обмена до конца похода? {pass}")
         ]);
     }
 
@@ -92,14 +124,15 @@ internal static class CampMenu
     public static Choice Encounter(Campaign run, string name, string detail, Decision.Encounter order,
         string? warning = null, Dungeon? room = null)
     {
-        if (run.Rules.HasGoal) return new(name, detail, Order: order, Confirmation: warning) { Hall = room };
+        CampSite? site = room?.Route == Route.Secret ? CampSite.Well : null;
+        if (run.Rules.HasGoal) return new(name, detail, Order: order, Confirmation: warning) { Hall = room, Site = site };
         Prayer[] options = [Prayer.None, .. Prayers.All.Where(p => run.Hero.Count(p) > 0)];
         return Choice.Cycle(options, 0, "Выбрать молитву", prayer =>
         {
             var cost = prayer == Prayer.None ? "" : $"Потратить молитву «{Prayers.Name(prayer)}»? В запасе {run.Hero.Count(prayer)}.";
             var confirm = prayer == Prayer.None ? warning : $"{warning} {cost}".Trim();
             string selected = options.Length == 1 ? "" : $"{Prayers.Name(prayer)}. ";
-            return new(name, selected + detail, Order: order.WithPrayer(prayer), Confirmation: confirm) { Hall = room };
+            return new(name, selected + detail, Order: order.WithPrayer(prayer), Confirmation: confirm) { Hall = room, Site = site };
         });
     }
 

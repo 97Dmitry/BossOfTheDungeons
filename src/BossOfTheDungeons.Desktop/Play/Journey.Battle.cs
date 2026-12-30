@@ -49,7 +49,7 @@ internal sealed partial class Journey
             return new Choice(Name(command), detail, blocked, new Decision.Act(command), Forecast: forecast, Hint: hint);
         }
         Choice Attack(SkillId skill) => Describe(new Command(_mode, skill, Target));
-        Show(Screen.Battle, battle.Room.Visit?.Name ?? Dungeon.Region(Run.DisplayDepth),
+        Show(Screen.Battle, battle.Room.Location,
             [Attack(SkillId.Basic), .. Run.Hero.Skills.Select(Attack), Describe(Command.Guard), Describe(Command.Flask)],
             selected);
     }

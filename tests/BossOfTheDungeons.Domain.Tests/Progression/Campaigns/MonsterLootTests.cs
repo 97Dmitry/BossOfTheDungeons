@@ -17,7 +17,7 @@ public sealed class MonsterLootTests
             var enemy = Foe(kind);
             var room = new Dungeon(5, Route.Treasury, [], [enemy]);
             Assert.Null(MonsterLoot.For(room with { Depth = 3 }, enemy));
-            if (kind is EnemyKind.Bran or EnemyKind.Iva or EnemyKind.Roy or
+            if (kind is EnemyKind.Bran or EnemyKind.Iva or EnemyKind.Roy or EnemyKind.Tollkeeper or
                 EnemyKind.Cinderling or EnemyKind.Briar or EnemyKind.Wisp)
             {
                 Assert.Null(MonsterLoot.For(room, enemy));

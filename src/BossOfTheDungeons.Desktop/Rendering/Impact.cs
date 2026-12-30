@@ -127,6 +127,7 @@ internal static class Impact
                 Move.Burn or Move.Flare or Move.Cast => Color.OrangeRed,
                 Move.Poison or Move.Feed or Move.Bloom => Color.YellowGreen,
                 Move.Shock or Move.GlassHail => Color.DeepSkyBlue,
+                Move.Collect => Gold,
                 Move.Siphon or Move.Toll or Move.Oblivion or Move.Eclipse => Color.MediumPurple,
                 _ => Coral
             };

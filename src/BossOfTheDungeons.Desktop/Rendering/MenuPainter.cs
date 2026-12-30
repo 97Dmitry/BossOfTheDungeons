@@ -1,4 +1,6 @@
 using BossOfTheDungeons.Desktop.Play;
+using BossOfTheDungeons.Domain.Campaigns;
+using BossOfTheDungeons.Domain.Enemies;
 using BossOfTheDungeons.Domain.Heroes;
 using Microsoft.Xna.Framework;
 using static BossOfTheDungeons.Desktop.Rendering.Canvas;
@@ -107,13 +109,21 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
             }
             else
             {
-                string caption = classes || run == null ? profile.Style : $"{run.Hero.Name}   ·   Ур. {run.Hero.Level}";
+                var confirmed = game.Screen == Screen.Confirmation ? game.Choices.FirstOrDefault(row => row.Order != null)?.Order : null;
+                bool crypt = confirmed is Decision.Enter { Route: Route.Secret };
+                var traveller = game.Screen == Screen.Bargain || confirmed is Decision.Bargain ? run?.Trade : null;
+                string caption = crypt ? Bestiary.Get(EnemyKind.Tollkeeper).Name : traveller != null ? traveller.Name :
+                    classes || run == null ? profile.Style : $"{run.Hero.Name}   ·   Ур. {run.Hero.Level}";
                 c.Label(caption, 1052, 69, 32, Gold, 675, true, true);
                 if (!classes && run != null)
                     c.Label($"Золото {run.Hero.Gold}   ·   Осколки {run.Hero.Shards}   ·   Фляга ×{run.Battle?.Flasks ?? run.Hero.Flasks}",
                         1052, 103, 23, Paper, 640, true);
                 c.Light(1053, top - 150, 248, new Color(78, 167, 193) * .75f);
-                actors.Hero(id, 1052, top - 16, top - 148, time, still);
+                if (traveller != null)
+                    actors.Traveller(traveller, top - 16, top - 148, time, still);
+                else if (crypt)
+                    actors.Enemy(EnemyKind.Tollkeeper, false, 1052, top - 16, top - 148, time, still);
+                else actors.Hero(id, 1052, top - 16, top - 148, time, still);
             }
         }
         string heading = map && run!.Atlas == null ? $"Этаж {run.DisplayDepth}   ·   {chosen.Name}" : chosen.Name;

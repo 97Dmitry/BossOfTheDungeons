@@ -8,21 +8,22 @@ namespace BossOfTheDungeons.Desktop.Rendering;
 
 internal sealed class CampPainter(SpriteBatch batch, Illustrations art, Canvas c, ActorRig actors)
 {
-    private static readonly Skeleton Resident = new(RigType.Blade, .5f, .26f, .75f, 1.8f);
+    internal static readonly Skeleton Resident = new(RigType.Blade, .5f, .26f, .75f, 1.8f);
 
     public void Draw(Journey game, float time, bool still, string? watch)
     {
         var run = game.Run!;
-        var cache = run.Cache;
+        var visit = game.AtWell;
         var walk = game.Courtyard;
-        var near = walk.Nearby(cache != null);
+        var near = walk.Nearby(visit != null);
         batch.Draw(art.Courtyard, new Rectangle(0, 0, Stage.Width, Stage.Height), Color.White);
         Sparks(207, 259, time);
         Sparks(1190, 579, time + 2.4f);
         c.Light(720, 210, 151, Teal * (.41f + .07f * MathF.Sin(time * 2)));
-        if (cache != null)
+        if (visit != null)
         {
-            c.Light(720, 585, 100, Gold * (.74f + .12f * MathF.Cos(time * 3)));
+            var glow = visit.Hall?.Route == Route.Secret ? Teal : Gold;
+            c.Light(720, 585, 100, glow * (.74f + .12f * MathF.Cos(time * 3)));
             c.Gem(720, 574 + (int)(4 * MathF.Sin(time * 3)), 9, Paper);
         }
         actors.Draw((art.Residents, new(160, 0, 532, 724)), Resident, false, 344, 352, 155, time, still, default);
@@ -35,16 +36,19 @@ internal sealed class CampPainter(SpriteBatch batch, Illustrations art, Canvas c
         actors.Draw(art.Standing(run.Hero.Class), Resident, false, x, y, 108 + y / 12,
             time, still, new Pose(Lean: walk.Moving ? .18f : 0), walk.FacingLeft,
             walk.Moving ? walk.Distance * .07f : null);
+        if (run.Trade is { } deal)
+            actors.Draw(art.Traveller(deal.Gold < 0), Resident, false, 828, 640, 142, time, still, default);
         foreach (var stop in CampWalk.Stops)
         {
-            if (stop.Site == CampSite.Well && cache == null) continue;
+            if (stop.Site == CampSite.Well && visit == null) continue;
             bool focus = (walk.Target ?? near?.Site) == stop.Site;
             var box = stop.Label;
             var tint = focus ? Teal : stop.Site == CampSite.Well ? Gold : Paper;
             string name = stop.Site switch
             {
                 CampSite.Fire => $"Отдых · {run.RestPrice} зол.",
-                CampSite.Well => $"X  Тайник · {cache!.Price} зол. за {cache.Shards} оск.",
+                CampSite.Well when run.Cache is { } cache => $"X  Тайник · {cache.Price} зол. за {cache.Shards} оск.",
+                CampSite.Well => $"X  {visit!.Name}",
                 CampSite.Gate when run.Atlas != null => "К Атласу",
                 _ => stop.Name
             };
@@ -57,14 +61,24 @@ internal sealed class CampPainter(SpriteBatch batch, Illustrations art, Canvas c
         c.Fill(0, 706, Stage.Width, 104, Ink * .96f);
         c.Fill(0, 706, Stage.Width, 2, Brass);
         c.Button(CampLayout.Map, "M   Карта", false);
-        c.Button(CampLayout.Use, "E   " + (near?.Name ?? (run.Atlas == null ? "Выбрать зал" : "К Атласу")), true);
+        var action = near?.Site == CampSite.Well ? visit!.Name : near?.Name;
+        c.Button(CampLayout.Use, "E   " + (action ?? (run.Atlas == null ? "Выбрать зал" : "К Атласу")), true);
         c.Button(CampLayout.Exit, "Esc   В меню", false);
         c.Label(c.Hints("WASD   Идти    ·    Щёлкните по месту, чтобы подойти"), 580, 727, 23, Paper, 580, true);
-        var note = game.Notice ?? (run.CacheResult is { } result && run.DisplayDepth == CampCache.Floor
-            ? result.Opened == true ? $"Смотритель достал свёрток. Осколки +{result.Shards}" : "Тайник остался закрыт."
-            : "Прогулка по лагерю не расходует такты.");
+        var note = game.Notice ?? Hint(run);
         c.Label(note, 580, 758, 22, game.Notice == null ? Teal : Coral, 580, true);
     }
+
+    private static string Hint(Campaign run) => run.DisplayDepth switch
+    {
+        CampCache.Floor when run.CacheResult is { } result => result.Opened == true
+            ? $"Осколки +{result.Shards}. Найдена схема склепа на шестом этаже." : "Тайник остался закрыт.",
+        CampTrade.Floor when run.Trade != null => "У колодца ждёт путник. Узнайте о тайном проходе.",
+        CampTrade.Floor when run.TradeResult is { Accepted: true } deal => $"{deal.Terms}. Схема склепа у вас.",
+        Dungeon.SecretDepth when run.SecretUnlocked => "Открыт тайный проход. У колодца можно изучить путь.",
+        < Dungeon.SecretDepth when run.SecretUnlocked => "Схема ведёт к тайному проходу на шестом этаже.",
+        _ => "Прогулка по лагерю не расходует такты."
+    };
 
     private void Header(Journey game, string? watch)
     {

@@ -68,7 +68,7 @@ public static partial class DiscoveryGuide
             EnemyKind.Wisp => "Каждое состояние на герое усиливает «Набат». Снимите состояния или нарастите барьер.",
             EnemyKind.Gardener => $"{type.Warning} Снимите яд.",
             EnemyKind.Ringer or EnemyKind.Smelter or EnemyKind.Astronomer or EnemyKind.Namesake or
-                EnemyKind.Bran or EnemyKind.Iva or EnemyKind.Roy => type.Warning!,
+                EnemyKind.Bran or EnemyKind.Iva or EnemyKind.Roy or EnemyKind.Tollkeeper => type.Warning!,
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
         return new(type.Name, $"{Habitat(kind)}. {advice}");
@@ -81,6 +81,7 @@ public static partial class DiscoveryGuide
         EnemyKind.Oracle => "Подземелье с 3-го этажа",
         EnemyKind.Leech or EnemyKind.Bear => "Подземелье с 5-го этажа",
         EnemyKind.Keeper => "Врата 4-го этажа и залы «Эхо»",
+        EnemyKind.Tollkeeper => $"Затопленный склеп, этаж {Dungeon.SecretDepth}. Схему можно получить у колодца или при обмене с путником",
         EnemyKind.Widow => "Врата 8-го этажа и залы «Эхо»",
         EnemyKind.Kiln => "Врата 12-го этажа и залы «Эхо»",
         EnemyKind.Ringer => "Врата 16-го этажа и залы «Эхо»",
@@ -134,7 +135,7 @@ public static partial class DiscoveryGuide
         [EventKind.Boost] = new("Усиление хранителя", "В третьей фазе Горн и Звонарь могут усилить Вспышку и Набат на 25% на срок до двух тактов. Учтите таймер при выборе защиты."),
         [EventKind.Resonance] = new("Резонанс", "Звонарь пустоты вдвое ослабляет часть удара, совпавшую с основным типом предыдущего приёма. Чередуйте типы урона или сбросьте резонанс защитой."),
         [EventKind.Inherit] = new("Наследование", "У парных врат в Эхе выживший хранитель накладывает состояние павшего при каждом ударе. Защита предотвращает его наложение."),
-        [EventKind.DrainMana] = new("Потеря маны", "Сглаз отнимает до 2 маны, Затмение — до 3. Защита предотвращает потерю маны."),
+        [EventKind.DrainMana] = new("Потеря маны", "Сглаз и Взыскание отнимают до 2 маны, Затмение — до 3. Защита предотвращает потерю маны."),
         [EventKind.Forget] = new("Забвение", "Именник опустошает шкалу класса. Защититесь или сорвите «Забвение», чтобы сохранить заряд."),
         [EventKind.Wave] = new("Волна Пролома", $"Каждый третий такт в Проломе волна наносит урон в размере {Crossing.WavePercent}% максимального здоровья. Барьер поглощает урон."),
         [EventKind.WaveStopped] = new("Остановка волны", "От волны Пролома спасает действующая защита или успешный срыв в этот же такт. Одной метки срыва недостаточно."),

@@ -16,6 +16,28 @@ public sealed class BattleArtTests
     private static string Visible(string text) => Regex.Replace(text, @"\x1B\[[0-9;]*m", "");
 
     [Theory]
+    [InlineData(75, 8)]
+    [InlineData(119, 16)]
+    public void TheCryptHasMovingWaterBelowTheArchesInsteadOfASpiderOnTheBridge(int width, int height)
+    {
+        string Scene(Route route, int phase)
+        {
+            var canvas = new Canvas(width, height + 2, true);
+            var room = new Dungeon(6, route, [], [Foe(EnemyKind.Tollkeeper)]);
+            BattleBackdrop.Draw(canvas, room, 1, height, width / 2, phase);
+            return canvas.Encode(false, false, false);
+        }
+        string still = Scene(Route.Secret, 0);
+        Assert.Contains("≈", still);
+        Assert.DoesNotContain("≈", Scene(Route.Shelter, 0));
+        Assert.DoesNotContain("╱╲◆╱╲", still);
+        Assert.NotEqual(still, Scene(Route.Secret, 1));
+        var rows = still.Split('\n');
+        Assert.Equal(new string(' ', width), rows[0]);
+        Assert.Equal(new string(' ', width), rows[^1]);
+    }
+
+    [Theory]
     [InlineData(75, 12)]
     [InlineData(119, 22)]
     public void AtlasDistinguishesTrialsEvenWithoutColor(int width, int height)

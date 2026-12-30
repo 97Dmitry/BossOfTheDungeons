@@ -17,8 +17,11 @@ internal static class CampLayout
         (CampSite.Archive, "Хроника", new(1172, 555, 208, 49))
     ];
 
-    public static Rectangle Hall(int index, int count) =>
-        new(count == 1 ? 946 : 706 + index * 234, 239, 222, 113);
+    public static Rectangle Hall(int index, int count)
+    {
+        int stride = count == 4 ? 174 : 234;
+        return new(count == 1 ? 941 : 706 + index * stride, 239, stride - 12, 113);
+    }
 
     public static int HallCount(Journey game)
     {

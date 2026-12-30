@@ -18,7 +18,7 @@ internal sealed partial class Controls
     private bool HandleCamp(Journey game, Input input)
     {
         var walk = game.Courtyard;
-        bool well = game.Run!.Cache != null;
+        bool well = game.AtWell != null;
         if (input.Key(Keys.M) || input.Pad(Buttons.Y))
         {
             walk.Map(!walk.MapOpen);

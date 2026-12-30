@@ -5,10 +5,17 @@ namespace BossOfTheDungeons.Presentation.Battles;
 internal static class BattleBackdrop
 {
     public static void Draw(Canvas c, Dungeon room, int top, int floor, int center, int phase) =>
-        Draw(c, room.Depth, room.Visit != null, room.Visit?.Trial == true, top, floor, center, phase);
+        Draw(c, room.Depth, room.Visit != null, room.Visit?.Trial == true, top, floor, center, phase,
+            flooded: room.Route == Route.Secret);
 
-    public static void Draw(Canvas c, int depth, bool atlas, bool trial, int top, int floor, int center, int phase)
+    public static void Draw(Canvas c, int depth, bool atlas, bool trial, int top, int floor, int center, int phase,
+        bool flooded = false)
     {
+        if (flooded)
+        {
+            FloodedCrypt(c, top, floor, center, phase);
+            return;
+        }
         if (atlas)
         {
             AtlasSky(c, top, floor, center, phase, trial);
@@ -35,6 +42,45 @@ internal static class BattleBackdrop
             default:
                 Cathedral(c, top, floor, center, phase);
                 break;
+        }
+    }
+
+    private static void FloodedCrypt(Canvas c, int top, int floor, int center, int phase)
+    {
+        int height = floor - top + 1;
+        int water = floor - Math.Max(1, height / 4);
+        int radius = Math.Clamp(height, 7, 13);
+        int bay = 2 * radius + 1;
+        c.Fill(0, top, c.Width, water - top, Tone.Slate);
+        c.Fill(0, water, c.Width, floor - water + 1, Tone.Indigo);
+        for (int x = 0; x < c.Width; x++)
+        {
+            int edge = Math.Abs((Math.Abs(x - center) + radius) % bay - radius);
+            int arch = top + edge * (water - top) / (radius * 2 - edge);
+            if (edge < radius)
+            {
+                c.Fill(x, arch, 1, water - arch, Tone.Grotto);
+                c.Put(x, arch, '▀', Tone.Patina);
+                if (edge % 4 == 2)
+                    for (int y = arch + 1; y < water; y++) c.Put(x, y, '│', Tone.Coal);
+            }
+            else
+                for (int y = top; y < water; y++) c.Put(x, y, '║', Tone.Mist);
+
+            for (int y = water; y <= floor; y++)
+            {
+                int wave = (x + y * 5 + phase * (1 + y % 2)) % 11;
+                if (wave < 3) c.Put(x, y, wave == 0 ? '≈' : '─', y == water ? Tone.Patina : Tone.Cobalt);
+            }
+        }
+        // A lantern in each bay casts a broken reflection across the ripples.
+        for (int x = center % bay; x < c.Width; x += bay)
+        {
+            int lantern = top + (water - top) / 2;
+            for (int y = top + 1; y < lantern; y++) c.Put(x, y, '┊', Tone.Edge);
+            c.Put(x, lantern, '♦', (x + phase) % 3 == 0 ? Tone.Ember : Tone.Gold, Tone.Rust);
+            for (int y = water; y <= floor; y++)
+                c.Put(x + (phase + y) % 3 - 1, y, '─', y == water ? Tone.Copper : Tone.Rust);
         }
     }
 

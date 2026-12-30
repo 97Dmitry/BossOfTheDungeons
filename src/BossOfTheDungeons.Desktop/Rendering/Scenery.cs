@@ -4,7 +4,7 @@ using Microsoft.Xna.Framework.Graphics;
 
 namespace BossOfTheDungeons.Desktop.Rendering;
 
-internal enum Region { Gates, Bridges, Mines, Cathedral, Crypt, Eclipse, Atlas, Trial }
+internal enum Region { Gates, Bridges, Mines, Cathedral, Crypt, Eclipse, Atlas, Trial, Flooded }
 
 internal sealed class Scenery(SpriteBatch batch, Illustrations art, Canvas canvas)
 {
@@ -28,6 +28,7 @@ internal sealed class Scenery(SpriteBatch batch, Illustrations art, Canvas canva
         {
             Region.Gates => (art.Gate, 0, 715, 865, Canvas.Gold),
             Region.Bridges => (art.Regions, 0, 504, 625, new Color(120, 255, 171)),
+            Region.Flooded => (art.Flooded, 0, 657, 809, new Color(99, 245, 196)),
             Region.Mines => (art.Regions, 628, 1143, 1253, new Color(255, 130, 50)),
             Region.Cathedral => (art.Beyond, 0, 505, 625, new Color(255, 163, 205)),
             Region.Crypt => (art.Echo, 0, 518, 625, new Color(113, 210, 255)),
@@ -54,6 +55,7 @@ internal sealed class Scenery(SpriteBatch batch, Illustrations art, Canvas canva
             batch.Draw(art.Glow, new Rectangle(x - 360, center - 60, 720, 120), accent * .13f);
         }
 
+        if (region == Region.Flooded) Reflections(edge, time, pan);
         bool snow = region is Region.Crypt or Region.Atlas or Region.Trial;
         int count = region == Region.Mines ? 128 : 64;
         for (int i = 0; i < count; i++)
@@ -68,6 +70,19 @@ internal sealed class Scenery(SpriteBatch batch, Illustrations art, Canvas canva
         }
         Lantern(49, 138, pan, time, accent);
         Lantern(Stage.Width - 51, 196, pan, time + 1.4f, accent);
+    }
+
+    // Ripples follow the waterline in the distant layer, behind both combatants.
+    private void Reflections(int edge, float time, float pan)
+    {
+        for (int i = 0; i < 36; i++)
+        {
+            float phase = time * 2.3f + i * 4.7f;
+            int x = (int)(i * 181 % Stage.Width - 10 * pan + 11 * MathF.Sin(phase));
+            int y = edge - (i * 19 % (edge / 7)) - 4;
+            float strength = .5f + .5f * MathF.Cos(phase);
+            canvas.Fill(x, y, (int)(6 + 23 * strength), 1, Canvas.Teal * (.64f * strength));
+        }
     }
 
     private void Lantern(int anchor, int length, float pan, float time, Color color)

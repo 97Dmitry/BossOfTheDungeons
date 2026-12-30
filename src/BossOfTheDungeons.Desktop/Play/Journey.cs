@@ -167,6 +167,7 @@ internal sealed partial class Journey
             var camp = CampMenu.Choices(run, _session.Archive?.Book.Knowledge).ToList();
             camp.Add(ReviewChoice(run) with { Site = _session.Archive == null ? CampSite.Archive : null });
             if (_session.Archive != null) camp.Add(ArchiveChoice() with { Site = CampSite.Archive });
+            AtWell = camp.SingleOrDefault(choice => choice.Site == CampSite.Well);
             Show(Screen.Camp, run.Atlas == null ? "Лагерь" : "Убежище", camp);
         }
     }

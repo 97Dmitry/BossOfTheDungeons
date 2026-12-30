@@ -3,6 +3,7 @@ using BossOfTheDungeons.Desktop.Network;
 using BossOfTheDungeons.Desktop.Play;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Campaigns;
+using BossOfTheDungeons.Domain.Enemies;
 using BossOfTheDungeons.Domain.Expeditions;
 using Microsoft.Xna.Framework;
 using static BossOfTheDungeons.Desktop.Rendering.Canvas;
@@ -32,6 +33,7 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
         c.Fill(0, 0, Stage.Width, 62, Ink * .95f);
         c.Fill(0, 61, Stage.Width, 1, Gold);
         string title = battle.District is { } district ? Atlas.Describe(district).Name :
+            battle.Enemies is [{ Kind: EnemyKind.Tollkeeper }] ? Dungeon.Describe(Route.Secret, battle.Depth).Name :
             battle.Atlas ? "Атлас" : Dungeon.Region(battle.Depth);
         c.Label(title, 36, 11, 34, Gold, 430, title: true);
         string who = Ending != null ? "Завершение боя" : battle.ActiveSeat is not { } active ? "Отряд" :

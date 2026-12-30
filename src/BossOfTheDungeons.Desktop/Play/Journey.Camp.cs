@@ -7,6 +7,7 @@ internal sealed partial class Journey
 {
     public CampWalk Courtyard { get; } = new();
     public string Gate { get; private set; } = "";
+    public Choice? AtWell { get; private set; }
 
     private void Arrive(Campaign run)
     {

@@ -1,5 +1,7 @@
 using BossOfTheDungeons.Desktop.Play;
 using BossOfTheDungeons.Desktop.Rendering;
+using BossOfTheDungeons.Domain.Campaigns;
+using BossOfTheDungeons.Domain.Enemies;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
@@ -113,6 +115,8 @@ internal sealed class DungeonGame : Game
         var region = Scenery.At(party?.Depth ?? room?.Depth ?? game?.Run?.DisplayDepth ?? 1,
             party?.Atlas ?? (room?.Visit != null || game?.Run?.Atlas != null),
             party?.Trial ?? room?.Visit?.Trial ?? false);
+        if (room?.Route == Route.Secret || party?.Enemies is [{ Kind: EnemyKind.Tollkeeper }])
+            region = Region.Flooded;
         GraphicsDevice.SetRenderTarget(_scene);
         GraphicsDevice.Clear(Canvas.Ink);
         _batch.Begin(samplerState: SamplerState.LinearClamp);

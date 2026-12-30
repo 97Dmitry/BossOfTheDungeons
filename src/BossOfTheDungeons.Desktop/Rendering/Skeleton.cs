@@ -116,6 +116,8 @@ internal readonly record struct Skeleton(RigType Form, float Shoulder, float Nec
             new(.55f, .49f, .97f, .77f, .092f)),
         EnemyKind.Keeper => new(RigType.Blade, .49f, .31f, .65f, 1.86f,
             new(.34f, .59f, .86f, .78f, .109f)),
+        EnemyKind.Tollkeeper => new(RigType.Caster, .56f, .28f, .81f, 1.75f,
+            new(.84f, .28f, .84f, .56f, .137f), new(.38f, .32f, .27f, .52f, .105f)),
         EnemyKind.Oracle or EnemyKind.Wisp => new(RigType.Spirit, .61f, .34f, .78f, 2.6f),
         EnemyKind.Astronomer => new(RigType.Caster, .56f, .3f, .74f, 2.2f,
             new(.76f, .25f, .72f, .21f, .174f)),

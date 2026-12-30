@@ -19,7 +19,7 @@ internal sealed class PartyCampView
             Decision.Venture or Decision.Trial => run.Scout(run.Leader, entry.Action),
             _ => null
         };
-        var summary = Summary(run, proposal?.Decision, room);
+        var summary = Summary(run, viewer, proposal?.Decision, room);
         var options = new List<Option>();
         var pages = new List<Panel>();
         var header = new Panel
@@ -66,7 +66,7 @@ internal sealed class PartyCampView
                 _actions.Add(options.Count, request);
                 string name = rescue == Rescue.Spark ? "Искра" : "Печать";
                 options.Add(new($"{name} → {i + 1} {run.Heroes[i].Name}", $"+{result.Life} Ж", Tone.Green));
-                pages.Add(Summary(run, request, null));
+                pages.Add(Summary(run, viewer, request, null));
             }
         }
         if (proposal == null && !readOnly && run.State == CampaignState.Camp &&
@@ -82,7 +82,18 @@ internal sealed class PartyCampView
             }
         }
         string title = proposal == null ? "Сводка отряда" : $"Предложение №{proposal.Number}";
-        Page = new Page(title, options, i => pages[i]) { Header = header, Tag = Labels.Seed(run.Seed) };
+        Page = new Page(title, options, i => pages[i])
+        {
+            Header = header,
+            Tag = Labels.Seed(run.Seed),
+            Aside = i => pages[i] == summary ? entry?.Action switch
+            {
+                Decision.Cache => Illustrations.Well,
+                Decision.Bargain when run.Trade is { } offer => Illustrations.Traveller(offer),
+                Decision.Enter { Route: Route.Secret } when room != null => Illustrations.Target(room.Enemies[0]),
+                _ => null
+            } : null
+        };
     }
 
     internal static void Map(Panel panel, PartyCampaign run)
@@ -93,12 +104,25 @@ internal sealed class PartyCampView
         if (run.Cache is { } cache)
         {
             panel.Add($"{CampCache.Name} · каждому живому герою {cache.Shards} оск. за {cache.Price} з.", Tone.Copper);
+            panel.Hint($"Осмотр откроет тайный проход на этаже {Dungeon.SecretDepth}.");
             if (!run.CanProposeCache(false)) panel.Hint("Место в журнале оставлено на бой.");
             else if (!run.CanProposeCache(true)) panel.Hint("Кому-то в отряде не хватает золота.");
         }
         else if (depth == CampCache.Floor && run.CacheResult is { } result)
             panel.Hint(result.Opened == true ? $"Тайник открыт · по {result.Shards} оск." : "Отряд прошёл мимо тайника.");
-        foreach (var route in Dungeon.Routes(depth))
+        if (run.Trade is { } trade)
+        {
+            panel.Add($"{trade.Name} · каждому живому герою · {trade.Terms}", Tone.Copper);
+            if (!run.CanProposeTrade(false)) panel.Hint("Место в журнале оставлено на бой.");
+            else if (!run.CanProposeTrade(true))
+                panel.Hint(trade.Gold < 0 ? "Кому-то в отряде не хватает золота." : "Кому-то в отряде не хватает осколков.");
+            if (!run.SecretUnlocked) panel.Hint($"Обмен откроет тайный проход на этаже {Dungeon.SecretDepth}.");
+        }
+        else if (depth == CampTrade.Floor && run.TradeResult is { } deal)
+            panel.Hint(deal.Accepted == true ? $"Обмен состоялся · {deal.Terms}" : "Отряд отказался от обмена.");
+        if (run.SecretUnlocked && depth <= Dungeon.SecretDepth)
+            panel.Add($"Тайный проход · этаж {Dungeon.SecretDepth} · {Dungeon.Describe(Route.Secret, Dungeon.SecretDepth).Name}", Tone.Teal);
+        foreach (var route in run.Routes)
         {
             var reward = Rewards.Guaranteed(run.Scout(route));
             string name = Dungeon.Describe(route, depth).Name;
@@ -107,7 +131,15 @@ internal sealed class PartyCampView
         panel.Hint($"Лагерь · отдых {run.RestPrice} з. · лавка · кузня");
     }
 
-    internal static Panel Summary(PartyCampaign run, PartyDecision? decision, Dungeon? room)
+    private static void VisitBalance(Panel panel, PartyCampaign run, int seat, int gold, int shards)
+    {
+        var hero = run.Heroes[seat];
+        panel.Add(run.Alive(seat)
+            ? $"У вас будет {hero.Gold + gold} з. · {hero.Shards + shards} оск."
+            : "Павшие не платят и не получают награду.");
+    }
+
+    internal static Panel Summary(PartyCampaign run, int viewer, PartyDecision? decision, Dungeon? room)
     {
         var panel = new Panel();
         switch (decision)
@@ -129,6 +161,16 @@ internal sealed class PartyCampView
             case PartyDecision.Propose { Action: Decision.Enter } when room != null:
                 panel.Title($"{Labels.Encounter(room)} · {Labels.Hall(room)}");
                 if (run.Cache != null) panel.Add("При входе отряд пройдёт мимо тайника.", Tone.Ember);
+                if (run.Trade != null)
+                    panel.Add(run.SecretUnlocked ? "Вход закроет обмен с путником." :
+                        "Вход закроет обмен и тайный проход.", Tone.Ember);
+                if (room.Route == Route.Secret)
+                {
+                    panel.Add("В склепе вас ждёт босс с двумя фазами. Врата восьмого этажа останутся впереди.", Tone.Ember);
+                    if (room.Enemies[0].Type.Warning is { } warning) panel.Add(warning, Tone.Copper);
+                }
+                else if (room.Depth == Dungeon.SecretDepth && run.SecretUnlocked)
+                    panel.Add("После победы сюда не вернуться. Тайный проход останется позади.", Tone.Ember);
                 Risks(panel, room);
                 panel.Add("За победу каждому, кто вступил в бой", Tone.Gold);
                 panel.AddRange(Labels.Prize(room));
@@ -138,7 +180,23 @@ internal sealed class PartyCampView
                 panel.Add(choice.Open
                     ? $"Каждый живой герой заплатит {cache.Price} з. и получит {cache.Shards} оск."
                     : "Пройти мимо без затрат. Вернуться к тайнику не получится.", Tone.Copper);
+                if (choice.Open)
+                {
+                    VisitBalance(panel, run, viewer, -cache.Price, cache.Shards);
+                    panel.Add($"Осмотр откроет отряду тайный проход на этаже {Dungeon.SecretDepth}.", Tone.Teal);
+                }
                 panel.Hint("Нужно согласие всех живых героев. Отмена сохраняет тайник.");
+                break;
+            case PartyDecision.Propose { Action: Decision.Bargain deal } when run.Trade is { } trade:
+                panel.Title(trade.Name);
+                panel.Add(deal.Accept ? $"Каждому живому герою · {trade.Terms}" :
+                    "Пройти мимо без затрат. Вернуться к обмену не получится.", Tone.Copper);
+                if (deal.Accept) VisitBalance(panel, run, viewer, trade.Gold, trade.Shards);
+                if (run.SecretUnlocked) panel.Add("Отряд уже знает тайный проход. Он останется открытым.", Tone.Teal);
+                else if (deal.Accept) panel.Add($"Обмен откроет отряду тайный проход на этаже {Dungeon.SecretDepth}.", Tone.Teal);
+                else panel.Add("Тайный проход останется закрыт.", Tone.Ember);
+                panel.Hint("Нужно согласие всех живых героев. Отмена сохраняет предложение.");
+                panel.Add(trade.Story);
                 break;
             case PartyDecision.Propose { Action: Decision.Sign sign }:
                 panel.Title($"Контракт · {ContractScreen.Name(sign.Kind)}");

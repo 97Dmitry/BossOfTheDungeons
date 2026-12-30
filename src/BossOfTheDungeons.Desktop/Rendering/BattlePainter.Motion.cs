@@ -72,7 +72,7 @@ internal sealed partial class BattlePainter
         };
         c.Fill(0, 0, Stage.Width, 66, Ink * .95f);
         c.Fill(0, 65, Stage.Width, 1, Gold);
-        c.Label(room.Visit?.Name ?? Dungeon.Region(room.Depth), 42, 12, 38, Paper, 496, title: true);
+        c.Label(room.Location, 42, 12, 38, Paper, 496, title: true);
         c.Label(Position(room), 784, 20, 26, Gold, 301, true);
         c.Label($"Такт {before.Round} / {Battle.RoundLimit}", 1192, 20, 26, Gold, 183);
         c.Fill(0, 610, Stage.Width, 200, Ink);

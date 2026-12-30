@@ -125,13 +125,14 @@ internal static class Labels
         string items = Dungeon.Describe(room.Route, room.Depth).Effect;
         string income = $"{reward.Gold} золота · {reward.Experience} опыта";
         string shards = reward.Shards == 0 ? "" : $" · Осколки {reward.Shards}";
+        if (room.Route == Route.Secret) items = "Реликвия · без печати";
         if (room.Route == Route.Boss)
             return new Panel { items, { income + shards, Tone.Gold } };
 
         string healing = $"Лечение {reward.HealPercent}%";
         if (room.Hunt is { Prize: var prize })
             return new Panel { { $"+ {prize.Name}", GearInfo.Color(prize) }, { income, Tone.Gold }, { healing + shards, Tone.Green } };
-        if (column || room.Route == Route.Altar)
+        if (column || reward.Shards != 0)
             return new Panel { items, { income, Tone.Gold }, { healing + shards, Tone.Green } };
         return new Panel { $"{items} · {healing}", { income, Tone.Gold } };
     }

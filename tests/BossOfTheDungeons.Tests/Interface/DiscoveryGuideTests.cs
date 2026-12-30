@@ -17,6 +17,10 @@ public sealed class DiscoveryGuideTests
         Assert.Contains("излом", DiscoveryGuide.Enemy(EnemyKind.Keeper).Effect);
         Assert.Contains("Сердце города", DiscoveryGuide.Enemy(EnemyKind.Namesake).Effect);
         Assert.Contains("Алтарь охоты", DiscoveryGuide.Enemy(EnemyKind.Roy).Effect);
+        var collector = DiscoveryGuide.Enemy(EnemyKind.Tollkeeper);
+        Assert.Contains("Затопленный склеп, этаж 6", collector.Effect);
+        Assert.Contains("Взыскание", collector.Effect);
+        Assert.Contains("шок", collector.Effect);
     }
 
     [Fact]

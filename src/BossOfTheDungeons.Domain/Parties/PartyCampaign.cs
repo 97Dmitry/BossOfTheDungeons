@@ -38,6 +38,11 @@ public sealed partial class PartyCampaign
     public CampCache? Cache => CacheResult == null && State == CampaignState.Camp
         ? CampCache.At(Seed, DisplayDepth) : null;
     public CampCache? CacheResult { get; private set; }
+    public CampTrade? Trade => TradeResult == null && State == CampaignState.Camp
+        ? CampTrade.At(Seed, DisplayDepth) : null;
+    public CampTrade? TradeResult { get; private set; }
+    public bool SecretUnlocked => CacheResult?.Opened == true || TradeResult?.Accepted == true;
+    public Route[] Routes => Dungeon.Routes(DisplayDepth, SecretUnlocked);
     public bool OffersContracts => State == CampaignState.Camp && _camps[Leader].OffersContracts &&
         _contract == null;
 
@@ -124,7 +129,12 @@ public sealed partial class PartyCampaign
 
     private Dungeon Floor(Route route) => Dungeon.Generate(new RunRandom(Seed), Depth, route);
 
-    public Dungeon Scout(Route route) => PartyBattle.Scale(Floor(route), Heroes.Count);
+    public Dungeon Scout(Route route)
+    {
+        if (route == Route.Secret && !SecretUnlocked)
+            throw new ArgumentException("Сначала найдите схему прохода.", nameof(route));
+        return PartyBattle.Scale(Floor(route), Heroes.Count);
+    }
 
     private void ResolveCache(bool open)
     {
@@ -133,6 +143,14 @@ public sealed partial class PartyCampaign
         if (open)
             foreach (int seat in Living) cache.Grant(Heroes[seat]);
         CacheResult = cache with { Opened = open };
+    }
+
+    private void ResolveTrade(bool accept)
+    {
+        var trade = Trade!;
+        if (accept)
+            foreach (int seat in Living) trade.Grant(Heroes[seat]);
+        TradeResult = trade with { Accepted = accept };
     }
 
     public EchoContract? Offer(int seat, Decision.Sign order) =>

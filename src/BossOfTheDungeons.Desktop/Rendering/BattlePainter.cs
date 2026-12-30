@@ -16,6 +16,9 @@ internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art
     public static Rectangle Inspect => new(509, 757, 201, 46);
     public static Rectangle ToMenu => new(726, 757, 211, 46);
 
+    public void Traveller(CampTrade offer, int baseline, int size, float time, bool still) =>
+        actors.Draw(art.Traveller(offer.Gold < 0), CampPainter.Resident, false, 1052, baseline, size, time, still, default);
+
     public void Hero(CharacterClassEnum hero, int x, int baseline, int size, float seconds, bool still, Pose pose = default) =>
         actors.Draw(art.HeroFrame(hero), Skeleton.For(hero), false, x, baseline, size, seconds, still, pose);
 

@@ -118,6 +118,31 @@ public sealed class PartyCampViewTests
     }
 
     [Fact]
+    public void AReplayShowsTheTravellersTermsAndTheCryptWarningWithoutOfferingAVote()
+    {
+        var run = AtTrade();
+        var offer = run.Trade!;
+        Assert.True(run.Play(0, new PartyDecision.Propose(0, new Decision.Bargain(true))));
+        var preview = new PartyCampView(run, 1, readOnly: true);
+        Assert.Null(preview.Reply(0));
+        Assert.Contains(offer.Terms, Details(preview, 0));
+        Assert.Contains($"У вас будет {run.Heroes[1].Gold + offer.Gold} з.", Details(preview, 0));
+        Assert.Equal(Illustrations.Traveller(offer), preview.Page.Aside!(0));
+        Assert.Null(preview.Page.Aside!(1));
+
+        for (int i = 0; i < run.Heroes.Count; i++)
+            Assert.True(run.Play(i, new PartyCampView(run, i).Reply(0)!));
+        Agree(run, new Decision.Enter(Route.Shelter));
+        Win(run);
+        Assert.True(run.Play(0, new PartyDecision.Propose(0, new Decision.Enter(Route.Secret))));
+        var passage = new PartyCampView(run, 1, readOnly: true);
+        Assert.Null(passage.Reply(0));
+        Assert.NotNull(passage.Page.Aside!(0));
+        Assert.Contains("Взыскание", Details(passage, 0));
+        Assert.Contains("без печати", Details(passage, 0));
+    }
+
+    [Fact]
     public void TheAtlasNamesThePayerAndTracksEachPersonalPrizeThroughReturn()
     {
         var run = AtlasStart();

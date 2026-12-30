@@ -1,4 +1,5 @@
 using BossOfTheDungeons.Application.Sessions;
+using BossOfTheDungeons.Application.Watch;
 using BossOfTheDungeons.Domain.Watch;
 
 namespace BossOfTheDungeons.Presentation.Watch;
@@ -15,10 +16,7 @@ public static class WatchScreen
     {
         using var campaign = CampaignSession.Open(store);
         if (campaign.LoadError != null) throw new InvalidDataException(campaign.LoadError);
-        if (campaign.Current is { } existing &&
-            (!watch.Matches(existing) || existing.Hero.Name != alias ||
-                DailyWatch.Finished(existing) && watch.Evaluate(existing.AttemptId, existing.History) == null))
-            throw new InvalidDataException("Этот поход не подходит для сегодняшнего Дозора. Укажите отдельный файл через --save.");
+        WatchAssignment.ValidateSlot(watch, alias, campaign.Current);
 
         var briefing = new Panel
         {

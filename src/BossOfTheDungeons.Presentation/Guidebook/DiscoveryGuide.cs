@@ -1,6 +1,6 @@
 namespace BossOfTheDungeons.Presentation.Guidebook;
 
-internal static class DiscoveryGuide
+public static class DiscoveryGuide
 {
     private static string Sources(IEnumerable<EnemyKind> kinds) =>
         string.Join(", ", kinds.Select(kind => Bestiary.Get(kind).Name));

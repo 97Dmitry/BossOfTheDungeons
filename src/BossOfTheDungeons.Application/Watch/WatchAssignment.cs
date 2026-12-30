@@ -24,6 +24,15 @@ public sealed class WatchAssignment
             throw new InvalidDataException("Условия Дозора на сервере и в игре различаются. Сверьте версию игры с оператором.");
     }
 
+    public void ValidateSlot(Campaign? existing) => ValidateSlot(Watch, Player, existing);
+
+    public static void ValidateSlot(DailyWatch watch, string player, Campaign? existing)
+    {
+        if (existing != null && (!watch.Matches(existing) || existing.Hero.Name != player ||
+            DailyWatch.Finished(existing) && watch.Evaluate(existing.AttemptId, existing.History) == null))
+            throw new InvalidDataException("Этот поход не подходит для сегодняшнего Дозора. Укажите отдельный файл через --save.");
+    }
+
     public WatchAttempt PrepareSubmission(Campaign run, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();

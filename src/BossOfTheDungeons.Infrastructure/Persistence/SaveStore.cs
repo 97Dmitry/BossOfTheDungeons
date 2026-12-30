@@ -19,6 +19,14 @@ public sealed class SaveStore(string path) : ICampaignStore, IPartyStore, IHando
     private SaveDatabase? _database;
 
     public string Location { get; } = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+    public static string WatchPath(Uri origin, string player, DateOnly day)
+    {
+        string id = $"{origin.GetLeftPart(UriPartial.Authority)}\n{player}";
+        string profile = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id)))[..32];
+        return Path.Combine(Path.GetDirectoryName(DefaultPath)!, "Watch", profile,
+            FormattableString.Invariant($"{day:yyyy-MM-dd}.sqlite"));
+    }
+
     public static string DefaultPath
     {
         get

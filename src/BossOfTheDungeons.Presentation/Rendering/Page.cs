@@ -3,7 +3,7 @@ namespace BossOfTheDungeons.Presentation.Rendering;
 internal enum Tone
 {
     Night, Slate, Raised, Rust, Edge, Copper, Paper, Dim, Gold, Teal, Red, Green, Blue, Violet,
-    Ember, Wine, Mist, Steel, Coal
+    Ember, Wine, Mist, Steel, Coal, Grotto, Patina, Indigo, Cobalt
 }
 
 internal readonly record struct Line(string Text, Tone Color = Tone.Paper, string? Compact = null, bool Center = false)

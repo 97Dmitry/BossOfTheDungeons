@@ -92,7 +92,10 @@ internal sealed class BattleView
         options.Add(new("Осмотреть врага", Color: Tone.Dim));
         if (_lastTurn != null) options.Add(new("Разбор боя", Color: Tone.Dim));
         else if (!_review && battle.OpeningEvents.Count > 0) options.Add(new("До первого хода", Color: Tone.Copper));
-        Forecast? Preview(int i) => i < commands.Length && options[i].Blocked == null ? combat.Preview(commands[i]) : null;
+        // A new page captures each change of target or stance. Ambient frames only
+        // redraw the current page and never need to simulate the same action again.
+        var forecasts = commands.Select(command => new Lazy<Forecast?>(() => combat.Preview(command))).ToArray();
+        Forecast? Preview(int i) => i < commands.Length && options[i].Blocked == null ? forecasts[i].Value : null;
         Panel Details(int i, Forecast? forecast)
         {
             if (i == commands.Length) return BattleLog.Inspect(battle, Target, combat.Stats, Hero.Has(Discipline.Providence));
@@ -134,6 +137,7 @@ internal sealed class BattleView
                 scene.Draw(layout, turn, Details(layout.Choice, turn), commands.Length);
             },
             Adjust = _alive.Length > 1 && battle.Provoker == null ? "цель" : null,
+            Animated = true,
             Shortcuts = shortcuts
         };
     }

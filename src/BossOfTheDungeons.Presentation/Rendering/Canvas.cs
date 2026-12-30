@@ -138,6 +138,10 @@ internal static class Palette
         Tone.Mist => (0x393443, 237),
         Tone.Steel => (0x786f82, 243),
         Tone.Coal => (0x09090e, 232),
+        Tone.Grotto => (0x12212c, 17),
+        Tone.Patina => (0x28505b, 23),
+        Tone.Indigo => (0x392547, 53),
+        Tone.Cobalt => (0x3e6ba2, 67),
         _ => throw new ArgumentOutOfRangeException(nameof(t))
     }).ToArray();
 

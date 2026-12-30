@@ -164,7 +164,8 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         int scale = room >= 14 && (c.Width - left) / alive.Length >= 34 && left >= 32 ? 2 : 1;
         if (illustrate)
         {
-            if (c.HalfColors) Arcade(c, top + 4, baseline);
+            if (c.HalfColors)
+                BattleBackdrop.Draw(c, battle.Room, top + 4, baseline, left, view.Page.PlayImpact ? 0 : view.Phase);
             c.Rule(0, baseline + 1, c.Width, Tone.Mist);
             c.Text(left - 2, baseline - 2, 5, "╲ ╱", Tone.Copper, true);
             c.Put(left, baseline - 1, '╳', Tone.Gold);
@@ -205,49 +206,23 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
             {
                 Sprites.Monster(enemy.Kind).Paint(c, x + w / 2, baseline, Sprites.Accent(enemy.Kind),
                     enemy.Boss ? Tone.Gold : Tone.Red, scale);
-                if (active && !gate) c.Rule(x + 2, baseline + 1, w - 4, Tone.Copper, '━');
+                if (!gate)
+                {
+                    if (active) c.Rule(x + 2, baseline + 1, w - 4, Tone.Copper, '━');
+                    if (after?.Enemies[slot].Health is int next && next != enemy.Health)
+                    {
+                        string hp = $" {enemy.Health} → {next} ";
+                        if (hp.Length <= w - 2)
+                            c.Text(x, baseline + 1, w, hp, next < enemy.Health ? Tone.Gold : Tone.Green, true);
+                    }
+                }
             }
             if (gate && active)
                 c.Text(x, y - 1, w, interrupt ? "Метка на одно действие" : $"Фаза {TacticalInfo.Phase(enemy)}", Tone.Gold, true);
         }
-        if (illustrate && view.Page.PlayImpact && view.Phase > 0 && previous != null)
+        if (illustrate && view.Page.PlayImpact && previous != null)
             BattleImpact.Draw(c, previous, alive, left, baseline, view.Phase);
         return y;
-    }
-
-    // Keep scenery below all status lines. In monochrome a dark background would
-    // become a bright wall of characters behind the combatants.
-    private void Arcade(Canvas c, int top, int floor)
-    {
-        int bays = Math.Max(3, (c.Width + 10) / 22);
-        int region = (battle.Room.Depth - 1) / Dungeon.BossInterval;
-        var glow = region switch
-        {
-            0 => Tone.Copper,
-            1 => Tone.Steel,
-            2 => Tone.Wine,
-            _ => Tone.Violet
-        };
-        int rise = Math.Clamp((floor - top) / 2, 2, 5);
-        for (int i = 0; i <= bays; i++)
-        {
-            int x = 1 + (c.Width - 3) * i / bays;
-            int y = top + rise;
-            c.Fill(x - 1, y, 3, floor - y + 1, Tone.Slate);
-            c.Fill(x - 2, y, 5, 1, Tone.Raised);
-            c.Fill(x - 2, floor, 5, 1, Tone.Raised);
-            c.Put(x, y + 1, '▄', glow);
-            c.Put(x, y + 2, '╵', Tone.Edge);
-            if (i == bays) continue;
-            int span = 1 + (c.Width - 3) * (i + 1) / bays - x;
-            for (int j = 0; j < span; j++)
-            {
-                int distance = Math.Abs(2 * j - span);
-                int roof = distance * distance * rise / (span * span);
-                c.Fill(x + j, top, 1, roof, Tone.Slate);
-                c.Put(x + j, top + roof, '▀', Tone.Raised);
-            }
-        }
     }
 
     private static void Health(Canvas c, int x, int y, int w, int hp, int max, int? next, Tone ink)

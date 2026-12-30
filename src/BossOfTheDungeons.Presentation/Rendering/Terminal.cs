@@ -76,14 +76,16 @@ internal sealed class Terminal : ITerminal, IDisposable
     internal Input ReadUntil(Page page, int selected, int scroll, bool editing, Func<bool>? interrupted)
     {
         if (!_interactive) return ReadLine(page, selected, scroll, editing);
-        bool impact = !_still && page.PlayImpact;
         long start = Environment.TickCount64;
         while (true)
         {
             var size = (Width: Console.WindowWidth, Height: Console.WindowHeight);
             bool small = size.Width < Layout.MinimumWidth || size.Height < Layout.MinimumHeight;
             long now = Environment.TickCount64;
-            int burst = impact ? BattleImpact.Frame(now - start) : 0;
+            int burst = !_still && page.PlayImpact ? BattleImpact.Frame(now - start) : 0;
+            // The one-shot impact and the slower ambient animation share a phase.
+            // Retire the impact before resuming the ambient clock, even after resize.
+            if (burst == 0 && page.PlayImpact) page = page with { PlayImpact = false };
             bool animate = !_still && (page.Animated || burst != 0);
             long next = burst > 0 ? start + burst * BattleImpact.FrameTime : now + 480 - now % 480;
             var frame = Layout.Render(page, selected, scroll, size.Width, size.Height, _color, _trueColor, _ascii,

@@ -53,7 +53,7 @@ jobs:
           number='(0|[1-9][0-9]*)'
           pattern="^$number[.]$number[.]$number(-(alpha|beta|rc)[.]$number)?$"
           if [[ ! "$version" =~ $pattern ]]; then
-            echo '::error::Expected a version like 16.0.0 or 16.1.0-rc.1.'
+            echo '::error::Expected a version like 17.0.0 or 17.1.0-rc.1.'
             exit 1
           fi
           if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" != "refs/tags/v$version" ]]; then
@@ -91,6 +91,7 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum BossOfTheDungeons-win-x64.zip BossOfTheDungeons-linux-x64.tar.gz \
+            BossOfTheDungeons.Desktop-win-x64.zip BossOfTheDungeons.Desktop-linux-x64.tar.gz \
             botd-relay-linux-x64.tar.gz botd-expeditions.tar.gz | diff -u SHA256SUMS -
       - name: Create GitHub release
         working-directory: dist
@@ -122,12 +123,15 @@ jobs:
           notes=$(cat <<'NOTES'
           **Для игры** скачайте архив своей системы и распакуйте его. Устанавливать .NET и базу данных не нужно.
 
-          - Windows x64 — `BossOfTheDungeons-win-x64.zip`, запустите `BossOfTheDungeons.exe`.
-          - Linux x64 с glibc — `BossOfTheDungeons-linux-x64.tar.gz`, выполните `./BossOfTheDungeons`.
+          - Оконная версия на MonoGame — архив `BossOfTheDungeons.Desktop` для Windows или Linux x64. Распакуйте всю папку и запустите `BossOfTheDungeons.Desktop.exe` или `./BossOfTheDungeons.Desktop`. Для учебного боя добавьте `--demo`.
+          - Терминал Windows x64 — `BossOfTheDungeons-win-x64.zip`, запустите `BossOfTheDungeons.exe`.
+          - Терминал Linux x64 с glibc — `BossOfTheDungeons-linux-x64.tar.gz`, выполните `./BossOfTheDungeons`.
+          - Оба клиента используют один файл похода. Закройте первый перед запуском второго. Для отряда всем участникам нужна одна версия игры.
 
-          **Для операторов** — `botd-relay-linux-x64.tar.gz` для связи через интернет и `botd-expeditions.tar.gz` для сервера Дозора с PostgreSQL. В `SHA256SUMS` указаны контрольные суммы всех четырёх архивов.
+          **Для операторов** — `botd-relay-linux-x64.tar.gz` для связи через интернет и `botd-expeditions.tar.gz` для сервера Дозора с PostgreSQL. В `SHA256SUMS` указаны контрольные суммы всех шести архивов.
           NOTES
           )
           gh release create "$TAG" "${options[@]}" --notes "$notes" \
             BossOfTheDungeons-win-x64.zip BossOfTheDungeons-linux-x64.tar.gz \
+            BossOfTheDungeons.Desktop-win-x64.zip BossOfTheDungeons.Desktop-linux-x64.tar.gz \
             botd-relay-linux-x64.tar.gz botd-expeditions.tar.gz SHA256SUMS | tee -a "$GITHUB_STEP_SUMMARY"

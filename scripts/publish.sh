@@ -19,6 +19,7 @@ publish_executable() {
 for rid in win-x64 linux-x64; do
     publish_executable BossOfTheDungeons "$rid" "$rid"
 done
+scripts/publish-desktop.sh "$out"
 publish_executable BossOfTheDungeons.RelayHost linux-x64 relay-linux-x64
 (
     cd "$out"

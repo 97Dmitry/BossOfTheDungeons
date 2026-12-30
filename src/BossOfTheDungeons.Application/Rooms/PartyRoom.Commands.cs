@@ -17,7 +17,10 @@ public sealed partial class PartyRoom
                 return Refuse("Поход или хост сменился.");
 
             if (_requests.Lookup(seat, request) is { } reply) return reply with { State = View(seat) };
-            if (request.Revision != Revision) return Refuse("Ситуация изменилась. Выберите заново.");
+            // A lobby vote, pause or seat change can replace the visible menu
+            // without advancing the durable revision. A receipt still wins over a stale view.
+            if (request.Revision != Revision || request.Sequence is long sequence && sequence != _seats[seat].Sequence)
+                return Refuse("Ситуация изменилась. Выберите заново.");
 
             return request.Preview ? Preview(seat, request) : Execute(seat, request);
         }

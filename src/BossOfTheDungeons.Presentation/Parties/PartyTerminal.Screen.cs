@@ -44,6 +44,8 @@ public sealed partial class PartyTerminal
         {
             Header = status == null ? [] : new Panel { { Terminal.SafeText(status), Tone.Teal } },
             Tag = $"ПОКОЛЕНИЕ {view.Generation}",
+            Draw = view.Battle is { } battle && battle.ValidFor(view.Seat) ? stage => PartyScene.Draw(stage, battle, view.Seat) : null,
+            Animated = view.Battle != null,
             Notice = notice == null ? null : Terminal.SafeText(notice),
             Footer = "↑↓ Enter  ? прогноз  F поиск  [ ]  Q"
         };
@@ -92,7 +94,7 @@ public sealed partial class PartyTerminal
                     if (fresh) _notice = "Состояние изменилось. Проверьте выбор.";
                 }
                 if (Current == null) continue;
-                screen ??= new Terminal(false, ascii, true);
+                screen ??= new Terminal(false, ascii, still);
                 var filter = editing == Key.F ? text : _filter;
                 var view = filter.Length == 0 ? Current : Current with
                 {
@@ -161,7 +163,8 @@ public sealed partial class PartyTerminal
                             continue;
                         }
                         var request = new GameRequest(view.Attempt, view.Generation, view.Revision,
-                            Guid.NewGuid(), view.Choices[index].Id, input.Key == Key.Help || view.Choices[index].PreviewOnly());
+                            Guid.NewGuid(), view.Choices[index].Id, input.Key == Key.Help || view.Choices[index].PreviewOnly(),
+                            view.Sequence);
                         if (TakeOver(request)) return true;
                         if (!request.Preview && request.Action.StartsWith("handoff:", StringComparison.Ordinal)
                             && confirmation != request.Action)

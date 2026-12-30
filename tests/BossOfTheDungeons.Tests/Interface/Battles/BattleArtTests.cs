@@ -16,6 +16,22 @@ public sealed class BattleArtTests
     private static string Visible(string text) => Regex.Replace(text, @"\x1B\[[0-9;]*m", "");
 
     [Theory]
+    [InlineData(75, 12)]
+    [InlineData(119, 22)]
+    public void AtlasDistinguishesTrialsEvenWithoutColor(int width, int height)
+    {
+        string Draw(bool trial, int phase)
+        {
+            var canvas = new Canvas(width, height, false);
+            BattleBackdrop.Draw(canvas, 24, true, trial, 1, height - 2, width / 2, phase);
+            return canvas.Encode(false, false, false);
+        }
+        Assert.Contains("♛", Draw(true, 0));
+        Assert.DoesNotContain("♛", Draw(false, 0));
+        Assert.NotEqual(Draw(false, 0), Draw(false, 2));
+    }
+
+    [Theory]
     [InlineData(76, 24)]
     [InlineData(80, 24)]
     [InlineData(120, 36)]
@@ -23,7 +39,7 @@ public sealed class BattleArtTests
     public void EveryRegionHasItsOwnSilhouetteAndOnlyTheSceneryMoves(int width, int height)
     {
         var scenes = new HashSet<string>();
-        foreach (int depth in new[] { 1, 5, 9, 13 })
+        foreach (int depth in new[] { 1, 5, 9, 13, 17, 21 })
         {
             var page = Encounter(depth);
             Assert.True(page.Animated);

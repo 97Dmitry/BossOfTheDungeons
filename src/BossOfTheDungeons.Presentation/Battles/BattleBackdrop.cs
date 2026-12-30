@@ -4,9 +4,17 @@ namespace BossOfTheDungeons.Presentation.Battles;
 // Keep the focal point in the gap between the teams, even as the number of enemies changes.
 internal static class BattleBackdrop
 {
-    public static void Draw(Canvas c, Dungeon room, int top, int floor, int center, int phase)
+    public static void Draw(Canvas c, Dungeon room, int top, int floor, int center, int phase) =>
+        Draw(c, room.Depth, room.Visit != null, room.Visit?.Trial == true, top, floor, center, phase);
+
+    public static void Draw(Canvas c, int depth, bool atlas, bool trial, int top, int floor, int center, int phase)
     {
-        switch ((room.Depth - 1) / Dungeon.BossInterval)
+        if (atlas)
+        {
+            AtlasSky(c, top, floor, center, phase, trial);
+            return;
+        }
+        switch ((depth - 1) / Dungeon.BossInterval)
         {
             case 0:
                 Gates(c, top, floor, center, phase);
@@ -17,10 +25,68 @@ internal static class BattleBackdrop
             case 2:
                 Mines(c, top, floor, phase);
                 break;
+            case 4:
+                Crypt(c, top, floor, center, phase);
+                break;
+            case 5:
+                Cathedral(c, top, floor, center, phase);
+                Echo(c, top, floor, center, phase);
+                break;
             default:
                 Cathedral(c, top, floor, center, phase);
                 break;
         }
+    }
+
+    private static void Crypt(Canvas c, int top, int floor, int center, int phase)
+    {
+        int height = floor - top + 1;
+        for (int x = center % 13; x < c.Width; x += 13)
+        {
+            int y = top + Math.Abs(center - x) / 13 % 3;
+            c.Fill(x - 3, y + 1, 7, floor - y, Tone.Slate);
+            c.Text(x - 3, y, 7, "╭──◇──╮", Tone.Steel);
+            for (int row = y + 1; row < floor; row++)
+            {
+                c.Put(x - 3, row, '│', Tone.Edge);
+                c.Put(x + 3, row, '│', Tone.Edge);
+                if ((row - y) % 3 == 2) c.Text(x - 2, row, 5, "─ ───", Tone.Mist);
+            }
+            int mote = (x + phase) % height;
+            c.Put(x + 5, floor - mote, '✧', Tone.Teal);
+        }
+    }
+
+    private static void Echo(Canvas c, int top, int floor, int center, int phase)
+    {
+        int radius = 3 + phase % 8;
+        for (int i = 0; i < 3; i++)
+        {
+            int y = top + (floor - top) / 3 + i;
+            if (y >= floor) break;
+            int spread = radius + i * 6;
+            c.Put(center - spread, y, '‹', Tone.Violet);
+            c.Put(center + spread, y, '›', Tone.Violet);
+        }
+    }
+
+    private static void AtlasSky(Canvas c, int top, int floor, int center, int phase, bool trial)
+    {
+        int height = floor - top + 1;
+        var accent = trial ? Tone.Gold : Tone.Teal;
+        for (int x = 1; x < c.Width; x += 4)
+        {
+            int y = top + (x * 19 + x * x / 11) % height;
+            c.Put(x, y, (phase + x) % 5 == 0 ? '✦' : '·', (x + phase) % 3 == 0 ? accent : Tone.Steel);
+        }
+        int radius = Math.Min(6, height / 2);
+        for (int i = -radius; i <= radius; i++)
+        {
+            int offset = (radius - Math.Abs(i)) * 2;
+            c.Put(center - offset, top + radius + i, '◇', accent);
+            c.Put(center + offset, top + radius + i, '◇', accent);
+        }
+        c.Put(center, top + radius, trial ? '♛' : '✦', Tone.Gold);
     }
 
     private static void Gates(Canvas c, int top, int floor, int center, int phase)

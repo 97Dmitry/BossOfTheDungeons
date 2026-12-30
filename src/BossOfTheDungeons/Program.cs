@@ -116,7 +116,7 @@ internal static class Program
         try
         {
             if (host != null || guest != null)
-                return NetworkGame.RunAsync(host, guest, path, seed, players, ascii, plain, recovery).GetAwaiter().GetResult();
+                return NetworkGame.RunAsync(host, guest, path, seed, players, ascii, plain, recovery, still).GetAwaiter().GetResult();
             var store = save ? new SaveStore(path ?? SaveStore.DefaultPath) : null;
             if (inspect)
             {
@@ -133,7 +133,7 @@ internal static class Program
             }
             var result = ConsoleGame.Play(store, seed, plain, ascii, still);
             if (result.ExitCode == 0 && result.CreateNetworkGame is { } create)
-                return NetworkGame.FromMenu(create, seed, ascii, plain).GetAwaiter().GetResult();
+                return NetworkGame.FromMenu(create, seed, ascii, plain, still).GetAwaiter().GetResult();
             return result.ExitCode;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)

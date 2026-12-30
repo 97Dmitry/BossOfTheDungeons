@@ -14,8 +14,14 @@ public sealed partial class PartyRoom
     {
         var (lines, choices) = _board.Present(Sections(seat));
         var last = _requests.Last(seat);
+        var run = Shown;
+        // A winning or fatal action has already closed the battle. Keep its
+        // public frame for this revision without presenting a playable fight.
+        var final = run is { Battle: null, LastBattle: { } ended, History: [.., PartyDecision.Act] }
+            ? RoomBattle.Capture(ended, Present) : null;
         return new(Attempt, Generation, Revision, _seats[seat].Sequence, seat, lines, choices, _seats[seat].Ticket,
-            last?.Id, last?.Revision, _offered?.To == seat ? _offered : null, Transferred);
+            last?.Id, last?.Revision, _offered?.To == seat ? _offered : null, Transferred,
+            run?.Battle is { } battle ? RoomBattle.Capture(battle, Present) : null, final);
     }
 
     private IEnumerable<RoomSection> Sections(int seat)

@@ -136,7 +136,7 @@ public sealed class ProtocolSerializationTests
         var injected = new { Move.Attempt, Move.Generation, Move.Revision, Move.Id, Move.Action, decision = "attack" };
         await Assert.ThrowsAsync<HubException>(() => client.InvokeAsync<Reply>("Send", injected, token));
 
-        foreach (var invalid in new[] { Guest with { Protocol = 0 }, Guest with { Rules = 0 }, Guest with { Edition = 0 } })
+        foreach (var invalid in new[] { Guest with { Protocol = 0 }, Guest with { Protocol = 2 }, Guest with { Rules = 0 }, Guest with { Edition = 0 } })
         {
             var refusal = await client.InvokeAsync<Reply>("Join", invalid, token);
             Assert.False(refusal.Accepted);

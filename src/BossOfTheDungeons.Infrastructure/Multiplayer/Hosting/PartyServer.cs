@@ -48,7 +48,9 @@ internal sealed class PartyServer : IAsyncDisposable
         json.RespectNullableAnnotations = true;
         json.AllowDuplicateProperties = false;
         json.PropertyNameCaseInsensitive = false;
-        json.MaxDepth = 8;
+        // SignalR completion → reply → room → battle → heroes → effects.
+        // Request types still reject unknown properties and retain the 4 KiB input cap.
+        json.MaxDepth = 12;
         json.TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { ConfigureRequest } };
     }
 

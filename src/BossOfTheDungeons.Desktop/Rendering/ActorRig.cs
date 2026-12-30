@@ -48,7 +48,7 @@ internal sealed class ActorRig(SpriteBatch batch, Illustrations art) : IDisposab
     }
 
     public void Draw((Texture2D Texture, Rectangle Source) frame, Skeleton rig, bool enemy, int x, int baseline,
-        int size, float seconds, bool still, Pose pose)
+        int size, float seconds, bool still, Pose pose, bool mirror = false, float? step = null)
     {
         if (pose.Death >= 1) return;
         var (texture, source) = frame;
@@ -60,11 +60,14 @@ internal sealed class ActorRig(SpriteBatch batch, Illustrations art) : IDisposab
             Color.Black * (1 - pose.Death) * (1 - .5f * leap));
         if (still)
         {
-            batch.Draw(texture, bounds, source, Color.White);
+            batch.Draw(texture, bounds, source, Color.White, 0, Vector2.Zero,
+                mirror ? SpriteEffects.FlipHorizontally : SpriteEffects.None, 0);
             return;
         }
 
         var bones = rig.Animate(seconds, pose);
+        float swing = MathF.Sin(step ?? 0);
+        float lift = step == null ? 0 : MathF.Cos(step.Value);
         var joints = Weights(rig);
         Color tint = Color.Lerp(Color.White, new Color(255, 115, 92), pose.Recoil);
         for (int i = 0; i < joints.Length; i++)
@@ -72,6 +75,17 @@ internal sealed class ActorRig(SpriteBatch batch, Illustrations art) : IDisposab
             var joint = joints[i];
             var bind = joint.Point;
             var point = bones.Project(joint);
+            if (step != null)
+            {
+                // Distance drives alternating foot plants. A foot on the ground
+                // stays at the baseline while the other knee lifts for the step.
+                float side = Math.Clamp((bind.X - .5f) * 9, -1, 1);
+                float leg = Pose.Ease(.48f, .9f, bind.Y);
+                float arm = Pose.Ease(.12f, .26f, Math.Abs(bind.X - .5f)) * Pose.Ease(.18f, .46f, bind.Y);
+                point.X += side * swing * (.056f * leg - .033f * arm * (1 - leg));
+                point.Y -= Math.Max(0, side * lift) * .068f * leg + .015f * Math.Abs(lift) * (1 - leg);
+            }
+            if (mirror) point.X = 1 - point.X;
             if (enemy)
             {
                 bind.X = 1 - bind.X;

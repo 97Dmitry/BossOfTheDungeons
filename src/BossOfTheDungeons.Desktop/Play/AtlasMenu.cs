@@ -72,7 +72,7 @@ internal static class AtlasMenu
         string stakes = run.Rules.OneLife ? "Поражение завершит поход. " : "";
         string detail = $"{visit.Name} · {visit.Position} · Тревога {visit.Alarm}. {CampMenu.Scout(room)}. " +
             $"{stakes}{wave}{CampMenu.Cargo(prize)}. {items}";
-        return CampMenu.Encounter(run, name, detail, order);
+        return CampMenu.Encounter(run, name, detail, order, room: room);
     }
 
     private static IEnumerable<Choice> Rulers(Campaign run)

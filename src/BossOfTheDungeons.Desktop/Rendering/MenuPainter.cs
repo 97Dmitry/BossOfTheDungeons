@@ -10,6 +10,7 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
     private static readonly string Brand = $"BOSS OF THE DUNGEONS     ·     {typeof(MenuPainter).Assembly.GetName().Version!.Major}";
     private readonly FittingPainter _fitting = new(actors, c);
     private readonly GrowthPainter _growth = new(actors, c);
+    private readonly RoutePainter _route = new(c);
     public static Rectangle Replay => new(1020, 10, 376, 48);
     public static Rectangle Extra => Stage.Adjust;
 
@@ -49,12 +50,15 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
             78, 712, 23, Muted, 532);
     }
 
-    private void Card(Choice choice, string heading, string label, int top)
+    private void Card(Choice choice, string heading, string label, int top, bool services = false)
     {
         c.Fill(698, top, 708, 707 - top, Ink * .94f);
         c.Frame(new Rectangle(698, top, 708, 707 - top), Brass);
         c.Label(heading, 1052, top + 16, 32, Gold, 650, true, true);
-        c.Paragraph(choice.Detail, 735, top + 62, 632, 25, Paper, maxHeight: 560 - top);
+        c.Paragraph(choice.Detail, 735, top + 62, 632, 25, Paper, maxHeight: (services ? 481 : 560) - top);
+        if (services)
+            foreach (var (site, name, button) in CampLayout.Services)
+                c.Button(button, name, choice.Site == site);
         if (choice.Blocked != null) c.Label(choice.Blocked, 1052, 646, 27, Coral, 650, true);
         else c.Button(Stage.Accept, label, true);
     }
@@ -71,7 +75,8 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
         bool classes = game.Screen == Screen.Classes;
         var chosen = game.Choices[game.Selected];
         var hero = classes ? (CharacterClassEnum)game.Selected : game.ReviewHero?.Class ?? run?.Hero.Class;
-        List(game.Title, game.Choices, game.Selected);
+        bool map = game.Screen == Screen.Camp;
+        List(map ? $"Карта · {game.Title}" : game.Title, game.Choices, game.Selected);
         if (game.Choices.Count > 8 && game.Notice == null)
             c.Label(c.Hints("PgUp / PgDn   Листать список"), 78, 745, 21, Muted, 532);
         if (game.HasLog) c.Button(Stage.Journal, "J   Журнал", false);
@@ -90,7 +95,8 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
         }
         bool inspect = game.Screen == Screen.Inspect;
         int top = chosen.Detail.Length switch { > 310 => 316, > 170 => 382, _ => 441 };
-        if (_growth.Draw(game, time, still)) top = 384;
+        if (_route.Draw(game, chosen)) top = 369;
+        else if (_growth.Draw(game, time, still)) top = 384;
         else if (hero is { } id && game.Screen != Screen.Error)
         {
             var profile = Archetypes.For(id);
@@ -110,9 +116,9 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
                 actors.Hero(id, 1052, top - 16, top - 148, time, still);
             }
         }
-        string heading = game.Screen == Screen.Camp ? $"Этаж {run!.DisplayDepth}   ·   {chosen.Name}" : chosen.Name;
-        Card(chosen, heading, game.AcceptLabel, top);
-        c.Button(Stage.Back, game.CanGoBack ? "Esc   Назад" : "Esc   В меню", false);
+        string heading = map && run!.Atlas == null ? $"Этаж {run.DisplayDepth}   ·   {chosen.Name}" : chosen.Name;
+        Card(chosen, heading, game.AcceptLabel, top, map);
+        c.Button(Stage.Back, map ? "Esc   Во двор" : game.CanGoBack ? "Esc   Назад" : "Esc   В меню", false);
         if (!still && chosen.Replay != null) c.Button(Replay, "R   Повторить ход", false);
         if (game.AdjustHint.Length > 0) c.Button(Stage.Adjust, $"← →   {game.AdjustHint}", false);
         else if (classes) Bottom(game.Rules.Name);

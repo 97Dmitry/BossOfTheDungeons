@@ -17,6 +17,8 @@ internal sealed class DungeonGame : Game
     private Canvas _canvas = null!;
     private RenderTarget2D _scene = null!;
     private MenuPainter _menu = null!;
+    private CampPainter _camp = null!;
+    private ActorRig _actors = null!;
     private BattlePainter _battle = null!;
     private Scenery _scenery = null!;
     private RoomPainter _room = null!;
@@ -49,8 +51,10 @@ internal sealed class DungeonGame : Game
         _scene = new RenderTarget2D(GraphicsDevice, Stage.Width, Stage.Height);
         _art = new Illustrations(GraphicsDevice);
         _canvas = new Canvas(_batch, _art, _controls);
-        _battle = new BattlePainter(_batch, _art, _canvas);
+        _actors = new ActorRig(_batch, _art);
+        _battle = new BattlePainter(_batch, _art, _canvas, _actors);
         _menu = new MenuPainter(_battle, _canvas);
+        _camp = new CampPainter(_batch, _art, _canvas, _actors);
         _scenery = new Scenery(_batch, _art, _canvas);
         _room = new RoomPainter(_battle, _canvas);
     }
@@ -69,8 +73,11 @@ internal sealed class DungeonGame : Game
             var last = run?.LastAction;
             var cursor = Stage.Map(Bounds, mouse.Position);
             _scenery.Track(cursor?.X ?? Stage.Width / 2, delta, _client.Still);
-            var playback = _controls.Read(_client, Bounds, Keyboard.GetState(), mouse, IsActive,
-                GamePad.GetState(PlayerIndex.One, GamePadDeadZone.Circular), _battle.Playing || _room.Ending != null);
+            var keys = Keyboard.GetState();
+            var pad = GamePad.GetState(PlayerIndex.One, GamePadDeadZone.Circular);
+            var playback = _controls.Read(_client, Bounds, keys, mouse, IsActive, pad, _battle.Playing || _room.Ending != null);
+            if (IsActive && !_battle.Playing && _client.Solo is { Screen: Screen.Camp } camp)
+                camp.AdvanceCamp(Controls.Direction(keys, pad), delta, _client.Still);
             if (playback == Playback.Skip)
             {
                 _battle.Skip();
@@ -109,13 +116,16 @@ internal sealed class DungeonGame : Game
         GraphicsDevice.SetRenderTarget(_scene);
         GraphicsDevice.Clear(Canvas.Ink);
         _batch.Begin(samplerState: SamplerState.LinearClamp);
-        _scenery.Draw(region, battle ? 614 : party != null ? RoomPainter.Height : Stage.Height, seconds, still);
+        bool walking = !battle && game is { Screen: Screen.Camp, Courtyard.MapOpen: false };
+        if (!walking)
+            _scenery.Draw(region, battle ? 614 : party != null ? RoomPainter.Height : Stage.Height, seconds, still);
         if (_battle.Playing) _battle.DrawMotion(seconds);
         else if (battle) _battle.Draw(game!, seconds, still);
+        else if (walking) _camp.Draw(game!, seconds, still, _client.WatchStatus);
         else if (game != null) _menu.Draw(game, seconds, still, _client.WatchStatus, _controls.DragPosition);
         else if (party != null) _room.Draw(net!, party, seconds, still);
         else _menu.Landing(_client, _controls, seconds);
-        if ((net?.Notice ?? game?.Notice ?? _client.Notice) is { } notice)
+        if (!walking && (net?.Notice ?? game?.Notice ?? _client.Notice) is { } notice)
         {
             int width = battle ? BattlePainter.Inspect.Left - 8 :
                 party != null ? RoomPainter.Back.Left - 8 : Stage.Adjust.Left - 8;
@@ -140,7 +150,7 @@ internal sealed class DungeonGame : Game
 
     protected override void UnloadContent()
     {
-        _battle?.Dispose();
+        _actors?.Dispose();
         _scene?.Dispose();
         _art?.Dispose();
         _batch?.Dispose();

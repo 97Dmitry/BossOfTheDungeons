@@ -9,22 +9,19 @@ using static BossOfTheDungeons.Desktop.Rendering.Canvas;
 
 namespace BossOfTheDungeons.Desktop.Rendering;
 
-internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art, Canvas c) : IDisposable
+internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art, Canvas c, ActorRig actors)
 {
     private const int HeroX = 288, Floor = 544;
 
     public static Rectangle Inspect => new(509, 757, 201, 46);
     public static Rectangle ToMenu => new(726, 757, 211, 46);
-    private readonly ActorRig _actors = new(batch, art);
 
     public void Hero(CharacterClassEnum hero, int x, int baseline, int size, float seconds, bool still, Pose pose = default) =>
-        _actors.Draw(art.HeroFrame(hero), Skeleton.For(hero), false, x, baseline, size, seconds, still, pose);
+        actors.Draw(art.HeroFrame(hero), Skeleton.For(hero), false, x, baseline, size, seconds, still, pose);
 
     public void Enemy(EnemyKind kind, bool enraged, int x, int baseline, int size, float seconds, bool still, Pose pose = default) =>
-        _actors.Draw(art.EnemyFrame(kind, enraged), Skeleton.For(kind), true, x, baseline, size,
+        actors.Draw(art.EnemyFrame(kind, enraged), Skeleton.For(kind), true, x, baseline, size,
             seconds + (int)kind * .31f, still, pose);
-
-    public void Dispose() => _actors.Dispose();
 
     private static int Size(Enemy enemy, int count) => count switch
     {

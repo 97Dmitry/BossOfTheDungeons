@@ -23,6 +23,7 @@ internal sealed partial class Controls
             "+" => "RT",
             _ => text.Replace("PgUp", "LB").Replace("PgDn", "RB").Replace("+/−", "RT/LT")
                 .Replace("Enter ", "A ").Replace("Esc ", "B ").Replace("F8 ", "Start ")
+                .Replace("M   ", "Y   ").Replace("E   ", "A   ").Replace("WASD", "Левый стик")
                 .Replace("X   ", "RB   ").Replace("I   ", "Y   ").Replace("J   ", "View   ")
                 .Replace("R   ", "X   ").Replace("P   ", "Y   ").Replace("F   ", "X   ")
                 .Replace("Ctrl+V ", "Y ").Replace("Ctrl+A ", "X ").Replace("Ctrl+C ", "Y ")

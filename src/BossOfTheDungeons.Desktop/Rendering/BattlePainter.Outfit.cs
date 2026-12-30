@@ -54,10 +54,9 @@ internal sealed partial class BattlePainter
     public void TryOn(CharacterClassEnum hero, Fitting fit, float time, bool still)
     {
         const int center = 1052, baseline = 345, size = 262, cell = 443;
-        var source = new Rectangle((int)hero % 4 * cell, (int)hero / 4 * cell, cell, cell);
         var pose = Anchors(hero);
         var rig = new Skeleton(RigType.Blade, pose.Chest.X / cell, .23f, pose.Off.X / cell, Skeleton.For(hero).Rate);
-        _actors.Draw((art.Wardrobe, source), rig, false, center, baseline, size, time, still, default);
+        actors.Draw(art.Standing(hero), rig, false, center, baseline, size, time, still, default);
         var bones = still ? default : rig.Animate(time, default);
 
         // Only the equipment being tried on and the resulting loadout in

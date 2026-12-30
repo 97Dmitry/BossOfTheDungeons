@@ -55,6 +55,7 @@ internal sealed partial class Controls
 
     private void Play(Journey game, Input input)
     {
+        if (game.Screen == Screen.Camp && HandleCamp(game, input)) return;
         if (input.Back) { game.Back(); return; }
         bool battle = game.Screen == Screen.Battle;
         if (game.Screen == Screen.Talents && HandleTree(game, input)) return;

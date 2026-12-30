@@ -67,6 +67,8 @@ internal sealed class Illustrations : IDisposable
     public Texture2D Echo { get; }
     public Texture2D Equipment { get; }
     public Texture2D Wardrobe { get; }
+    public Texture2D Courtyard { get; }
+    public Texture2D Residents { get; }
     public Texture2D Paths { get; }
     public Texture2D Pixel { get; }
     public Texture2D Glow { get; }
@@ -88,6 +90,8 @@ internal sealed class Illustrations : IDisposable
         Paths = Read("Paths");
         Equipment = Read("Equipment");
         Wardrobe = Read("Wardrobe");
+        Courtyard = Read("Courtyard");
+        Residents = Read("Residents");
         Regions = Read("Regions");
         Beyond = Read("Beyond");
         Echo = Read("Echo");
@@ -126,6 +130,9 @@ internal sealed class Illustrations : IDisposable
     public (Texture2D Texture, Rectangle Source) HeroFrame(CharacterClassEnum hero) =>
         (_heroes, Heroes[(int)hero]);
 
+    public (Texture2D Texture, Rectangle Source) Standing(CharacterClassEnum hero) =>
+        (Wardrobe, new((int)hero % 4 * 443, (int)hero / 4 * 443, 443, 443));
+
     public (Texture2D Texture, Rectangle Source) EnemyFrame(EnemyKind kind, bool enraged)
     {
         int index = kind switch
@@ -153,7 +160,8 @@ internal sealed class Illustrations : IDisposable
 
     public void Dispose()
     {
-        foreach (var t in new[] { Gate, Regions, Beyond, Echo, Paths, Equipment, Wardrobe, Pixel, Glow, _heroes, _enemies, _skills, _techniques, _legion, _keepers }) t.Dispose();
+        foreach (var t in new[] { Gate, Regions, Beyond, Echo, Paths, Equipment, Wardrobe, Courtyard, Residents,
+                     Pixel, Glow, _heroes, _enemies, _skills, _techniques, _legion, _keepers }) t.Dispose();
         Text.Dispose();
         Title.Dispose();
     }

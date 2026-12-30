@@ -80,6 +80,7 @@ internal sealed partial class Journey
         Decision.Trial trial => $"Испытание · {Atlas.Describe(trial.District).Name}",
         Decision.Venture v => Atlas.Describe(v.District).Name + (v.Peril ? " · Пролом" : " · Дозор"),
         Decision.Sign => "Контракт",
+        Decision.Cache cache => cache.Open ? "Осмотреть тайник" : "Пройти мимо тайника",
         Decision.BuyPrayer p => Prayers.Name(p.Prayer),
         Decision.BuyRescue r => Rescues.Name(r.Item),
         Decision.Learn d => Talents.Describe(d.Talent).Name,

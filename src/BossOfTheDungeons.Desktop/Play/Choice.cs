@@ -1,6 +1,7 @@
 using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Campaigns;
+using BossOfTheDungeons.Domain.Expeditions;
 using BossOfTheDungeons.Domain.Heroes;
 
 namespace BossOfTheDungeons.Desktop.Play;
@@ -9,7 +10,7 @@ internal enum Screen
 {
     Classes, Camp, Gear, Talents, Battle, Log, Loot, Victory, Defeat, Replace, Error,
     Inspect, Crowned, Completed, Crossroads, Skills, Forge, Shop, Hero, Path,
-    Contracts, Atlas, Trial, Review, Archive, Confirmation
+    Contracts, Atlas, Trial, Review, Archive, Confirmation, Cache
 }
 
 // Only the selected branch is built. No screen keeps a journal or resolves a decision.
@@ -24,6 +25,9 @@ internal sealed record Choice(string Name, string Detail, string? Blocked = null
     public SkillId? PageSkill { get; init; }
     public Fitting? Fitting { get; init; }
     public bool SharedSlot { get; init; }
+    public CampSite? Site { get; init; }
+    public Crossing? Crossing => Hall?.Visit;
+    public Dungeon? Hall { get; init; }
 
     public static Choice Cycle<T>(IReadOnlyList<T> values, int initial, string hint, Func<T, Choice> show)
     {

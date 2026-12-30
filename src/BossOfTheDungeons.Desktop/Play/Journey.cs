@@ -163,9 +163,10 @@ internal sealed partial class Journey
             Show(Screen.Crossroads, "Развилка", AtlasMenu.Crossroads(run));
         else
         {
+            Arrive(run);
             var camp = CampMenu.Choices(run, _session.Archive?.Book.Knowledge).ToList();
-            camp.Add(ReviewChoice(run));
-            if (_session.Archive != null) camp.Add(ArchiveChoice());
+            camp.Add(ReviewChoice(run) with { Site = _session.Archive == null ? CampSite.Archive : null });
+            if (_session.Archive != null) camp.Add(ArchiveChoice() with { Site = CampSite.Archive });
             Show(Screen.Camp, run.Atlas == null ? "Лагерь" : "Убежище", camp);
         }
     }

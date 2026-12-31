@@ -40,9 +40,12 @@ public sealed partial class PartyTerminal
             || line.StartsWith("Передано", StringComparison.Ordinal) || line.StartsWith("Пауза", StringComparison.Ordinal))
             ?? view.Lines.FirstOrDefault(line => line.StartsWith("Ход ·", StringComparison.Ordinal)
             || line.StartsWith("Предлагает", StringComparison.Ordinal));
+        var header = new Panel();
+        if (status != null) header.Add(Terminal.SafeText(status), Tone.Teal);
+        if (SettledNote(view) is { } note) header.Add(note);
         return new($"Отряд · место {view.Seat + 1} · ревизия {view.Revision}", options, Describe)
         {
-            Header = status == null ? [] : new Panel { { Terminal.SafeText(status), Tone.Teal } },
+            Header = header,
             Tag = $"ПОКОЛЕНИЕ {view.Generation}",
             Draw = view.Battle is { } battle && battle.ValidFor(view.Seat) ? stage => PartyScene.Draw(stage, battle, view.Seat) : null,
             Animated = view.Battle != null,

@@ -111,9 +111,14 @@ public sealed partial class PartyTerminal(bool ascii, bool plain = false, Cancel
         return true;
     }
 
+    private static Line? SettledNote(RoomView view) =>
+        (view.Battle ?? view.FinalBattle) is { } battle && battle.ValidFor(view.Seat) ? BattleNotes.Party(battle) : null;
+
     private void Accept(RoomView view)
     {
         if (Current != null && view.Sequence <= Current.Sequence) return;
+        if (!Interactive && Current?.Revision != view.Revision && SettledNote(view) is { } note)
+            Print(note.Text);
         Current = view;
         _filter = "";
         _page = 0;

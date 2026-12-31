@@ -4,6 +4,21 @@ namespace BossOfTheDungeons.Presentation.Parties;
 // reconstructs a battle, looks up private equipment or predicts another seat.
 internal static class PartyScene
 {
+    private static string Phase(RoomEnemy enemy) =>
+        Bestiary.Get(enemy.Kind).Boss ? " " + TacticalInfo.Phase(enemy.Phase) : "";
+
+    private static IEnumerable<string> Signs(RoomBattle battle)
+    {
+        foreach (var hero in battle.Heroes.Where(h => h.Life > 0 && h.Effects.Length > 0))
+            yield return $"Г{hero.Seat + 1}{Labels.ShortEffects(hero.Effects.Select(e => e.Kind), 0)}";
+        foreach (var foe in battle.Enemies.Where(e => e.Health > 0))
+        {
+            string phase = Phase(foe);
+            if (foe.Effects.Length > 0 || phase != "")
+                yield return $"В{foe.Index + 1}{phase}{Labels.ShortEffects(foe.Effects.Select(e => e.Kind), 0)}";
+        }
+    }
+
     internal static void Draw(Layout view, RoomBattle battle, int seat)
     {
         view.Heading($"Такт {battle.Round}/{Battle.RoundLimit}");
@@ -12,6 +27,18 @@ internal static class PartyScene
         int cell = view.Width / count;
         if (!view.Wide || view.Bottom < 18 || cell < 13)
         {
+            int x = 2;
+            foreach (var signs in Signs(battle))
+            {
+                if (x + signs.Length > view.Width - 2)
+                {
+                    x = 2;
+                    top++;
+                }
+                view.Screen.Text(x, top, signs.Length, signs, Tone.Violet);
+                x += signs.Length + 2;
+            }
+            if (x > 2) top++;
             view.ListAndDetails(top);
             return;
         }
@@ -39,7 +66,7 @@ internal static class PartyScene
             string meter = TacticalInfo.Readiness(speed, ready);
             if (meter.Length > width) meter = $"{TacticalInfo.Speed(speed)} · {Math.Min(100, ready * 100 / Initiative.Threshold)}%";
             canvas.Text(x, top + 3, width, meter, Tone.Teal, true);
-            string summary = effects.Length == 0 ? note : string.Join(" ", effects.Select(e => Labels.StatusName(e.Kind)).Distinct());
+            string summary = effects.Length == 0 ? note : Labels.ShortEffects(effects.Select(e => e.Kind), width);
             canvas.Text(x, top + 4, width, summary, effects.Length > 0 ? Tone.Violet : Tone.Copper, true);
             if (illustrate) sprite.Paint(canvas, x + width / 2, floor, accent, ink);
         }
@@ -53,8 +80,10 @@ internal static class PartyScene
         }
         foreach (var e in battle.Enemies)
         {
-            string note = e.Blocking ? "блок" : Bestiary.Get(e.Kind).Boss ? $"Фаза {e.Phase}" : "";
-            Fighter(battle.Heroes.Length + e.Index, $"{e.Index + 1} {e.Name}", e.Health, e.MaxHealth,
+            string note = e.Blocking ? "блок" : "";
+            string phase = Phase(e);
+            string label = Layout.Clip($"{e.Index + 1} {e.Name}", cell - phase.Length) + phase;
+            Fighter(battle.Heroes.Length + e.Index, label, e.Health, e.MaxHealth,
                 e.Initiative, e.Readiness, e.Effects, note, Sprites.Monster(e.Kind), Sprites.Accent(e.Kind), Tone.Red, false);
         }
         int rule = illustrate ? floor + 1 : top + 5;

@@ -110,6 +110,7 @@ public sealed class RevivalTests
             Assert.False(run.Play(new PartyDecision.Act(0, Command.Guard)));
             Assert.False(run.Play(new PartyDecision.Confirm(1, number)));
             Assert.True(run.Play(new PartyDecision.Confirm(0, number)));
+            Assert.False(run.ResolvedCombat);
             var restored = Load(run);
             Assert.Null(restored.Pending);
             Assert.False(restored.Play(new PartyDecision.Confirm(2, number)));
@@ -121,6 +122,7 @@ public sealed class RevivalTests
         }
 
         Accept(run, request);
+        Assert.Equal(item == Rescue.Spark, run.ResolvedCombat);
         Assert.Equal(0, run.Heroes[0].Count(item));
         Assert.Equal(0, run.Heroes[2].Count(item));
         Assert.Equal(offer.Resurrections, run.Heroes[2].Resurrections);
@@ -135,6 +137,7 @@ public sealed class RevivalTests
             Assert.Equal((0, 2, offer.Life), (revived.Event.Owner, revived.Seat, revived.Event.Amount));
         }
         var copy = Load(run);
+        Assert.Equal(run.ResolvedCombat, copy.ResolvedCombat);
         Assert.Equal(run.History, copy.History);
         Assert.Equal(run.Leader, copy.Leader);
         Assert.Equal(run.State, copy.State);

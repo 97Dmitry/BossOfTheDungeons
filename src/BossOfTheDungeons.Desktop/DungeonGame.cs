@@ -1,14 +1,17 @@
+using BossOfTheDungeons.Application.Ports;
+using BossOfTheDungeons.Desktop.Audio;
 using BossOfTheDungeons.Desktop.Play;
 using BossOfTheDungeons.Desktop.Rendering;
-using BossOfTheDungeons.Domain.Campaigns;
-using BossOfTheDungeons.Domain.Enemies;
+using BossOfTheDungeons.Desktop.Settings;
+using BossOfTheDungeons.Domain.Battles;
+using BossOfTheDungeons.Infrastructure.Persistence;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 
 namespace BossOfTheDungeons.Desktop;
 
-internal sealed class DungeonGame : Game
+internal sealed partial class DungeonGame : Game
 {
     private readonly GraphicsDeviceManager _graphics;
     private readonly GameClient _client;
@@ -26,10 +29,14 @@ internal sealed class DungeonGame : Game
     private RoomPainter _room = null!;
     private bool _captured;
 
-    public DungeonGame(GameClient client, Launch launch)
+    public DungeonGame(GameClient client, Launch launch, IFeedbackStore? preferences = null)
     {
         _client = client;
         _launch = launch;
+        _preferences = preferences ?? new FeedbackStore();
+        _saved = launch.Capture != null ? new() : _preferences.Load();
+        _settings = new(launch.Mute ? _saved with { Muted = true } : _saved);
+        _feedback = new(_audio.Play);
         _graphics = new GraphicsDeviceManager(this)
         {
             PreferredBackBufferWidth = 1280,
@@ -40,7 +47,7 @@ internal sealed class DungeonGame : Game
         Window.TextInput += (_, e) =>
         {
             var state = Keyboard.GetState();
-            if (IsActive && !state.IsKeyDown(Keys.LeftControl) && !state.IsKeyDown(Keys.RightControl))
+            if (IsActive && !_settings.Open && !state.IsKeyDown(Keys.LeftControl) && !state.IsKeyDown(Keys.RightControl))
                 _controls.Type(e.Character);
         };
         _controls.BeginInput(_client);
@@ -71,32 +78,48 @@ internal sealed class DungeonGame : Game
             float delta = (float)time.ElapsedGameTime.TotalSeconds;
             var mouse = Mouse.GetState();
             var run = _client.Solo?.Run;
+            var previousScreen = _client.Solo?.Screen;
             var before = run?.Battle;
             var last = run?.LastAction;
+            int visits = run?.Encounters.Count ?? 0;
             var cursor = Stage.Map(Bounds, mouse.Position);
             _scenery.Track(cursor?.X ?? Stage.Width / 2, delta, _client.Still);
             var keys = Keyboard.GetState();
             var pad = GamePad.GetState(PlayerIndex.One, GamePadDeadZone.Circular);
-            var playback = _controls.Read(_client, Bounds, keys, mouse, IsActive, pad, _battle.Playing || _room.Ending != null);
-            if (IsActive && !_battle.Playing && _client.Solo is { Screen: Screen.Camp } camp)
-                camp.AdvanceCamp(Controls.Direction(keys, pad), delta, _client.Still);
+            bool consumed = SettingsInput(keys, mouse, pad);
+            var playback = _controls.Read(_client, Bounds, keys, mouse, IsActive && !consumed, pad, _battle.Playing || _room.Ending != null);
+            if (previousScreen is Screen.Log or Screen.Review && previousScreen != _client.Solo?.Screen)
+                _feedback.Reset();
+            if (IsActive && !consumed && !_battle.Playing && _client.Solo is { Screen: Screen.Camp } camp)
+                Walk(camp, Controls.Direction(keys, pad), delta);
+            // Room updates remain live under the overlay. Solo cutscenes pause.
+            float elapsed = _settings.Open && _client.Network == null ? 0 : delta;
+            _feedback.Advance(elapsed);
+            _battle.Advance(elapsed);
             if (playback == Playback.Skip)
             {
                 _battle.Skip();
                 _room.Skip();
+                _feedback.Skip();
             }
             else if (playback == Playback.Replay && _client.Solo is { } review)
-                _battle.Play(review.Choices[review.Selected].Replay!, (review.ReviewHero ?? review.Run!.Hero).Class);
-            _battle.Advance(delta);
-            if (!_client.Still && run != null && ReferenceEquals(run, _client.Solo?.Run))
+                _battle.Play(review.Choices[review.Selected].Replay!, (review.ReviewHero ?? review.Run!.Hero).Class, _feedback);
+            if (run != null && ReferenceEquals(run, _client.Solo?.Run))
             {
                 if (before != null && run.LastAction is { } turn && !ReferenceEquals(last, turn))
-                    _battle.Play(turn, run.Hero.Class);
-                else if (before == null && run.Battle is { } opened)
-                    _battle.PlayOpening(opened, run.Hero.Class);
+                    _battle.Play(turn, run.Hero.Class, _feedback, _client.Still);
+                else if (before == null && run.Encounters.Count > visits)
+                {
+                    var opened = run.Battle ?? new BattleReview(run, run.Encounters[^1]).Opening;
+                    _feedback.Reset();
+                    _audio.Play(Cue.Gate);
+                    _battle.PlayOpening(opened, run.Hero.Class, _feedback, _client.Still);
+                }
             }
+            else if (run != null) _feedback.Reset();
             _client.Poll();
-            _room.Update(_client.Network?.Room, delta, _client.Still);
+            _room.Update(_client.Network?.FeedbackRoom, delta, _client.Still, _feedback);
+            _audio.Update(Scene(), _settings.Options, delta);
             _controls.BeginInput(_client);
             if (_client.Exiting) Exit();
         }
@@ -107,28 +130,30 @@ internal sealed class DungeonGame : Game
     {
         var game = _client.Solo;
         var net = _client.Network;
-        var party = net?.Room?.Battle ?? _room.Ending;
-        var room = _battle.Room ?? game?.Run?.Battle?.Room;
+        var party = net?.Room is { } view ? view.Battle ?? _room.Ending : null;
         bool battle = _battle.Playing || game?.Screen == Screen.Battle;
         bool still = _client.Still;
         float seconds = still ? 0 : (float)time.TotalGameTime.TotalSeconds;
-        var region = Scenery.At(party?.Depth ?? room?.Depth ?? game?.Run?.DisplayDepth ?? 1,
-            party?.Atlas ?? (room?.Visit != null || game?.Run?.Atlas != null),
-            party?.Trial ?? room?.Visit?.Trial ?? false);
-        if (room?.Route == Route.Secret || party?.Enemies is [{ Kind: EnemyKind.Tollkeeper }])
-            region = Region.Flooded;
+        var options = _settings.Options;
+        int shake = !still && options.Shake && (battle || party != null) ? _feedback.Shake : 0;
+        _actors.CameraOffset = shake;
+        _actors.ReduceFlashes = _canvas.ReduceFlashes = options.ReduceFlashes;
         GraphicsDevice.SetRenderTarget(_scene);
         GraphicsDevice.Clear(Canvas.Ink);
         _batch.Begin(samplerState: SamplerState.LinearClamp);
         bool walking = !battle && game is { Screen: Screen.Camp, Courtyard.MapOpen: false };
         if (!walking)
-            _scenery.Draw(region, battle ? 614 : party != null ? RoomPainter.Height : Stage.Height, seconds, still);
+            _scenery.Draw(Scene().Region, battle ? 614 : party != null ? RoomPainter.Height : Stage.Height, seconds, still, shake);
         if (_battle.Playing) _battle.DrawMotion(seconds);
         else if (battle) _battle.Draw(game!, seconds, still);
         else if (walking) _camp.Draw(game!, seconds, still, _client.WatchStatus);
         else if (game != null) _menu.Draw(game, seconds, still, _client.WatchStatus, _controls.DragPosition);
         else if (party != null) _room.Draw(net!, party, seconds, still);
         else _menu.Landing(_client, _controls, seconds);
+        if (options.Captions && _feedback.Caption is { } caption &&
+            (battle || party != null || net?.Room?.FinalBattle != null ||
+             game?.Screen is Screen.Loot or Screen.Defeat or Screen.Victory or Screen.Crowned or Screen.Completed))
+            CaptionPainter.Draw(_canvas, caption, party != null, battle, _battle.Playing);
         if (!walking && (net?.Notice ?? game?.Notice ?? _client.Notice) is { } notice)
         {
             int width = battle ? BattlePainter.Inspect.Left - 8 :
@@ -136,6 +161,7 @@ internal sealed class DungeonGame : Game
             _canvas.Fill(0, 750, width, 60, Canvas.Ink);
             _canvas.Paragraph(notice, 25, 751, width - 40, 22, Canvas.Coral, maxHeight: 55);
         }
+        _settings.Draw(_canvas, _audio.Available);
         _batch.End();
         GraphicsDevice.SetRenderTarget(null);
         GraphicsDevice.Clear(Color.Black);
@@ -154,6 +180,8 @@ internal sealed class DungeonGame : Game
 
     protected override void UnloadContent()
     {
+        if (_settings.Open) PersistOptions();
+        _audio.Dispose();
         _actors?.Dispose();
         _scene?.Dispose();
         _art?.Dispose();

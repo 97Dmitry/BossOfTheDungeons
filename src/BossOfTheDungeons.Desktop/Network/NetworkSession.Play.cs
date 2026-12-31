@@ -72,7 +72,7 @@ internal sealed partial class NetworkSession
                 int extra = index - view.Choices.Length;
                 if (extra == 0)
                 {
-                    await Details("Сведения об отряде", view.Lines, state.Changed);
+                    await Details(view, "Сведения об отряде", view.Lines, state.Changed);
                     continue;
                 }
                 if (extra == 1)
@@ -84,7 +84,7 @@ internal sealed partial class NetworkSession
                 }
                 else if (extra > 1)
                 {
-                    await Details(page.Rows[index].Name, [page.Copy![index]!], state.Changed, page.Copy[index]);
+                    await Details(view, page.Rows[index].Name, [page.Copy![index]!], state.Changed, page.Copy[index]);
                     continue;
                 }
                 else
@@ -117,7 +117,7 @@ internal sealed partial class NetworkSession
             if (preview && reply.Preview is { Length: > 0 } forecast && forecast.All(line => line != null))
             {
                 notice = null;
-                await Details(reply.Message, forecast, state.Changed);
+                await Details(view, reply.Message, forecast, state.Changed);
             }
         }
     }
@@ -158,12 +158,12 @@ internal sealed partial class NetworkSession
         return new(title, [.. rows], Notice: notice, Initial: Math.Clamp(selection, 0, rows.Count - 1), Room: view, Copy: copy);
     }
 
-    private async Task Details(string title, string[] lines, Task changed, string? copy = null)
+    private async Task Details(RoomView view, string title, string[] lines, Task changed, string? copy = null)
     {
         var rows = lines.SelectMany(line => line.Chunk(130).Select(chunk => new string(chunk)))
             .Select(line => new Choice(line.Length > 30 ? line[..29] + "…" : line, line)).ToArray();
         if (rows.Length == 0 || changed.IsCompleted) return;
-        var page = new Page(title, rows, Lines: lines,
+        var page = new Page(title, rows, Lines: lines, Background: view,
             Copy: copy == null ? null : [.. Enumerable.Repeat(copy, rows.Length)]);
         _latest = page;
         // A proposal can invalidate a forecast without advancing the journal.

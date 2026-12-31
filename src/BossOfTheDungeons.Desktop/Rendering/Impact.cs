@@ -22,7 +22,7 @@ internal static class Impact
             if (clip.Gesture == Gesture.Guard) Shield(c, origin, clip.Actor < 0, t);
             if (clip.Gesture is Gesture.Mend or Gesture.Drink)
                 Renew(c, clip.Gesture == Gesture.Drink ? origin : Centre(clip.Target), t);
-            if (clip.Gesture == Gesture.Cast)
+            if (clip.Gesture == Gesture.Cast && !c.ReduceFlashes)
             {
                 float strength = MathF.Sin(Pose.Ease(0, .53f, t) * MathF.PI);
                 c.Light((int)origin.X, floor - 89, 190, Tint(clip, film.Class) * (.8f * strength));
@@ -82,14 +82,14 @@ internal static class Impact
             switch (hit.Kind)
             {
                 case EventKind.Wound or EventKind.Afflicted when hit.Status is { } status && amount < 1:
-                    Affliction(c, target, status, amount);
+                    if (!c.ReduceFlashes) Affliction(c, target, status, amount);
                     ref string? caption = ref conditions[mark.Target + 1];
                     string name = Journey.EffectName(status);
                     if (caption == null) caption = name;
                     else if (!caption.Contains(name, StringComparison.Ordinal)) caption += $" · {name}";
                     break;
                 case EventKind.Enrage or EventKind.ThirdPhase:
-                    c.Light((int)target.X, (int)target.Y, 262, Color.OrangeRed * (1 - amount));
+                    if (!c.ReduceFlashes) c.Light((int)target.X, (int)target.Y, 262, Color.OrangeRed * (1 - amount));
                     c.Label(hit.Kind == EventKind.Enrage ? "Фаза II" : "Фаза III", (int)target.X, 131, 47, Gold, 280, true, true);
                     break;
                 case EventKind.Prayer:
@@ -111,6 +111,7 @@ internal static class Impact
 
     public static void Contact(Canvas c, Gesture gesture, Vector2 source, Vector2 target, Color tint, float t, int hit = 0)
     {
+        if (c.ReduceFlashes) return;
         switch (gesture)
         {
             case Gesture.Swing: Cut(c, target, source.X < target.X, hit, tint, t); break;
@@ -205,7 +206,7 @@ internal static class Impact
         Color color = hero ? Color.DeepSkyBlue : Gold;
         float gain = MathF.Sin(t * MathF.PI);
         point.X += hero ? 80 : -80;
-        c.Light((int)point.X, (int)point.Y, 198, color * gain);
+        if (!c.ReduceFlashes) c.Light((int)point.X, (int)point.Y, 198, color * gain);
         for (int j = 0; j < 2; j++)
         {
             float size = (j == 0 ? 1 : .86f) * (.62f + .38f * gain);
@@ -219,7 +220,7 @@ internal static class Impact
 
     public static void Renew(Canvas c, Vector2 target, float t)
     {
-        c.Light((int)target.X, (int)target.Y, 191, Teal * MathF.Sin(t * MathF.PI));
+        if (!c.ReduceFlashes) c.Light((int)target.X, (int)target.Y, 191, Teal * MathF.Sin(t * MathF.PI));
         for (int i = 0; i < 22; i++)
         {
             float f = (t + i * .39f) % 1;
@@ -230,6 +231,7 @@ internal static class Impact
 
     public static void Burst(Canvas c, Vector2 target, Color tint, float t, bool critical)
     {
+        if (c.ReduceFlashes) return;
         c.Light((int)target.X, (int)target.Y, critical ? 224 : 164, tint * (1 - t));
         c.Light((int)target.X, (int)target.Y, 91, Color.White * (1 - t));
         for (int i = 0; i < (critical ? 36 : 20); i++)

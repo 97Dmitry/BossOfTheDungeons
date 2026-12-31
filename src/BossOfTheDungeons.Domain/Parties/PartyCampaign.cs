@@ -27,6 +27,10 @@ public sealed partial class PartyCampaign
     public int DecisionsLeft => Campaign.DecisionLimit - _history.Count;
     public PartyBattle? Battle { get; private set; }
     public PartyBattle? LastBattle { get; private set; }
+    // Votes can advance the journal without resolving an action. Conversely a
+    // final vote on a rescue or an entrance can itself include enemy moves.
+    private int _battleDecision = -1;
+    public bool ResolvedCombat => _battleDecision == History.Count;
     public PartyProposal? Pending { get; private set; }
     public int Leader { get; private set; }
     public CampaignState State => Battle != null ? CampaignState.Fighting : _camps[Leader].State;
@@ -181,6 +185,7 @@ public sealed partial class PartyCampaign
 
     private void Resolve(PartyBattle battle, bool drank)
     {
+        _battleDecision = History.Count + 1;
         if (!Alive(Leader)) Leader = Living.FirstOrDefault(Leader);
         _contract = _contract?.Observe(battle, drank);
         if (battle.Over) Finish(battle);

@@ -12,7 +12,7 @@ internal sealed partial class NetworkSession : IDisposable
     private sealed record Input(int Index, string? Text = null, bool Preview = false);
     private sealed record Page(string Title, Choice[] Rows, string? Prompt = null, string Default = "",
         string? Notice = null, int Initial = 0, RoomView? Room = null, string[]? Lines = null,
-        string?[]? Copy = null, bool Waiting = false)
+        string?[]? Copy = null, bool Waiting = false, RoomView? Background = null)
     {
         public TaskCompletionSource<Input> Answer { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
@@ -40,6 +40,8 @@ internal sealed partial class NetworkSession : IDisposable
     public string? Notice => _visible.Notice;
     public string? ClipboardText => _visible.Copy?[Selected];
     public RoomView? Room => _visible.Room;
+    // A forecast obscures the controls but keeps the authoritative scene alive.
+    public RoomView? FeedbackRoom => Room ?? _visible.Background;
     public bool InRoom => Room != null;
     public string? ActionId => Room is { } view && Selected < view.Choices.Length ? view.Choices[Selected].Id : null;
     public string[] Lines => _visible.Lines ?? Room?.Lines ?? [];

@@ -36,9 +36,20 @@ internal static class Labels
         effects.Active.GroupBy(e => e.Kind).Select(group =>
             StatusName(group.Key) + (group.Count() > 1 ? $" ×{group.Count()}" : $" {TacticalInfo.Duration(group.First(), time)}")));
 
-    public static string ShortEffects(Effects effects) => string.Join(" ",
-        effects.Active.GroupBy(e => e.Kind).Select(group =>
-            StatusName(group.Key) + (group.Count() > 1 ? $"×{group.Count()}" : "")));
+    public static string ShortEffects(IEnumerable<Status> effects, int width)
+    {
+        var groups = effects.GroupBy(kind => kind).ToArray();
+        if (groups.Length == 0) return "";
+        static string Badge(IGrouping<Status, Status> group) => $"[{char.ToUpperInvariant(StatusName(group.Key)[0])}]";
+        static string Describe(IGrouping<Status, Status> group) =>
+            StatusName(group.Key) + (group.Count() > 1 ? $"×{group.Count()}" : "");
+        var symbols = string.Concat(groups.Select(Badge));
+        if (width <= symbols.Length) return symbols;
+        var full = string.Join(" ", groups.Select(group => $"{Badge(group)} {Describe(group)}"));
+        if (full.Length <= width) return full;
+        var names = string.Join(" ", groups.Select(Describe));
+        return names.Length <= width ? names : symbols;
+    }
 
     public static string Damage(DamageType type) => type switch
     {

@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Desktop.Audio;
 using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Campaigns;
@@ -15,9 +16,17 @@ internal sealed partial class BattlePainter
     public bool Playing => _film != null;
 
     // A replay and a live move use the exact same start and end snapshots.
-    public void Play(PlayedTurn turn, CharacterClassEnum hero) => _film = new(turn, hero);
+    public void Play(PlayedTurn turn, CharacterClassEnum hero, FeedbackTrack? feedback = null, bool still = false) =>
+        Start(new TurnFilm(turn, hero), feedback, still);
 
-    public void PlayOpening(Battle battle, CharacterClassEnum hero) => _film = TurnFilm.Opening(battle, hero);
+    public void PlayOpening(Battle battle, CharacterClassEnum hero, FeedbackTrack? feedback = null, bool still = false) =>
+        Start(TurnFilm.Opening(battle, hero), feedback, still);
+
+    private void Start(TurnFilm? film, FeedbackTrack? feedback, bool still)
+    {
+        _film = still ? null : film;
+        if (film != null) feedback?.Play(film, still);
+    }
 
     public void Skip() => _film = null;
 

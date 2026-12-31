@@ -1,5 +1,6 @@
 using BossOfTheDungeons.Application.Chronicle;
 using BossOfTheDungeons.Application.Sessions;
+using BossOfTheDungeons.Desktop.Audio;
 using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Campaigns;
@@ -45,7 +46,9 @@ internal sealed partial class Journey
         var state = copy.Battle is { } battle ? $"Такт {battle.Round} · Ход героя {battle.ActiveSeat + 1}" :
             $"{StateName(copy.State)} · Побед {copy.Cleared}";
         if (copy.Pending is { } pending) state += $" · Ждём {string.Join(", ", pending.Waiting.Select(i => i + 1))}";
-        rows.Add(new("Итог", $"{state}. Лидер · {copy.Heroes[copy.Leader].Name}."));
+        string events = copy.ResolvedCombat && (copy.Battle ?? copy.LastBattle) is { } result
+            ? CombatCue.Summary(result.Events, result.Enemies, seat => copy.Heroes[seat].Name) : "";
+        rows.Add(new("Итог", $"{state}. Лидер · {copy.Heroes[copy.Leader].Name}.{events}"));
         rows.AddRange(copy.Heroes.Select((hero, seat) =>
         {
             var member = copy.Battle?.Members[seat];

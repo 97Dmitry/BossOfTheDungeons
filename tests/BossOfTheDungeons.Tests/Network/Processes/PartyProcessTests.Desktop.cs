@@ -55,8 +55,11 @@ public sealed partial class PartyProcessTests
         {
             int index = await Choose(key);
             long previous = Room.Sequence;
+            var scene = Room;
             game.Preview();
             await Until(s => !s.Busy && s.Title == "Прогноз");
+            Assert.Same(scene, game.FeedbackRoom);
+            Assert.Null(game.Room);
             Assert.NotEmpty(game.Lines);
             return (previous, index);
         }

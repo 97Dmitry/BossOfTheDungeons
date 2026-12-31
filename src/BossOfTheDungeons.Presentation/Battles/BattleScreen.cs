@@ -144,6 +144,7 @@ internal sealed class BattleScreen(Session session)
         }
         int pick = session.Menu.Choose(new Page($"Победа · Этаж {Run.Cleared} пройден", options, Details)
         {
+            Header = BattleNotes.Solo(last, Run.LastAction) is { } note ? [note] : [],
             Tag = Labels.Progress(Run),
             Aside = i => i == 0 ? Illustrations.Camp(Hero) :
                 i >= firstTrophy ? SkillScene.Portrait(reward.Trophies[i - firstTrophy]) : Illustrations.Gear(reward.Drops[i - 1])

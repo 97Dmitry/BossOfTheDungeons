@@ -9,7 +9,7 @@ namespace BossOfTheDungeons.Desktop;
 
 internal sealed record Launch(bool Save, string? Path, int? Seed, bool Still, string? Capture, bool Demo,
     string? Review = null, string? Host = null, string? Guest = null, int? Players = null,
-    string? Recovery = null, string? Watch = null, string? KeyFile = null, DateOnly? Day = null)
+    string? Recovery = null, string? Watch = null, string? KeyFile = null, DateOnly? Day = null, bool Mute = false)
 {
     public const string Help = """
         Собор безымянных · MonoGame
@@ -23,12 +23,13 @@ internal sealed record Launch(bool Save, string? Path, int? Seed, bool Still, st
         --standings АДРЕС [ГГГГ-ММ-ДД]   рейтинг Дозора
         --demo          учебный бой мага на втором этаже без сохранения
         --still         отключить движение и вспышки
+        --mute          запустить без звука, настройки открываются клавишей F9
         --capture PNG   снимок меню, одиночного похода или разбора в новый файл .png и выход
         """;
 
     public static Launch? Parse(string[] args)
     {
-        bool save = true, still = false, demo = false;
+        bool save = true, still = false, demo = false, mute = false;
         int? seed = null, players = null;
         string? review = null, host = null, guest = null, recovery = null, watch = null, key = null;
         bool standings = false;
@@ -64,6 +65,7 @@ internal sealed record Launch(bool Save, string? Path, int? Seed, bool Still, st
                 case "--no-save" when path == null: save = false; break;
                 case "--demo" when path == null && seed == null: save = false; demo = true; break;
                 case "--still": still = true; break;
+                case "--mute": mute = true; break;
                 case "--capture" when value && capture == null && args[i + 1].EndsWith(".png", StringComparison.OrdinalIgnoreCase):
                     capture = args[++i]; break;
                 default: return null;
@@ -76,7 +78,7 @@ internal sealed record Launch(bool Save, string? Path, int? Seed, bool Still, st
             (guest != null || review != null || standings) && path != null ||
             modes > 0 && host == null && seed != null ||
             (key != null) != (watch != null && !standings)) return null;
-        return new Launch(save, path, seed, still, capture, demo, review, host, guest, players, recovery, watch, key, day);
+        return new Launch(save, path, seed, still, capture, demo, review, host, guest, players, recovery, watch, key, day, mute);
     }
 
     public Journey Begin(CampaignSession session)

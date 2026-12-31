@@ -1,4 +1,5 @@
 using BossOfTheDungeons.Application.Rooms.Contracts;
+using BossOfTheDungeons.Desktop.Audio;
 using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Battles;
 using Microsoft.Xna.Framework;
@@ -22,17 +23,30 @@ internal sealed class PartyMotion
     public static int Left(int seat, int heroes) => 24 + (2 * seat + 1) * 334 / heroes;
     public static int Right(int slot, int foes) => 748 + (2 * slot + 1) * 334 / foes;
 
-    public void Update(RoomView? view, float delta, bool still)
+    public void Update(RoomView? view, float delta, bool still, FeedbackTrack? feedback = null)
     {
         _elapsed += delta;
         var old = _previous?.Battle ?? _previous?.FinalBattle;
         var now = view?.Battle ?? view?.FinalBattle;
-        if (still || view == null || now == null || _previous == null ||
+        if (still) Skip();
+        if (view != null && _previous != null && _previous.Attempt == view.Attempt &&
+            _previous.Generation == view.Generation && view.Revision < _previous.Revision)
+        {
+            // A delayed snapshot must not re-arm an already consumed revision.
+            Skip();
+            feedback?.Reset();
+            return;
+        }
+        if (view == null || now == null || _previous == null ||
             _previous.Attempt != view.Attempt || _previous.Generation != view.Generation ||
-            _previous.Revision > view.Revision ||
             _previous.Revision == view.Revision && (old?.Heroes.Length != now.Heroes.Length ||
                 old.Enemies.Length != now.Enemies.Length || old.Depth != now.Depth))
+        {
+            if (_previous != null && (view == null || _previous.Attempt != view.Attempt ||
+                _previous.Generation != view.Generation))
+                feedback?.Reset();
             Skip();
+        }
         else if (_previous.Revision < view.Revision)
         {
             // Show a finishing blow only to a player who was watching this fight.
@@ -54,6 +68,10 @@ internal sealed class PartyMotion
             };
             _beats = [.. now.Events.Where(Visible)];
             _elapsed = 0;
+            if (_previous.Revision + 1 == view.Revision)
+                feedback?.Play(_previous.Battle, now, _beats, Interval, still);
+            else feedback?.Reset();
+            if (still) Skip();
         }
         _previous = view;
     }

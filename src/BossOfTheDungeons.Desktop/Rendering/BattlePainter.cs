@@ -93,7 +93,7 @@ internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art
             bool affected = projected < enemy.Health;
             bool selected = primary || affected;
             int size = Size(enemy, battle.Enemies.Count);
-            if (enemy.Enraged && !still)
+            if (enemy.Enraged && !still && !c.ReduceFlashes)
                 c.Light(x, Floor - size / 2, size * 2 / 3, Color.OrangeRed * (.6f + .2f * MathF.Sin(seconds * 4)));
             Enemy(enemy.Kind, enemy.Enraged, x, Floor, size, seconds, still);
             int top = enemy.Boss ? 100 : 112;

@@ -39,7 +39,7 @@ public sealed record RoomBattle(int Depth, int Round, int Time, int? ActiveSeat,
                 (e.Status == null || Enum.IsDefined(e.Status.Value)));
     }
 
-    internal static RoomBattle Capture(PartyBattle battle, Func<int, bool> present)
+    internal static RoomBattle Capture(PartyBattle battle, Func<int, bool> present, bool includeEvents = true)
     {
         static RoomEffect[] Effects(Effects source) =>
             [.. source.Active.Select(e => new RoomEffect(e.Kind, e.Power, e.Turns, e.Owner))];
@@ -54,7 +54,7 @@ public sealed record RoomBattle(int Depth, int Round, int Time, int? ActiveSeat,
             e.MaxHealth, e.Phase, e.Initiative, e.Readiness, e.Blocking, Effects(e.Effects)));
         // Project before truncating so a reaction or move just outside the
         // visible tail still identifies its hit.
-        var events = ProjectEvents(battle).TakeLast(48);
+        var events = includeEvents ? ProjectEvents(battle).TakeLast(48) : [];
         var visit = battle.Room.Visit;
         return new(battle.Room.Depth, battle.Round, battle.Time, battle.ActiveSeat, [.. heroes],
             [.. enemies], [.. events], visit != null, visit?.Trial == true, visit?.District);

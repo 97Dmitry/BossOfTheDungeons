@@ -14,7 +14,8 @@ internal static class TacticalInfo
     public static string Duration(Effect effect, int time) =>
         $"{Time(effect.NextAt - time + (effect.Turns - 1) * Initiative.Tick)} т.";
 
-    public static string Phase(Enemy enemy) => enemy.Phase switch { 3 => "III", 2 => "II", _ => "I" };
+    public static string Phase(Enemy enemy) => Phase(enemy.Phase);
+    public static string Phase(int number) => number switch { 3 => "III", 2 => "II", _ => "I" };
 
     public static void EnemyDetails(Panel panel, Battle battle, Enemy enemy)
     {

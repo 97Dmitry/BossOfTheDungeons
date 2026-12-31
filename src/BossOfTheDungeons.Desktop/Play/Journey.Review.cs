@@ -1,4 +1,5 @@
 using BossOfTheDungeons.Application.Chronicle;
+using BossOfTheDungeons.Desktop.Audio;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Heroes;
@@ -50,7 +51,8 @@ internal sealed partial class Journey
             var before = turn.Before;
             var combat = new Combat(review.Hero, before, review.Seed);
             var forecast = combat.Preview(turn.Command);
-            string detail = $"Итог · {Changes(before, turn.Result.Next)}.";
+            string detail = $"Итог · {Changes(before, turn.Result.Next)}." +
+                CombatCue.Summary(turn.Result.Events, before.Enemies);
             int periodic = turn.Result.Events.Where(e => e.Kind == EventKind.Ailment).Sum(e => e.Amount);
             if (periodic > 0) detail += $" Урон состояниями {periodic}.";
             if (forecast != null) detail += $" Прогноз · {Changes(before, forecast.Next)}.";
@@ -81,6 +83,7 @@ internal sealed partial class Journey
         }).Reverse();
         var opening = review.Opening;
         string start = $"Здоровье {opening.Life} · Барьер {opening.Barrier} · Мана {opening.Mana}. {Prayers.Name(opening.Prayer)}.";
+        start += CombatCue.Summary(opening.OpeningEvents, opening.Enemies);
         if (opening.Over) start += review.Returned ? " Сработал возврат." : "Бой завершился до первого решения.";
         return [.. entries, new("До первого хода", start)];
     }

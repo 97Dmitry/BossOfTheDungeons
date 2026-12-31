@@ -8,6 +8,8 @@ namespace BossOfTheDungeons.Desktop.Rendering;
 internal sealed class ActorRig(SpriteBatch batch, Illustrations art) : IDisposable
 {
     private const int Segments = 24;
+    public int CameraOffset { get; set; }
+    public bool ReduceFlashes { get; set; }
     private const int Row = Segments + 1;
     private static readonly short[] Faces = Stitch();
     private readonly Dictionary<Skeleton, Skeleton.Joint[]> _weights = [];
@@ -51,6 +53,7 @@ internal sealed class ActorRig(SpriteBatch batch, Illustrations art) : IDisposab
         int size, float seconds, bool still, Pose pose, bool mirror = false, float? step = null)
     {
         if (pose.Death >= 1) return;
+        x += CameraOffset;
         var (texture, source) = frame;
         float scale = (float)size / Math.Max(source.Width, source.Height);
         int width = (int)(source.Width * scale), height = (int)(source.Height * scale);
@@ -69,7 +72,7 @@ internal sealed class ActorRig(SpriteBatch batch, Illustrations art) : IDisposab
         float swing = MathF.Sin(step ?? 0);
         float lift = step == null ? 0 : MathF.Cos(step.Value);
         var joints = Weights(rig);
-        Color tint = Color.Lerp(Color.White, new Color(255, 115, 92), pose.Recoil);
+        Color tint = Color.Lerp(Color.White, new Color(255, 115, 92), ReduceFlashes ? 0 : pose.Recoil);
         for (int i = 0; i < joints.Length; i++)
         {
             var joint = joints[i];

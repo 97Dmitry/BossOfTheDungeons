@@ -17,11 +17,11 @@ public sealed partial class PartyRoom
         var run = Shown;
         // A winning or fatal action has already closed the battle. Keep its
         // public frame for this revision without presenting a playable fight.
-        var final = run is { Battle: null, LastBattle: { } ended, History: [.., PartyDecision.Act] }
+        var final = run is { Battle: null, LastBattle: { } ended, ResolvedCombat: true }
             ? RoomBattle.Capture(ended, Present) : null;
         return new(Attempt, Generation, Revision, _seats[seat].Sequence, seat, lines, choices, _seats[seat].Ticket,
             last?.Id, last?.Revision, _offered?.To == seat ? _offered : null, Transferred,
-            run?.Battle is { } battle ? RoomBattle.Capture(battle, Present) : null, final);
+            run?.Battle is { } battle ? RoomBattle.Capture(battle, Present, run.ResolvedCombat) : null, final);
     }
 
     private IEnumerable<RoomSection> Sections(int seat)

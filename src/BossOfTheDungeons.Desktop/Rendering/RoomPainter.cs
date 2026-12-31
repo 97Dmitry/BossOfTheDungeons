@@ -1,4 +1,5 @@
 using BossOfTheDungeons.Application.Rooms.Contracts;
+using BossOfTheDungeons.Desktop.Audio;
 using BossOfTheDungeons.Desktop.Network;
 using BossOfTheDungeons.Desktop.Play;
 using BossOfTheDungeons.Domain.Battles;
@@ -25,7 +26,8 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
     public RoomBattle? Ending => _motion.Ending;
     public void Skip() => _motion.Skip();
 
-    public void Update(RoomView? view, float delta, bool still) => _motion.Update(view, delta, still);
+    public void Update(RoomView? view, float delta, bool still, FeedbackTrack? feedback = null) =>
+        _motion.Update(view, delta, still, feedback);
 
     public void Draw(NetworkSession net, RoomBattle battle, float time, bool still)
     {

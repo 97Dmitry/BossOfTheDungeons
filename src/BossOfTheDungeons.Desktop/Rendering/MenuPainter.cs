@@ -1,4 +1,5 @@
 using BossOfTheDungeons.Desktop.Play;
+using BossOfTheDungeons.Desktop.Settings;
 using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Enemies;
 using BossOfTheDungeons.Domain.Heroes;
@@ -165,6 +166,7 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
         {
             if (home)
             {
+                c.Button(SettingsPanel.OpenButton, input.UsingPad ? "R3   Звук и доступность" : "F9   Звук и доступность", false);
                 actors.Hero(CharacterClassEnum.Warrior, 907, 407, 271, time, client.Still);
                 actors.Hero(CharacterClassEnum.Mage, 1146, 426, 308, time, client.Still);
             }

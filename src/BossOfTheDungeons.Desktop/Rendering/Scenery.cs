@@ -22,7 +22,7 @@ internal sealed class Scenery(SpriteBatch batch, Illustrations art, Canvas canva
 
     // The stoned deck, far skyline and suspended lanterns have independent depth.
     // The deck stays level with the fighters even when the window is resized.
-    public void Draw(Region region, int height, float seconds, bool still)
+    public void Draw(Region region, int height, float seconds, bool still, int shake = 0)
     {
         (Texture2D texture, int top, int line, int end, Color accent) = region switch
         {
@@ -37,7 +37,7 @@ internal sealed class Scenery(SpriteBatch batch, Illustrations art, Canvas canva
         };
         int edge = height * (region == Region.Bridges ? 86 : 83) / 100;
         float time = still ? 0 : seconds;
-        float pan = still ? 0 : .72f * _camera + .28f * MathF.Sin(.45f * time);
+        float pan = still ? 0 : .72f * _camera + .28f * MathF.Sin(.45f * time) - shake * .05f;
         Color tint = region == Region.Trial ? new Color(255, 180, 218) : Color.White;
         int viewHeight = edge;
         int y = 0;

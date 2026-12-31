@@ -6,6 +6,7 @@ namespace BossOfTheDungeons.Desktop.Rendering;
 
 internal sealed class Canvas(SpriteBatch batch, Illustrations art, Controls input)
 {
+    public bool ReduceFlashes { get; set; }
     public static readonly Color Ink = new(7, 13, 24), Paper = new(252, 240, 212),
         Muted = new(178, 194, 203), Gold = new(248, 200, 116), Brass = new(151, 110, 63),
         Coral = new(255, 142, 113), Teal = new(107, 230, 209);

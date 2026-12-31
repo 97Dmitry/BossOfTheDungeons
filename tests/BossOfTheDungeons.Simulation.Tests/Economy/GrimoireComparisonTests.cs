@@ -8,7 +8,7 @@ public sealed class GrimoireComparisonTests(ITestOutputHelper output)
     [InlineData(CharacterClassEnum.Warrior)]
     [InlineData(CharacterClassEnum.Shadow)]
     [InlineData(CharacterClassEnum.Mage)]
-    public void CompareObservedTurnsWithoutCountingRenamedEffects(CharacterClassEnum heroClass)
+    public void AffordableSkillCombinationsProduceAtLeastNineHundredDistinctBattleOutcomes(CharacterClassEnum heroClass)
     {
         int legal = 0, affordable = 0;
         var results = new HashSet<string>();

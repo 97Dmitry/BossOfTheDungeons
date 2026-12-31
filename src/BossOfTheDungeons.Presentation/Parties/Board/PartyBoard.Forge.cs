@@ -2,21 +2,20 @@ namespace BossOfTheDungeons.Presentation.Parties.Board;
 
 public sealed partial class PartyBoard
 {
-    // Keep the absolute target while paging through potential donors. The
-    // room clears the selection on a committed change to the inventory.
+    // Browsing donor pages must keep the same target until the inventory changes.
     private static int? ForgeTarget(Character hero, string section) =>
         section.StartsWith("forge.", StringComparison.Ordinal) && int.TryParse(section.AsSpan(6), out int index) &&
         (uint)index < hero.Inventory.Bag.Count && !hero.Inventory.Bag[index].Sealed ? index : null;
 
-    private static IEnumerable<EssencePlan> Plans(Item item, int affix)
+    private static IEnumerable<EssencePlan> EssencePlans(Item item, int affix)
     {
         foreach (var essence in Essence.All)
             if (EssencePlan.Create(item, affix, essence.Type) is { } plan) yield return plan;
         if (EssencePlan.Create(item, affix, null) is { } temper) yield return temper;
     }
 
-    // Fittings are queries, not PartyDecisions. Resolve a key against the
-    // current seat and section instead of trusting item/slot data from a client.
+    // The host resolves a fitting against the current seat and section. A stale key
+    // cannot authorize an item or slot supplied by the guest.
     private sealed record Fitting(MenuChoice Choice, EssencePlan Plan, Slot Slot);
 
     private static IEnumerable<Fitting> FittingOptions(PartyCampaign run, int seat, string? section)
@@ -27,7 +26,7 @@ public sealed partial class PartyBoard
         var item = hero.Inventory.Bag[index];
         var slots = Inventory.Slots(item);
         for (int i = 0; i < item.Affixes.Length; i++)
-            foreach (var plan in Plans(item, i))
+            foreach (var plan in EssencePlans(item, i))
             {
                 string kind = plan.Temper ? "Закалка" : "Замена";
                 string target = plan.Temper ? "temper" : plan.Material.Type.ToString();
@@ -73,7 +72,7 @@ public sealed partial class PartyBoard
             if (hero.Shards >= ItemGenerator.ReforgeCost)
                 yield return Personal($"reforge:{index}:{i}", $"Заменить №{i + 1} · {item.Affixes[i]} · {ItemGenerator.ReforgeCost} оск.",
                     new Decision.Forge(index, i));
-            foreach (var plan in Plans(item, i).Where(p => p.CanPay(hero)))
+            foreach (var plan in EssencePlans(item, i).Where(p => p.CanPay(hero)))
             {
                 string kind = plan.Temper ? "Закалить" : "Изменить";
                 yield return Personal(plan.Temper ? $"temper:{index}:{i}" : $"refine:{index}:{i}:{plan.Material.Type}",
@@ -114,17 +113,17 @@ public sealed partial class PartyBoard
             EssenceScreen.Stock(lines, hero);
             lines.Add("Выберите «Примерка», чтобы бесплатно сравнить результат в нужной ячейке.");
             for (int i = 0; i < item.Affixes.Length; i++)
-                foreach (var plan in Plans(item, i).Where(p => !p.CanPay(hero)))
+                foreach (var plan in EssencePlans(item, i).Where(p => !p.CanPay(hero)))
                 {
                     string kind = plan.Temper ? "Закалка" : "Замена";
                     lines.Add($"{kind} №{i + 1} · нужно {plan.Material.Name} ×{plan.Units} и {plan.Shards} оск.");
-                    Bands(lines, plan);
+                    ShowAffixRanges(lines, plan);
                 }
         }
         else lines.Add($"Эссенции подходят для редких клинков, секир, амулетов и колец с уровня {EssencePlan.MinimumLevel}.");
     }
 
-    private static void Bands(Panel lines, EssencePlan plan)
+    private static void ShowAffixRanges(Panel lines, EssencePlan plan)
     {
         for (int i = 0; i < plan.Bands.Length; i++)
         {
@@ -138,10 +137,9 @@ public sealed partial class PartyBoard
     private static void EssencePreview(Panel lines, Character hero, EssencePlan plan, Slot? selected = null)
     {
         lines.Add($"Вместо «{plan.Original.Affixes[plan.Affix]}»");
-        lines.Add(plan.Temper ? "Закалка необратима. Вещь может стать слабее. Кузня больше не примет её."
+        lines.Add(plan.Temper ? "Закалка необратима. Вещь может стать слабее. Даже если свойство не изменится, кузня больше не примет вещь."
             : "Изменить тип урона этой вещи за эссенцию можно только один раз.");
-        Bands(lines, plan);
-        // Show both ends of each possible roll without touching the random stream.
+        ShowAffixRanges(lines, plan);
         foreach (var slot in Inventory.Slots(plan.Original))
         {
             if (selected != null && selected != slot) continue;

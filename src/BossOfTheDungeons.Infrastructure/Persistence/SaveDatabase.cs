@@ -8,7 +8,7 @@ namespace BossOfTheDungeons.Infrastructure.Persistence;
 internal sealed class SaveDatabase : IDisposable
 {
     private const long ApplicationId = 0x424F5444; // BOTD
-    private const long Edition = 1;
+    private const long Edition = 2;
     private readonly SqliteConnection _connection;
     private readonly SaveDbContext _context;
     internal JournalRepository Journal { get; }

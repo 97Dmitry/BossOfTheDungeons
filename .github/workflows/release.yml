@@ -121,14 +121,18 @@ jobs:
           if [[ "$MODE" == draft ]]; then options+=(--draft); fi
           if [[ "$TAG" == *-* ]]; then options+=(--prerelease --latest=false); fi
           notes=$(cat <<'NOTES'
-          **Для игры** скачайте архив своей системы и распакуйте его. Устанавливать .NET и базу данных не нужно.
+          **Для игры** скачайте один из четырёх архивов и распакуйте его целиком. В каждом уже есть .NET и SQLite.
 
-          - Оконная версия на MonoGame — архив `BossOfTheDungeons.Desktop` для Windows или Linux x64. Распакуйте всю папку и запустите `BossOfTheDungeons.Desktop.exe` или `./BossOfTheDungeons.Desktop`. Для учебного боя добавьте `--demo`.
-          - Терминал Windows x64 — `BossOfTheDungeons-win-x64.zip`, запустите `BossOfTheDungeons.exe`.
-          - Терминал Linux x64 с glibc — `BossOfTheDungeons-linux-x64.tar.gz`, выполните `./BossOfTheDungeons`.
-          - Оба клиента используют один файл похода. Закройте первый перед запуском второго. Для отряда всем участникам нужна одна версия игры.
+          | Система и клиент | Архив | Запуск |
+          | --- | --- | --- |
+          | Windows x64, окно | `BossOfTheDungeons.Desktop-win-x64.zip` | `BossOfTheDungeons.Desktop.exe` |
+          | Windows x64, терминал | `BossOfTheDungeons-win-x64.zip` | `BossOfTheDungeons.exe` |
+          | Linux x64 с glibc, окно | `BossOfTheDungeons.Desktop-linux-x64.tar.gz` | `./BossOfTheDungeons.Desktop` |
+          | Linux x64 с glibc, терминал | `BossOfTheDungeons-linux-x64.tar.gz` | `./BossOfTheDungeons` |
 
-          **Для операторов** — `botd-relay-linux-x64.tar.gz` для связи через интернет и `botd-expeditions.tar.gz` для сервера Дозора с PostgreSQL. В `SHA256SUMS` указаны контрольные суммы всех шести архивов.
+          Для учебного боя запустите оконный клиент с `--demo`. Чтобы продолжить поход в другом клиенте, закройте первый и откройте тот же файл. [Проверьте версию сохранения](https://github.com/${{ github.repository }}/blob/${{ github.sha }}/docs/player/saves.md), если обновляете игру. Для игры отрядом всем участникам нужна одна версия.
+
+          **Для операторов** в `botd-relay-linux-x64.tar.gz` лежит ретранслятор для игры через интернет. В `botd-expeditions.tar.gz` — сервер Дозора с PostgreSQL. Сверьте контрольные суммы архивов с `SHA256SUMS`.
           NOTES
           )
           gh release create "$TAG" "${options[@]}" --notes "$notes" \

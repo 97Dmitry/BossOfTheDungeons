@@ -45,7 +45,7 @@ public sealed class PlayTests
     }
 
     [Fact]
-    public void EveryClassEntersTheSameCampaignAsConsole()
+    public void SelectingAnyClassKeepsTheSeedAndOpensCombatOnTheBasicAttack()
     {
         foreach (var heroClass in Enum.GetValues<CharacterClassEnum>())
         {
@@ -94,7 +94,7 @@ public sealed class PlayTests
         game.Log();
         Assert.Equal(Screen.Log, game.Screen);
         Assert.Contains("−51", game.Choices[0].Detail);
-        Assert.Contains("Урон состояниями 10", game.Choices[0].Detail);
+        Assert.Contains("Урон от состояний 10", game.Choices[0].Detail);
         game.Back();
         Assert.Equal(Screen.Battle, game.Screen);
         Assert.Equal(before + 1, run.History.Count);

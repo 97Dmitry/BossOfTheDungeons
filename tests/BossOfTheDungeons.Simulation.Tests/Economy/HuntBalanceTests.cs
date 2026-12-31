@@ -3,7 +3,7 @@ namespace BossOfTheDungeons.Tests.Simulation;
 public sealed class HuntBalanceTests(ITestOutputHelper output)
 {
     [Fact]
-    public void CompareTheShelterAndTheHuntFromTheSameCamp()
+    public void EveryHuntHasAStartingBuildThatCanWinBothRoutes()
     {
         var samples = new Dictionary<(int Depth, EnemyKind Kind), Pair>();
         foreach (var kind in Enum.GetValues<CharacterClassEnum>())

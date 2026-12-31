@@ -27,7 +27,7 @@ public sealed class DailyWatch
 
     public bool Matches(Campaign run) =>
         run.Seed == Seed && run.Hero.Class == HeroClass && run.Rules == default &&
-        !run.History.Any(action => action is Decision.Cache or Decision.Bargain or Decision.Enter { Route: Route.Secret });
+        !run.History.Any(action => action is Decision.Cache or Decision.Bargain or Decision.Testimony or Decision.Enter { Route: Route.Secret });
 
     // Both clients bind a new or restored attempt before showing the camp.
     // A regular campaign with the same seed remains free to visit the well.

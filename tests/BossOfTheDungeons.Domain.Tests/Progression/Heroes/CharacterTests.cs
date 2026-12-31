@@ -3,7 +3,7 @@ namespace BossOfTheDungeons.Tests.Progression;
 public sealed class CharacterTests
 {
     [Fact]
-    public void PublicFactoriesUseTheSameTacticalRules()
+    public void StartingOrRestartingACampaignKeepsTheHerosInitiativeOnEntry()
     {
         var hero = Character.Create("Тур", CharacterClassEnum.Warrior);
         var run = Campaign.Start("Тур", CharacterClassEnum.Warrior, 37);
@@ -22,10 +22,10 @@ public sealed class CharacterTests
     [InlineData(CharacterClassEnum.Warrior, SkillId.SteelStrike, 100, 10, 4, 1)]
     [InlineData(CharacterClassEnum.Shadow, SkillId.DoubleStrike, 75, 4, 10, 2)]
     [InlineData(CharacterClassEnum.Mage, SkillId.FireBall, 50, 2, 2, 12)]
-    public void OriginalClassIdentityIsPreserved(CharacterClassEnum kind, SkillId signature, int life,
+    public void NewHeroesReceiveTheirClassStatsSignatureSkillAndStartingGear(CharacterClassEnum kind, SkillId signature, int life,
         int strength, int dexterity, int intelligence)
     {
-        var hero = Campaign.Start("Игрок", kind, 31).Hero;
+        var hero = Campaign.Start("Тур", kind, 31).Hero;
         var stats = hero.Stats();
         Assert.Equal((life, strength, dexterity, intelligence),
             (stats.Life, stats.Strength, stats.Dexterity, stats.Intelligence));
@@ -144,7 +144,7 @@ public sealed class CharacterTests
     [InlineData(Support.Rot, Support.Brutality)]
     [InlineData(Support.Kindling, Support.Brutality)]
     [InlineData(Support.BloodPrice, Support.Thrift)]
-    public void IncompatibilitiesWorkInEitherOrder(Support first, Support second)
+    public void ConflictingSupportsRejectEachOtherInBothLinkOrders(Support first, Support second)
     {
         const SkillId id = SkillId.SteelStrike;
         Assert.True(Skill.Compatible(first, id, [], 5));

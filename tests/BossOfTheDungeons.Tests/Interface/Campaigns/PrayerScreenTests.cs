@@ -9,16 +9,17 @@ public sealed class PrayerScreenTests
     [Theory]
     [InlineData("cleansing.json", 1, "Молитва об очищении", 337, 3)]
     [InlineData("respite.json", 6, "Молитва о передышке", 383, 2)]
-    public void RecordedPrayersShowTheirEffectsOnTheCorrectTurn(string file, int index, string label, int life, int flasks)
+    public void ReviewNamesTheTriggeredPrayerAndRestoresHealthAndFlaskCount(
+        string file, int triggerIndex, string label, int life, int flasks)
     {
         var run = ExampleSave.Open(file).ReadForReview()!.Solo!;
         Assert.Equal(life, run.Hero.Health);
         Assert.Equal(flasks, run.Hero.Flasks);
         var review = new BattleReview(run, run.Encounters[^1]);
         var panel = new Panel();
-        BattleLog.Append(panel, review.Turns[index].Result);
+        BattleLog.Append(panel, review.Turns[triggerIndex].Result);
         Assert.Single(panel, line => line.Text.Contains(label));
-        var script = new ScriptedTerminal(index == 1 ? ["", "w", "w", "0", "0"] : ["", "0", "0"]);
+        var script = new ScriptedTerminal(triggerIndex == 1 ? ["", "w", "w", "0", "0"] : ["", "0", "0"]);
         Chronicle.ReadOnly(run, new Menu(script));
         Assert.Equal(0, script.Remaining);
         Assert.Contains("сработала", script.Frames[^2]);

@@ -13,7 +13,7 @@ internal static class SkillInfo
         if (Skill.IsPartyOnly(plan.Id))
         {
             panel.Add(skill.Description, Tone.Teal);
-            panel.Hint("Применяется вручную в отряде. Не наносит удара. Поддержки и грани недоступны.");
+            panel.Hint("В отряде выберите цель вручную. Этот приём не наносит удара. Поддержки и грани к нему не подходят.");
             return;
         }
         string damage = plan.Hits > 1 ? $"{plan.Hits} × {plan.Hit}" : $"{plan.Hit}";

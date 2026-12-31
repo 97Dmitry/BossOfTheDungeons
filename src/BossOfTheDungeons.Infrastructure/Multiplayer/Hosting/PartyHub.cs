@@ -31,10 +31,10 @@ internal sealed class PartyHub(IPartyEndpoint endpoint, IHubContext<PartyHub> hu
     }
 
     public Reply Join(JoinRequest request) =>
-        request != null && Client.Allow() ? Checked(endpoint.Join(Context.ConnectionId, request)) : Rejected;
+        request != null && Client.Allow() ? EnforceReplySizeLimit(endpoint.Join(Context.ConnectionId, request)) : Rejected;
 
     public Reply Send(GameRequest request) =>
-        request != null && Client.Allow() ? Checked(endpoint.Send(Context.ConnectionId, request)) : Rejected;
+        request != null && Client.Allow() ? EnforceReplySizeLimit(endpoint.Send(Context.ConnectionId, request)) : Rejected;
 
     public async Task<Guid> Probe(Guid nonce)
     {
@@ -52,11 +52,11 @@ internal sealed class PartyHub(IPartyEndpoint endpoint, IHubContext<PartyHub> hu
     public bool Acknowledge(TransferStamp stamp) =>
         Client.Allow() && endpoint is IHandoffEndpoint sender && sender.Acknowledge(Context.ConnectionId, stamp);
 
-    private Reply Checked(Reply reply)
+    private Reply EnforceReplySizeLimit(Reply reply)
     {
         if (PartyServer.Fits(reply)) return reply;
-        // Never tell a player a durable command was refused merely because
-        // delivery failed. Rejoining will expose its real status.
+        // The host may have saved the command. Disconnect so the guest can
+        // retrieve its status without mistaking a lost reply for a refusal.
         PartyMetrics.TooLarge.Add(1);
         Context.Abort();
         throw new HubException("Ответ хоста слишком велик.");

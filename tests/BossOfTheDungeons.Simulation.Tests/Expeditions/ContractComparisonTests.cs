@@ -6,7 +6,7 @@ public sealed class ContractComparisonTests(ITestOutputHelper output)
     [InlineData(CharacterClassEnum.Warrior, Ascendancy.Berserker)]
     [InlineData(CharacterClassEnum.Shadow, Ascendancy.Trickster)]
     [InlineData(CharacterClassEnum.Mage, Ascendancy.Elementalist)]
-    public void CompareContractCostRewardsAndRouteChoices(CharacterClassEnum heroClass, Ascendancy path)
+    public void AllContractTypesYieldWearableRewardsAndPilgrimageChangesTheRoute(CharacterClassEnum heroClass, Ascendancy path)
     {
         var build = Build.For(path);
         var plan = new EchoPlan(Links: path == Ascendancy.Berserker ? null : EchoPlan.For(path).Links);

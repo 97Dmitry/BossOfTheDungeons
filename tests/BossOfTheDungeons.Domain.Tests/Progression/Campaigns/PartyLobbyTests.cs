@@ -35,7 +35,7 @@ public sealed class PartyLobbyTests
     }
 
     [Fact]
-    public void InvalidChoicesAreInertAndOldVotesCannotStartAChangedRoster()
+    public void InvalidChoicesKeepVotesButChangingTheRosterInvalidatesThem()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new PartyLobby(1, 0));
         Assert.Throws<ArgumentOutOfRangeException>(() => new PartyLobby(5, 0));

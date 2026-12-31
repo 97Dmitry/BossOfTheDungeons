@@ -31,11 +31,11 @@ public sealed class RulesEditionTests
         Assert.Equal(PartyReplay.CurrentRevision, current.Start.Revision);
         var invalid = current with { Id = Guid.NewGuid(), Start = current.Start with { Revision = 999 } };
         var book = RunBook.Empty with { Attempts = [invalid] };
-        using var data = new MemoryStream();
-        book.Record(party).Write(data);
-        data.Position = 0;
+        using var encodedChronicle = new MemoryStream();
+        book.Record(party).Write(encodedChronicle);
+        encodedChronicle.Position = 0;
         Assert.True(current.Valid);
         Assert.False(invalid.Valid);
-        Assert.Throws<InvalidDataException>(() => RunBookJson.Read(data));
+        Assert.Throws<InvalidDataException>(() => RunBookJson.Read(encodedChronicle));
     }
 }

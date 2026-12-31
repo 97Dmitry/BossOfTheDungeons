@@ -29,7 +29,7 @@ public sealed class ModeReplayTests
     [InlineData("Unknown", "None")]
     [InlineData(null, "None")]
     [InlineData("OneLife", null)]
-    public void InvalidModeIsRejectedBeforeOldActions(string? mode, string? challenge)
+    public void InvalidRunRulesAreRejectedBeforeDecodingObsoleteActions(string? mode, string? challenge)
     {
         var header = Header(Campaign.Start("Ива", CharacterClassEnum.Mage, 7));
         if (mode == null) header.Remove("Mode");

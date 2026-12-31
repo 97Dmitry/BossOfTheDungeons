@@ -18,17 +18,17 @@ internal static class Growth
             new("Характеристики", $"Сила {stats.Strength} · Ловкость {stats.Dexterity} · Интеллект {stats.Intelligence}. " +
                 $"Мана {stats.Mana} · Барьер {stats.Barrier} · Инициатива {stats.Initiative:0.##}. " +
                 $"Опыт {hero.Experience}/{hero.NextLevel} · Уровень {hero.Level}/{Character.LevelCap}."),
-            new("Защита и урон", $"Броня {stats.Defense.Armor} · Магия {stats.Defense.Magic}% · Хаос {stats.Defense.Chaos}%. " +
-                $"Сила умений {stats.Power} · Удары {stats.HitBonus:+0;−0;0}% · Состояния {stats.DotBonus:+0;−0;0}% · Крит {stats.CriticalChance}%."),
-            new("Снять вещь", $"Надето {hero.Inventory.Equipped.Count}. Для ковки снимите вещь в сумку.",
-                hero.Inventory.Equipped.Count == 0 ? "Нет надетых вещей." : null, Open: () => Workshop.Equipped(hero)),
+            new("Защита и урон", $"Броня {stats.Defense.Armor} · Защита от магии {stats.Defense.Magic}% · От хаоса {stats.Defense.Chaos}%. " +
+                $"Сила умений {stats.Power} · Удары {stats.HitBonus:+0;−0;0}% · Состояния {stats.DotBonus:+0;−0;0}% · Шанс критического удара {stats.CriticalChance}%."),
+            new("Снять вещь", $"Вещей на герое {hero.Inventory.Equipped.Count}. Перед ковкой уберите вещь в сумку.",
+                hero.Inventory.Equipped.Count == 0 ? "Нет надетых вещей." : null, Open: () => EquipmentMenu.Equipped(hero)),
             new("Настой", Infusions.Describe(hero.Infusion).Effect, Open: () => InfusionMenu(run)),
             new("Изученные таланты", $"Очков вложено {hero.Learned.Count}.",
                 hero.Learned.Count == 0 ? "Нет изученных талантов." : null,
                 Open: () => new(Screen.Hero, "Таланты", hero.Learned.Order().Select(id =>
                     new Choice(Talents.Describe(id).Name, Talents.Describe(id).Effect)).ToArray())),
             new("Сбросить таланты", refund, hero.Learned.Count == 0 ? "Нет вложенных очков." :
-                Workshop.Price(hero.Gold, hero.RefundCost), new Decision.Refund(), Confirmation: refund)
+                EquipmentMenu.Shortfall(hero.Gold, hero.RefundCost), new Decision.Refund(), Confirmation: refund)
         ]);
     }
 
@@ -52,11 +52,11 @@ internal static class Growth
             var path = Talents.ShortestPath(id, hero.Learned);
             string? blocked = hero.Has(id) ? "Уже изучено." :
                 pair is { } taken && hero.Has(taken) ? $"Уже выбран «{Talents.Describe(taken).Name}»." :
-                path.Length > 1 ? $"До вершины нужно {path.Length} очк." :
+                path.Length > 1 ? $"Стоимость пути в очках — {path.Length}." :
                 hero.Points == 0 ? "Нет свободных очков." : null;
             string detail = node.Effect;
             if (pair is { } other)
-                detail += $" В паре с «{Talents.Describe(other).Name}» можно взять только один талант.";
+                detail += $" Выберите этот талант или «{Talents.Describe(other).Name}».";
             if (path.Length > 1)
                 detail += " Путь · " + string.Join(" → ", path.Select(t => Talents.Describe(t).Name));
             else if (blocked == null) detail += " Цена · 1 очко.";
@@ -79,7 +79,7 @@ internal static class Growth
                 string sources = string.Join(", ", MonsterLoot.SourcesFor(path).Select(kind => Bestiary.Get(kind).Name));
                 return new Choice(node.Name, $"{node.Effect} Добыча · {item.Name}. {item.Effect} Где искать · {sources}.",
                     Order: new Decision.Specialize(path),
-                    Confirmation: $"Выбрать путь «{node.Name}»? До конца похода путь изменить нельзя.");
+                    Confirmation: $"Выбрать путь «{node.Name}»? Сменить его можно только в новом походе.");
             }).ToArray());
         var choices = PathTalents.For(hero.Path).Select(id =>
         {
@@ -90,7 +90,7 @@ internal static class Growth
         string question = $"Вернуть очки пути за {PathTalents.RefundPrice} золота? Подкласс сохранится.";
         return new(Screen.Path, Talents.Describe(hero.Path).Name, [.. choices,
             new("Сбросить очки", question, hero.Disciplines.Count == 0 ? "Нет вложенных очков." :
-                Workshop.Price(hero.Gold, PathTalents.RefundPrice), new Decision.RefundPath(), Confirmation: question)]);
+                EquipmentMenu.Shortfall(hero.Gold, PathTalents.RefundPrice), new Decision.RefundPath(), Confirmation: question)]);
     }
 
     public static Choice Switch(Character hero)
@@ -135,16 +135,16 @@ internal static class Growth
         return new(Screen.Skills, $"Набор {hero.ActiveSet.Number}", rows);
     }
 
-    private static string Price(SkillPlan plan) => plan.LifeCost > 0 ? $"{plan.LifeCost} здоровья" : $"{plan.Cost} маны";
+    private static string SkillCost(SkillPlan plan) => plan.LifeCost > 0 ? $"{plan.LifeCost} здоровья" : $"{plan.Cost} маны";
 
     internal static string Summary(SkillPlan plan) =>
-        $"{Price(plan)} · Удар {plan.Hit} × {plan.Hits} · {(plan.Area ? "Все враги" : "Одна цель")}.";
+        $"{SkillCost(plan)} · Удар {plan.Hit} × {plan.Hits} · {(plan.Area ? "Все враги" : "Одна цель")}.";
 
     private static Sheet Modify(Character hero, int index, SkillId id)
     {
         var name = Skill.Get(id).Name;
         return new(Screen.Skills, name, [
-            new("Связи", "Поддержки меняют действие и цену приёма. Выберите связанную поддержку для снятия.",
+            new("Связи", "Поддержки меняют действие и цену приёма. Чтобы снять поддержку, выберите её ещё раз.",
                 Open: () => Links(hero, id)),
             new("Грани", Facets.Describe(hero.ActiveSet.FacetOf(id)).Effect,
                 hero.Level < Facets.UnlockLevel ? $"Требуется уровень {Facets.UnlockLevel}." : null,

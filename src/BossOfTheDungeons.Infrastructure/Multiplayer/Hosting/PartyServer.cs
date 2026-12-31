@@ -58,8 +58,10 @@ internal sealed class PartyServer : IAsyncDisposable
     // explicitly declare all versions and use only known request fields.
     private static void ConfigureRequest(JsonTypeInfo info)
     {
-        if (info.Type != typeof(JoinRequest) && info.Type != typeof(GameRequest)) return;
+        if (info.Type != typeof(JoinRequest) && info.Type != typeof(GameRequest) && info.Type != typeof(ModStamp)) return;
         info.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
+        if (info.Type == typeof(ModStamp))
+            foreach (var field in info.Properties) field.IsRequired = true;
         if (info.Type != typeof(JoinRequest)) return;
         foreach (var property in info.Properties)
             if (property.Name is "protocol" or "rules" or "edition") property.IsRequired = true;

@@ -42,7 +42,7 @@ public sealed class SpeedComparisonTests(ITestOutputHelper output)
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void CompareSpeedSourcesOnTheSameFieldWithEachBuild(bool group)
+    public void InitiativeBootsGiveMoreOpeningTurnsThanBaseSpeed(bool group)
     {
         var variants = Enum.GetValues<Variant>();
         var totals = variants.ToDictionary(v => v, _ => new Totals());

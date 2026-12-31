@@ -7,15 +7,15 @@ namespace BossOfTheDungeons.Desktop.Network;
 
 internal sealed partial class NetworkSession
 {
-    private const string Transfer = "Передача отменит голосование. Получатель увидит имена, сид и всю историю решений. После передачи продолжить поход можно только с новой копии.";
+    private const string HandoffWarning = "Передача отменит голосование. Получатель увидит имена, сид и всю историю решений. После передачи продолжить поход можно только с новой копии.";
 
-    // True means that the connection closed, not that the player asked to leave.
+    // Reconnect only on connection loss. Leaving the room deliberately returns false.
     private async Task<bool> Play(RoomFeed feed, Func<GameRequest, Task<Reply>> send,
         PartyHost? server = null, string? pairing = null, Func<RoomView, Task<bool>>? receive = null)
     {
         string? notice = null;
         int selection = 0;
-        long? selectedAt = null;
+        long? selectedSequence = null;
         while (true)
         {
             Token.ThrowIfCancellationRequested();
@@ -29,19 +29,19 @@ internal sealed partial class NetworkSession
             }
             if (view != null && !Valid(view))
             {
-                await Inform("Хост прислал неполное состояние. Проверьте версии игры.");
+                await Inform("Данные комнаты пришли не полностью. Сверьте версию игры с хостом.");
                 return false;
             }
-            if (_unanswered is { } sent && view != null)
+            if (_unconfirmedRequestId is { } sent && view != null)
             {
                 notice = view.LastRequest == sent ? $"Принято · ревизия {view.LastAppliedAt}."
-                    : $"Проверьте запрос {sent:N}. Команда не повторялась.";
-                _unanswered = null;
+                    : $"Нет ответа на запрос {sent:N}. Проверьте его перед повтором.";
+                _unconfirmedRequestId = null;
             }
 
             var page = view == null
                 ? new Page("Допуск в отряд", [new("Ожидание", pairing ?? "Ждём решения хоста.")])
-                : RoomMenu(view, server, notice, selectedAt == view.Sequence ? selection : 0);
+                : RoomMenu(view, server, notice, selectedSequence == view.Sequence ? selection : 0);
             _latest = page;
             Task answer = page.Answer.Task;
             var pending = server?.Disconnected is { } lost
@@ -65,7 +65,7 @@ internal sealed partial class NetworkSession
                 if (index < 0) return false;
             }
             selection = index;
-            selectedAt = view.Sequence;
+            selectedSequence = view.Sequence;
             string action;
             bool preview = input.Preview;
             try
@@ -78,7 +78,7 @@ internal sealed partial class NetworkSession
                 }
                 if (extra == 1)
                 {
-                    string value = await Ask("Номер запроса", "Проверка покажет результат вашего действия, не повторяя его.",
+                    string value = await Ask("Номер запроса", "Введите номер, чтобы узнать результат. Игра не отправит команду повторно.",
                         view.LastRequest?.ToString("N") ?? "", s => Guid.TryParse(s, out _),
                         "Введите номер запроса из 32 знаков.");
                     action = $"request:{Guid.Parse(value):N}";
@@ -94,7 +94,7 @@ internal sealed partial class NetworkSession
                     action = choice.Id;
                     preview |= choice.PreviewOnly();
                     if (!preview && action.StartsWith("handoff:", StringComparison.Ordinal) &&
-                        await Pick("Передать хост?", new("Отмена", Transfer), new(choice.Label, Transfer)) == 0) continue;
+                        await Pick("Передать хост?", new("Отмена", HandoffWarning), new(choice.Label, HandoffWarning)) == 0) continue;
                     if (!preview && (action.StartsWith("receive-", StringComparison.Ordinal) ||
                         action.StartsWith("recover-", StringComparison.Ordinal)))
                     {
@@ -108,11 +108,11 @@ internal sealed partial class NetworkSession
             if (state.Changed.IsCompleted) continue;
             var request = new GameRequest(view.Attempt, view.Generation, view.Revision,
                 Guid.NewGuid(), action, preview, view.Sequence);
-            if (!preview && !action.StartsWith("request:", StringComparison.Ordinal)) _unanswered = request.Id;
+            if (!preview && !action.StartsWith("request:", StringComparison.Ordinal)) _unconfirmedRequestId = request.Id;
 
             var reply = await send(request);
             if (reply.Id != request.Id && reply.Accepted) return true;
-            _unanswered = null;
+            _unconfirmedRequestId = null;
             notice = reply.Message;
             if (reply.State != null) feed.Publish(reply.State);
             if (preview && reply.Preview is { Length: > 0 } forecast && forecast.All(line => line != null))
@@ -134,7 +134,8 @@ internal sealed partial class NetworkSession
         if (proposal >= 0)
         {
             string terms = string.Join(" · ", view.Lines.Skip(proposal)
-                .TakeWhile(line => !line.StartsWith("Ждём ответа", StringComparison.Ordinal)));
+                .TakeWhile(line => !line.StartsWith("Ждём ответа", StringComparison.Ordinal) &&
+                    (view.Story is not { Voting: true } story || line != $"{story.Speaker} · {story.Dialogue}")));
             status = terms.Length > 290 ? terms[..290] + "… См. «Сведения об отряде»." : terms;
         }
         if (view.Battle is { Brace: { } brace } battle)
@@ -142,14 +143,14 @@ internal sealed partial class NetworkSession
             var actor = battle.Heroes[brace.Seat];
             var partner = battle.Heroes[brace.Partner];
             status = $"Щит к щиту · {actor.Name} +{brace.ActorBarrier} Б, {partner.Name} +{brace.PartnerBarrier} Б. " +
-                $"Каждый тратит {brace.Cost} маны. Ход расходует только {actor.Name}. " +
-                (view.Seat == brace.Partner ? "Отказ бесплатный. Вы согласны?" : $"Ждём ответ · {partner.Name}.");
+                $"Каждый потратит {brace.Cost} маны. Ход потратит только {actor.Name}. " +
+                (view.Seat == brace.Partner ? "При отказе мана и ход сохранятся. Согласны?" : $"Ждём ответа · {partner.Name}.");
         }
         string? receipt = PartyBoard.CoordinationNotice(view.Battle);
         foreach (var item in view.Choices)
         {
-            string note = item.Id.StartsWith("handoff:", StringComparison.Ordinal) ? Transfer
-                : item.Id.StartsWith("signal:", StringComparison.Ordinal) ? "Сигнал виден отряду. Он не меняет ход или цель вашей атаки."
+            string note = item.Id.StartsWith("handoff:", StringComparison.Ordinal) ? HandoffWarning
+                : item.Id.StartsWith("signal:", StringComparison.Ordinal) ? "Отряд увидит сигнал. Вы сохраните ход и цель атаки."
                 : item.PreviewOnly() ? "Примерка без оплаты." : status;
             string detail = $"{item.Label.TrimEnd('.')}. {note}";
             rows.Add(new(item.Label, receipt == null ? detail : $"{receipt} {detail}"));
@@ -160,8 +161,8 @@ internal sealed partial class NetworkSession
         string?[]? copy = null;
         if (server != null)
         {
-            rows.Add(new("Приглашение", $"Ctrl+C · скопировать адрес. Отправьте другу. {server.Address}"));
-            rows.Add(new("Отпечаток SHA-256", $"Ctrl+C · скопировать отпечаток. Передайте отдельно. {server.Fingerprint}"));
+            rows.Add(new("Приглашение", $"Ctrl+C · скопировать адрес. Отправьте его другу. {server.Address}"));
+            rows.Add(new("Отпечаток SHA-256", $"Ctrl+C · скопировать отпечаток. Передайте его по другому каналу. {server.Fingerprint}"));
             copy = new string?[rows.Count];
             copy[^2] = server.Address.ToString();
             copy[^1] = server.Fingerprint;
@@ -185,6 +186,7 @@ internal sealed partial class NetworkSession
     private static bool Valid(RoomView view) =>
         view.Seat is >= 0 and < 4 && view.Lines != null && view.Lines.All(l => l != null) &&
         view.Choices != null && view.Choices.All(c => c is { Id.Length: > 0 and <= 64, Label: not null }) &&
+        (view.Story == null || view.Battle == null && view.Story.Valid()) &&
         (view.Battle == null || view.Battle.ValidFor(view.Seat)) &&
         (view.FinalBattle == null || view.Battle == null && view.FinalBattle.ValidFor(view.Seat));
 }

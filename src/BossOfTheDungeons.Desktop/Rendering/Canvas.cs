@@ -20,6 +20,9 @@ internal sealed class Canvas(SpriteBatch batch, Illustrations art, Controls inpu
     public void Light(int x, int y, int radius, Color tint) =>
         batch.Draw(art.Glow, new Rectangle(x - radius, y - radius, radius * 2, radius * 2), tint);
 
+    public void Portrait(Rectangle area, Rectangle cell) =>
+        batch.Draw(art.Witnesses, area, cell, Color.White);
+
     public void Brush(BrushKind kind, Vector2 start, Vector2 end, float width, Color tint) =>
         Stroke(art.Brushes, BrushAtlas.Source(kind), start, end, width, tint);
 
@@ -54,6 +57,25 @@ internal sealed class Canvas(SpriteBatch batch, Illustrations art, Controls inpu
     {
         batch.Draw(art.Pixel, new Vector2(x, y - radius), null, color, MathHelper.PiOver4, Vector2.Zero,
             radius * 1.414f, SpriteEffects.None, 0);
+    }
+
+    // Keep user-authored names legible in small graph nodes. The inspector
+    // provides the full text when the field is opened.
+    public void ShortLabel(string text, int x, int y, int size, Color tint, int maxWidth, bool center = false, bool title = false)
+    {
+        var font = (title ? art.Title : art.Text).GetFont(17);
+        if (font.MeasureString(text).X > maxWidth)
+        {
+            int lo = 0, hi = text.Length;
+            while (hi > lo + 1)
+            {
+                int mid = (hi + lo) / 2;
+                if (font.MeasureString(text[..mid] + "…").X <= maxWidth) lo = mid;
+                else hi = mid;
+            }
+            text = text[..lo] + "…";
+        }
+        Label(text, x, y, size, tint, maxWidth, center, title);
     }
 
     // Coordinates use the top of the line box, independent of Cyrillic ascenders.

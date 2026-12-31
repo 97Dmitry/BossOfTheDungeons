@@ -23,7 +23,7 @@ internal static class AtlasMenu
             !city.Complete ? "Нужно три короны." : null, Open: () => new(Screen.Trial, "Первый правитель", Rulers(run).ToArray()));
         yield return new("Таланты Атласа", $"Очков {city.Points}. Улучшайте маршруты трёх районов. В Сердце города и испытании дерево не действует.",
             Open: () => Tree(run));
-        yield return new("Оберег", $"Выбран · {Keepsakes.Describe(run.Hero.Keepsake).Name}. Первый захват каждого района даёт оберег.",
+        yield return new("Оберег", $"Выбран · {Keepsakes.Describe(run.Hero.Keepsake).Name}. За первую победу над правителем района вы получите оберег.",
             city.Unlocked.Count == 0 ? "Победите правителя." : null, Open: () => Charms(run));
     }
 
@@ -37,12 +37,12 @@ internal static class AtlasMenu
                 {
                     var route = new AtlasRoute(direct, siege, alarm);
                     string name = (direct ? "Прямой" : "Обычный") + (siege ? " · Осада" : "") + (alarm ? " · Тревога" : "");
-                    string danger = direct ? $"Пропуск второй группы. Тревога +{AtlasRoute.AlarmCost}. В Проломе правитель сильнее на {AtlasRoute.DirectBreachPower}%. " : "";
-                    if (siege) danger += "Жизнь врагов +20%. ";
+                    string danger = direct ? $"Минуете вторую группу. Тревога +{AtlasRoute.AlarmCost}. В Проломе правитель сильнее на {AtlasRoute.DirectBreachPower}%. " : "";
+                    if (siege) danger += "Здоровье врагов +20%. ";
                     if (alarm) danger += $"Начальная тревога {route.StartingAlarm}. ";
                     int gold = route.RulerGold(city.Has(AtlasTalent.Cartography));
-                    var bonus = route.Modified ? $"Бонус за правителя · золото +{gold} · осколки +{route.RulerShards}." : "";
-                    string detail = $"Боёв {route.Battles}. {danger}{bonus} При поражении груз пропадёт.";
+                    var bonus = route.Modified ? $"За правителя дополнительно · золото +{gold} · осколки +{route.RulerShards}. " : "";
+                    string detail = $"Боёв {route.Battles}. {danger}{bonus}При поражении вы потеряете добычу вылазки.";
                     rows.Add(new(name, detail, siege && alarm && !city.Has(AtlasTalent.DoubleHazard)
                         ? "Требуется «Картография II»." : null,
                         Open: () => Stakes(run, id, route == default ? null : route)));
@@ -92,7 +92,7 @@ internal static class AtlasMenu
         return [
             .. onward,
             new("Забрать добычу", $"Закончить вылазку и вернуться в убежище. {cargo}", Order: new Decision.Extract()),
-            new("Осмотреть груз", $"{cargo}. При поражении груз пропадёт.",
+            new("Осмотреть груз", $"{cargo}. При поражении вы потеряете добычу вылазки.",
                 Open: () => new(Screen.Atlas, "Груз", CampMenu.Contents(city.Cargo).ToArray())),
             Growth.Switch(run.Hero)
         ];
@@ -120,18 +120,18 @@ internal static class AtlasMenu
         });
         string question = $"Вернуть очки Атласа ({city.Talents.Count}) за {Atlas.RefundPrice} золота?";
         return new(Screen.Atlas, "Таланты Атласа", [.. nodes, new("Сбросить", question,
-            city.Talents.Count == 0 ? "Нет вложенных очков." : Workshop.Price(run.Hero.Gold, Atlas.RefundPrice),
+            city.Talents.Count == 0 ? "Нет вложенных очков." : EquipmentMenu.Shortfall(run.Hero.Gold, Atlas.RefundPrice),
             new Decision.RefundAtlas(), Confirmation: question)]);
     }
 
     private static Node Talent(AtlasTalent id) => id switch
     {
         AtlasTalent.Supplies => new("Снабжение I", "Один дополнительный осколок за каждый вражеский отряд."),
-        AtlasTalent.Essences => new("Снабжение II", "Первая эссенция в вылазке удваивается."),
+        AtlasTalent.Essences => new("Снабжение II", "Вместо первой найденной в вылазке эссенции вы получите две."),
         AtlasTalent.Guides => new("Проводники I", "На обычном пути после первой группы тревога снижается на одно деление."),
         AtlasTalent.Recovery => new("Проводники II", $"Лечение {AtlasRoute.DirectRecovery}% перед правителем на прямом пути."),
         AtlasTalent.Cartography => new("Картография I", $"+{AtlasRoute.MapGold} золота за правителя на пути с опасностями."),
-        AtlasTalent.DoubleHazard => new("Картография II", "Позволяет совмещать осаду и повышенную тревогу."),
+        AtlasTalent.DoubleHazard => new("Картография II", "Можно выбрать осаду и повышенную тревогу одновременно."),
         _ => throw new ArgumentOutOfRangeException(nameof(id))
     };
 
@@ -148,8 +148,8 @@ internal static class AtlasMenu
     {
         string cargo = CampMenu.Cargo(trip.Cargo);
         if (trip.Kind == ReturnKind.Lost)
-            return [new("В убежище", $"Герой выжил. Потеряно всё содержимое груза. {cargo}.")];
+            return [new("В убежище", $"Герой выжил, но потерял добычу вылазки. {cargo}.")];
         string charm = trip.Unlocked != Keepsake.None ? $" Новый оберег · {Keepsakes.Describe(trip.Unlocked).Name}." : "";
-        return [new("Продолжить", $"Тактов {trip.Rounds} · Доставлено в убежище. {cargo}.{charm}"), .. CampMenu.Contents(trip.Cargo)];
+        return [new("Продолжить", $"Вы вернулись в убежище с добычей. Тактов {trip.Rounds}. {cargo}.{charm}"), .. CampMenu.Contents(trip.Cargo)];
     }
 }

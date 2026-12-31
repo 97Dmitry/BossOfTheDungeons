@@ -23,11 +23,11 @@ internal static class ArchiveScreen
                 if (archive.Error != null) panel.Add(Terminal.SafeText(archive.Error), Tone.Red);
                 panel.Add(i switch
                 {
-                    0 => "Здесь хранятся последние 50 попыток. Выберите одиночный поход, чтобы начать заново с тем же сидом и правилами.",
-                    1 => "Лучшее время до цели или за круг Атласа. При равенстве остаётся первая победа.",
+                    0 => "В списке 50 последних попыток. Выберите одиночный поход, чтобы начать заново с тем же сидом и правилами.",
+                    1 => "За сколько тактов вы достигли цели или прошли круг Атласа. При равном времени остаётся первая победа.",
                     2 => "Победы в испытаниях и режиме «Одна жизнь», первая корона Атласа и победа над четырьмя правителями.",
-                    3 => "Здесь собраны открытия всех героев. Посмотрите, каких врагов вы встречали, какие умения и вещи находили.",
-                    4 => "Добавить в хронику текущий поход из сохранения. Если он уже в списке, обновится его запись.",
+                    3 => "Каких врагов вы встречали, какие умения и вещи находили. Открытия у всех героев общие.",
+                    4 => "Добавить сохранённый поход в Хронику. Если запись уже есть, она обновится.",
                     _ => "Удалить все результаты и открытия без возможности отмены. Текущий поход сохранится."
                 });
                 panel.Hint(Terminal.SafeText(archive.Path));
@@ -39,7 +39,7 @@ internal static class ArchiveScreen
             {
                 case 0:
                     if (Browse(menu, "Походы", book.Attempts, a => a.Start,
-                        a => new Option(a.Name, Outcome(a)), Describe) is { } attempt) return attempt;
+                        a => new Option(a.Name, Outcome(a)), Describe, a => a.Story) is { } attempt) return attempt;
                     break;
                 case 1:
                     if (Browse(menu, "Рекорды", book.Records, r => r.Group.Start,
@@ -50,7 +50,7 @@ internal static class ArchiveScreen
                 case 4:
                     archive.Retry();
                     refresh();
-                    menu.Show("Обновление хроники", new Panel
+                    menu.Show("Обновление Хроники", new Panel
                     {
                         { archive.Error == null ? "Поход учтён." : Terminal.SafeText(archive.Error),
                             archive.Error == null ? Tone.Green : Tone.Red }
@@ -73,7 +73,8 @@ internal static class ArchiveScreen
     }
 
     private static StartConditions? Browse<T>(Menu menu, string title, IReadOnlyList<T> rows,
-        Func<T, StartConditions> start, Func<T, Option> label, Func<T, Panel> describe)
+        Func<T, StartConditions> start, Func<T, Option> label, Func<T, Panel> describe,
+        Func<T, StoryPage[]>? story = null)
     {
         if (rows.Count == 0)
         {
@@ -81,11 +82,24 @@ internal static class ArchiveScreen
             return null;
         }
         var page = new Page(title, rows.Select(label).ToArray(), i => describe(rows[i]))
-        { Footer = "Enter Повторить · Esc Назад" };
-        int selected = 0;
-        while (!menu.Exiting && (selected = menu.Choose(page, selected)) >= 0)
         {
+            Footer = story == null ? "Enter Повторить · Esc Назад" : "N имена  Enter поход  [ ] текст  Esc",
+            Shortcuts = story == null ? [] : [Key.N]
+        };
+        int selected = 0;
+        while (!menu.Exiting)
+        {
+            var selection = menu.Select(() => page, selected);
+            selected = selection.Index;
+            if (selected < 0) break;
             var row = rows[selected];
+            if (selection.Key == Key.N && story != null)
+            {
+                var pages = story(row);
+                if (pages.Length == 0) menu.Show(NameScreen.Title, new Panel { "В Дозоре встреч у ворот нет." });
+                else NameScreen.Read(menu, pages);
+                continue;
+            }
             var panel = describe(row);
             if (start(row).PartySize > 1)
             {

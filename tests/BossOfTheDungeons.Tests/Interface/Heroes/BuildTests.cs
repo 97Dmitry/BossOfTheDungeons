@@ -252,7 +252,7 @@ public sealed class BuildTests
         var hero = Arena.Hero();
         var panel = new Panel();
         TalentScreen.Map(panel, hero, Talent.Outbreak);
-        Assert.Contains(panel, l => l.Text.Contains("Урон состояниями"));
+        Assert.Contains(panel, l => l.Text.Contains("Урон от состояний"));
         Assert.Contains(panel, l => l.Text == "1──2──[3│·]──[·│4]");
         Assert.All(panel, l => Assert.InRange(l.Text.Length, 1, Layout.MinimumWidth - 7));
 

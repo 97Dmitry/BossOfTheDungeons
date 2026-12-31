@@ -20,7 +20,7 @@ public static class Program
                 ExpeditionHost [--urls http://127.0.0.1:5080]
                 ExpeditionHost --issue ИМЯ --key-file ПУТЬ
                 ExpeditionHost --revoke ИМЯ
-                Укажите PostgreSQL через ConnectionStrings__Watch.
+                Задайте строку подключения к PostgreSQL в переменной ConnectionStrings__Watch.
                 """);
             return 0;
         }

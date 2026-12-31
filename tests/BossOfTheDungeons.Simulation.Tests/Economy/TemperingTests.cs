@@ -51,7 +51,7 @@ public sealed class TemperingTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void CompareTheFirstPaidTemperWithDecliningAndReplayEveryOutcomeOnTheSameItem()
+    public void ExceptionalTempersShortenDuelsAndTierFourTempersProlongThem()
     {
         int[] tiers = [Modifier.ExceptionalTier, 1, 4];
         var duels = tiers.ToDictionary(t => t, _ => new Duels());

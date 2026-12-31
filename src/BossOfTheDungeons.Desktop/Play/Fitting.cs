@@ -5,9 +5,9 @@ using BossOfTheDungeons.Presentation.Workshop;
 
 namespace BossOfTheDungeons.Desktop.Play;
 
-// Keep the original order of both lists through nested menus, including the
-// confirmation sheet. Record equality cannot distinguish two identical rings.
-internal sealed class WorkshopVisit(Campaign run)
+// A pending order uses bag and shop indices. Swapping two identical rings
+// changes its target, so compare references until the player confirms.
+internal sealed class EquipmentSnapshot(Campaign run)
 {
     private readonly int _revision = run.History.Count;
     private readonly Item[] _bag = [.. run.Hero.Inventory.Bag];
@@ -65,7 +65,7 @@ internal sealed class Fitting
 
     private static string[] Properties(Item item)
     {
-        string[] description = [item.Name, Workshop.ItemInfo(item)];
+        string[] description = [item.Name, EquipmentMenu.ItemInfo(item)];
         if (item.Sigil == Sigil.None) return description;
         var rule = Sigils.Describe(item.Sigil);
         return [.. description, rule.Condition, rule.Bonus];

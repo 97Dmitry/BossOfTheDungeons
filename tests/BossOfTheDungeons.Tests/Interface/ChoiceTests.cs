@@ -50,7 +50,7 @@ public sealed class ChoiceTests
     [InlineData(75, "c")]
     [InlineData(76, "c")]
     [InlineData(120, "с")]
-    public void CompareIsAvailableWhenBrokeAndIncludesBothOccupiedHands(int width, string compare)
+    public void AHeroWithoutGoldCanCompareBothOccupiedHands(int width, string compare)
     {
         var run = Enumerable.Range(1, 100).Select(Start)
             .First(r => r.Shop.Products[0].Weapon == WeaponItemTypeEnum.TwoHanded);

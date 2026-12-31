@@ -3,6 +3,7 @@ using BossOfTheDungeons.Desktop.Audio;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Heroes;
+using static BossOfTheDungeons.Desktop.Play.BattleOrders;
 
 namespace BossOfTheDungeons.Desktop.Play;
 
@@ -54,7 +55,7 @@ internal sealed partial class Journey
             string detail = $"Итог · {Changes(before, turn.Result.Next)}." +
                 CombatCue.Summary(turn.Result.Events, before.Enemies);
             int periodic = turn.Result.Events.Where(e => e.Kind == EventKind.Ailment).Sum(e => e.Amount);
-            if (periodic > 0) detail += $" Урон состояниями {periodic}.";
+            if (periodic > 0) detail += $" Урон от состояний {periodic}.";
             if (forecast != null) detail += $" Прогноз · {Changes(before, forecast.Next)}.";
             if (review.Defeat is { } defeat && defeat.Fatal == turn)
             {
@@ -69,22 +70,22 @@ internal sealed partial class Journey
                 };
                 detail += $" Последний удар · {reason} ({cause.Amount}).";
             }
-            if (review.Returned && turn.Result.Next.Over) detail += " Сработал возврат.";
+            if (review.Returned && turn.Result.Next.Over) detail += " Сработала молитва о возврате.";
             var recorded = new Choice($"{i + 1} · {Name(turn.Command)}", detail, Replay: turn, ReplayHero: review.Hero);
             var alternatives = Alternatives(review.Hero, turn, combat).ToArray();
             return Choice.Cycle(alternatives, 0, "Сравнить приём", command =>
             {
                 if (command == turn.Command) return recorded;
                 string target = command.TargetsEnemy() ? $" → {before.Enemies[command.Target].Name}" : "";
-                string alternative = $"Вариант · {Name(command)}{target}. Прогноз своего действия · " +
-                    $"{Changes(before, combat.Preview(command)!.Next)}. Повтор покажет записанный ход.";
+                string alternative = $"Вариант · {Name(command)}{target}. Прогноз · " +
+                    $"{Changes(before, combat.Preview(command)!.Next)}. В повторе вы увидите исходный ход.";
                 return recorded with { Detail = alternative };
             });
         }).Reverse();
         var opening = review.Opening;
         string start = $"Здоровье {opening.Life} · Барьер {opening.Barrier} · Мана {opening.Mana}. {Prayers.Name(opening.Prayer)}.";
         start += CombatCue.Summary(opening.OpeningEvents, opening.Enemies);
-        if (opening.Over) start += review.Returned ? " Сработал возврат." : "Бой завершился до первого решения.";
+        if (opening.Over) start += review.Returned ? " Сработала молитва о возврате." : " Бой завершился до первого решения.";
         return [.. entries, new("До первого хода", start)];
     }
 

@@ -40,14 +40,14 @@ public static class RelayCommand
             Console.WriteLine($"Адрес ретранслятора {server.Address.Address}");
             var expires = server.ExpiresUtc;
             Console.WriteLine($"Сертификат действует до {expires:u}");
-            Console.WriteLine("Для создания комнат безопасно передайте хосту только файл host.key. Закрытый сертификат relay.pfx остаётся на сервере.");
+            Console.WriteLine("Передайте хосту адрес и файл host.key по защищённому каналу. Оставьте relay.pfx на сервере.");
             using var shutdown = server.Stopping.Register(stop.Cancel);
             if (args.Length == 7) return await ServeUntilExpiry(expires, Console.Error, stop.Token);
-            Console.WriteLine("Для сводки введите s, для остановки q. Для запуска без терминала используйте --service.");
+            Console.WriteLine("Введите s для сводки или q для остановки. Для запуска без терминала используйте --service.");
             while (await Task.Run(Console.ReadLine, stop.Token).WaitAsync(stop.Token) is { } line)
             {
                 if (line.Trim() is "q" or "Q" or "й" or "Й") break;
-                if (line.Trim() is "s" or "S" or "ы" or "Ы") Print(server.Status, Console.Out);
+                if (line.Trim() is "s" or "S" or "ы" or "Ы") PrintStatus(server.Status, Console.Out);
             }
             return 0;
         }
@@ -62,7 +62,7 @@ public static class RelayCommand
     }
 
     internal static Task<int> StatusAsync(string directory, bool json, TextWriter output, TextWriter errors) =>
-        ReportAsync(directory, json ? (status, target) => target.WriteLine(JsonSerializer.Serialize(status)) : Print,
+        ReportAsync(directory, json ? (status, target) => target.WriteLine(JsonSerializer.Serialize(status)) : PrintStatus,
             output, errors);
 
     public static async Task<int> ReportAsync(string directory, Action<RelayStatus, TextWriter> format,
@@ -77,12 +77,12 @@ public static class RelayCommand
         catch (Exception error) when (ConnectionErrors.IsConnectionFailure(error) ||
             error is UnauthorizedAccessException or InvalidDataException or ArgumentException or JsonException)
         {
-            errors.WriteLine("Нет ответа службы. Проверьте запуск ретранслятора, каталог и права доступа.");
+            errors.WriteLine("Служба не ответила. Убедитесь, что ретранслятор запущен и у вас есть доступ к каталогу из --config.");
             return 1;
         }
     }
 
-    private static void Print(RelayStatus status, TextWriter output)
+    private static void PrintStatus(RelayStatus status, TextWriter output)
     {
         var t = status.Traffic;
         output.WriteLine(status.Ready ? "Ретранслятор принимает подключения." : "Ретранслятор останавливается.");
@@ -102,7 +102,7 @@ public static class RelayCommand
             var remaining = expiresUtc - DateTime.UtcNow;
             if (remaining <= TimeSpan.Zero)
             {
-                log.WriteLine("Срок действия сертификата истёк. Служба остановлена. Создайте новую пару в пустом каталоге.");
+                log.WriteLine("Срок действия сертификата истёк. Служба остановлена. Для выпуска нового сертификата и ключа запустите службу с пустым каталогом в --config.");
                 return 2;
             }
             if (remaining <= TimeSpan.FromDays(30))

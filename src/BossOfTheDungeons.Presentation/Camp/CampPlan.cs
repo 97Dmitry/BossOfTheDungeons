@@ -162,6 +162,8 @@ internal static class CampPlan
         Place(view, 4, 2, y++, view.Wide ? "5 Снаряжение" : "5 Вещи", Tone.Paper);
         Place(view, 8, 0, y, "9 Дары", Tone.Violet);
         Place(view, 9, 1, y, view.Wide ? "R Энциклопедия" : "R Книга", Tone.Copper);
+        if (view.Page.Shortcuts.Contains(Key.N))
+            Place(view, 10, 2, y, view.Wide ? $"N {NameScreen.Title}" : "N Имена", Tone.Teal);
         return y + 1;
     }
 

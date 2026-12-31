@@ -23,6 +23,8 @@ internal sealed partial class DungeonGame : Game
     private RenderTarget2D _scene = null!;
     private MenuPainter _menu = null!;
     private CampPainter _camp = null!;
+    private HallPainter _halls = null!;
+    private DesignerPainter _designer = null!;
     private ActorRig _actors = null!;
     private BattlePainter _battle = null!;
     private Scenery _scenery = null!;
@@ -47,11 +49,16 @@ internal sealed partial class DungeonGame : Game
         Window.TextInput += (_, e) =>
         {
             var state = Keyboard.GetState();
-            if (IsActive && !_settings.Open && !state.IsKeyDown(Keys.LeftControl) && !state.IsKeyDown(Keys.RightControl))
+            if (IsActive && !_settings.Open && _client.Browser?.ClosePending != true &&
+                !state.IsKeyDown(Keys.LeftControl) && !state.IsKeyDown(Keys.RightControl))
                 _controls.Type(e.Character);
         };
         _controls.BeginInput(_client);
         IsMouseVisible = true;
+        Exiting += (_, args) =>
+        {
+            if (_client.Browser?.ConfirmClose() == false) args.Cancel = true;
+        };
     }
 
     protected override void LoadContent()
@@ -64,6 +71,8 @@ internal sealed partial class DungeonGame : Game
         _battle = new BattlePainter(_batch, _art, _canvas, _actors);
         _menu = new MenuPainter(_battle, _canvas);
         _camp = new CampPainter(_batch, _art, _canvas, _actors);
+        _halls = new HallPainter(_battle, _canvas);
+        _designer = new DesignerPainter(_battle, _canvas, _controls);
         _scenery = new Scenery(_batch, _art, _canvas);
         _room = new RoomPainter(_battle, _canvas);
     }
@@ -78,15 +87,18 @@ internal sealed partial class DungeonGame : Game
             float delta = (float)time.ElapsedGameTime.TotalSeconds;
             var mouse = Mouse.GetState();
             var run = _client.Solo?.Run;
+            var practice = _client.Browser?.Run;
+            var hall = practice?.Current;
             var previousScreen = _client.Solo?.Screen;
             var before = run?.Battle;
-            var last = run?.LastAction;
+            var last = run?.LastAction ?? practice?.LastAction;
             int visits = run?.Encounters.Count ?? 0;
             var cursor = Stage.Map(Bounds, mouse.Position);
             _scenery.Track(cursor?.X ?? Stage.Width / 2, delta, _client.Still);
             var keys = Keyboard.GetState();
             var pad = GamePad.GetState(PlayerIndex.One, GamePadDeadZone.Circular);
-            bool consumed = SettingsInput(keys, mouse, pad);
+            bool closing = _client.Browser?.ClosePending == true;
+            bool consumed = !closing && SettingsInput(keys, mouse, pad);
             var playback = _controls.Read(_client, Bounds, keys, mouse, IsActive && !consumed, pad,
                 _battle.Playing || _room.Ending != null || _room.Bracing || _room.Entrance != null);
             if (previousScreen is Screen.Log or Screen.Review && previousScreen != _client.Solo?.Screen)
@@ -94,7 +106,7 @@ internal sealed partial class DungeonGame : Game
             if (IsActive && !consumed && !_battle.Playing && _client.Solo is { Screen: Screen.Camp } camp)
                 Walk(camp, Controls.Direction(keys, pad), delta);
             // Room updates remain live under the overlay. Solo cutscenes pause.
-            float elapsed = _settings.Open && _client.Network == null ? 0 : delta;
+            float elapsed = closing || _settings.Open && _client.Network == null ? 0 : delta;
             // A guardian may already have attacked on entry. Its hit cues and
             // opening action must start together after the reveal.
             if (_battle.Entrance == null && _room.Entrance == null) _feedback.Advance(elapsed);
@@ -120,6 +132,18 @@ internal sealed partial class DungeonGame : Game
                 }
             }
             else if (run != null) _feedback.Reset();
+            if (_client.Browser?.Run is { } test)
+            {
+                if (hall != test.Current)
+                {
+                    _feedback.Reset();
+                    _audio.Play(Cue.Gate);
+                    _battle.PlayOpening(test.Battle, test.Hero.Class, _feedback, _client.Still);
+                }
+                else if (test.LastAction is { } played && !ReferenceEquals(last, played))
+                    _battle.Play(played, test.Hero.Class, _feedback, _client.Still);
+            }
+            else if (practice != null) _feedback.Reset();
             _client.Poll();
             _room.Update(_client.Network?.FeedbackRoom, delta, _client.Still, _feedback);
             _audio.Update(Scene(), _settings.Options, delta);
@@ -134,7 +158,8 @@ internal sealed partial class DungeonGame : Game
         var game = _client.Solo;
         var net = _client.Network;
         var party = net?.Room is { } view ? view.Battle ?? _room.Ending : null;
-        bool battle = _battle.Playing || game?.Screen == Screen.Battle;
+        var editor = _client.Browser;
+        bool battle = _battle.Playing || game?.Screen == Screen.Battle || editor?.Orders != null;
         var entrance = _battle.Entrance ?? _room.Entrance;
         bool still = _client.Still;
         float seconds = still ? 0 : (float)time.TotalGameTime.TotalSeconds;
@@ -148,8 +173,13 @@ internal sealed partial class DungeonGame : Game
         bool walking = !battle && game is { Screen: Screen.Camp, Courtyard.MapOpen: false };
         if (!walking)
             _scenery.Draw(Scene().Region, entrance?.BackdropHeight ??
-                (battle ? BattlePainter.Height : party != null ? RoomPainter.Height : Stage.Height), seconds, still, shake);
-        if (_battle.Playing) _battle.DrawMotion(seconds);
+                (battle ? BattlePainter.Height : editor?.Designer != null ? DesignerLayout.SceneHeight :
+                    editor != null ? HallPainter.Height :
+                    party != null ? RoomPainter.Height : Stage.Height), seconds, still, shake);
+        if (_battle.Playing) _battle.DrawMotion(seconds, editor?.Current.Name);
+        else if (editor?.Orders != null) _battle.Draw(editor, seconds, still);
+        else if (editor?.Designer is { } designer) _designer.Draw(designer, seconds, still);
+        else if (editor != null) _halls.Draw(editor, seconds, still);
         else if (battle) _battle.Draw(game!, seconds, still);
         else if (walking) _camp.Draw(game!, seconds, still, _client.WatchStatus);
         else if (game != null) _menu.Draw(game, seconds, still, _client.WatchStatus, _controls.DragPosition);
@@ -167,6 +197,7 @@ internal sealed partial class DungeonGame : Game
             _canvas.Paragraph(notice, 25, 751, width - 40, 22, Canvas.Coral, maxHeight: 55);
         }
         _settings.Draw(_canvas, _audio.Available);
+        if (editor?.ClosePending == true) _designer.ConfirmClose();
         _batch.End();
         GraphicsDevice.SetRenderTarget(null);
         GraphicsDevice.Clear(Color.Black);

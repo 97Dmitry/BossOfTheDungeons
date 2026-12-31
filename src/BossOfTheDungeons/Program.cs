@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using BossOfTheDungeons.Cli.Multiplayer;
+using BossOfTheDungeons.Infrastructure.Workshop;
 using BossOfTheDungeons.Presentation.Campaigns;
 using BossOfTheDungeons.Relay;
 
@@ -11,34 +12,61 @@ internal static class Program
     private const string Usage = """
         Boss of the Dungeons · Собор безымянных
         dotnet run --project src/BossOfTheDungeons -- [параметры]
-          --seed N       сид подземелья для новых походов (целое 32-битное число)
-          --save ПУТЬ    сохранять поход в файл SQLite (по умолчанию run.sqlite)
-          --review ПУТЬ  открыть разбор боёв без изменения сохранения
-          --check-save ПУТЬ  проверить файл SQLite, журнал похода и хронику
-          --no-save      играть без сохранения и загрузки похода
-          --plain        вводить команды по одной строке
-          --ascii        простые символы вместо псевдографики, без анимации
-          --still        отключить анимацию
-          --host IP:ПОРТ создать или продолжить отряд, нужен отдельный --save
-          --host internet создать комнату на ретрансляторе, нужен отдельный --save
-          --relay IP:ПОРТ --public https://АДРЕС:ПОРТ --config КАТАЛОГ [--service]
-                         запустить ретранслятор, с --service без чтения терминала
+
+        Поход
+          --seed N            выбрать сид для нового похода (целое 32-битное число)
+          --save ФАЙЛ         хранить поход в файле SQLite (по умолчанию run.sqlite)
+          --no-save           играть без загрузки и записи похода
+          --review ФАЙЛ       разобрать бои без изменения сохранения
+          --check-save ФАЙЛ   проверить базу SQLite, журнал решений и Хронику
+
+        Отряд
+          --host IP:ПОРТ --save ФАЙЛ   открыть комнату в локальной сети
+          --host internet --save ФАЙЛ  открыть комнату через ретранслятор
+          --players N         указать размер нового отряда от 2 до 4 героев
+          --adr АДРЕС         войти по HTTPS-адресу из приглашения
+          --recover ФАЙЛ      с --adr повторно запросить право стать хостом
+
+        Мастерская залов
+          --edit ФАЙЛ         открыть редактор или создать набор .json
+          --new-mod ФАЙЛ      записать пример в новый файл
+          --mod-catalog       показать регионы, условия и противников
+          --mod ФАЙЛ [--seed N] [--record ЖУРНАЛ]
+                              пройти маршрут и при желании записать решения
+          --check-mod ФАЙЛ [--replay ЖУРНАЛ]
+                              проверить набор или воспроизвести попытку
+          --host IP:ПОРТ|internet --mod ФАЙЛ [--players N]
+                              собрать отряд без сохранения кампании
+          --adr АДРЕС --mod ФАЙЛ
+                              присоединиться со своей копией набора
+
+        Дозор
           --expedition АДРЕС --key-file ПУТЬ [--save ФАЙЛ] [--plain]
-                         начать или продолжить ежедневный Дозор
-          --standings АДРЕС [ГГГГ-ММ-ДД]  рейтинг Дозора за день по UTC
+                              начать или продолжить ежедневный Дозор
+          --standings АДРЕС [ГГГГ-ММ-ДД]
+                              посмотреть рейтинг за выбранный день по UTC
+
+        Ретранслятор
           --check-relay АДРЕС --key-file ПУТЬ
-                         проверить создание комнаты и связь без запуска похода
-          --recover ФАЙЛ с --adr повторно запросить разрешение на передачу хоста
-          --licenses     лицензии однофайловой поставки
-          --players N    число героев в новом отряде, от 2 до 4
-          --adr АДРЕС    присоединиться к отряду по HTTPS-адресу
-          --help         эта справка
+                              создать пробную комнату и проверить связь
+          --relay IP:ПОРТ --public https://АДРЕС:ПОРТ --config КАТАЛОГ [--service]
+                              запустить ретранслятор. Для службы укажите --service
+
+        Терминал и справка
+          --plain             вводить по одной команде в строке
+          --ascii             заменить псевдографику простыми знаками и отключить анимацию
+          --still             отключить анимацию
+          --licenses          показать лицензии компонентов
+          --help              показать эту справку
         """;
 
     public static int Main(string[] args)
     {
         Console.OutputEncoding = new UTF8Encoding(false);
         Console.InputEncoding = new UTF8Encoding(false);
+        if (args is ["--new-mod" or "--mod-catalog" or "--check-mod" or "--edit", ..] ||
+            args is ["--mod", ..] && !args.Contains("--host") && !args.Contains("--adr"))
+            return WorkshopCommand.Run(args);
         if (args is ["--expedition" or "--standings", ..]) return WatchCommand.RunAsync(args).GetAwaiter().GetResult();
         if (args is ["--relay", ..]) return RelayCommand.RunAsync(args).GetAwaiter().GetResult();
         if (args is ["--check-relay", ..]) return NetworkGame.CheckRelay(args).GetAwaiter().GetResult();
@@ -53,10 +81,10 @@ internal static class Program
             }
             return 0;
         }
-        string? recovery = null;
+        string? handoffFile = null;
         int? seed = null;
-        bool inspect = args is ["--check-save", _];
-        string? path = null, host = null, guest = null;
+        bool checkSave = args is ["--check-save", _];
+        string? path = null, host = null, invitation = null, modFile = null;
         int? players = null;
         bool plain = false, save = true, ascii = false, still = false, review = false;
         for (int i = 0; i < args.Length; i++)
@@ -69,12 +97,16 @@ internal static class Program
                 case "--host" when host == null && i + 1 < args.Length:
                     host = args[++i];
                     break;
-                case "--recover" when recovery == null && i + 1 < args.Length &&
-                    !string.IsNullOrWhiteSpace(args[i + 1]) && !args[i + 1].StartsWith("--", StringComparison.Ordinal):
-                    recovery = args[++i];
+                case "--mod" when modFile == null && i + 1 < args.Length && !string.IsNullOrWhiteSpace(args[i + 1])
+                    && !args[i + 1].StartsWith("--", StringComparison.Ordinal):
+                    modFile = args[++i];
                     break;
-                case "--adr" when guest == null && i + 1 < args.Length:
-                    guest = args[++i];
+                case "--recover" when handoffFile == null && i + 1 < args.Length &&
+                    !string.IsNullOrWhiteSpace(args[i + 1]) && !args[i + 1].StartsWith("--", StringComparison.Ordinal):
+                    handoffFile = args[++i];
+                    break;
+                case "--adr" when invitation == null && i + 1 < args.Length:
+                    invitation = args[++i];
                     break;
                 case "--players" when players == null && i + 1 < args.Length &&
                     int.TryParse(args[i + 1], out int count) && count is >= 2 and <= 4:
@@ -90,7 +122,7 @@ internal static class Program
                     seed = value;
                     i++;
                     break;
-                case "--check-save" when inspect && !string.IsNullOrWhiteSpace(args[1]) &&
+                case "--check-save" when checkSave && !string.IsNullOrWhiteSpace(args[1]) &&
                     !args[1].StartsWith("--", StringComparison.Ordinal):
                     path = args[++i];
                     break;
@@ -101,24 +133,30 @@ internal static class Program
                     path = args[++i];
                     break;
                 default:
-                    Console.Error.WriteLine($"Недопустимый аргумент: {ConsoleGame.SafeText(args[i])}");
+                    Console.Error.WriteLine($"Проверьте параметр «{ConsoleGame.SafeText(args[i])}» и его значение.");
                     Console.Error.WriteLine(Usage);
                     return 2;
             }
         }
 
-        if (recovery != null && guest == null || host != null && (guest != null || !save || path == null || review) ||
-            guest != null && (seed != null || path != null || !save) || players != null && host == null)
+        if (modFile != null && (host == null && invitation == null || path != null || handoffFile != null || !save))
+        {
+            Console.Error.WriteLine("Для комнаты мастерской укажите --mod и --host либо --adr. Уберите параметры сохранения.");
+            return 2;
+        }
+        if (handoffFile != null && invitation == null || host != null && (invitation != null || !save || path == null && modFile == null || review) ||
+            invitation != null && (seed != null || path != null || !save) || players != null && host == null)
         {
             Console.Error.WriteLine("Хосту нужен отдельный файл --save. Гостю достаточно --adr. Уберите --no-save и --review для игры по сети.");
             return 2;
         }
         try
         {
-            if (host != null || guest != null)
-                return NetworkGame.RunAsync(host, guest, path, seed, players, ascii, plain, recovery, still).GetAwaiter().GetResult();
+            if (host != null || invitation != null)
+                return NetworkGame.RunAsync(host, invitation, path, seed, players, ascii, plain, handoffFile, still,
+                    modFile == null ? null : ModFile.Read(modFile)).GetAwaiter().GetResult();
             var store = save ? new SaveStore(path ?? SaveStore.DefaultPath) : null;
-            if (inspect)
+            if (checkSave)
             {
                 var report = store!.CheckIntegrity();
                 Console.WriteLine($"Проверка пройдена. Героев {report.PartySize}, решений {report.Decisions}, попыток {report.Attempts}, рекордов {report.Records}.");
@@ -132,13 +170,15 @@ internal static class Program
                 return 0;
             }
             var result = ConsoleGame.Play(store, seed, plain, ascii, still);
+            if (result.ExitCode == 0 && result.Workshop)
+                return WorkshopCommand.FromMenu(seed, ascii, plain, still);
             if (result.ExitCode == 0 && result.CreateNetworkGame is { } create)
                 return NetworkGame.FromMenu(create, seed, ascii, plain, still).GetAwaiter().GetResult();
             return result.ExitCode;
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            Console.Error.WriteLine("Ошибка ввода-вывода: " + ConsoleGame.SafeText(error.Message));
+            Console.Error.WriteLine(ConsoleGame.SafeText(error.Message));
             return 1;
         }
     }

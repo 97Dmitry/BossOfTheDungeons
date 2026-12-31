@@ -2,7 +2,7 @@
   <PropertyGroup>
     <Product>BossOfTheDungeons</Product>
     <Copyright>Copyright © 2023</Copyright>
-    <Version>21.0.0</Version>
+    <Version>23.0.0-alpha.1</Version>
     <TargetFramework>net11.0</TargetFramework>
     <LangVersion>15.0</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>

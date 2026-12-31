@@ -144,7 +144,7 @@ internal static class Impact
                 case EventKind.Wound or EventKind.Afflicted when hit.Status is { } status && amount < 1:
                     if (!c.ReduceFlashes) Affliction(c, target, status, amount);
                     ref string? caption = ref conditions[mark.Target - film.First];
-                    string name = Journey.EffectName(status);
+                    string name = BattleOrders.EffectName(status);
                     if (caption == null) caption = name;
                     else if (!caption.Contains(name, StringComparison.Ordinal)) caption += $" · {name}";
                     break;

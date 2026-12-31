@@ -38,7 +38,7 @@ public sealed class PartyReleaseTests(ITestOutputHelper output)
     [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
-    public void ThreeCirclesAndEveryOrderOfTheTrial(int size)
+    public void RefittingImprovesFirstCrownWinsAndSomePartiesReachTheThird(int size)
     {
         var cases = from team in Enumerable.Range(0, Teams.Length)
                     from seed in Enumerable.Range(First, Count)

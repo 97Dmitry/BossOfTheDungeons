@@ -103,6 +103,7 @@ public sealed partial class Campaign
         Decision.Enter d when Atlas == null => Enter(d.Route, d.Prayer),
         Decision.Cache d => ResolveCache(d.Open),
         Decision.Bargain d => Bargain(d.Accept),
+        Decision.Testimony d => AnswerAtGate(d),
         Decision.LearnAtlas d when Atlas != null => Atlas.Learn(d.Talent),
         Decision.RefundAtlas when Atlas != null => Atlas.Refund(Hero),
         Decision.Sign d => Sign(d),
@@ -225,6 +226,7 @@ public sealed partial class Campaign
         if (!PreparePrayer(room, prayer)) return false;
         if (Cache is { } cache) CacheResult = cache with { Opened = false };
         if (Trade is { } trade) TradeResult = trade with { Accepted = false };
+        if (!OnWatch) Names = Names.Depart(Cleared);
         return BeginFight(room);
     }
 

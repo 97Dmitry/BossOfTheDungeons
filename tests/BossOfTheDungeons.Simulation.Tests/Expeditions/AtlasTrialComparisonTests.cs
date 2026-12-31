@@ -154,7 +154,7 @@ public sealed class AtlasTrialComparisonTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void CompareAllSixOrdersAndSingleFightExtractionsAfterTheSameThirdCrown()
+    public void EveryClassCanWinATrialButTheControlOrderIsHarderThanAnOrdinaryCircle()
     {
         // Each worker owns a complete set of counters. Merge in seed order.
         var samples = AtlasSample.All(AtlasSample.TrialFirst, AtlasSample.TrialCount)

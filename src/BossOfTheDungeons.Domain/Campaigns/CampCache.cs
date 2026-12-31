@@ -27,11 +27,12 @@ public sealed partial class Campaign
     public CampCache? Cache => !OnWatch && !Hero.InParty && CacheResult == null && State == CampaignState.Camp
         ? CampCache.At(Seed, DisplayDepth) : null;
     public CampCache? CacheResult { get; private set; }
-    private bool OnWatch { get; set; }
+    public bool OnWatch { get; private set; }
 
     internal void BindWatch()
     {
         OnWatch = true;
+        Names = default;
         // A replay of Enter outside the watch treats a missed well as declined.
         CacheResult = null;
         TradeResult = null;

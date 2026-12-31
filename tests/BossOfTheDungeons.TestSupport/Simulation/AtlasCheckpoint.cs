@@ -2,6 +2,7 @@ namespace BossOfTheDungeons.Tests.Simulation;
 
 internal static class AtlasCheckpoint
 {
+    // This Berserker finishes the Echo and can earn all three crowns on seed 104.
     private const int Seed = 104;
     private static readonly Decision[] Decisions = new Expedition(CharacterClassEnum.Warrior, Seed,
         Strategy.Tactical, ClassBuilds.For(CharacterClassEnum.Warrior, Ascendancy.Berserker))
@@ -46,7 +47,7 @@ internal static class AtlasCheckpoint
         return run;
     }
 
-    // Each stake gets the same hero at the same instant. Do not spend earnings between attempts.
+    // Both stakes start with the equipment and gold the hero had on leaving the Echo.
     public static bool FirstCrown(Campaign source, bool peril)
     {
         var run = source.Restart();

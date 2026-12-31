@@ -108,6 +108,12 @@ internal sealed class PartyCampView
         int depth = run.DisplayDepth;
         int gate = ((depth - 1) / Dungeon.BossInterval + 1) * Dungeon.BossInterval;
         panel.Title($"Пройдено этажей {run.Cleared} · врата {gate} · {Dungeon.Gate(run.Seed, depth)}");
+        if (run.Story.LastOrDefault() is { } page)
+        {
+            if (page.Options.Length > 0) panel.Add($"{NameScreen.Title} · {page.Speaker} ждёт ответа до боя.", Tone.Gold);
+            else if (run.Cleared == page.Floor || depth == page.Floor)
+                panel.Add($"{page.Speaker} · {page.Dialogue}", Tone.Teal);
+        }
         if (run.Cache is { } cache)
         {
             panel.Add($"{CampCache.Name} · каждому живому герою {cache.Shards} оск. за {cache.Price} з.", Tone.Copper);
@@ -180,7 +186,7 @@ internal sealed class PartyCampView
                         "Вход закроет обмен и тайный проход.", Tone.Ember);
                 if (room.Route == Route.Secret)
                 {
-                    panel.Add("В склепе вас ждёт босс с двумя фазами. Врата восьмого этажа останутся впереди.", Tone.Ember);
+                    panel.Add("У Сборщика долгов две фазы боя. Победа откроет седьмой этаж. На восьмом вас по-прежнему ждёт Вдова моста.", Tone.Ember);
                     if (room.Enemies[0].Type.Warning is { } warning) panel.Add(warning, Tone.Copper);
                 }
                 else if (room.Depth == Dungeon.SecretDepth && run.SecretUnlocked)
@@ -188,6 +194,14 @@ internal sealed class PartyCampView
                 Risks(panel, room);
                 panel.Add("За победу каждому, кто вступил в бой", Tone.Gold);
                 panel.AddRange(Labels.Prize(room));
+                break;
+            case PartyDecision.Propose { Action: Decision.Testimony order }:
+                var page = run.Story[^1];
+                var answer = page.Options.Single(option => option.Order == order);
+                panel.Title($"{page.Title} · {answer.Label}");
+                panel.Add(answer.Consequence, Tone.Copper);
+                panel.Hint("Решают все живые герои. Изменить ответ нельзя.");
+                panel.Add($"{page.Speaker} · {page.Dialogue}", Tone.Teal);
                 break;
             case PartyDecision.Propose { Action: Decision.Cache choice } when run.Cache is { } cache:
                 panel.Title(CampCache.Name);
@@ -254,7 +268,7 @@ internal sealed class PartyCampView
             default:
                 panel.Title(Labels.Floor(run.DisplayDepth));
                 if (run.State == CampaignState.Camp && run.Atlas == null) Map(panel, run);
-                panel.Hint("За пройденный этаж все получают опыт. Добычу получают все, кто вступил в бой, даже если они пали.");
+                panel.Hint("За пройденный этаж опыт получат все. Добыча положена каждому участнику боя, даже павшему.");
                 panel.Hint("Павший голосует только за своё воскрешение. Если погибнут все, отряд спасёт лишь выбранная до боя молитва «О возврате».");
                 break;
         }
@@ -263,6 +277,8 @@ internal sealed class PartyCampView
             var cost = new Panel();
             PrayerScreen.Proposal(cost, run, proposal);
             panel.InsertRange(1, cost);
+            if (proposal.Action is Decision.Enter && run.Story.LastOrDefault() is { Options.Length: > 0 } meeting)
+                panel.Insert(1, new($"«{meeting.Title}» · отряд пройдёт мимо. Вернуться к выбору нельзя.", Tone.Ember));
         }
         if (run.Atlas?.Active != null)
         {

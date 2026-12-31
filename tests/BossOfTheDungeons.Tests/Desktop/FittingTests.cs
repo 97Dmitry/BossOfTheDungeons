@@ -71,7 +71,7 @@ public sealed class FittingTests
         new(p.X, p.Y, 0, down ? ButtonState.Pressed : ButtonState.Released, 0, 0, 0, 0);
 
     [Fact]
-    public void DroppingRingOnSecondHandSetsTheDestinationUntilConfirmation()
+    public void DroppingARingOnTheSecondSlotWaitsForConfirmationBeforeEquipping()
     {
         var run = Campaign.Start("Лис", CharacterClassEnum.Mage, 37);
         run.Hero.Inventory.Backpack.Add(ForgeItems.Ring);

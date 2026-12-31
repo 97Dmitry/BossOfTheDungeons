@@ -78,7 +78,7 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
         _motion.Draw(actors, battle, time, still);
         c.Fill(0, 0, Stage.Width, 62, Ink * .95f);
         c.Fill(0, 61, Stage.Width, 1, Gold);
-        c.Label(Location(battle), 36, 11, 34, Gold, 430, title: true);
+        c.Label(net.Room?.HallTitle ?? Location(battle), 36, 11, 34, Gold, 430, title: true);
         string who = battle.Brace != null ? "Щит к щиту" :
             Ending != null ? "Завершение боя" : battle.ActiveSeat is not { } active ? "Отряд" :
             active == net.Room!.Seat ? "Ваш ход" : $"Ходит {battle.Heroes[active].Name}";
@@ -108,7 +108,7 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
         {
             string targets = string.Join(" ", battle.Signals.Where(s => s.Enemy == e.Index).Select(s => $"Г{s.Seat + 1}"));
             Panel(Card(e.Index, foes), $"В{e.Index + 1}  {e.Name}", e.Health, e.MaxHealth, e.Initiative,
-                e.Readiness, e.Blocking ? "Блок" : e.Health <= 0 ? "Пал" : $"Стадия {e.Phase}", e.Effects,
+                e.Readiness, e.Blocking ? "Блок" : e.Health <= 0 ? "Пал" : $"Фаза {e.Phase}", e.Effects,
                 targets.Length > 0, targets.Length > 0 ? $"Цель · {targets}" : "");
         }
         c.Fill(0, Height, Stage.Width, Stage.Height - Height, Ink);
@@ -146,7 +146,7 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
         else if (net.ActionId?.StartsWith("signal:", StringComparison.Ordinal) == true)
             c.Label("Сигнал без траты хода", Preview.Center.X, Preview.Y + 14, 24, Teal, Preview.Width, true);
         if (battle.Brace == null)
-            c.Label("Клик по карточке · выбрать действие", 670, 766, 22, Muted, 488);
+            c.Label("Щёлкните по карточке, чтобы выбрать действие", 670, 766, 22, Muted, 488);
         c.Button(Accept, net.Busy ? "Подождите…" : "Подтвердить", true);
         c.Button(Back, "Esc   Назад", false);
     }
@@ -171,7 +171,7 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
         }
         if (effects.Length == 0) return;
         c.Fill(left, 445, w, 30, Ink * .93f);
-        c.Label(string.Join(" · ", effects.Select(s => $"{Journey.EffectName(s.Kind)} {s.Turns}")),
+        c.Label(string.Join(" · ", effects.Select(s => $"{BattleOrders.EffectName(s.Kind)} {s.Turns}")),
             x, 448, 20, Coral, w - 12, true);
     }
 }

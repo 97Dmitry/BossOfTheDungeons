@@ -2,12 +2,13 @@
 
 [Документация](../README.md) → Разработка · [Процесс SDD](workflow.md) · [Воспроизведение](replays.md)
 
+[Правила для текстов, имён в коде и тестов](writing.md) ·
 [Граф проектов и схемы C4](architecture.md) · [Принятые решения](decisions.md) ·
 [Запуск для двух игроков](../player/network.md) · [Поставка](publishing.md) ·
 [Ежедневные экспедиции и сервер рейтинга](expeditions.md)
 
 Команды запускайте из корня решения. Для сборки игры из исходников нужен
-.NET SDK 11 из [global.json](../../global.json). При первой сборке NuGet
+.NET SDK 11. Версию выбирает [global.json](../../global.json). При первой сборке NuGet
 восстанавливает [зависимости решения](../../Directory.Packages.props),
 в том числе `Microsoft.EntityFrameworkCore.Sqlite` 11.0.1.
 [Однофайловая поставка](publishing.md) включает SQLite для целевой платформы.
@@ -19,16 +20,16 @@ dotnet format BossOfTheDungeons.sln --verify-no-changes
 git diff --check
 ```
 
-Для полного прогона нужен работающий Docker с Linux-контейнерами. Только
-`Backend.Tests` поднимает временный PostgreSQL. Остальные наборы можно
-запустить по отдельности без Docker.
+Запустите Docker с поддержкой Linux-контейнеров перед полным прогоном.
+Он нужен только `Backend.Tests`, чтобы запустить временный PostgreSQL.
+Остальные проекты можно проверить отдельно.
 
 ## Независимые наборы тестов
 
 | Проект | Что можно проверить отдельно |
 | --- | --- |
 | [Domain.Tests](../../tests/BossOfTheDungeons.Domain.Tests) | Правила и граничные случаи боя, походов и снаряжения без сервера и базы данных |
-| [Tests](../../tests/BossOfTheDungeons.Tests) | Границы проектов, сеансы, хранение, терминал, документация и сетевые сценарии |
+| [Tests](../../tests/BossOfTheDungeons.Tests) | Зависимости проектов, сохранения, управление в обоих клиентах, сетевые сценарии и ссылки в документации |
 | [Simulation.Tests](../../tests/BossOfTheDungeons.Simulation.Tests) | Длинные серии боёв и сравнение сборок без клиентского или серверного проекта |
 | [Backend.Tests](../../tests/BossOfTheDungeons.Backend.Tests) | HTTP, очередь, общее здоровье, рейтинг и конкурирующие транзакции на PostgreSQL |
 | [TestSupport](../../tests/BossOfTheDungeons.TestSupport) | Общие персонажи, тестовые бои и боты. Библиотека для трёх наборов |

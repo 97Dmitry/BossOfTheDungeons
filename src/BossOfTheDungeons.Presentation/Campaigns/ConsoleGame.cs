@@ -14,7 +14,7 @@ public static class ConsoleGame
         else Chronicle.ReadOnly(saved.Solo!, menu);
     }
 
-    public static (int ExitCode, bool? CreateNetworkGame) Play(ICampaignStore? store, int? seed,
+    public static (int ExitCode, bool? CreateNetworkGame, bool Workshop) Play(ICampaignStore? store, int? seed,
         bool plain, bool ascii, bool still)
     {
         using var terminal = new Terminal(plain, ascii, still);
@@ -22,6 +22,6 @@ public static class ConsoleGame
         var game = new Game(menu, store, seed);
         int result = game.Run();
         if (result != 0) Console.Error.WriteLine(menu.Warning);
-        return (result, game.NetworkHost);
+        return (result, game.NetworkHost, game.Workshop);
     }
 }

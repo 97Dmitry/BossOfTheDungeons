@@ -5,7 +5,7 @@ namespace BossOfTheDungeons.Tests.Battles;
 public sealed class ClassCombatTests
 {
     [Fact]
-    public void EightKitsHaveIndependentStartsAndLevelingDoesNotTeachSkills()
+    public void EachClassStartsWithDistinctSkillsAndLevelingTeachesNoNewSkills()
     {
         var starts = new HashSet<SkillId>();
         var resources = new HashSet<string>();
@@ -56,21 +56,21 @@ public sealed class ClassCombatTests
     [InlineData(CharacterClassEnum.Rogue, SkillId.Hook, SkillId.Sweep)]
     [InlineData(CharacterClassEnum.Thief, SkillId.Smoke, SkillId.Filch)]
     [InlineData(CharacterClassEnum.Paladin, SkillId.Smite, SkillId.Sanctuary)]
-    public void PreparedTargetChangesFollowUp(CharacterClassEnum kind, SkillId opener, SkillId next)
+    public void KeepingTheOpeningAilmentBoostsFollowUpDamageBarrierOrMana(CharacterClassEnum kind, SkillId opener, SkillId next)
     {
         var hero = Hero(kind);
         var battle = Fight(hero, Foe(strength: 1));
         var setup = Play(hero, battle, Command.Attack(opener)).Next;
-        var bare = setup.Copy();
-        bare.Enemies[0].Effects.Cleanse();
-        var trained = Play(hero, setup, Command.Attack(next));
-        var control = Play(hero, bare, Command.Attack(next));
+        var cleansed = setup.Copy();
+        cleansed.Enemies[0].Effects.Cleanse();
+        var withAilment = Play(hero, setup, Command.Attack(next));
+        var control = Play(hero, cleansed, Command.Attack(next));
         if (kind == CharacterClassEnum.Paladin)
-            Assert.True(trained.Next.Barrier > control.Next.Barrier);
+            Assert.True(withAilment.Next.Barrier > control.Next.Barrier);
         else if (kind == CharacterClassEnum.Thief)
-            Assert.True(trained.Next.Mana > control.Next.Mana);
+            Assert.True(withAilment.Next.Mana > control.Next.Mana);
         else
-            Assert.True(trained.Events.First(e => e.Kind == EventKind.Strike).Amount >
+            Assert.True(withAilment.Events.First(e => e.Kind == EventKind.Strike).Amount >
                 control.Events.First(e => e.Kind == EventKind.Strike).Amount);
     }
 

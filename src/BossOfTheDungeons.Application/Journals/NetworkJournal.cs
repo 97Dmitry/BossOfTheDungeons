@@ -32,6 +32,8 @@ public sealed partial record NetworkJournal
 
     public static NetworkJournal Start(IJournalIntegrity integrity, PartyCampaign run)
     {
+        if (run.CurrentHall != null)
+            throw new InvalidDataException("Проба мастерской не входит в журнал похода.");
         if (run.History.Count != 0) throw new InvalidDataException("Для сетевого старта нужен новый отряд.");
         return new(integrity, run.AttemptId, run.Seed, [.. run.Roster], 1, []);
     }

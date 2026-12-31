@@ -33,7 +33,7 @@ public sealed class EnemyChoiceTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void CompareOneDecisionPerSpeciesOnIdenticalPositions()
+    public void TacticalEnemiesRescueMoreAlliesThanRandomMovesWithoutLosingKills()
     {
         var hero = Hero();
         Summary queue = new(), random = new(), tactics = new();
@@ -64,19 +64,19 @@ public sealed class EnemyChoiceTests(ITestOutputHelper output)
                 for (int seed = 0; seed < Samples; seed++)
                 {
                     Dice Stream() => new RunRandom(seed).BattleEvent(StreamId.Tactics, 9, 0, 0);
-                    var old = new EnemyAction(actor.Pattern[seed % actor.Pattern.Length]);
-                    var any = legal[Stream().Next(legal.Length)];
+                    var patternMove = new EnemyAction(actor.Pattern[seed % actor.Pattern.Length]);
+                    var randomMove = legal[Stream().Next(legal.Length)];
                     if (state.Enemies.Count == 3) stopwatch.Start();
-                    var best = EnemyOption.Select(resolver.Evaluate(0), Stream());
+                    var tacticalMove = EnemyOption.Select(resolver.Evaluate(0), Stream());
                     if (state.Enemies.Count == 3)
                     {
                         stopwatch.Stop();
                         measured++;
                     }
-                    queue.Add(state, projected[old], old.Kind);
-                    random.Add(state, projected[any], any.Kind);
-                    tactics.Add(state, projected[best], best.Kind);
-                    (defending ? guarded : exposed).Add(state, projected[best], best.Kind);
+                    queue.Add(state, projected[patternMove], patternMove.Kind);
+                    random.Add(state, projected[randomMove], randomMove.Kind);
+                    tactics.Add(state, projected[tacticalMove], tacticalMove.Kind);
+                    (defending ? guarded : exposed).Add(state, projected[tacticalMove], tacticalMove.Kind);
                 }
                 Assert.False(actor.Marked);
                 Assert.Equal(0, actor.TurnsTaken);

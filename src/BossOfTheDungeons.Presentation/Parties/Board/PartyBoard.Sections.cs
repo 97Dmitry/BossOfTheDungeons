@@ -9,14 +9,15 @@ public sealed partial class PartyBoard
     // a route on the host. A client cannot supply its own hazards or stakes.
     public IReadOnlyList<MenuChoice> Sections(PartyCampaign run, int seat, int bagPage = 0)
     {
-        if (!CanBrowse(run, seat)) return [];
+        if (!CanBrowse(run, seat)) return CanReadNames(run, seat) ? [NamesMenu] : [];
         var hero = run.Heroes[seat];
         var sections = new List<MenuChoice>
         {
             new("section-hero", "Герой · развитие и отдых"),
             new("section-skills", "Умения · наборы и связи"),
             new("section-bag", "Сумка · снаряжение и подарки"),
-            new("section-shop", "Лавка · товары и цены")
+            new("section-shop", "Лавка · товары и цены"),
+            NamesMenu
         };
         if (seat == run.Leader && run.OffersContracts)
             sections.Add(new("section-contracts", "Контракты Эха · выбрать награду"));
@@ -30,7 +31,17 @@ public sealed partial class PartyBoard
 
     private static IEnumerable<BoardChoice> SectionChoices(PartyCampaign run, int seat, int page, string section)
     {
-        if (section is "shop" or "hero" or "bag" or "skills")
+        if (section == RoomStory.Section)
+        {
+            if (seat != run.Leader) yield break;
+            foreach (var option in run.Story[^1].Options)
+            {
+                var order = option.Order;
+                if (run.CanProposeTestimony(order))
+                    yield return new($"name:{order.Chapter}:{order.Choice}", option.Label, new PartyDecision.Propose(seat, order));
+            }
+        }
+        else if (section is "shop" or "hero" or "bag" or "skills")
         {
             foreach (var choice in Preparation(run, seat, page))
             {

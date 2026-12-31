@@ -67,6 +67,7 @@ internal sealed class Illustrations : IDisposable
     public Texture2D Flooded { get; }
     private readonly Texture2D _tollkeeper;
     public Texture2D Residents { get; }
+    public Texture2D Witnesses { get; }
     private readonly Texture2D _travellers;
     public Texture2D Paths { get; }
     public Texture2D Pixel { get; }
@@ -102,6 +103,7 @@ internal sealed class Illustrations : IDisposable
         Flooded = Read("Flooded");
         _tollkeeper = Read("Tollkeeper");
         Residents = Read("Residents");
+        Witnesses = Read("Witnesses");
         _travellers = Read("Travellers");
         Regions = Read("Regions");
         Beyond = Read("Beyond");
@@ -178,7 +180,7 @@ internal sealed class Illustrations : IDisposable
         Frames.Dispose();
         Bear.Dispose();
         foreach (var t in new[] { Gate, Regions, Beyond, Echo, Paths, Equipment, Wardrobe, Courtyard, Residents,
-                     Flooded, _tollkeeper, _travellers, Pixel, Glow, Brushes, Flames, _enemies, _skills, _techniques, _legion, _keepers }) t.Dispose();
+                     Witnesses, Flooded, _tollkeeper, _travellers, Pixel, Glow, Brushes, Flames, _enemies, _skills, _techniques, _legion, _keepers }) t.Dispose();
         Text.Dispose();
         Title.Dispose();
     }

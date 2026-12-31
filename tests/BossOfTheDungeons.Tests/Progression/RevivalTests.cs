@@ -200,7 +200,7 @@ public sealed class RevivalTests
     }
 
     [Fact]
-    public void ARealAtlasDropIsPersonalAndCannotBeConsumedBeforeItsAutomaticExtraction()
+    public void AtlasRescueItemsBelongToTheirFinderOnlyAfterExtraction()
     {
         var run = AtlasStart();
         int seals = run.Heroes[1].Count(Rescue.Seal);

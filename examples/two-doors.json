@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "id": "two-doors",
+  "name": "У заставы",
+  "start": "fork",
+  "halls": [
+    {
+      "id": "fork",
+      "name": "Развилка",
+      "description": "У стража один ключ. Откроете ворота к монетному двору или спуститесь в каменоломню?",
+      "symbol": "Y",
+      "region": "gates",
+      "hazards": ["silence"],
+      "encounter": "sentry",
+      "exits": [
+        {
+          "id": "mint",
+          "name": "Монетный двор",
+          "description": "За воротами остался кошель сборщика податей.",
+          "symbol": "$",
+          "target": null,
+          "reward": "purse"
+        },
+        {
+          "id": "quarry",
+          "name": "Каменоломня",
+          "description": "В швах расколотого камня поблёскивают осколки.",
+          "symbol": "*",
+          "target": null,
+          "reward": "crystals"
+        }
+      ]
+    }
+  ],
+  "encounters": [
+    { "id": "sentry", "enemies": [{ "kind": "guard", "life": 42, "strength": 6 }] }
+  ],
+  "rewards": [
+    { "id": "purse", "gold": 25, "experience": 10, "shards": 0, "healPercent": 0 },
+    { "id": "crystals", "gold": 0, "experience": 10, "shards": 3, "healPercent": 0 }
+  ]
+}

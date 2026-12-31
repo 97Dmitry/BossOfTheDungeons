@@ -22,7 +22,7 @@ public sealed class BreachTests
     [InlineData(4, true, false)]
     [InlineData(6, true, true)]
     [InlineData(6, false, false)]
-    public void TheThirdPaidRoundOfABreachHitsBarrierBeforeLife(int round, bool peril, bool due)
+    public void BreachWavesSpendBarrierBeforeLifeEveryThirdTick(int round, bool peril, bool due)
     {
         var hero = Hero();
         var state = Opening(hero, Foe(EnemyKind.Smelter), round, peril);

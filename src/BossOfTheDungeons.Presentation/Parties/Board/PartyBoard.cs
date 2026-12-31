@@ -15,9 +15,16 @@ public sealed partial class PartyBoard : IPartyBoard
         var lines = new Panel
         {
             $"Вы · {seat + 1} {hero.Name} · лидер {run.Leader + 1}",
-            run.Atlas is { } city ? $"Атлас · круг {city.Rank} · печати {city.Seals.Count}/3 · короны {city.Crowns}"
+            run.CurrentHall is { } hall ? $"Мастерская · {hall.Name} · {Dungeon.Region(run.DisplayDepth)}"
+                : run.Atlas is { } city ? $"Атлас · круг {city.Rank} · печати {city.Seals.Count}/3 · короны {city.Crowns}"
                 : Labels.Floor(run.DisplayDepth)
         };
+        if (run.CurrentHall != null) DescribeWorkshop(lines, run, seat);
+        if (section == RoomStory.Section && CanReadNames(run, seat))
+        {
+            DescribeNames(lines, run, seat);
+            return Text(lines);
+        }
         if (section != null && CanBrowse(run, seat))
         {
             lines.Add(Labels.Wallet(hero));
@@ -34,7 +41,9 @@ public sealed partial class PartyBoard : IPartyBoard
         }
         else if (run.State == CampaignState.Camp && run.Atlas == null)
             PartyCampView.Map(lines, run);
-        else if (run.State == CampaignState.Crossroads)
+        else if (run.CurrentHall == null && run.State is CampaignState.Fallen or CampaignState.Crowned or CampaignState.Completed)
+            DescribeNames(lines, run, seat);
+        else if (run.State == CampaignState.Crossroads && run.CurrentHall == null)
             Crossroads(lines, run, seat);
         for (int i = 0; i < run.Heroes.Count; i++)
         {
@@ -85,8 +94,9 @@ public sealed partial class PartyBoard : IPartyBoard
                         Loot(lines, trip.Kind == ReturnKind.Lost ? "Потеряно" : "Вывезено", trip.Cargo);
                 }
             }
-            else if (run.LastRewards[seat] is { } reward) Loot(lines, "Последняя награда", reward);
-            if (run.Depth >= Prayers.UnlockDepth) PrayerScreen.Stock(lines, hero);
+            else if (run.CurrentHall == null && run.LastRewards[seat] is { } reward)
+                Loot(lines, "Последняя награда", reward);
+            if (run.CurrentHall == null && run.Depth >= Prayers.UnlockDepth) PrayerScreen.Stock(lines, hero);
         }
         if (hero.Count(Rescue.Spark) + hero.Count(Rescue.Seal) > 0)
             lines.Add($"Искры {hero.Count(Rescue.Spark)} · Печати {hero.Count(Rescue.Seal)}");
@@ -102,6 +112,8 @@ public sealed partial class PartyBoard : IPartyBoard
 
     private static Panel Terms(PartyCampaign run, int seat, PartyDecision decision)
     {
+        if (decision is PartyDecision.Passage passage)
+            return WorkshopTerms(run.CurrentHall!.Exits.Single(e => e.Id == passage.ExitId));
         // Only the recipient may see a comparison against their gear.
         if (decision is PartyDecision.OfferGift gift)
         {
@@ -181,6 +193,10 @@ public sealed partial class PartyBoard : IPartyBoard
             moves.AddRange(Revivals(run, seat, Rescue.Spark));
             return moves;
         }
+        if (run.CurrentHall is { } hall)
+            return run.State == CampaignState.Crossroads && seat == run.Leader
+                ? [.. hall.Exits.Select(e => new BoardChoice($"exit:{e.Id}", $"[{e.Symbol}] {e.Name}",
+                    new PartyDecision.Passage(seat, hall.Id, e.Id)))] : [];
         var choices = new List<BoardChoice>();
         if (seat == run.Leader) choices.AddRange(Routes(run, seat));
         if (run.State is CampaignState.Camp or CampaignState.Crossroads)

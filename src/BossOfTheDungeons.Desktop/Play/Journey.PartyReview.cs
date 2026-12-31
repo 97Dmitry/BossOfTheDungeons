@@ -1,12 +1,13 @@
 using BossOfTheDungeons.Application.Chronicle;
 using BossOfTheDungeons.Application.Sessions;
 using BossOfTheDungeons.Desktop.Audio;
-using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Expeditions;
 using BossOfTheDungeons.Domain.Heroes;
 using BossOfTheDungeons.Domain.Parties;
+using BossOfTheDungeons.Presentation.Parties;
+using static BossOfTheDungeons.Desktop.Play.BattleOrders;
 
 namespace BossOfTheDungeons.Desktop.Play;
 
@@ -14,17 +15,16 @@ internal sealed partial class Journey
 {
     public static Journey PartyReview(PartyCampaign party)
     {
-        // This detached view owns no store and has no path to a live party.
+        // Replay into a separate session so reviewing a turn cannot overwrite the party save.
         var view = new Journey(CampaignSession.Open(), party.Seed) { _readOnly = true };
-        // The first Echo proposal is possible only after the last campaign gate.
-        // Even a declined vote cannot send the party back to that gate.
-        int boundary = party.History.TakeWhile(d => d is not PartyDecision.Propose { Action: Decision.EnterEcho }).Count();
+        // Once the party can vote on the Echo, the campaign gates are behind them.
+        int firstEchoProposal = party.History.TakeWhile(d => d is not PartyDecision.Propose { Action: Decision.EnterEcho }).Count();
         var orders = party.History.Select((order, i) =>
         {
-            string note = party.ReturnedAt(i) ? " Сработал возврат." : "";
+            string note = party.ReturnedAt(i) ? " Сработала молитва о возврате." : "";
             string label = $"{i + 1} · {party.Heroes[order.Seat].Name}";
-            string action = OrderName(order, i > boundary);
-            return new Choice($"{label} · {action}", $"{action}.{note} Откройте состояние после решения.",
+            string action = OrderName(order, i > firstEchoProposal);
+            return new Choice($"{label} · {action}", $"{action}.{note} Посмотрите, что изменилось в отряде.",
                 Open: () => PartyAt(party, i + 1));
         }).Reverse();
         view.Show(Screen.Review, "Разбор отряда", [.. orders, new("Состав", $"Сид {party.Seed}. Начало похода.",
@@ -52,10 +52,10 @@ internal sealed partial class Journey
         rows.AddRange(copy.Heroes.Select((hero, seat) =>
         {
             var member = copy.Battle?.Members[seat];
-            string life = !copy.Alive(seat) ? "Герой пал." :
-                member != null ? $"Жизнь {member.Life} · Барьер {member.Barrier} · Мана {member.Mana}." :
-                $"Жизнь {hero.Health} · Золото {hero.Gold} · Осколки {hero.Shards}.";
-            return new Choice($"{seat + 1} · {hero.Name}", $"{Archetypes.For(hero.Class).Name} · Ур. {hero.Level}. {life}");
+            string resources = !copy.Alive(seat) ? "Герой пал." :
+                member != null ? $"Здоровье {member.Life} · Барьер {member.Barrier} · Мана {member.Mana}." :
+                $"Здоровье {hero.Health} · Золото {hero.Gold} · Осколки {hero.Shards}.";
+            return new Choice($"{seat + 1} · {hero.Name}", $"{Archetypes.For(hero.Class).Name} · Ур. {hero.Level}. {resources}");
         }));
         return new(Screen.Review, $"Решение {count}", rows);
     }
@@ -64,49 +64,16 @@ internal sealed partial class Journey
     {
         PartyDecision.Act act => Name(act.Action),
         PartyDecision.Brace brace => $"Щит к щиту · с героем {brace.Partner + 1}",
-        PartyDecision.OfferGift gift => $"Подарок герою {gift.To + 1}",
-        PartyDecision.Confirm => "Согласие",
-        PartyDecision.Decline => "Отказ",
-        PartyDecision.PassLead lead => $"Лидерство герою {lead.To + 1}",
+        PartyDecision.OfferGift gift => $"Подарок №{gift.ItemId} → {gift.To + 1}",
+        PartyDecision.Confirm vote => $"За предложение №{vote.Proposal}",
+        PartyDecision.Decline vote => $"Отказ от предложения №{vote.Proposal}",
+        PartyDecision.PassLead lead => $"Передать лидерство герою {lead.To + 1}",
         PartyDecision.Revive revive => $"{Rescues.Name(revive.Item)} → {revive.To + 1}",
-        PartyDecision.Propose proposal => $"Выбор · {OrderName(proposal.Action, echo)}" +
+        PartyDecision.Propose { Action: Decision.RefundAtlas, Payer: int sponsor } =>
+            $"Сброс дерева Атласа · герой {sponsor + 1} платит {Atlas.RefundPrice} золота",
+        PartyDecision.Propose proposal => $"Предложение · {PartyOrderLabel.Describe(proposal.Action, echo)}" +
             (proposal.Payer is int payer ? $" · {Prayers.Name(proposal.Action.ChosenPrayer)} · Герой {payer + 1}" : ""),
-        PartyDecision.Personal action => OrderName(action.Action, echo),
+        PartyDecision.Personal action => PartyOrderLabel.Describe(action.Action, echo),
         _ => throw new ArgumentOutOfRangeException(nameof(decision))
-    };
-
-    private static string OrderName(Decision order, bool echo) => order switch
-    {
-        Decision.Enter d => Dungeon.Describe(d.Route, echo ? Dungeon.CampaignDepth + 1 : 1).Name,
-        Decision.EnterEcho => "Эхо",
-        Decision.OpenAtlas => "Открыть Атлас",
-        Decision.Extract => "Вернуться с добычей",
-        Decision.Trial trial => $"Испытание · {Atlas.Describe(trial.District).Name}",
-        Decision.Venture v => Atlas.Describe(v.District).Name + (v.Peril ? " · Пролом" : " · Дозор"),
-        Decision.Sign => "Контракт",
-        Decision.Cache cache => cache.Open ? "Осмотреть тайник" : "Пройти мимо тайника",
-        Decision.Bargain deal => deal.Accept ? "Обмен с путником" : "Отказ от обмена",
-        Decision.BuyPrayer p => Prayers.Name(p.Prayer),
-        Decision.BuyRescue r => Rescues.Name(r.Item),
-        Decision.Learn d => Talents.Describe(d.Talent).Name,
-        Decision.Specialize d => Talents.Describe(d.Path).Name,
-        Decision.Train d => PathTalents.Describe(d.Choice).Name,
-        Decision.Carry d => Keepsakes.Describe(d.Keepsake).Name,
-        Decision.SetSkill d => Skill.Get(d.Skill).Name,
-        Decision.BuySkill d => $"Книга · {Skill.Get(d.Skill).Name}",
-        Decision.Link d => Skill.Describe(d.Support).Name,
-        Decision.Unlink d => $"Снять · {Skill.Describe(d.Support).Name}",
-        Decision.Attune d => Auras.Describe(d.Aura).Name,
-        Decision.SwitchSkills => "Смена набора",
-        Decision.Shape d => Facets.Describe(d.Facet).Name,
-        Decision.Rest => "Отдых",
-        Decision.Trade t => t.Salvage ? "Разбор" : "Продажа",
-        Decision.Buy => "Покупка",
-        Decision.Equip or Decision.Unequip => "Снаряжение",
-        Decision.Infuse d => Infusions.Describe(d.Infusion).Name,
-        Decision.Forge or Decision.Inscribe or Decision.Refine or Decision.Temper or Decision.Transfer => "Кузня",
-        Decision.Refund or Decision.RefundPath or Decision.RefundAtlas => "Сброс талантов",
-        Decision.LearnAtlas => "Таланты Атласа",
-        _ => "Подготовка"
     };
 }

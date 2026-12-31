@@ -8,6 +8,14 @@ internal sealed partial class Journey
     public CampWalk Courtyard { get; } = new();
     public string Gate { get; private set; } = "";
     public Choice? AtWell { get; private set; }
+    public StoryPage? AtGate { get; private set; }
+
+    public void ReadNames()
+    {
+        if (Exiting || Screen != Screen.Camp || AtGate == null) return;
+        Courtyard.Map(Courtyard.MapOpen);
+        Navigate(Choices.Single(row => row.Story != null).Open!());
+    }
 
     private void Arrive(Campaign run)
     {

@@ -20,7 +20,7 @@ public sealed partial class PartyRoom
             // A lobby vote, pause or seat change can replace the visible menu
             // without advancing the durable revision. A receipt still wins over a stale view.
             if (request.Revision != Revision || request.Sequence is long sequence && sequence != _seats[seat].Sequence)
-                return Refuse("Ситуация изменилась. Выберите заново.");
+                return Refuse("Состояние отряда изменилось. Выберите действие заново.");
 
             return request.Preview ? Preview(seat, request) : Execute(seat, request);
         }
@@ -64,6 +64,7 @@ public sealed partial class PartyRoom
         }
         else if (seat == Owner && _run != null && action.StartsWith("handoff:", StringComparison.Ordinal))
         {
+            if (_workshop != null) return Refuse("В мастерской нельзя передать хост.");
             int to = Living.FirstOrDefault(i => i != Owner && Present(i) && action == $"handoff:{i}", -1);
             if (to < 0 || !BeginTransfer(to)) return Refuse("Проверьте получателя и размер журнала.");
         }
@@ -75,7 +76,8 @@ public sealed partial class PartyRoom
                 return Refuse("Состав изменился или голос уже принят.");
             else if (_lobby.Campaign is { } start)
             {
-                if (!Persist(NetworkJournal.Start(_format, start), start))
+                if (_workshop != null) AcceptRun(start);
+                else if (!Persist(NetworkJournal.Start(_format!, start), start))
                 {
                     ResetLobby();
                     Publish();
@@ -110,7 +112,7 @@ public sealed partial class PartyRoom
                 if (_discussion.Pending == null)
                     return Commit(seat, request, _discussion);
             }
-            else return Refuse("Голосование закрыто или вы ответили.");
+            else return Refuse("Голосование завершено или вы уже ответили.");
         }
         else if (action.StartsWith("signal:", StringComparison.Ordinal))
         {
@@ -133,7 +135,7 @@ public sealed partial class PartyRoom
         {
             var option = Available(_run, seat).FirstOrDefault(c => c.Id == action);
             if (option == null) return Refuse("Выберите действие из списка.");
-            var candidate = _journal!.Restore();
+            var candidate = _workshop?.Restore(_run) ?? _journal!.Restore();
             if (!candidate.Play(seat, option.Decision)) return Refuse("Сейчас это действие недоступно.");
             if (candidate.Pending == null) return Commit(seat, request, candidate);
             foreach (var member in _seats) member.CloseSection();

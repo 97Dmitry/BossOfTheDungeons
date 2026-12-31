@@ -1,12 +1,12 @@
 using BossOfTheDungeons.Application.Rooms.Contracts;
+using BossOfTheDungeons.Application.Workshop;
 using BossOfTheDungeons.Desktop.Play;
 using BossOfTheDungeons.Infrastructure.Multiplayer.Client;
 
 namespace BossOfTheDungeons.Desktop.Network;
 
-// Only the game thread reads the displayed page and changes its selection.
-// The worker owns all sockets and leases. Every input belongs to exactly one
-// page, even if a vote or a reconnect replaced its actions between two frames.
+// A vote or reconnect can replace actions between frames. The game thread
+// submits input only if the worker still expects an answer for this page.
 internal sealed partial class NetworkSession : IDisposable
 {
     private sealed record Input(int Index, string? Text = null, bool Preview = false);
@@ -20,15 +20,17 @@ internal sealed partial class NetworkSession : IDisposable
     private sealed class CancelPage : Exception;
     private readonly CancellationTokenSource _stop = new();
     private readonly Task _worker;
+    private readonly HallPack? _pack;
     private CancellationToken Token => _stop.Token;
     private volatile Page _latest = Working("Подготовка отряда");
     private Page _visible;
 
     public NetworkSession(int? seed = null, string? host = null, string? guest = null,
-        string? path = null, int? players = null, string? recovery = null)
+        string? path = null, int? players = null, string? recovery = null, HallPack? pack = null, bool create = false)
     {
         _visible = _latest;
-        _worker = Task.Run(() => Run(seed, host, guest, path, players, recovery));
+        _pack = pack;
+        _worker = Task.Run(() => Run(seed, host, guest, path, players, recovery, create));
     }
 
     public string Title => _visible.Title;
@@ -40,10 +42,16 @@ internal sealed partial class NetworkSession : IDisposable
     public string? Notice => _visible.Notice;
     public string? ClipboardText => _visible.Copy?[Selected];
     public RoomView? Room => _visible.Room;
-    // A forecast obscures the controls but keeps the authoritative scene alive.
+    // Opening a forecast must not interrupt the last confirmed turn.
     public RoomView? FeedbackRoom => Room ?? _visible.Background;
     public bool InRoom => Room != null;
     public string? ActionId => Room is { } view && Selected < view.Choices.Length ? view.Choices[Selected].Id : null;
+    // The first local row keeps the ending accessible after a hero dies and loses all host actions.
+    public RoomStory? Story => Room is { Story: { } page } view &&
+        (Selected == view.Choices.Length || ActionId is { } id &&
+            !id.StartsWith("handoff:", StringComparison.Ordinal) &&
+            !id.StartsWith("allow-", StringComparison.Ordinal) &&
+            !id.StartsWith("deny-", StringComparison.Ordinal)) ? page : null;
     public bool CanPreview => ActionId is { } id && Room?.Battle?.Brace == null &&
         !id.StartsWith("signal:", StringComparison.Ordinal);
     public string[] Lines => _visible.Lines ?? Room?.Lines ?? [];
@@ -127,19 +135,23 @@ internal sealed partial class NetworkSession : IDisposable
     private static bool ConnectionError(Exception error) => PartyClient.ConnectionError(error) ||
         error is UnauthorizedAccessException or ArgumentException or InvalidDataException or NotSupportedException;
 
-    private async Task Run(int? seed, string? host, string? guest, string? path, int? players, string? recovery)
+    private async Task Run(int? seed, string? host, string? guest, string? path, int? players, string? recovery, bool create)
     {
         try
         {
             try
             {
-                if (host != null) await Host(host, path, players, seed);
+                if (_pack != null && (host != null || create))
+                    await HostWorkshop(host ?? await SelectAddress(), players, seed, _pack);
+                else if (_pack != null) await Guest(guest ?? await Invitation(), null);
+                else if (host != null) await Host(host, path, players, seed);
                 else if (guest != null) await Guest(guest, recovery);
                 else await StartMenu(seed);
             }
             catch (Exception error) when (!Token.IsCancellationRequested && ConnectionError(error))
             {
-                await Inform("Проверьте адрес, отпечаток и путь к отдельному файлу отряда. Закройте другие программы, открывшие этот поход.",
+                await Inform(_pack != null ? "Сверьте адрес и отпечаток. Уточните у хоста, открыта ли комната." :
+                    "Сверьте адрес и отпечаток хоста. Если открываете файл отряда, проверьте путь и закройте другие копии игры с этим походом.",
                     "Не удалось открыть комнату");
             }
         }

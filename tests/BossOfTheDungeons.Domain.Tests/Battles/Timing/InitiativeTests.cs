@@ -33,7 +33,7 @@ public sealed class InitiativeTests
     [InlineData(10.004f, 0, 10)]
     [InlineData(9.5f, 15, 8.08f)]
     [InlineData(float.MaxValue, 100, 6)]
-    public void ClampAndRoundAfterSlowing(float speed, float slow, float expected) =>
+    public void SlowingAppliesBeforeInitiativeIsClampedAndRounded(float speed, float slow, float expected) =>
         Assert.Equal(expected, Initiative.Calculate(speed, slow));
 
     [Theory]

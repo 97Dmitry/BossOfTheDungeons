@@ -7,7 +7,7 @@ public sealed class CryptBalanceTests(ITestOutputHelper output)
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void CompareCryptAndTreasuryFromTheSameSixthFloor(bool tactical)
+    public void CryptBattlesTakeMoreTicksThanTreasuryBattlesAcrossMatchedStarts(bool tactical)
     {
         var strategy = tactical ? Strategy.Tactical : Strategy.Equipped;
         var groups = new List<(Result Hall, Result Crypt)>();

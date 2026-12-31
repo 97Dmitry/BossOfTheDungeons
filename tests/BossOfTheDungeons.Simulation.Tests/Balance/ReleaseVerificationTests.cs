@@ -76,7 +76,7 @@ public sealed class ReleaseVerificationTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void CompareAnActualNeedlesDropWithAndWithoutFanAgainstTheSameTwins()
+    public void EquippingNeedlesAndThenLinkingFanEachChangeTwinGuardianOutcomes()
     {
         const CharacterClassEnum kind = CharacterClassEnum.Shadow;
         var build = ClassBuilds.For(kind, Ascendancy.Trickster);
@@ -123,7 +123,7 @@ public sealed class ReleaseVerificationTests(ITestOutputHelper output)
     [InlineData(CharacterClassEnum.Thief)]
     [InlineData(CharacterClassEnum.Paladin)]
     [InlineData(CharacterClassEnum.Ranger)]
-    public void AFreeFourthSlotIsComparedWithRealTrophiesOnFreshSeeds(CharacterClassEnum heroClass)
+    public void TrophyBuildsMatchTheControlUntilTheyFillTheFourthSlot(CharacterClassEnum heroClass)
     {
         foreach (var path in Talents.Paths(heroClass))
         {

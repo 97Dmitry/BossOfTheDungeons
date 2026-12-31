@@ -40,7 +40,7 @@ public sealed class DiscoveryGuideTests
     }
 
     [Fact]
-    public void EveryUniqueIncludesItsRuleAndTheRightSources()
+    public void EachUniqueItemListsItsEffectAndDropSources()
     {
         foreach (var id in Enum.GetValues<UniqueId>().Where(id => id != UniqueId.None))
         {
@@ -62,7 +62,17 @@ public sealed class DiscoveryGuideTests
     }
 
     [Fact]
-    public void EveryListedMechanicHasItsOwnExplanation()
+    public void SecondPhaseGuideGivesTheTimingHealthThresholdAndDamageIncrease()
+    {
+        var entry = DiscoveryGuide.Mechanic(EventKind.Enrage);
+        Assert.Equal("Вторая фаза", entry.Name);
+        Assert.Contains("в конце своего хода", entry.Effect);
+        Assert.Contains("не больше половины здоровья", entry.Effect);
+        Assert.Contains("атаки становятся на 25% сильнее", entry.Effect);
+    }
+
+    [Fact]
+    public void EachListedMechanicHasAUniqueHeadingAndAnExplanation()
     {
         var kinds = DiscoveryGuide.Mechanics;
         var expected = Enum.GetValues<EventKind>().Except([EventKind.Strike, EventKind.EnemyStrike, EventKind.Death]);

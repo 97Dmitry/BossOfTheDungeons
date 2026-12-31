@@ -92,7 +92,7 @@ public sealed class FoundBuildTests(ITestOutputHelper output)
     [InlineData(CharacterClassEnum.Thief, Ascendancy.Arsonist)]
     [InlineData(CharacterClassEnum.Shadow, Ascendancy.Trickster)]
     [InlineData(CharacterClassEnum.ShadowMage, Ascendancy.Alchemist)]
-    public void CompareEarnedPagesAndJewelryAgainstTheActualLoadout(CharacterClassEnum kind, Ascendancy path)
+    public void FoundPagesAndJewelryChangeDecisionsAgainstTheSameOpponents(CharacterClassEnum kind, Ascendancy path)
     {
         bool fire = kind is CharacterClassEnum.Mage or CharacterClassEnum.Thief;
         // Distill Venom must be found, selected by the bot and used on a

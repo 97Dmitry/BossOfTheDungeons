@@ -7,6 +7,8 @@ namespace BossOfTheDungeons.Desktop.Rendering;
 internal static class CampLayout
 {
     public static Rectangle Map => new(26, 727, 245, 58);
+    public static Rectangle Names => new(484, 172, 472, 76);
+    public static Rectangle MapNames => new(78, 26, 532, 50);
     public static Rectangle Use => new(895, 727, 289, 58);
     public static Rectangle Exit => new(1203, 727, 215, 58);
 

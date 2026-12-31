@@ -5,6 +5,7 @@ namespace BossOfTheDungeons.Presentation.Campaigns;
 internal sealed class Game(Menu menu, ICampaignStore? store, int? seed)
 {
     public bool? NetworkHost { get; private set; }
+    public bool Workshop { get; private set; }
 
     public int Run()
     {
@@ -14,7 +15,7 @@ internal sealed class Game(Menu menu, ICampaignStore? store, int? seed)
             menu.Show("Не удалось открыть поход", new Panel
             {
                 { Terminal.SafeText(error), Tone.Red },
-                "Если файл доступен, выйдите из игры и сделайте резервную копию перед новым походом.",
+                "Перед новым походом выйдите из игры и по возможности скопируйте файл сохранения.",
                 { Terminal.SafeText(store!.Location), Tone.Dim }
             });
         }
@@ -45,6 +46,10 @@ internal sealed class Game(Menu menu, ICampaignStore? store, int? seed)
                 case 6 or 7 when store != null:
                     NetworkHost = choice == 6;
                     return Finish(campaign);
+                case 8 when store != null:
+                case 5 when store == null:
+                    Workshop = true;
+                    return Finish(campaign);
                 default: return Finish(campaign);
             }
         }
@@ -66,7 +71,7 @@ internal sealed class Game(Menu menu, ICampaignStore? store, int? seed)
             {
                 0 => "Журнал заполнен · только просмотр",
                 <= 128 and int left => $"Журнал · Осталось решений: {left}",
-                _ => campaign.Archive?.Error == null ? null : "Ошибка хроники · откройте «Хронику»"
+                _ => campaign.Archive?.Error == null ? null : "Ошибка Хроники · проверьте запись"
             };
     }
 
@@ -165,7 +170,7 @@ internal sealed class Session(CampaignSession campaign, Menu menu, Action refres
         {
             DecisionStatus.JournalFull => "Доступен только просмотр похода.",
             DecisionStatus.ExitReserved => "Последняя запись нужна, чтобы выйти с добычей.",
-            _ => $"Для боя не хватает места в журнале. Нужно свободных записей — {result.RequiredEntries}."
+            _ => $"В журнале мало места. Для боя нужно записей — {result.RequiredEntries}."
         };
         var panel = new Panel { message };
         if (Run.State == CampaignState.Crossroads) panel.Add("Заберите добычу в убежище.", Tone.Gold);

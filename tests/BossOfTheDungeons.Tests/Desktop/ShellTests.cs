@@ -27,6 +27,36 @@ public sealed class ShellTests
     }
 
     [Fact]
+    public void AuthorCanCreateAndReopenAFileFromTheTitleScreen()
+    {
+        var folder = Directory.CreateTempSubdirectory("botd-title-");
+        try
+        {
+            string path = Path.Combine(folder.FullName, "Первые залы.json");
+            using var client = new GameClient(Launch.Parse(["--no-save", "--seed", "-101"])!);
+            Pick(client, "Мастерская залов");
+            Pick(client, "Создать или изменить");
+            client.Page.Submit(path);
+            var browser = Assert.IsType<HallBrowser>(client.Browser);
+            Assert.NotNull(browser.Designer);
+            Assert.Equal(-101, browser.Seed);
+            Assert.True(File.Exists(path));
+            browser.Back();
+            browser.Back();
+            client.Poll();
+            Assert.False(client.Exiting);
+            Assert.Null(client.Browser);
+            Pick(client, "Испытать маршрут");
+            Assert.Equal(path, client.Page.Initial);
+            client.Page.Submit(path);
+            Assert.Null(client.Browser!.Designer);
+            Assert.Equal(browser.Pack.Checksum, client.Browser.Pack.Checksum);
+            Assert.Single(folder.GetFiles());
+        }
+        finally { folder.Delete(true); }
+    }
+
+    [Fact]
     public void NoSaveRetainsANamedHeroAcrossMenus()
     {
         using var client = new GameClient(Launch.Parse(["--no-save", "--seed", "37"])!);
@@ -90,7 +120,7 @@ public sealed class ShellTests
     }
 
     [Fact]
-    public void AnInspectionRestoresTheSameMoveAndNeverCommits()
+    public void ClosingInspectionRestoresTheSelectedMoveWithoutCommittingIt()
     {
         using var session = CampaignSession.Open();
         var game = Launch.Parse(["--demo"])!.Begin(session);

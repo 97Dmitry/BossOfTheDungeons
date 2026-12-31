@@ -239,6 +239,18 @@ public sealed partial class PartyProcessTests
                 await desktop.Act("skill:Cover", preview: true);
                 await desktop.Until(s => s.Room?.Revision == 1);
                 await guest.Until("ревизия 1 · экран");
+                await desktop.Act("section-names");
+                await desktop.Until(s => s.Room?.Story is { Voting: false });
+                Assert.Equal(StoryChapter.Gates, desktop.Room.Story!.Chapter);
+                await desktop.Act("name:Gates:Give", preview: true);
+                await desktop.Until(s => s.Room?.Story is { Voting: true });
+                long ballot = desktop.Room.Sequence;
+                await guest.Until(GateStory.Label(new(StoryChapter.Gates, StoryChoice.Give)));
+                await guest.Pick("Подтвердить предложение");
+                await desktop.Until(s => s.Room?.Sequence > ballot);
+                await desktop.Act("yes-");
+                await desktop.Until(s => s.Room?.Revision == 2);
+                await guest.Until("ревизия 2 · экран");
                 await desktop.Act("handoff:");
                 await desktop.Pick("Отмена");
                 await desktop.Act("handoff:");
@@ -263,7 +275,11 @@ public sealed partial class PartyProcessTests
             Assert.Equal(previous.AttemptId, current.AttemptId);
             Assert.Equal(2, current.Generation);
             Assert.Equal(1, current.HostSeat);
-            Assert.Equal("skill:Cover", Assert.Single(current.Commits).ActionId);
+            Assert.Equal(2, current.Revision);
+            Assert.Equal("skill:Cover", current.Commits[0].ActionId);
+            Assert.Equal(StoryChoice.Give, current.Restore().Names.Gates);
+            Assert.Equal(StoryChoice.Give, Assert.Single(oldEntry.Story).Choice);
+            Assert.Equal(oldEntry.Names, newEntry.Names);
         }
         finally { folder.Delete(true); }
     }

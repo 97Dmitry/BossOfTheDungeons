@@ -1,0 +1,62 @@
+{
+  "schema": 1,
+  "id": "two-doors",
+  "name": "У заставы",
+  "start": "fork",
+  "halls": [
+    {
+      "id": "fork",
+      "name": "Развилка",
+      "description": "У стража один ключ. Откроете ворота к монетному двору или спуститесь в каменоломню?",
+      "symbol": "Y",
+      "region": "gates",
+      "hazards": ["silence"],
+      "encounter": "sentry",
+      "exits": [
+        {
+          "id": "mint",
+          "name": "Монетный двор",
+          "description": "За воротами остался кошель сборщика податей.",
+          "symbol": "$",
+          "target": null,
+          "reward": "purse"
+        },
+        {
+          "id": "quarry",
+          "name": "Каменоломня",
+          "description": "В швах расколотого камня поблёскивают осколки.",
+          "symbol": "*",
+          "target": "quarry",
+          "reward": "crystals"
+        }
+      ]
+    },
+    {
+      "id": "quarry",
+      "name": "Медвежья штольня",
+      "description": "На крепях свежие следы когтей. Медведь залёг поперёк прохода.",
+      "symbol": "M",
+      "region": "mines",
+      "hazards": ["fury"],
+      "encounter": "beast",
+      "exits": [
+        {
+          "id": "mint",
+          "name": "Заброшенный рудник",
+          "description": "За перевёрнутой вагонеткой виден выход. Под колесом зажат кошель.",
+          "symbol": "$",
+          "target": null,
+          "reward": "purse"
+        }
+      ]
+    }
+  ],
+  "encounters": [
+    {"id": "sentry", "enemies": [{"kind": "guard", "life": 42, "strength": 6}]},
+    {"id": "beast", "enemies": [{"kind": "bear", "life": 28, "strength": 5}]}
+  ],
+  "rewards": [
+    {"id": "purse", "gold": 25, "experience": 10, "shards": 0, "healPercent": 0},
+    {"id": "crystals", "gold": 0, "experience": 10, "shards": 3, "healPercent": 0}
+  ]
+}

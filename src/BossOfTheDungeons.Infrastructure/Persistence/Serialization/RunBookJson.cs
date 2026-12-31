@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using BossOfTheDungeons.Application.Chronicle;
 
 namespace BossOfTheDungeons.Infrastructure.Persistence.Serialization;
@@ -13,9 +14,18 @@ internal static class RunBookJson
         RespectRequiredConstructorParameters = true,
         RespectNullableAnnotations = true,
         IgnoreReadOnlyProperties = true,
+        // IgnoreReadOnlyProperties does not apply to collections. Rebuild the
+        // archive pages from the four answers, never from saved display text.
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { OmitStoryPages } },
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }
     };
+
+    private static void OmitStoryPages(JsonTypeInfo contract)
+    {
+        if (contract.Type == typeof(Attempt))
+            contract.Properties.Remove(contract.Properties.Single(p => p.Name == nameof(Attempt.Story)));
+    }
 
     public static RunBook Read(Stream input)
     {

@@ -14,6 +14,7 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
     private readonly FittingPainter _fitting = new(actors, c);
     private readonly GrowthPainter _growth = new(actors, c);
     private readonly RoutePainter _route = new(c);
+    private readonly StoryPainter _story = new(c);
     public static Rectangle Replay => new(1020, 10, 376, 48);
     public static Rectangle Extra => Stage.Adjust;
 
@@ -80,6 +81,7 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
         var hero = classes ? (CharacterClassEnum)game.Selected : game.ReviewHero?.Class ?? run?.Hero.Class;
         bool map = game.Screen == Screen.Camp;
         List(map ? $"Карта · {game.Title}" : game.Title, game.Choices, game.Selected);
+        if (map && game.AtGate is { } page) StoryPainter.Plaque(c, page, map: true);
         if (game.Choices.Count > 8 && game.Notice == null)
             c.Label(c.Hints("PgUp / PgDn   Листать список"), 78, 745, 21, Muted, 532);
         if (game.HasLog) c.Button(Stage.Journal, "J   Журнал", false);
@@ -88,12 +90,18 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
             c.Fill(681, 14, 510, 40, Ink * .9f);
             c.Label(watch, 936, 20, 23, Teal, 498, true);
         }
+        if (!map && chosen.Story != null)
+        {
+            _story.Draw(chosen.Story, chosen, game.AcceptLabel);
+            c.Button(Stage.Back, game.CanGoBack ? "Esc   Назад" : "Esc   В меню", false);
+            return;
+        }
         if (chosen.Fitting is { } fitting)
         {
             _fitting.Draw(game, fitting, time, still, drag);
             c.Button(Stage.Back, "Esc   Назад", false);
             if (game.AdjustHint.Length > 0) c.Button(Stage.Adjust, $"← →   {game.AdjustHint}", false);
-            else Bottom(Workshop.Position(fitting.Slot));
+            else Bottom(EquipmentMenu.SlotName(fitting.Slot));
             return;
         }
         bool inspect = game.Screen == Screen.Inspect;
@@ -170,6 +178,8 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
             c.Label(c.Hints("Ctrl+V   Вставить        Ctrl+A   Заменить всё"), 1052, 539, 23, Muted, 632, true);
             c.Button(Stage.Accept, "Продолжить", true);
         }
+        else if (net?.Story is { } story)
+            _story.Draw(story, chosen, net.Busy ? "Подождите…" : chosen.Name);
         else
         {
             if (home)

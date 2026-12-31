@@ -21,12 +21,12 @@ internal sealed partial class Journey
     private Sheet ArchivePage(bool manage)
     {
         if (_session.Archive is not { } archive)
-            return new(Screen.Archive, "Хроника", [new("В меню", "В походе без сохранения хроника недоступна.")]);
+            return new(Screen.Archive, "Хроника", [new("В меню", "Без сохранения Хроника недоступна.")]);
 
         Choice AttemptRow(string label, string description, string name, StartConditions start)
         {
             if (!manage || start.PartySize > 1) return new(label, description);
-            return new(label, $"{description} Повторите условия с первого этажа.", Confirmation:
+            return new(label, $"{description} Начните новый поход с тем же сидом и режимом.", Confirmation:
                 $"Выбрать героя для новой попытки? Сид {start.Seed} · {start.Rules.Name}. Текущий поход пока не изменится.")
             {
                 OnAccept = () => Repeat(start.Seed, start.Rules, name, start.Class)
@@ -38,7 +38,7 @@ internal sealed partial class Journey
         var mechanics = DiscoveryGuide.Mechanics.Where(knowledge.Events.Contains).ToArray();
         var rows = new List<Choice>();
         if (_session.LoadError is { } reason) rows.Add(new("Только чтение", reason));
-        if (archive.Error is { } error && error != _session.LoadError) rows.Add(new("Ошибка хроники", error));
+        if (archive.Error is { } error && error != _session.LoadError) rows.Add(new("Ошибка Хроники", error));
         rows.Add(new("Последние походы", $"Попыток {book.Attempts.Length} из {RunBook.Limit}.",
             book.Attempts.IsEmpty ? "Нет записей." : null, Open: () => new(Screen.Archive, "Попытки",
                 book.Attempts.Select(a =>
@@ -66,14 +66,26 @@ internal sealed partial class Journey
         rows.Add(new("Открытия", $"Врагов {knowledge.Enemies.Count} · Механик {mechanics.Length} · " +
             $"Трофейных умений {knowledge.Skills.Count} · Уникальных вещей {knowledge.Items.Count}.",
             Open: () => FieldGuide.Open(knowledge)));
+        var stories = book.Attempts.Where(a => a.Story.Length > 0).ToArray();
+        if (stories.Length > 0)
+            rows.Add(new(StoryBook.Title, "Найдите поход и прочтите, что стало с теми, кого вы встретили.",
+                Open: () => new(Screen.Archive, StoryBook.Title, stories.Select(a =>
+                {
+                    var pages = a.Story;
+                    string status = a.Transferred ? "Передано" : StateName(a.State);
+                    string role = a.Start.PartySize > 1 ? $"Отряд · {a.Start.PartySize}" : a.Start.Rules.Name;
+                    return new Choice($"{a.Name} · {status}", $"{role} · Сид {a.Start.Seed} · Побед {a.Cleared}",
+                        Open: () => StoryBook.Pages(pages))
+                    { Story = pages[0] };
+                }).ToArray())));
         if (manage)
         {
-            rows.Add(new("Обновить из сохранения", "Заново учесть сохранённый поход в хронике.",
+            rows.Add(new("Обновить из сохранения", "Обновить запись об этом походе в Хронике.",
                 _session.SaveError == null ? null : "Сначала сохраните поход.")
             {
                 OnAccept = () => { archive.Retry(); Archive(); }
             });
-            const string clear = "Удалить все результаты, достижения и открытия? Отменить удаление нельзя. Текущий поход сохранится.";
+            const string clear = "Стереть все записи о походах, рекорды, достижения и открытия? Отменить это нельзя. Текущий поход сохранится.";
             rows.Add(new("Очистить хронику", clear, Confirmation: clear)
             {
                 OnAccept = () => { archive.Clear(); Archive(); }

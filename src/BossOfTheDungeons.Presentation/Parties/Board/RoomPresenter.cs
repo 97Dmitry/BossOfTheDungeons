@@ -40,9 +40,19 @@ public sealed partial class PartyBoard
                     Option(admission.Deny, $"Отклонить {admission.Code}");
                     break;
                 case RoomSection.Lobby lobby:
-                    lines.Add("Сбор отряда. Файл похода будет у хоста.");
-                    lines.Add("Новый хост получит имена героев, сид и всю историю решений, включая покупки и награды.");
-                    lines.Add("У каждого своя добыча. Опыт за этаж получают все. Если все погибнут, отряд спасёт только молитва «О возврате».");
+                    if (lobby.Mod is { } mod)
+                    {
+                        lines.Add($"Сбор отряда. Мастерская · {lobby.PackName} · сид {lobby.Seed}");
+                        lines.Add($"Набор «{mod.Id}» · схема {mod.Schema} · SHA-256 {mod.Checksum}");
+                        lines.Add("У подключённых игроков один и тот же набор. Чтобы начать бой, подтвердите состав отряда.");
+                        lines.Add("Пробную добычу получат выжившие. В мастерской нет сохранений, передачи хоста и рейтинга.");
+                    }
+                    else
+                    {
+                        lines.Add("Сбор отряда. Файл похода будет у хоста.");
+                        lines.Add("Новый хост получит имена героев, сид и всю историю решений, включая покупки и награды.");
+                        lines.Add("У каждого своя добыча. Опыт за этаж получают все. Если все погибнут, отряд спасёт только молитва «О возврате».");
+                    }
                     for (int i = 0; i < lobby.Roster.Count; i++)
                     {
                         string who = lobby.Roster[i] is { } member ? DescribeMember(member) : "свободно";
@@ -85,7 +95,7 @@ public sealed partial class PartyBoard
                     foreach (string absent in field.Absent) lines.Add($"{absent} · нет связи");
                     break;
                 case RoomSection.Pause pause:
-                    lines.Add("Пауза. Ждём всех живых героев. Когда они будут на связи, каждому нужно выбрать «Продолжить поход».");
+                    lines.Add("Пауза. Когда все живые герои вернутся на связь, каждому нужно выбрать «Продолжить поход».");
                     foreach (string ready in pause.Ready) lines.Add($"{ready} · готов продолжить");
                     Option(pause.Resume, "Продолжить поход");
                     break;
@@ -112,7 +122,7 @@ public sealed partial class PartyBoard
                     Option(offer.Cancel, "Отменить передачу");
                     break;
                 case RoomSection.Transferred transferred:
-                    lines.Add($"Передано · {transferred.Name} · поколение {transferred.Generation}. С файла прежнего хоста продолжить поход нельзя.");
+                    lines.Add($"Передано · {transferred.Name} · поколение {transferred.Generation}. Из файла прежнего хоста продолжить поход нельзя.");
                     lines.Add("Если передача прервалась, повторите доставку разрешения с тем же файлом. Для игры попросите приглашение у нового хоста.");
                     Option(transferred.Recover, "Повторить доставку разрешения");
                     break;

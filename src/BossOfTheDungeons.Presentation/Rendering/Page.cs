@@ -36,6 +36,7 @@ internal sealed record Page(string Title, IReadOnlyList<Option> Options, Func<in
     public string? Footer { get; init; }
     public string? Notice { get; init; }
     public bool CanHelp { get; init; } = true;
+    public bool FreeText { get; init; }
     public Action<Layout>? Draw { get; init; }
     public bool Animated { get; init; }
     public bool PlayImpact { get; init; }

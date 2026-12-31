@@ -14,16 +14,16 @@ namespace BossOfTheDungeons.Desktop.Network;
 internal sealed partial class NetworkSession
 {
     private const string Internet = "internet";
-    private const string Privacy = "Оператор ретранслятора видит адреса и объём трафика. Игроки обмениваются зашифрованными данными.";
-    private const string Trust = "Поход хранится у хоста. При передаче хоста другой игрок получит имена, сид и всю историю решений, включая покупки и награды.";
-    private const string Recovery = "Укажите файл, полученный при передаче хоста. Нужен прежний хост с тем же сохранением.";
+    private const string RelayPrivacy = "Оператор ретранслятора видит адреса и объём трафика. Игроки обмениваются зашифрованными данными.";
+    private const string HandoffPrivacy = "Поход хранится у хоста. При передаче хоста другой игрок получит имена, сид и всю историю решений, включая покупки и награды.";
+    private const string RecoveryInstructions = "Выберите копию похода, полученную при передаче хоста. Прежний хост должен открыть исходное сохранение.";
 
     private async Task StartMenu(int? seed)
     {
         switch (await Pick("Сетевой поход",
-            new("Создать или продолжить", "Для отряда нужен отдельный файл SQLite. " + Trust),
-            new("Присоединиться", "Приготовьте приглашение и отдельный отпечаток хоста. " + Trust),
-            new("Восстановить передачу", Recovery)))
+            new("Создать или продолжить", "Для отряда нужен отдельный файл SQLite. " + HandoffPrivacy),
+            new("Присоединиться", "Попросите приглашение у хоста. Отпечаток сверьте по другому каналу. " + HandoffPrivacy),
+            new("Восстановить передачу", RecoveryInstructions)))
         {
             case 0:
                 await Host(await SelectAddress(), null, null, seed);
@@ -32,14 +32,14 @@ internal sealed partial class NetworkSession
                 await Guest(await Invitation(), null);
                 break;
             case 2:
-                await Guest(await Invitation(), await Ask("Копия похода", Recovery));
+                await Guest(await Invitation(), await Ask("Копия похода", RecoveryInstructions));
                 break;
         }
     }
 
     private Task<string> Invitation() => Ask("Приглашение", "Вставьте HTTPS-адрес из приглашения друга с помощью Ctrl+V.",
         valid: s => Uri.TryCreate(s, UriKind.Absolute, out var address) && PartyClient.IsValidAddress(address),
-        warning: "Вставьте только HTTPS-адрес гостя, без команды запуска.");
+        warning: "Вставьте HTTPS-адрес из приглашения без команды запуска.");
 
     private async Task<PartyMember> Member()
     {
@@ -60,8 +60,8 @@ internal sealed partial class NetworkSession
             [.. addresses.Select(a => new Choice(a.ToString(), IPAddress.IsLoopback(a)
                 ? "Только на этом компьютере. Игра выберет свободный порт."
                 : "Для игроков в общей локальной сети. Игра выберет свободный порт.")),
-            new("Указать IP и порт", "Для игры в локальной сети. Порт 0 означает выбор свободного порта."),
-            new("Через интернет", Privacy + " Нужны адрес оператора и файл host.key.")]);
+            new("Указать IP и порт", "Для игры в локальной сети. Укажите 0, чтобы игра сама выбрала свободный порт."),
+            new("Через интернет", RelayPrivacy + " Нужны адрес оператора и файл host.key.")]);
         if (picked < addresses.Length) return new IPEndPoint(addresses[picked], 0).ToString();
         if (picked > addresses.Length) return Internet;
         return await Ask("Локальный IP и порт", "Например, 192.168.1.12:0", valid: s => Local(s) != null,
@@ -89,7 +89,7 @@ internal sealed partial class NetworkSession
             return await PartyHost.Open(local, Token);
         }
 
-        // A preconfigured key may only be used with its preconfigured operator.
+        // Prompting for one missing value could send a saved key to a different relay.
         string? value = Environment.GetEnvironmentVariable("BOTD_RELAY_ADDRESS");
         string? key = Environment.GetEnvironmentVariable("BOTD_RELAY_KEY_FILE");
         if (string.IsNullOrEmpty(value) != string.IsNullOrEmpty(key))
@@ -98,12 +98,12 @@ internal sealed partial class NetworkSession
             throw new CancelPage();
         }
         if (string.IsNullOrEmpty(value))
-            value = await Ask("Адрес ретранслятора", "Вставьте адрес доверенного оператора. Приглашение гостя сюда не подходит.");
+            value = await Ask("Адрес ретранслятора", "Укажите адрес ретранслятора, которому доверяете. Приглашение в комнату сюда не подходит.");
         if (!Uri.TryCreate(value, UriKind.Absolute, out var uri) || !RelayAddress.TryParse(uri, false, out var relay))
             throw new InvalidDataException();
         if (string.IsNullOrEmpty(key))
-            key = await Ask("Путь к host.key", "Укажите имя файла ключа для этого ретранслятора. В Linux файлу нужны права 600 или 400.");
-        if (await Pick("Создать комнату?", new("Создать", $"{relay.Origin} · {Privacy}"), new("Отмена", Trust)) != 0)
+            key = await Ask("Путь к host.key", "Укажите путь к ключу этого ретранслятора. В Linux задайте файлу права 600 или 400.");
+        if (await Pick("Создать комнату?", new("Создать", $"{relay.Origin} · {RelayPrivacy}"), new("Отмена", HandoffPrivacy)) != 0)
             throw new CancelPage();
         Wait("Проверяем ретранслятор");
         return await PartyHost.OpenInternet(relay, RelayIdentity.ReadToken(key), Token);

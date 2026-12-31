@@ -47,7 +47,7 @@ public sealed class TollkeeperTests
     }
 
     [Fact]
-    public void GuardAndInterruptionProvideDifferentCountersToCollection()
+    public void GuardShocksTheCollectorWhileInterruptCancelsTheWholeMove()
     {
         var hero = Hero();
         var start = Fight(hero, Foe(EnemyKind.Tollkeeper));

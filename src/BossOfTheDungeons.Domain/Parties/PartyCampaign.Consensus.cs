@@ -2,8 +2,10 @@ namespace BossOfTheDungeons.Domain.Parties;
 
 public sealed partial class PartyCampaign
 {
-    private bool Valid(PartyDecision decision) => Alive(decision.Seat) && decision switch
+    private bool CanPropose(PartyDecision decision) => Alive(decision.Seat) && decision switch
     {
+        PartyDecision.Passage passage => passage.Seat == Leader && State == CampaignState.Crossroads &&
+            CurrentHall is { } hall && hall.Id == passage.HallId && hall.Exits.Any(e => e.Id == passage.ExitId),
         PartyDecision.Propose { Action: Decision.RefundAtlas, Payer: int payer } refund =>
             refund.Seat == Leader && State == CampaignState.Camp && Atlas is { Talents.Count: > 0 } &&
             Alive(payer) && Heroes[payer].Gold >= Atlas.RefundPrice,
@@ -18,6 +20,7 @@ public sealed partial class PartyCampaign
             Decision.EnterEcho => State == CampaignState.Crowned,
             Decision.Cache choice => Cache is { } cache && (!choice.Open || Living.All(i => cache.CanOpen(Heroes[i]))),
             Decision.Bargain deal => Trade is { } trade && (!deal.Accept || Living.All(i => trade.CanAccept(Heroes[i]))),
+            Decision.Testimony order => CurrentHall == null && State == CampaignState.Camp && Names.CanChoose(Cleared, order),
             Decision.Sign sign => OffersContracts && Living.All(i =>
                 Heroes[i].Shards >= EchoContract.Price && Offer(i, sign) != null),
             _ => false
@@ -50,11 +53,12 @@ public sealed partial class PartyCampaign
 
     public bool CanProposeCache(bool open) => CanProposeVisit(new Decision.Cache(open));
     public bool CanProposeTrade(bool accept) => CanProposeVisit(new Decision.Bargain(accept));
+    public bool CanProposeTestimony(Decision.Testimony order) => CanProposeVisit(order);
 
     private bool CanProposeVisit(Decision action)
     {
         var proposal = new PartyDecision.Propose(Leader, action);
-        return Pending?.Decision is not PartyDecision.Revive && Valid(proposal) &&
+        return Pending?.Decision is not PartyDecision.Revive && CanPropose(proposal) &&
             DecisionsLeft >= ProposalBudget(proposal, Living.Count());
     }
 
@@ -62,7 +66,7 @@ public sealed partial class PartyCampaign
     {
         // Only reserve on proposal. Each reply consumes one reserved entry.
         // A camp visit must still leave room to choose and fight the next hall.
-        bool visit = decision is PartyDecision.Propose { Action: Decision.Cache or Decision.Bargain };
+        bool visit = decision is PartyDecision.Propose { Action: Decision.Cache or Decision.Bargain or Decision.Testimony };
         int fight = visit || decision is PartyDecision.Propose { Action: Decision.Encounter }
             ? 2 * Initiative.MaxActions * votes : 0;
         int reserve = visit || decision is PartyDecision.Propose { Action: Decision.Venture or Decision.Trial } ||
@@ -74,7 +78,7 @@ public sealed partial class PartyCampaign
 
     private bool Propose(PartyDecision decision)
     {
-        if (!Valid(decision)) return false;
+        if (!CanPropose(decision)) return false;
         // An offer already expresses the consent of the giver. For a common
         // transition even the leader explicitly confirms the final terms.
         ImmutableArray<int> required = decision switch
@@ -93,8 +97,8 @@ public sealed partial class PartyCampaign
     private bool Confirm(PartyDecision.Confirm reply)
     {
         if (Pending is not { } proposal || proposal.Number != reply.Proposal ||
-            !proposal.Waiting.Contains(reply.Seat) || !Valid(proposal.Decision) ||
-            proposal.Decision is PartyDecision.Propose && !proposal.Required.SequenceEqual(Living)) return false;
+            !proposal.Waiting.Contains(reply.Seat) || !CanPropose(proposal.Decision) ||
+            proposal.Decision is PartyDecision.Propose or PartyDecision.Passage && !proposal.Required.SequenceEqual(Living)) return false;
         if (proposal.Confirmed.Length + 1 < proposal.Required.Length)
         {
             Pending = proposal with { Confirmed = proposal.Confirmed.Add(reply.Seat) };
@@ -104,6 +108,9 @@ public sealed partial class PartyCampaign
         Pending = null;
         switch (proposal.Decision)
         {
+            case PartyDecision.Passage passage:
+                TakePassage(passage);
+                break;
             case PartyDecision.Revive request:
                 Revive(request);
                 break;
@@ -120,7 +127,11 @@ public sealed partial class PartyCampaign
             case PartyDecision.Propose { Action: Decision.Encounter } entry:
                 if (Cache != null) ResolveCache(false);
                 if (Trade != null) ResolveTrade(false);
+                if (entry.Action is Decision.Enter) Names = Names.Depart(Cleared);
                 Enter(entry);
+                break;
+            case PartyDecision.Propose { Action: Decision.Testimony order }:
+                Names = Names.Choose(order);
                 break;
             case PartyDecision.Propose { Action: Decision.Cache choice }:
                 ResolveCache(choice.Open);

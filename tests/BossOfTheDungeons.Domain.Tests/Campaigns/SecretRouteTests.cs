@@ -71,7 +71,7 @@ public sealed class SecretRouteTests
     [InlineData(RunMode.OneLife, ChallengeId.None)]
     [InlineData(RunMode.Challenge, ChallengeId.SelfReliant)]
     [InlineData(RunMode.Challenge, ChallengeId.NoFlask)]
-    public void OptionalRouteRespectsTheChosenRules(RunMode mode, ChallengeId challenge)
+    public void RestrictedModesAllowTheCryptButRejectReturnPrayer(RunMode mode, ChallengeId challenge)
     {
         var run = CryptCheckpoint.Before(6, rules: new(mode, challenge));
         Assert.Contains(Route.Secret, run.Routes);

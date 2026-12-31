@@ -9,7 +9,7 @@ public abstract record RoomSection
     public sealed record Warning(bool Stopped, string? Message) : RoomSection;
     public sealed record Admission(PartyMember Member, string Code, string Allow, string Deny) : RoomSection;
     public sealed record Lobby(IReadOnlyList<PartyMember?> Roster, IReadOnlyList<bool> Confirmed,
-        string? Ready, string? Reset) : RoomSection;
+        string? Ready, string? Reset, ModStamp? Mod = null, string? PackName = null, int Seed = 0) : RoomSection;
     public sealed record Host(string Name, int Generation, Guid Attempt) : RoomSection;
     public sealed record Applied(string Actor, int Revision, string? Action) : RoomSection;
     public sealed record Braced(string Actor, string Partner, int Cost) : RoomSection;

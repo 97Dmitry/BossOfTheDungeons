@@ -652,7 +652,7 @@ public sealed class GameTests
     }
 
     [Fact]
-    public void SupportsToggleInPlaceAndReplaceWorksEvenWhileHoveringABlockedSupport()
+    public void ABlockedSupportDoesNotPreventSkillReplacement()
     {
         var frames = Play("1", "1", "Грач", "6", "7", "2", "2", "0", "0", "2", "1", "", "1", "s", "к", "2", "q");
         Assert.Contains("После снятия", frames[11]);
@@ -669,7 +669,7 @@ public sealed class GameTests
     }
 
     [Fact]
-    public void TransferringFromAnEarlierBagSlotKeepsTheCorrectItemSelectedAndReplaysTheResult()
+    public void RemovingAnEarlierDonorKeepsTheRecipientSelectedAndReplayable()
     {
         var run = Campaign.Start("Пепел", CharacterClassEnum.Warrior, 37);
         Assert.True(run.Play(new Decision.Trade(0, true)));
@@ -719,8 +719,9 @@ public sealed class GameTests
     {
         var terminal = new ScriptedTerminal("2", "99", "ы", "х", "ъ", "ц", "в", "ф", "ы", "");
         var menu = new Menu(terminal);
-        var page = new Page("Тест", [new("Один"), new("Два", Blocked: "Закрыто"), new("Три")],
-            i => new Panel { $"Выбор {i + 1}" });
+        var page = new Page("Выбор зала",
+            [new("Убежище"), new("Склеп", Blocked: "Закрыто"), new("Сокровищница")],
+            i => new Panel { $"Зал {i + 1}" });
         var adjustments = new List<int>();
         Assert.Equal(2, menu.Choose(() => page, 0, (_, delta) => adjustments.Add(delta)));
         Assert.Contains("Закрыто", terminal.Frames[1]);

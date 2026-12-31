@@ -132,7 +132,7 @@ public sealed class ArchiveScreenTests
         var broken = System.Text.Encoding.UTF8.GetBytes(content);
         Store.Chronicle = broken;
         var frames = Play(100, 25, "1", "1", "Ива", "e", "q");
-        Assert.Contains("Ошибка хроники", frames[^1]);
+        Assert.Contains("Ошибка Хроники", frames[^1]);
         Assert.Equal(CampaignState.Fighting, Store.Read()!.State);
         Play(100, 25, "6", "5", "0", "6", "1", "q");
         Assert.Same(broken, Store.Chronicle);
@@ -145,7 +145,7 @@ public sealed class ArchiveScreenTests
     {
         Store.FailChronicleWrites = true;
         var frames = Play(100, 25, "1", "1", "Ива", "e", "4", "q");
-        Assert.Contains("Ошибка хроники", frames[^1]);
+        Assert.Contains("Ошибка Хроники", frames[^1]);
         var journal = Assert.IsType<byte[]>(Store.Journal);
         Assert.Null(Store.Chronicle);
         Store.FailChronicleWrites = false;

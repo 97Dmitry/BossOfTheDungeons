@@ -57,7 +57,7 @@ public sealed class CoordinatedEnemyTests
     [Theory]
     [InlineData(EnemyKind.Kiln, SkillId.Basic, Move.Flare, 76, 76, 76)]
     [InlineData(EnemyKind.Ringer, SkillId.Slow, Move.Toll, 48, 56, 65)]
-    public void GuardOrInterruptAfterTheGuardianEarnsItsBoost(EnemyKind kind, SkillId skill,
+    public void GuardAndInterruptBothPreventALethalBoostedGuardianHit(EnemyKind kind, SkillId skill,
         Move heavy, int guardedLife, int controlGuardedLife, int interruptedLife)
     {
         var hero = Hero();
@@ -86,7 +86,7 @@ public sealed class CoordinatedEnemyTests
     [Theory]
     [InlineData(EnemyKind.Oracle, 11, 26, 7, EventKind.AidPower)]
     [InlineData(EnemyKind.Leech, 0, 36, 5, EventKind.AidDrain)]
-    public void GuardOrKillTheSourceBeforeTheRecipientActs(EnemyKind kind, int seed,
+    public void GuardingOrKillingTheSourceCancelsAidBeforeTheAllyStrikes(EnemyKind kind, int seed,
         int exposedLife, int exposedMana, EventKind effect)
     {
         var hero = Hero(CharacterClassEnum.Shadow);

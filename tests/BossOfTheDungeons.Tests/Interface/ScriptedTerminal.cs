@@ -15,7 +15,8 @@ internal sealed class ScriptedTerminal(params string[] inputs) : ITerminal
         var frame = Layout.Render(page, selected, scroll, Width, Height, false, ascii: Ascii);
         Frames.Add(frame.Text);
         if (!_lines.TryDequeue(out var line))
-            throw new InvalidOperationException($"Неожиданный экран:\n{frame.Text}");
+            throw new InvalidOperationException(
+                $"На экране {Frames.Count} ({Width}×{Height}) закончились команды сценария.\n{frame.Text}");
         return editing ? new Input(Key.Pick, Text: line) : Input.Parse(line).On(frame);
     }
 }

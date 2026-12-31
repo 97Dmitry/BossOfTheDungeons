@@ -12,12 +12,12 @@ internal sealed class RequestLedger
     private readonly Dictionary<(int Seat, Guid Id), string> _temporary = [];
     private readonly Queue<(int Seat, Guid Id)> _order = [];
 
-    public void Observe(NetworkJournal journal)
+    public void Observe(IReadOnlyList<NetworkCommit> commits)
     {
         // Relinquishing ownership advances no revisions. Only index new commits.
-        for (int i = _committed.Count; i < journal.Revision; i++)
+        for (int i = _committed.Count; i < commits.Count; i++)
         {
-            var command = journal.Commits[i];
+            var command = commits[i];
             var receipt = new Receipt(command.RequestId, command.ActionId, i + 1);
             _committed.Add((command.Seat, command.RequestId), receipt);
             _last[command.Seat] = receipt;

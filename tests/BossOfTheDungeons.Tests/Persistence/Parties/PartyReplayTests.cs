@@ -33,6 +33,59 @@ public sealed class PartyReplayTests : IDisposable
 
     private static PartyCampaign Reload(PartyCampaign run) => PartyReplay.Read(new MemoryStream(Save(run)));
 
+    [Fact]
+    public void AllFourNamesSurviveReloadBeforeTheBellAndContinueIntoTheAtlas()
+    {
+        var source = PartyCampaignTests.AtlasStart();
+        var run = PartyCampaign.Start(source.Roster, source.Seed, source.AttemptId);
+        var expected = new GateNames(StoryChoice.Give, StoryChoice.Keep, StoryChoice.Pass, StoryChoice.Give);
+        var store = Store;
+        using var session = store.OpenSession();
+        bool checkedCrown = false;
+        foreach (var original in source.History)
+        {
+            if (original is PartyDecision.Propose { Action: Decision.Enter })
+            {
+                var scene = run.Story[^1];
+                if (scene.Options.Length > 0)
+                    PartyCampaignTests.Agree(run, new Decision.Testimony(scene.Chapter, expected.Answer(scene.Chapter)));
+                if (run.Depth == Dungeon.CampaignDepth)
+                {
+                    store.WriteParty(run);
+                    run = store.ReadParty()!;
+                    Assert.Equal(expected, run.Names);
+                    Assert.All(run.Story, page => Assert.Null(page.Ending));
+                }
+            }
+            // Inserting ballots changes proposal numbers without changing combat.
+            PartyDecision decision = original is PartyDecision.Confirm reply
+                ? reply with { Proposal = run.Pending!.Number } : original;
+            Assert.True(run.Play(decision.Seat, decision));
+            if (run.State != CampaignState.Crowned || checkedCrown) continue;
+            checkedCrown = true;
+            var endings = run.Story;
+            Assert.Equal(4, endings.Length);
+            Assert.All(endings, page => Assert.NotNull(page.Ending));
+            var board = new PartyBoard();
+            for (int seat = 0; seat < run.Heroes.Count; seat++)
+            {
+                var lines = board.Describe(run, seat);
+                Assert.All(endings, page => Assert.Contains(page.Ending!, lines));
+            }
+            var attempt = Assert.Single(RunBook.Empty.Record(run).Attempts);
+            Assert.True(attempt.Valid);
+            Assert.Equal(expected, attempt.Names);
+            Assert.Equal(endings.Select(p => p.Dialogue), attempt.Story.Select(p => p.Dialogue));
+        }
+        Assert.True(checkedCrown);
+        Assert.NotNull(run.Atlas);
+        Assert.Equal(source.ElapsedTicks, run.ElapsedTicks);
+        Assert.Equal(source.Heroes.Select(h => (h.Gold, h.Shards, h.Health)), run.Heroes.Select(h => (h.Gold, h.Shards, h.Health)));
+        var restored = Reload(run);
+        Assert.Equal(expected, restored.Names);
+        Assert.Equal(run.Story.Select(p => p.Ending), restored.Story.Select(p => p.Ending));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

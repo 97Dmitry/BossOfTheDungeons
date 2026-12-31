@@ -5,7 +5,8 @@ public sealed partial class PartyCampaignTests
     [Theory]
     [InlineData(Route.Treasury, Route.Shelter, false)]
     [InlineData(Route.Shelter, Route.Altar, true)]
-    public void TheRouteTakenWhileASignerIsDeadCountsAfterRevivalAndReplay(Route second, Route third, bool fulfilled)
+    public void RoutesTakenWhileASignerIsDeadDetermineRewardsAfterRevivalAndReplay(
+        Route second, Route third, bool fulfilled)
     {
         // Seed 5 offers a seal on floor 16. Only journalled actions
         // change the heroes, so the exact death and revival can be replayed.

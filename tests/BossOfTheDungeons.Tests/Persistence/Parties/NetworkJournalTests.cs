@@ -140,7 +140,7 @@ public sealed class NetworkJournalTests : IDisposable
     [InlineData("Version", "Версия")]
     [InlineData("Revision", "Редакция")]
     [InlineData("NetworkVersion", "сетевой журнал")]
-    public void ChecksTheJournalAndRulesVersionsBeforeParsingRemovedCommands(string field, string expected)
+    public void UnsupportedVersionsFailBeforeDecodingObsoleteCommands(string field, string expected)
     {
         var journal = NetworkJournal.Start(NetworkJournalJson.Instance, Camp()).Append(Enter());
         var doc = JsonNode.Parse(NetworkJournalJson.Instance.Encode(journal))!;

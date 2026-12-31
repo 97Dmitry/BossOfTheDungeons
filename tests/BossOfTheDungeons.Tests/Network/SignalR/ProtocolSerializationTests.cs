@@ -49,6 +49,24 @@ public sealed class ProtocolSerializationTests
     }
 
     [Fact]
+    public void TheOptionalModStampCarriesOnlyAnIdSchemaAndChecksum()
+    {
+        var claim = Guest with { Mod = new("two-doors", 1, new string('a', 64)) };
+        var payload = Payload(claim);
+        Assert.Equal(claim, payload.Deserialize<JoinRequest>(Json));
+        var stamp = payload["mod"]!.AsObject();
+        Assert.Equal(["checksum", "id", "schema"], stamp.Select(field => field.Key).Order(StringComparer.Ordinal));
+        foreach (var field in stamp.ToArray())
+        {
+            var invalid = payload.DeepClone();
+            invalid["mod"]!.AsObject().Remove(field.Key);
+            Assert.Throws<JsonException>(() => invalid.Deserialize<JoinRequest>(Json));
+        }
+        stamp["path"] = "guest.json";
+        Assert.Throws<JsonException>(() => payload.Deserialize<JoinRequest>(Json));
+    }
+
+    [Fact]
     public void OptionalFieldsRemainOptionalAndRecoveryAndPreviewRoundTrip()
     {
         var join = Payload(new { Guest.Name, Guest.Class, Guest.Protocol, Guest.Rules, Guest.Edition });
@@ -97,6 +115,28 @@ public sealed class ProtocolSerializationTests
         Assert.True(payload.Remove("action"));
         var json = payload.ToJsonString()[..^1] + "," + field + "}";
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<GameRequest>(json, Json));
+    }
+
+    [Fact]
+    public void TheStoryFrameCarriesOneSceneWithoutSendingAnswersOrCommands()
+    {
+        var run = PartyCampaign.Start([new("Лис", CharacterClassEnum.Warrior), new("Ива", CharacterClassEnum.Mage)], 37);
+        var board = new PartyBoard();
+        var frame = Assert.IsType<RoomStory>(RoomStory.Capture(run, RoomStory.Section));
+        var view = new RoomView(Move.Attempt, 1, 0, 1, 1, board.Describe(run, 1, section: RoomStory.Section), [], Story: frame);
+        var payload = Payload(view);
+        Assert.Equal(frame, payload.Deserialize<RoomView>(Json)!.Story);
+        Assert.InRange(JsonSerializer.SerializeToUtf8Bytes(view, Json).Length, 1, PartyWire.MaxPayload);
+        Assert.True(frame.Valid());
+        Assert.False((frame with { Dialogue = "\u001b[0m" }).Valid());
+        Assert.False((frame with { Mood = (StoryMood)99 }).Valid());
+        Assert.False((frame with { Chapter = (StoryChapter)99 }).Valid());
+        Assert.False((frame with { Speaker = new string('я', 513) }).Valid());
+        var scene = payload["story"]!.AsObject();
+        Assert.False(scene.ContainsKey("options"));
+        Assert.False(scene.ContainsKey("order"));
+        Assert.Null(frame.Ending);
+        Assert.Null(RoomStory.Capture(run, null));
     }
 
     [Fact]

@@ -12,7 +12,7 @@ public sealed class RequestLedgerTests
             [new PartyDecision.Personal(seat, new Decision.BuySkill(SkillId.Cover))]);
         var ledger = new RequestLedger();
         journal = journal.Append(Purchase(0));
-        ledger.Observe(journal);
+        ledger.Observe(journal.Commits);
         var query = request with { Id = Guid.NewGuid(), Action = $"request:{request.Id:N}" };
         Assert.Null(ledger.Lookup(1, request));
         Assert.False(ledger.Lookup(1, query)!.Accepted);
@@ -21,11 +21,11 @@ public sealed class RequestLedgerTests
         Assert.False(ledger.Lookup(0, request with { Action = "skill:Bandage" })!.Accepted);
 
         journal = journal.Append(Purchase(1));
-        ledger.Observe(journal);
+        ledger.Observe(journal.Commits);
         var waiting = journal.PrepareTransfer(1, Guid.NewGuid());
-        ledger.Observe(journal.Relinquish(waiting.Transfer!));
+        ledger.Observe(journal.Relinquish(waiting.Transfer!).Commits);
         var restarted = new RequestLedger();
-        restarted.Observe(waiting.Activate(waiting.Transfer!));
+        restarted.Observe(waiting.Activate(waiting.Transfer!).Commits);
         foreach (var index in new[] { ledger, restarted })
         {
             Assert.Equal(1, index.Last(0)!.Revision);

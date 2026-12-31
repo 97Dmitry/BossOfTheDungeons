@@ -10,7 +10,7 @@ internal enum Screen
 {
     Classes, Camp, Gear, Talents, Battle, Log, Loot, Victory, Defeat, Replace, Error,
     Inspect, Crowned, Completed, Crossroads, Skills, Forge, Shop, Hero, Path,
-    Contracts, Atlas, Trial, Review, Archive, Confirmation, Cache, Bargain
+    Contracts, Atlas, Trial, Review, Archive, Confirmation, Cache, Bargain, Story
 }
 
 // Only the selected branch is built. No screen keeps a journal or resolves a decision.
@@ -26,6 +26,7 @@ internal sealed record Choice(string Name, string Detail, string? Blocked = null
     public Fitting? Fitting { get; init; }
     public bool SharedSlot { get; init; }
     public CampSite? Site { get; init; }
+    public StoryPage? Story { get; init; }
     public Crossing? Crossing => Hall?.Visit;
     public Dungeon? Hall { get; init; }
 

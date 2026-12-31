@@ -13,6 +13,8 @@ public abstract record PartyDecision(int Seat)
     public sealed record PassLead(int Seat, int To) : PartyDecision(Seat);
     public sealed record Revive(int Seat, int To, Rescue Item) : PartyDecision(Seat);
     public sealed record Brace(int Seat, int Partner) : PartyDecision(Seat);
+    // Workshop votes never enter the official campaign or its file format.
+    public sealed record Passage(int Seat, string HallId, string ExitId) : PartyDecision(Seat);
     public sealed record OfferGift(int Seat, int To, int ItemId) : PartyDecision(Seat);
 }
 

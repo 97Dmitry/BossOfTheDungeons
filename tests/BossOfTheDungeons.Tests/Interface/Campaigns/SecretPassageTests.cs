@@ -82,7 +82,7 @@ public sealed class SecretPassageTests
     [InlineData(100, 24)]
     [InlineData(101, 16)]
     [InlineData(120, 36)]
-    public void TheFourthHallFitsThePlanAndScoutingAndIsStillSelectedAfterCancellation(int width, int height)
+    public void CancellingEntryKeepsTheCryptSelectedOnTheMapAndInScouting(int width, int height)
     {
         var run = SixthFloor(true);
         var history = run.History.ToArray();

@@ -59,7 +59,7 @@ public sealed class PartyRoomTests
     }
 
     [Fact]
-    public void ARequestReceiptBelongsToOneSeatAndDoesNotRepeatThePurchase()
+    public void PurchaseRetriesReuseTheBuyersReceiptWithoutChargingTwice()
     {
         var bought = Take(Guest, "skill:Cover");
         var query = Assert.IsType<GameRequest>(PartyTerminal.Parse(_guest, $"!{bought.Id:N}"));
@@ -187,7 +187,7 @@ public sealed class PartyRoomTests
     }
 
     [Fact]
-    public void AmbiguousRenameIsConfirmedOnDiskBeforePublication()
+    public void UncertainSaveReplacementRequiresReadbackBeforePublishingTheRevision()
     {
         _write = next =>
         {

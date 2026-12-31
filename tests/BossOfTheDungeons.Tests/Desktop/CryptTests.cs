@@ -43,7 +43,7 @@ public sealed class CryptTests
     }
 
     [Fact]
-    public void TheFourthCardIsClickableInBoundsAndEnteringRequiresConfirmation()
+    public void ClickingTheFourthHallRequiresConfirmationBeforeEnteringTheCrypt()
     {
         var run = CryptCheckpoint.Before(6, bargain: false);
         Assert.True(run.SecretUnlocked);

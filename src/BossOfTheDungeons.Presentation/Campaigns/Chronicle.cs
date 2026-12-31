@@ -15,6 +15,7 @@ internal static class Chronicle
     {
         int section = 0;
         int count = Sections.Length + 1;
+        var stories = run?.Story ?? [];
         Page Build()
         {
             string label = section == 0 ? "← →  Сборка перед боем"
@@ -23,17 +24,19 @@ internal static class Chronicle
             {
                 Header = new Panel { { label, Tone.Teal } },
                 Adjust = "сборка",
-                Shortcuts = run == null ? [] : [Key.R],
-                Footer = run == null ? null : "R Энциклопедия · ←→ Сборка · Esc Назад",
+                Shortcuts = run == null ? [] : stories.Length > 0 ? [Key.R, Key.N] : [Key.R],
+                Footer = run == null ? null : stories.Length > 0 ? "R книга  N имена  ←→ сборка  [ ]  Esc"
+                    : "R Энциклопедия · ←→ Сборка · Esc Назад",
                 Details = section == 0 ? page.Details : i => Sections[section - 1].Show(hero(i))
             };
         }
         while (!menu.Exiting)
         {
             var result = menu.Select(Build, selected, (_, delta) => section = (section + delta + count) % count);
-            if (result.Key != Key.R) return result.Index;
+            if (result.Key is not (Key.R or Key.N)) return result.Index;
             selected = result.Index;
-            menu.OpenEncyclopedia(run!);
+            if (result.Key == Key.N) NameScreen.Read(menu, stories);
+            else menu.OpenEncyclopedia(run!);
         }
         return -1;
     }
@@ -54,6 +57,7 @@ internal static class Chronicle
         {
             var action = TitleScreen.End(menu, run, last?.Defeat, readOnly);
             if (action == EndAction.Defeat) DefeatScreen.Open(last!, menu, run);
+            else if (action == EndAction.Names) NameScreen.Read(menu, run.Story);
             else if (action == EndAction.Review) Open(run, menu, last);
             else return action;
         }
@@ -67,9 +71,17 @@ internal static class Chronicle
         {
             var empty = new Page("Разбор боёв", [new("Назад"), new("Энциклопедия")],
                 _ => new Panel { "В этом походе ещё нет боёв." })
-            { Shortcuts = [Key.R] };
-            while (!menu.Exiting && menu.Select(() => empty, 0) is { Index: 1 } or { Key: Key.R })
-                menu.OpenEncyclopedia(run);
+            {
+                Shortcuts = run.Story.Length == 0 ? [Key.R] : [Key.R, Key.N],
+                Footer = run.Story.Length == 0 ? null : "N имена  R книга  Esc назад"
+            };
+            while (!menu.Exiting)
+            {
+                var (index, key) = menu.Select(() => empty, 0);
+                if (key == Key.N) NameScreen.Read(menu, run.Story);
+                else if (index == 1 || key == Key.R) menu.OpenEncyclopedia(run);
+                else break;
+            }
             return;
         }
         var options = new List<Option>();

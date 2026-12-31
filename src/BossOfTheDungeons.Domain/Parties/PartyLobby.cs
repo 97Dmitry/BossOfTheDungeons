@@ -1,3 +1,5 @@
+using BossOfTheDungeons.Domain.Workshop;
+
 namespace BossOfTheDungeons.Domain.Parties;
 
 // The caller supplies the seat assigned to the sender. A vote refers to one exact roster.
@@ -5,16 +7,18 @@ public sealed class PartyLobby
 {
     private readonly PartyMember?[] _roster;
     private readonly bool[] _confirmed;
+    private readonly WorkshopStage? _entry;
     public int Seed { get; }
     public int Revision { get; private set; }
     public IReadOnlyList<PartyMember?> Roster { get; }
     public IReadOnlyList<bool> Confirmed { get; }
     public PartyCampaign? Campaign { get; private set; }
 
-    public PartyLobby(int size, int seed)
+    public PartyLobby(int size, int seed, WorkshopStage? entry = null)
     {
         if (size is < 2 or > 4) throw new ArgumentOutOfRangeException(nameof(size));
         Seed = seed;
+        _entry = entry;
         _roster = new PartyMember?[size];
         _confirmed = new bool[size];
         Roster = Array.AsReadOnly(_roster);
@@ -64,7 +68,7 @@ public sealed class PartyLobby
         if (!CanVote(seat, revision) || _confirmed[seat]) return false;
         _confirmed[seat] = true;
         if (_confirmed.All(v => v))
-            Campaign = PartyCampaign.Start(_roster.Select(hero => hero!).ToArray(), Seed);
+            Campaign = PartyCampaign.Start(_roster.Select(hero => hero!).ToArray(), Seed, entry: _entry);
         return true;
     }
 }

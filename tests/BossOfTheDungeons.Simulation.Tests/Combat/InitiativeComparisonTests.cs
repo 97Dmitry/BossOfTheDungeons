@@ -6,7 +6,7 @@ public sealed class InitiativeComparisonTests(ITestOutputHelper output)
     private const int Count = 4;
 
     [Fact]
-    public void StartsOnTheFirstFourFloorsAllowAtLeastOneDecisionAtFullHealth()
+    public void HeroesEnteringAtFullHealthSurviveTheOpeningOnFloorsOneThroughFour()
     {
         int openings = 0;
         foreach (var kind in Enum.GetValues<CharacterClassEnum>())
@@ -27,7 +27,7 @@ public sealed class InitiativeComparisonTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void CompareBothBuildsOfEveryPathUsingOnlyTheHerosOwnPreview()
+    public void ReplayPreservesEachBuildsFloorAndActionCount()
     {
         foreach (var kind in Enum.GetValues<CharacterClassEnum>())
         {

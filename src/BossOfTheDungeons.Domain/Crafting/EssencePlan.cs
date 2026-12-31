@@ -2,7 +2,7 @@ namespace BossOfTheDungeons.Domain.Crafting;
 
 public readonly record struct ForgeBand(int Chance, int Tier, int Minimum, int Maximum);
 
-// The UI can enumerate all endpoints but has no access to the roll used by Campaign.
+// Previewing a range must leave the campaign's next roll untouched.
 public sealed class EssencePlan
 {
     public const int MinimumLevel = 15;
@@ -67,7 +67,7 @@ public sealed class EssencePlan
     public Item Preview(int band, bool maximum)
     {
         var range = Bands[band];
-        return Result(range.Tier, maximum ? range.Maximum : range.Minimum);
+        return WithRolledAffix(range.Tier, maximum ? range.Maximum : range.Minimum);
     }
 
     internal ForgeBand BandAt(int roll)
@@ -84,10 +84,10 @@ public sealed class EssencePlan
     internal Item Roll(Dice random)
     {
         var band = BandAt(random.Next(100));
-        return Result(band.Tier, random.Next(band.Minimum, band.Maximum + 1));
+        return WithRolledAffix(band.Tier, random.Next(band.Minimum, band.Maximum + 1));
     }
 
-    private Item Result(int tier, int value) => Original with
+    private Item WithRolledAffix(int tier, int value) => Original with
     {
         Affixes = Original.Affixes.SetItem(Affix, new Modifier(Stat, value, tier)),
         Refined = Original.Refined || !Temper,

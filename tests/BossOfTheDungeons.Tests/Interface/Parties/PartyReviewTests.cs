@@ -2,6 +2,18 @@ namespace BossOfTheDungeons.Tests.Interface;
 
 public sealed class PartyReviewTests
 {
+    [Fact]
+    public void PartyHistoryDistinguishesAddingReplacingAndTemperingAnAffix()
+    {
+        var add = new Decision.Forge(0);
+        var replace = new Decision.Forge(0, Replace: 0);
+        var temper = new Decision.Temper(0, Affix: 0);
+
+        Assert.Equal("Добавить свойство", PartyOrderLabel.Describe(add, echo: false));
+        Assert.Equal("Перековать свойство", PartyOrderLabel.Describe(replace, echo: false));
+        Assert.Equal("Закалить вещь", PartyOrderLabel.Describe(temper, echo: false));
+    }
+
     [Theory]
     [InlineData(42, 16)]
     [InlineData(75, 24)]

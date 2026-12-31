@@ -58,6 +58,22 @@ public sealed class FrameAnimationTests
     }
 
     [Fact]
+    public void EachWitnessHasASeparatePortraitForEveryMood()
+    {
+        var (width, height) = Sheet("Witnesses");
+        var cells = (from chapter in Enum.GetValues<StoryChapter>()
+                     from mood in Enum.GetValues<StoryMood>()
+                     select StoryPainter.Cell(chapter, mood)).ToArray();
+        foreach (var cell in cells)
+        {
+            Assert.Equal(cell.Width, cell.Height);
+            Assert.InRange(cell.X, 0, width - cell.Width);
+            Assert.InRange(cell.Y, 0, height - cell.Height);
+            Assert.Single(cells, other => other.Intersects(cell));
+        }
+    }
+
+    [Fact]
     public void AllOpponentsAndPhaseChangesHaveTheirOwnFrames()
     {
         List<Strip> strips = [];
@@ -76,7 +92,7 @@ public sealed class FrameAnimationTests
     }
 
     [Fact]
-    public void WalkUsesDistanceAndPortraitUsesTimeBothFreezeWhenStill()
+    public void StillModeFreezesDistanceBasedStepsAndTimedPortraitFrames()
     {
         Assert.Equal([0, 1, 2, 3, 4, 0], Enumerable.Range(0, 6).Select(i => Frames.Walk(24 * i, true, false)));
         Assert.Equal(Frames.Ready, Frames.Walk(177, false, false));

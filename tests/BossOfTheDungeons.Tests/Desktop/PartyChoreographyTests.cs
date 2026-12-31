@@ -56,7 +56,7 @@ public sealed class PartyChoreographyTests
     }
 
     [Fact]
-    public void AChallengeAuraStartsNoAttackButAnExplicitShoutTargetsTheRightEnemy()
+    public void ShoutAnimatesTheProvokedTargetWhileTheChallengeAuraStartsNoAttack()
     {
         var battle = Formation();
         var provoked = new RoomEvent(1, 0, EventKind.Provoked, 1, 0, null, SkillId.Basic, false, 0);

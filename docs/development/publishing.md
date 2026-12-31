@@ -6,7 +6,7 @@
 
 Номер версии задаёт `<Version>` в [Directory.Build.props](../../Directory.Build.props).
 Для нового выпуска сначала внесите изменение версии в `master` через PR.
-Например, версии `17.0.0` соответствует тег `v17.0.0`. Для предварительных
+Тег состоит из буквы `v` и полной версии сборки. Для предварительных
 сборок допустимы суффиксы `-alpha.1`, `-beta.1` и `-rc.1` с номером итерации.
 GitHub помечает такие выпуски как **Pre-release** и сохраняет текущий **Latest**.
 
@@ -23,14 +23,15 @@ GitHub помечает такие выпуски как **Pre-release** и со
 
 ### Выпуск через тег
 
-Вместо ручного запуска можно отправить тег на коммит из `master`.
-Следующие команды **запускают публикацию**. Перед отправкой сверьте
-номер в примере с версией выбранного коммита.
+Отправка тега на коммит из `master` **запускает публикацию**. Проверьте
+номер версии в удалённой ветке. Команды для Bash читают номер из того же
+коммита, на который ставят тег.
 
 ```sh
-git fetch origin master
-git tag -a v17.0.0 origin/master -m "Boss of the Dungeons v17.0.0"
-git push origin refs/tags/v17.0.0
+git fetch origin master &&
+version=$(git show origin/master:Directory.Build.props | sed -n 's|.*<Version>\([^<]*\)</Version>.*|\1|p') &&
+test -n "$version" && git tag -a "v$version" origin/master -m "Boss of the Dungeons v$version" &&
+  git push origin "refs/tags/v$version"
 ```
 
 [Release](../../.github/workflows/release.yml) проверяет версию и коммит,

@@ -6,7 +6,7 @@ namespace BossOfTheDungeons.Desktop.Play;
 internal static class FieldGuide
 {
     public static Choice Link(Func<Discoveries> read) =>
-        new("Энциклопедия", "Откройте статью о враге, чтобы увидеть его добычу. У находок указаны знакомые враги, которые их оставляют.",
+        new("Энциклопедия", "Выберите врага, чтобы узнать, что можно с него получить. В статье о вещи видно, у кого её искать.",
             Open: () => Open(read()));
 
     public static Sheet Open(Discoveries known) => new(Screen.Archive, "Энциклопедия",

@@ -11,22 +11,22 @@ using BossOfTheDungeons.Infrastructure.Watch;
 
 namespace BossOfTheDungeons.Desktop;
 
-// Network tasks only return a continuation. Apply it on the game thread while the same
-// request is current. Escape cancels a pending connection without opening a stale slot.
+// A reply may arrive after Escape. Only the game thread can open a save,
+// and only while the matching request is still pending.
 internal sealed partial class GameClient
 {
-    private WatchClient? _server;
-    private WatchAssignment? _assignment;
-    private CancellationTokenSource? _stop;
-    private Task<Action>? _request;
-    private string _origin = "";
-    private (Uri Origin, string Player, DateOnly Day)? _customSlot;
+    private WatchClient? _watchClient;
+    private WatchAssignment? _watchAssignment;
+    private CancellationTokenSource? _watchCancellation;
+    private Task<Action>? _pendingWatchRequest;
+    private string _watchAddress = "";
+    private (Uri Origin, string Player, DateOnly Day)? _watchSaveOwner;
 
     public string? WatchStatus
     {
         get
         {
-            if (_assignment?.Watch is not { } watch || Solo?.Run is not { } run || DailyWatch.Finished(run)) return null;
+            if (_watchAssignment?.Watch is not { } watch || Solo?.Run is not { } run || DailyWatch.Finished(run)) return null;
             string target = Dungeon.Describe(watch.Order[run.Cleared], run.Cleared + 1).Name;
             return $"Дозор · {target} · Печати {watch.Score(run).Seals}/3 · Решения {run.History.Count}/{DailyWatch.Limit}";
         }
@@ -35,21 +35,21 @@ internal sealed partial class GameClient
     private void WatchMenu()
     {
         Page = _watchMenu = new("Дозор", [
-            new("Ежедневный поход", "Для похода нужны адрес сервера и файл личного ключа Дозора. Отправка результата только после подтверждения.",
-                () => Address(true), _slot == null ? "Для попытки запустите игру с сохранением." : null),
-            new("Рейтинг", "Участники, очки и здоровье общего хранителя. Ключ не нужен.", () => Address(false))], Home, previous: _watchMenu);
+            new("Ежедневный поход", "Подготовьте адрес сервера и файл личного ключа Дозора. Вы сами решаете, отправлять ли результат.",
+                () => AskWatchAddress(true), _savePath == null ? "Для участия уберите --no-save при запуске." : null),
+            new("Рейтинг", "Участники, очки и здоровье общего хранителя. Ключ не нужен.", () => AskWatchAddress(false))], Home, previous: _watchMenu);
     }
 
-    private void Address(bool play)
+    private void AskWatchAddress(bool play)
     {
-        Page = new("Сервер Дозора", [new("Адрес", "HTTPS-адрес сервера Дозора. Для локального сервера разрешён HTTP.", () => { })],
+        Page = new("Сервер Дозора", [new("Адрес", "Введите HTTPS-адрес сервера Дозора. Для сервера на этом компьютере подойдёт и HTTP.", () => { })],
             WatchMenu, "Адрес сервера", address =>
             {
-                _origin = address;
+                _watchAddress = address;
                 if (!play) ConnectWatch(address, null, null, null);
-                else Page = new("Участие в Дозоре", [new("Ключ игрока", "Введите путь к файлу личного ключа. Сам ключ в поле вставлять не нужно.", () => { })],
-                    () => Address(true), "Путь к файлу ключа", file => ConnectWatch(address, file, null, null));
-            }, _origin);
+                else Page = new("Участие в Дозоре", [new("Ключ игрока", "Укажите путь к файлу личного ключа. Сам ключ сюда не вставляйте.", () => { })],
+                    () => AskWatchAddress(true), "Путь к файлу ключа", file => ConnectWatch(address, file, null, null));
+            }, _watchAddress);
     }
 
     private void ConnectWatch(string address, string? file, DateOnly? day, string? path)
@@ -59,14 +59,14 @@ internal sealed partial class GameClient
             Notice = "Укажите адрес сервера Дозора.";
             return;
         }
-        Try(() =>
+        OpenOrShowError(() =>
         {
             if (file != null && new FileInfo(file).Length > 128)
                 throw new InvalidDataException("Проверьте файл ключа Дозора.");
-            _server?.Dispose();
-            _server = new WatchClient(uri, file == null ? null : File.ReadAllText(file).Trim());
-            if (file == null) { Leaders(day); return; }
-            Request(async (client, token) =>
+            _watchClient?.Dispose();
+            _watchClient = new WatchClient(uri, file == null ? null : File.ReadAllText(file).Trim());
+            if (file == null) { ShowWatchStandings(day); return; }
+            SendWatchRequest(async (client, token) =>
             {
                 var player = await client.ProfileAsync(token);
                 var plan = await client.TodayAsync(token);
@@ -75,26 +75,26 @@ internal sealed partial class GameClient
                 return () =>
                 {
                     var identity = (uri, assignment.Player, plan.Day);
-                    if (path != null) _customSlot = identity;
-                    string slot = _customSlot == identity ? _launch.Path! : SaveStore.WatchPath(uri, assignment.Player, plan.Day);
-                    Briefing(assignment, slot);
+                    if (path != null) _watchSaveOwner = identity;
+                    string slot = _watchSaveOwner == identity ? _launch.Path! : SaveStore.WatchPath(uri, assignment.Player, plan.Day);
+                    ShowWatchBriefing(assignment, slot);
                 };
             });
         });
     }
 
-    private void Briefing(WatchAssignment assignment, string path)
+    private void ShowWatchBriefing(WatchAssignment assignment, string path)
     {
-        _active = CampaignSession.Open(new SaveStore(path));
-        if (_active.LoadError is { } error) throw new InvalidDataException(error);
-        assignment.ValidateSlot(_active.Current);
-        _assignment = assignment;
+        _session = CampaignSession.Open(new SaveStore(path));
+        if (_session.LoadError is { } error) throw new InvalidDataException(error);
+        assignment.ValidateSlot(_session.Current);
+        _watchAssignment = assignment;
         var watch = assignment.Watch;
         var hero = Archetypes.For(watch.HeroClass);
         var order = watch.Order.Select((route, i) => Dungeon.Describe(route, i + 1).Name);
-        string info = $"{assignment.Player} · {hero.Name} · Сид {watch.Seed}. До полуночи UTC победите Ключника за {DailyWatch.Limit} решений. " +
-            $"Путь к печатям — {string.Join(" → ", order)}. Каждая печать даёт 1 000 очков и дополнительный урон хранителю.";
-        var run = _active.Current;
+        string info = $"{assignment.Player} · {hero.Name} · Сид {watch.Seed}. Победите Ключника за {DailyWatch.Limit} решений. Отправьте результат до полуночи по UTC. " +
+            $"Путь к печатям — {string.Join(" → ", order)}. За печать +1 000 очков и +1 к урону общему хранителю.";
+        var run = _session.Current;
         string label = run == null ? "Начать Дозор" : DailyWatch.Finished(run) ? "Открыть итог" : "Продолжить";
         var options = new List<Destination> { new(label, info, () => StartWatch(false)) };
         if (run != null)
@@ -115,95 +115,95 @@ internal sealed partial class GameClient
 
     private void StartWatch(bool replace)
     {
-        var watch = _assignment!.Watch;
-        if (_active!.Current == null || replace)
-            _active.Start(_assignment.Player, watch.HeroClass, watch.Seed, replace: replace);
-        watch.Bind(_active.Current!);
-        if (DailyWatch.Finished(_active.Current!)) Summary();
-        else Solo = new(_active, watch.Seed);
+        var watch = _watchAssignment!.Watch;
+        if (_session!.Current == null || replace)
+            _session.Start(_watchAssignment.Player, watch.HeroClass, watch.Seed, replace: replace);
+        watch.Bind(_session.Current!);
+        if (DailyWatch.Finished(_session.Current!)) ShowWatchResult();
+        else Solo = new(_session, watch.Seed);
     }
 
-    private void Summary()
+    private void ShowWatchResult()
     {
         Solo = null;
-        var run = _active!.Current!;
-        var assignment = _assignment!;
+        var run = _session!.Current!;
+        var assignment = _watchAssignment!;
         var score = assignment.Watch.Score(run);
-        if (!_active.Flush())
+        if (!_session.Flush())
         {
-            Page = new("Не удалось сохранить", [new("Повторить запись", "Отправка доступна после сохранения попытки.", Summary)], Home);
+            Page = new("Не удалось сохранить попытку", [new("Повторить запись", "Сначала сохраните попытку. Затем можно отправить результат.", ShowWatchResult)], Home);
             return;
         }
         string detail = $"{assignment.Player} · Очки {score.Points} · Урон {score.Damage} · Этажи {score.Floors} · Печати {score.Seals} · Такты {score.Ticks}. " +
-            "На проверку уйдут дата, номер попытки и решения. Хроника останется у вас.";
+            "Сервер получит дату, номер попытки и решения. Хроника останется у вас.";
         Page = new("Итог Дозора", [
             new("В меню", detail, Home),
-            new("Отправить решения", detail, () => Request(async (client, token) =>
+            new("Отправить решения", detail, () => SendWatchRequest(async (client, token) =>
             {
                 var attempt = assignment.PrepareSubmission(run, token);
                 var entry = new EntryRequest(attempt.Day, attempt.AttemptId, DecisionCodec.Encode(attempt.Decisions));
                 var receipt = await client.SubmitAsync(entry, token);
                 string message = receipt.State switch
                 {
-                    "Pending" => "Заявка в очереди. Откройте итог ещё раз и повторите отправку этой попытки до полуночи UTC.",
-                    "Failed" => "Сбой проверки на сервере. Обратитесь к оператору.",
+                    "Pending" => "Заявка в очереди. Чтобы узнать результат проверки, повторите отправку этой же попытки до полуночи по UTC.",
+                    "Failed" => "Сервер не смог проверить попытку. Обратитесь к оператору.",
                     "Rejected" => "Сервер отклонил журнал Дозора.",
                     _ => $"Проверено · Очки {receipt.Result!.Points} · Урон {receipt.Result.Damage}"
                 };
                 return () => Page = new("Итог проверки", [
-                    new("Рейтинг", message, () => Leaders(attempt.Day)),
-                    new("К результату", message, Summary)], Home);
+                    new("Рейтинг", message, () => ShowWatchStandings(attempt.Day)),
+                    new("К результату", message, ShowWatchResult)], Home);
             }))], Home);
     }
 
-    private void Leaders(DateOnly? day) => Request(async (client, token) =>
+    private void ShowWatchStandings(DateOnly? day) => SendWatchRequest(async (client, token) =>
     {
         var board = await client.LeadersAsync(day, token);
         if (board.Leaders == null || board.Leaders.Length > WatchProtocol.MaxRows ||
             board.Leaders.Any(r => r == null || !Character.ValidName(r.Player)))
-            throw new InvalidDataException("Сервер вернул недопустимый рейтинг.");
+            throw new InvalidDataException("В таблице рейтинга есть ошибки. Сообщите оператору Дозора.");
         string info = $"Участников {board.Participants} · Здоровье хранителя {Math.Max(0, board.BossLife - board.Damage)}/{board.BossLife}";
         var rows = board.Leaders.Select((r, i) => new Destination($"{i + 1}. {r.Player} · {r.Points}",
             $"{info}. Вклад {r.Damage} · Этажи {r.Floors} · Печати {r.Seals} · Такты {r.Ticks}.", Home));
         return () => Page = new(WatchTitle(board.Day), [.. rows, new("В меню", info, Home)], Home);
     });
 
-    private void Request(Func<WatchClient, CancellationToken, Task<Action>> job)
+    private void SendWatchRequest(Func<WatchClient, CancellationToken, Task<Action>> job)
     {
-        _stop = new CancellationTokenSource();
-        var token = _stop.Token;
-        var client = _server!;
-        _request = Task.Run(() => job(client, token), token);
-        Page = new("Дозор", [new("Прервать ожидание", "Ожидаем ответ сервера. Уже принятая заявка останется в очереди.", Home)], Home);
+        _watchCancellation = new CancellationTokenSource();
+        var token = _watchCancellation.Token;
+        var client = _watchClient!;
+        _pendingWatchRequest = Task.Run(() => job(client, token), token);
+        Page = new("Дозор", [new("Прервать ожидание", "Ждём ответа сервера. Если он успел принять заявку, выход не отменит проверку.", Home)], Home);
     }
 
     private void PollWatch()
     {
-        if (_request is { IsCompleted: true } result)
+        if (_pendingWatchRequest is { IsCompleted: true } result)
         {
-            _request = null;
-            _stop?.Dispose();
-            _stop = null;
+            _pendingWatchRequest = null;
+            _watchCancellation?.Dispose();
+            _watchCancellation = null;
             try { result.GetAwaiter().GetResult()(); }
             catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or InvalidDataException
                 or IOException or UnauthorizedAccessException or ArgumentException or JsonException)
             {
                 string message = ex is InvalidDataException or UnauthorizedAccessException ? ex.Message :
-                    "Проверьте доступность сервера и файла. Если отправка не подтверждена, повторите её из итога той же попытки.";
+                    "Проверьте связь с сервером и доступ к файлу. Если подтверждения нет, снова отправьте ту же попытку.";
                 Page = new("Дозор недоступен", [new("В меню", message, Home)], Home);
             }
         }
-        if (_assignment != null && Solo?.Run is { } run && DailyWatch.Finished(run)) Summary();
+        if (_watchAssignment != null && Solo?.Run is { } run && DailyWatch.Finished(run)) ShowWatchResult();
     }
 
     private void CloseWatch()
     {
-        _stop?.Cancel();
-        _stop?.Dispose();
-        _stop = null;
-        _request = null;
-        _server?.Dispose();
-        _server = null;
-        _assignment = null;
+        _watchCancellation?.Cancel();
+        _watchCancellation?.Dispose();
+        _watchCancellation = null;
+        _pendingWatchRequest = null;
+        _watchClient?.Dispose();
+        _watchClient = null;
+        _watchAssignment = null;
     }
 }

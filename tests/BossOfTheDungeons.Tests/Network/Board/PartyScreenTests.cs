@@ -9,6 +9,35 @@ public sealed class PartyScreenTests
     [InlineData(75, 24)]
     [InlineData(76, 16)]
     [InlineData(120, 36)]
+    public void TheFirstPageOfTheVoteShowsTheChoiceBeforeTheHostReceipt(int width, int height)
+    {
+        var run = PartyCampaign.Start([new("Лис", CharacterClassEnum.Warrior), new("Ива", CharacterClassEnum.Mage)], 37);
+        var order = new Decision.Testimony(StoryChapter.Gates, StoryChoice.Give);
+        Assert.True(run.Play(0, new PartyDecision.Propose(0, order)));
+        var board = new PartyBoard();
+        var (lines, choices) = board.Present([
+            new RoomSection.Host("Лис", 2, run.AttemptId),
+            new RoomSection.Applied("Ива", 1, "skill:Cover"),
+            new RoomSection.Field(board.Describe(run, 1), []),
+            new RoomSection.Vote("yes-1", "no-1")]);
+        var view = new RoomView(run.AttemptId, 2, 1, 2, 1, lines, choices, Story: RoomStory.Capture(run, null));
+        var page = PartyTerminal.PageFor(view, null, null);
+        Assert.NotNull(page.Aside?.Invoke(0));
+        foreach (bool ascii in new[] { false, true })
+        {
+            var frame = Layout.Render(page, 0, 0, width, height, false, ascii: ascii);
+            Assert.Contains("Предлагает", frame.Text);
+            Assert.Contains("табличку", frame.Text);
+            Assert.Contains("Анна", frame.Text);
+            Assert.All(frame.Text.Split('\n'), line => Assert.True(line.Length < width));
+        }
+    }
+
+    [Theory]
+    [InlineData(42, 16)]
+    [InlineData(75, 24)]
+    [InlineData(76, 16)]
+    [InlineData(120, 36)]
     public void PausesForecastsAndLongMenusFitAndNeverWriteRemoteEscapes(int width, int height)
     {
         var view = new RoomView(Guid.NewGuid(), 2, 84, 121, 3,

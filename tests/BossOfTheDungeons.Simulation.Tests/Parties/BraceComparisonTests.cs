@@ -46,7 +46,7 @@ public sealed class BraceComparisonTests(ITestOutputHelper output)
     [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
-    public void SameTreasuryWithAndWithoutJointDefence(int size)
+    public void DecliningJointDefenceLeavesTheTreasuryBattleUnchanged(int size)
     {
         var results = Enum.GetValues<Opening>().ToDictionary(o => o, _ => new List<Result>());
         foreach (var team in Teams)

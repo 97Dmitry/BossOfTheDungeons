@@ -31,7 +31,7 @@ public sealed class SaveStoreTests : IDisposable
     }
 
     [Fact]
-    public void MissingFolderAndReplacementOfAnExistingSaveAreSupported()
+    public void SavingTwiceInANewDirectoryCreatesOneSqliteFileAndOneDecision()
     {
         var store = new SaveStore(Path.Combine(_directory.FullName, "мои походы", "run.sqlite"));
         Assert.Null(store.Read());
@@ -50,7 +50,7 @@ public sealed class SaveStoreTests : IDisposable
         Assert.Equal("delete", store.Sql("PRAGMA journal_mode"));
         Assert.Equal("ok", store.Sql("PRAGMA integrity_check"));
         Assert.Null(store.Sql("PRAGMA foreign_key_check"));
-        Assert.Equal("1", store.Sql("PRAGMA user_version"));
+        Assert.Equal("2", store.Sql("PRAGMA user_version"));
         Assert.Equal("424F5444", store.Sql("SELECT printf('%08X', application_id) FROM pragma_application_id")); // BOTD
         var file = Assert.Single(_directory.EnumerateFiles("*", SearchOption.AllDirectories));
         Assert.Equal(store.Location, file.FullName);
@@ -298,7 +298,9 @@ public sealed class SaveStoreTests : IDisposable
     }
 
     [Theory]
-    [InlineData("\"Version\":1,", "\"Version\":2,")]
+    [InlineData("\"Version\":2,", "\"Version\":1,")]
+    [InlineData("\"Gates\":\"None\"", "\"Gates\":\"Unknown\"")]
+    [InlineData("\"Mines\":\"None\"", "\"Mines\":\"Keep\"")]
     [InlineData("\"Seed\":7,", "")]
     [InlineData("\"Attempts\":[", "\"Attempts\":[null,")]
     [InlineData("\"Enemies\":[]", "\"Enemies\":[\"Unknown\"]")]

@@ -106,6 +106,17 @@ grep -Fq 'Фёдор · два гвоздя рядом' "$work/reread"
 timeout 60 env PATH=/nonexistent "$game" --check-save "$work/copy.sqlite" > "$work/after-story"
 grep -Fq 'Героев 1, решений 1, попыток 1' "$work/after-story"
 
+# Recreate the handbook's second fight, including the first turn before resuming.
+printf '1\n3\nИскра\n3\n1\n1\n0\n4\ne\n1\n2\n2\n2\n1\n1\n\ns\n\nq\n' | timeout 60 env PATH=/nonexistent \
+    "$game" --seed 37 --plain --save "$work/mage.sqlite" > "$work/first-turn"
+printf '1\n2\nf\n2\n1\nq\n' | timeout 60 env PATH=/nonexistent \
+    "$game" --plain --save "$work/mage.sqlite" > "$work/last-turn"
+timeout 60 env PATH=/nonexistent "$game" --export-battle "$work/mage.sqlite" "$work/Тихий ход.botd"
+cmp "$root/examples/fireball.botd" "$work/Тихий ход.botd"
+printf 'q\n' | timeout 60 env PATH=/nonexistent \
+    "$game" --watch-battle "$work/Тихий ход.botd" --plain --still > "$work/recording"
+grep -Fq 'Тихий ход' "$work/recording"
+
 # The example is embedded in the single executable. Exercise both the
 # deterministic route and the independent recording without touching SQLite.
 (

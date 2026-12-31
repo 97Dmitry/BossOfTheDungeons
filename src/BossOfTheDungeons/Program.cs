@@ -9,7 +9,7 @@ namespace BossOfTheDungeons.Cli;
 
 internal static class Program
 {
-    private const string Usage = """
+    private const string Usage = $"""
         Boss of the Dungeons · Собор безымянных
         dotnet run --project src/BossOfTheDungeons -- [параметры]
 
@@ -19,6 +19,13 @@ internal static class Program
           --no-save           играть без загрузки и записи похода
           --review ФАЙЛ       разобрать бои без изменения сохранения
           --check-save ФАЙЛ   проверить базу SQLite, журнал решений и Хронику
+
+        Последний бой
+          --export-battle ФАЙЛ_ПОХОДА НОВЫЙ_ФАЙЛ.botd [НОМЕР]
+                              записать бой по номеру с 1 или последний, если номер не указан
+          --watch-battle ФАЙЛ.botd [--plain] [--ascii] [--still]
+                              разобрать один бой без сохранения похода
+          {BattleRecordingCommand.Contents}
 
         Отряд
           --host IP:ПОРТ --save ФАЙЛ   открыть комнату в локальной сети
@@ -64,6 +71,7 @@ internal static class Program
     {
         Console.OutputEncoding = new UTF8Encoding(false);
         Console.InputEncoding = new UTF8Encoding(false);
+        if (args is ["--export-battle" or "--watch-battle", ..]) return BattleRecordingCommand.Run(args);
         if (args is ["--new-mod" or "--mod-catalog" or "--check-mod" or "--edit", ..] ||
             args is ["--mod", ..] && !args.Contains("--host") && !args.Contains("--adr"))
             return WorkshopCommand.Run(args);

@@ -4,6 +4,13 @@ internal static class Labels
 {
     public static string Class(CharacterClassEnum heroClass) => Archetypes.For(heroClass).Name;
 
+    public static string PartyHero(int seat, Character hero, bool compact = false)
+    {
+        string role = $"Герой {seat + 1}";
+        if (hero.Name == role) return role;
+        return compact ? $"{seat + 1} {hero.Name}" : $"{role} {hero.Name}";
+    }
+
     public static string Seed(int seed, bool compact = false) =>
         compact ? $"Сид: {seed}" : $"Сид подземелья: {seed}";
 
@@ -107,6 +114,9 @@ internal static class Labels
         ? visit.Trial ? $"Испытание {visit.Position} · {visit.Name}"
             : visit.District == District.Heart ? visit.Name : $"{visit.Name} {visit.Position}"
         : Floor(room.Depth);
+
+    public static string BattleLocation(Dungeon room) => room.Visit == null
+        ? $"{Floor(room.Depth)} · {Dungeon.Describe(room.Route, room.Depth).Name}" : Encounter(room);
 
     public static string AtlasRoute(AtlasRoute route) =>
         (route.Direct ? "Прямой путь" : "Обычный путь") +

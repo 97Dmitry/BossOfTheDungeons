@@ -48,9 +48,11 @@ internal sealed partial class Journey
         Screen.Confirmation or Screen.Replace => Current.Name,
         _ when Current.Story != null && Current.Order != null => Current.Name,
         _ when Current.Open != null => "Открыть",
+        _ when IsTurnList && Choices.Count > 1 =>
+            Selected == 0 ? "Первый ход" : Selected == Choices.Count - 1 ? "К началу" : "Следующий ход",
         Screen.Archive when Current.OnAccept != null && _parents.Count > 0 => "Повторить условия",
         _ when Current.OnAccept != null => Current.Name,
-        _ when Screen == Screen.Archive || Screen == Screen.Review => CanGoBack ? "Вернуться" : "В меню",
+        _ when Screen == Screen.Archive || Screen == Screen.Review => CanGoBack ? "Вернуться" : ExitLabel,
         _ when Screen == Screen.Loot => "Продолжить",
         _ when Current.Order is Decision.Encounter => "Войти в бой",
         _ when Current.Order is Decision.Equip => "Надеть",
@@ -273,6 +275,7 @@ internal sealed partial class Journey
             Navigate(choice.Open());
             return;
         }
+        if (IsTurnList && Choices.Count > 1) { Move(1); return; }
         if (_readOnly) { Back(); return; }
         if (choice.Confirmation is { } question)
         {

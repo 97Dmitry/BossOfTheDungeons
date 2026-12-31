@@ -50,6 +50,14 @@ dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-namespac
 `Campaigns`. Остальные классы автоматически попадают в `Simulations`.
 Сервер Дозора проверяется в Testcontainers и затем из архива с Compose.
 
+## Запись боя
+
+[Проверки двух клиентов](../design/roadmap.md) · [Формат файла](replays.md#запись-одного-боя)
+
+```sh
+dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-class BossOfTheDungeons.Tests.Persistence.BattleRecordingTests BossOfTheDungeons.Tests.Desktop.BattleRecordingTests BossOfTheDungeons.Tests.Interface.BattleRecordingCommandTests
+```
+
 ## Проверка сетевого режима
 
 [Публикация одним файлом и проверка ретранслятора](publishing.md) ·

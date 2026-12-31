@@ -1,6 +1,6 @@
 # Как восстановить поход героя или отряда по журналу решений
 
-[Разработка](README.md) → Сохранение · [Инструкция игроку](../player/saves.md)
+[Разработка](README.md) → Сохранение · [Инструкция игроку](../player/saves.md) · [Запись одного боя](#запись-одного-боя)
 
 Игра открывает файлы SQLite со схемой 3. Поле `campaign.kind` определяет,
 чьи решения воспроизводит игра. [Загрузчик](../../src/BossOfTheDungeons.Infrastructure/Persistence/JournalRepository.cs)
@@ -268,6 +268,55 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --check-save ./second.s
 проверяют заголовок, отказы и итог.
 [Тесты выпуска](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReleaseReplayTests.cs)
 охватывают продолжение похода, отказ от замены и разбор без записи.
+
+## Запись одного боя
+
+[Правила разбора](../design/specs/modes/battle-recordings.md) · [Команды и управление](../player/saves.md#как-поделиться-боем)
+
+[BattleRecordingFile.Export](../../src/BossOfTheDungeons.Infrastructure/Persistence/BattleRecordingFile.cs)
+читает сохранение через `SaveStore.ReadForReview`.
+[BattleRecording.Capture](../../src/BossOfTheDungeons.Application/Journals/BattleRecording.cs)
+выбирает встречу по порядковому номеру с единицы. В обоих режимах повтор
+начинается с первого решения похода. Имена героев игра задаёт заново,
+идентификатор попытки создаёт при запуске повтора.
+
+- **Один герой.** Берём историю до входа в выбранный бой включительно
+  и следующие за ним решения `Decision.Act` подряд. Даже при пустом списке
+  ходов у `BattleReview` есть состояние `Opening`.
+- **Отряд.** Идём по истории, пока не закончится выбранный бой или
+  не иссякнут решения. В `PartyPositions` попадают индексы с нуля, при которых
+  `PartyCampaign.ResolvedCombat` сообщает о входе или результате действия.
+  Для совместной защиты это индекс последнего согласия. Незаконченное
+  голосование при чтении файла считается ошибкой.
+
+Файл с расширением `.botd` содержит один документ JSON в UTF-8. Ограничение
+**4 МиБ** действует на весь файл, включая заголовок и контрольную сумму.
+
+| Поле | Что проверяет игра |
+| --- | --- |
+| `BattleVersion` | Формат записи боя — 1 |
+| `Version`, `Revision` | Правила 15.4 для героя или 15.6 для отряда |
+| `Seed`, `Classes` | Сид и от одного до четырёх классов в порядке мест |
+| `Mode`, `Challenge` | Допустимая пара из `RunRules`. Для отряда только `Normal` и `None` |
+| `Number` | Номер встречи, которую должен восстановить повтор |
+| `Decisions` | От 1 до 16 384 решений (`Campaign.DecisionLimit`) |
+| `Digest` | SHA-256 в шестнадцатеричной записи |
+
+[BattleRecordingJson](../../src/BossOfTheDungeons.Infrastructure/Persistence/Serialization/BattleRecordingJson.cs)
+вычисляет сумму по байтам повторной сериализации документа с пустой строкой
+в `Digest`. Параметры задаёт [DecisionCodec.Options](../../src/BossOfTheDungeons.Contracts/Replays/DecisionCodec.cs).
+До проверки заголовка и суммы массив решений остаётся `JsonElement`.
+Сумма помогает обнаружить повреждение файла. Авторство она не подтверждает.
+
+Затем игра читает `Decision[]` или `PartyDecision[]` и применяет решения
+по порядку. Повтор прерывается при недопустимом действии, отсутствии
+заявленной встречи или лишних решениях после её конца.
+
+При экспорте игра пишет готовый документ во временный файл рядом с целевым.
+Переименование с `overwrite: false` защищает уже записанный бой, даже если
+два клиента выбрали одно имя. [Тесты записи](../../tests/BossOfTheDungeons.Tests/Persistence/BattleRecordingTests.cs)
+проверяют, что исходная база остаётся прежней и для просмотра достаточно
+одного файла `.botd`.
 
 ## Хроника в той же базе
 

@@ -2,7 +2,7 @@
 
 [Документация](../README.md) · [Игровой цикл и экономика](game-loop.md) · [Работа по спецификации](../development/workflow.md)
 
-[Проверка v23 · Имена на воротах](roadmap.md) · [Бой в MonoGame и терминале](specs/interface/desktop.md)
+[План v24 · Последний бой](roadmap.md) · [Бой в MonoGame и терминале](specs/interface/desktop.md)
 
 [Как назвать место, написать реплику и объяснить выбор](../development/writing.md)
 
@@ -10,6 +10,7 @@
 
 | Область | Спецификации |
 | --- | --- |
+| Последний бой | [Запись одной встречи и просмотр без сохранения](specs/modes/battle-recordings.md) |
 | Дозор | [Ежедневный маршрут, очки и общий хранитель](specs/modes/daily-watch.md) |
 | Мастерская | [Пользовательские залы, переходы и изолированные попытки](specs/modes/workshop.md) |
 | Лагерь | [Карта, службы и тайник у колодца](specs/interface/camp.md) |

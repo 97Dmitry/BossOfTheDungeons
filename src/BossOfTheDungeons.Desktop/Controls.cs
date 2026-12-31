@@ -36,7 +36,8 @@ internal sealed partial class Controls
                 if (input.Back || input.Hit(DesignerLayout.Cancel)) open.AnswerClose(false);
                 else if (input.Submit || input.Hit(DesignerLayout.Accept)) open.AnswerClose(true);
             }
-            else if (client != null && (input.Key(Keys.F8) || input.Pad(Buttons.Start)))
+            else if (client != null && (input.Key(Keys.F8) || input.Pad(Buttons.Start) ||
+                !animating && client.Still && game?.CanReplayTurn == true && input.Hit(MenuPainter.Replay)))
             {
                 client.ToggleMotion();
                 result = Playback.Skip;
@@ -55,7 +56,8 @@ internal sealed partial class Controls
             }
             else if (game == null) Menu(client!, input);
             else if (client is { Still: false } && game.Choices[game.Selected].Replay != null &&
-                (input.Key(Keys.R) || input.Pad(Buttons.X) || input.Hit(MenuPainter.Replay)))
+                (input.Key(Keys.R) || input.Pad(Buttons.X) || input.Hit(MenuPainter.Replay) ||
+                    game.CanReplayTurn && (input.Confirm || input.Hit(Stage.Accept))))
                 result = Playback.Replay;
             else Play(game, input);
         }
@@ -105,7 +107,7 @@ internal sealed partial class Controls
             for (int i = 0; i < count; i++)
             {
                 int row = i - first;
-                if (input.Number(i) || row is >= 0 and < 8 && input.Hit(Stage.Option(row)))
+                if (input.Digit(game.IsTurnList ? i : i + 1) || row is >= 0 and < 8 && input.Hit(Stage.Option(row)))
                 {
                     game.Select(i);
                     return;

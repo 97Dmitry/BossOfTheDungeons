@@ -256,7 +256,7 @@ internal static class PartyCampView
         var before = revival.Before;
         var after = revival.After;
         panel.Title($"{Rescues.Name(request.Item)} · −1");
-        panel.Add($"{request.Seat + 1} {owner.Name} → {request.To + 1} {target.Name}", Tone.Teal);
+        panel.Add($"{Labels.PartyHero(request.Seat, owner, compact: true)} → {Labels.PartyHero(request.To, target, compact: true)}", Tone.Teal);
         panel.Add($"После воскрешения · жизнь {revival.Life}/{after.Life}", Tone.Green);
         if (request.Item == Rescue.Spark)
         {

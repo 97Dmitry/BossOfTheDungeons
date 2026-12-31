@@ -7,7 +7,7 @@
 из 2–4 героев. Можно начать поход в MonoGame, продолжить в терминале
 и играть вместе, даже если друзья выбрали другой клиент.
 
-[Запуск](#запуск-на-windows-и-linux) · [Первый поход](docs/player/journey/README.md) · [Игра по сети](#игра-по-сети) · [Устройство решения](#устройство-решения) · [Документация](docs/README.md)
+[Запуск](#запуск-на-windows-и-linux) · [Первый поход](docs/player/journey/README.md) · [Последний бой](#последний-бой) · [Игра по сети](#игра-по-сети) · [Устройство решения](#устройство-решения) · [Документация](docs/README.md)
 
 ![Учебный бой в MonoGame. Маг Искра выбирает «Огненный шар» против двух врагов.](docs/player/combat/images/desktop-gates.png)
 
@@ -15,7 +15,7 @@
 
 ## Запуск на Windows и Linux
 
-Версия игры **23.0.0**. Для запуска из исходников
+В репозитории — **предварительная сборка v24**. Для запуска из исходников
 установите .NET SDK 11 и проверьте [версию SDK](global.json). Для окна
 нужен драйвер OpenGL. Из корня репозитория запустите учебный бой за мага.
 Этот бой не изменит ваш поход.
@@ -69,6 +69,35 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --no-save
 `--review ./names.sqlite` для разбора боёв или `--check-save ./names.sqlite`
 для проверки базы, журнала решений и Хроники. Подставьте путь к своему файлу.
 
+## Последний бой
+
+В [записи боя мага](examples/fireball.botd) «Огненный шар» наносит 41 единицу урона.
+К следующему ходу враги теряют ещё 10 от поджога. Откройте запись
+и сравните первый удар с последним, усиленным.
+
+```sh
+dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --watch-battle examples/fireball.botd
+dotnet run --project src/BossOfTheDungeons -c Release -- --watch-battle examples/fireball.botd
+```
+
+Чтобы разобрать свой бой вместе, отправьте другу запись `.botd`. В MonoGame выберите
+**Разбор боя → Записать бой**, укажите сохранение, оставьте номер встречи
+пустым и задайте имя нового файла. Друг выберет в той же версии игры
+**Разбор боя → Открыть запись**.
+
+Можно записать бой в терминале и посмотреть его в окне. Сначала войдите
+хотя бы в один зал и закройте поход. Для игры отрядом возьмите базу хоста.
+
+```sh
+dotnet run --project src/BossOfTheDungeons -c Release -- --export-battle ./names.sqlite ./last.botd
+dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --watch-battle ./last.botd
+```
+
+В файле есть сид, классы, режим и решения с начала похода до выбранного
+боя включительно, в том числе ответы у ворот. Имена героев, номер попытки,
+Хроника, сетевые адреса и права хоста остаются у вас.
+[Как выбрать другую встречу и посмотреть её в терминале](docs/player/saves.md#как-поделиться-боем).
+
 ## Имена на воротах
 
 ![Анна узнаёт табличку сына у Ржавых врат](docs/player/images/gate-names.png)
@@ -81,7 +110,7 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --no-save
 чтобы узнать, что случилось за время вашего отсутствия. Дальше вас ждут
 перевозчик Лука, Дарья из шахт и соборный ключарь Матвей.
 
-[Как найти все четыре встречи](docs/player/gate-names.md) · [Что изменилось в сохранениях](docs/player/saves.md)
+[Как найти все четыре встречи](docs/player/gate-names.md) · [Как сохранить поход](docs/player/saves.md)
 
 ## Игра по сети
 
@@ -288,8 +317,8 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --mod my-halls.json --s
 
 ## Архитектура C4
 
-Сида и журнала решений хватает, чтобы повторить бой. На этом основаны
-разбор поражения и [сравнение 48 сборок с кузней и без неё](docs/balance/README.md).
+Игра может восстановить бой по сиду, классам, режиму и решениям. На этом
+основаны [разбор поражения](docs/design/specs/modes/battle-recordings.md) и [сравнение 48 сборок с кузней и без неё](docs/balance/README.md).
 
 ### C1 · Контекст системы
 
@@ -374,5 +403,5 @@ flowchart LR
 
 ## Проект
 
-[Редакционные правила](docs/development/writing.md) · [Проверка v23](docs/design/roadmap.md) · [Спецификации](docs/design/README.md) ·
+[Редакционные правила](docs/development/writing.md) · [План v24](docs/design/roadmap.md) · [Спецификации](docs/design/README.md) ·
 [Сборка и тесты](docs/development/README.md) · [Баланс](docs/balance/README.md)

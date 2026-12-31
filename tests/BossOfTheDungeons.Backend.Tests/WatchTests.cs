@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text;
 using BossOfTheDungeons.Application.Watch;
+using BossOfTheDungeons.Application.Workshop;
 using BossOfTheDungeons.Contracts.Replays;
 using BossOfTheDungeons.Contracts.Watch;
 using BossOfTheDungeons.Domain.Abilities;
@@ -12,6 +13,7 @@ using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Watch;
 using BossOfTheDungeons.ExpeditionHost.Infrastructure.Postgres;
 using BossOfTheDungeons.Infrastructure.Watch;
+using BossOfTheDungeons.Infrastructure.Workshop;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Npgsql;
@@ -136,6 +138,34 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
         Assert.True(await accounts.RevokeAsync("Сокол", Token));
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() => next.ProfileAsync(Token));
         await restarted.StopAsync(Token);
+    }
+
+    [Fact]
+    public async Task CompletedWorkshopJournalCannotScoreInTheOfficialWatch()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root != null && !File.Exists(Path.Combine(root.FullName, "BossOfTheDungeons.sln"))) root = root.Parent;
+        var pack = ModFile.Read(Path.Combine(root!.FullName, "examples", "two-doors.json"));
+        var trial = new WorkshopRun(pack, 37);
+        while (!trial.Battle.Over) Assert.True(trial.Play(Command.Attack(SkillId.Basic)));
+        Assert.True(trial.Take("mint"));
+        var journal = trial.Journal;
+        Assert.True(journal.Restore(pack).Finished);
+        var request = new EntryRequest(Day, Guid.NewGuid(), WorkshopRecording.Encode(journal));
+
+        string database = await fixture.NewDatabase();
+        await using var app = await Start(database);
+        await using var pool = NpgsqlDataSource.Create(database);
+        string key = await Register(new WatchAccounts(pool), "Кузнец");
+        using var client = new WatchClient(new Uri(app.Urls.Single()), key);
+        var receipt = await client.SubmitAsync(request, Token);
+        Assert.Equal("Rejected", receipt.State);
+        Assert.Null(receipt.Result);
+        var board = await client.LeadersAsync(Day, Token);
+        Assert.Empty(board.Leaders);
+        Assert.Equal(0, board.Participants);
+        Assert.Equal(0, board.Damage);
+        await app.StopAsync(Token);
     }
 
     [Fact]

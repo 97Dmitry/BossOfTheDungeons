@@ -12,6 +12,20 @@
 
 [Карта проектов](docs/development/architecture.md) · [Тесты](docs/development/README.md) · [Поставка](docs/development/publishing.md)
 
+## v22 · Мастерская залов · первая сборка
+
+![Развилка у Ржавых врат. У стража один ключ на два выхода.](docs/player/images/workshop.png)
+
+В [мастерской](docs/player/workshop.md) можно собрать свой маршрут, проверить
+все переходы и сыграть за воина в окне или терминале. В [примере](examples/two-doors.json)
+выберите между золотом Монетного двора и осколками Каменоломни.
+Тестовая добыча остаётся в мастерской.
+
+```sh
+dotnet run --project src/BossOfTheDungeons -c Release -- --check-mod examples/two-doors.json
+dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --mod examples/two-doors.json --seed 37
+```
+
 ## v21 · Щит к щиту
 
 ![Ива и Лис поднимают барьеры перед ударом Огненной химеры.](docs/player/combat/images/joint-defense.png)

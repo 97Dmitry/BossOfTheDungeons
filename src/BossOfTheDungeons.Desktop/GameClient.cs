@@ -4,6 +4,7 @@ using BossOfTheDungeons.Desktop.Play;
 using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Heroes;
 using BossOfTheDungeons.Infrastructure.Persistence;
+using BossOfTheDungeons.Infrastructure.Workshop;
 
 namespace BossOfTheDungeons.Desktop;
 
@@ -47,6 +48,7 @@ internal sealed partial class GameClient : IDisposable
         private set { field = value; Notice = null; }
     } = null!;
     public Journey? Solo { get; private set; }
+    public HallBrowser? Browser { get; }
     public NetworkSession? Network { get; private set; }
     public string? Notice { get; private set; }
     public bool Still { get; private set; }
@@ -55,6 +57,13 @@ internal sealed partial class GameClient : IDisposable
     {
         _launch = launch;
         Still = launch.Still;
+        if (launch.Mod is { } path)
+        {
+            if (File.Exists(launch.Record) || Directory.Exists(launch.Record))
+                throw new IOException("Для записи попытки укажите новое имя файла.");
+            Browser = new(new(() => ModFile.Read(path), launch.Seed ?? 37), launch.Record != null);
+            return;
+        }
         _slot = launch.Save ? launch.Host == null && launch.Watch == null
             ? launch.Path ?? SaveStore.DefaultPath : SaveStore.DefaultPath : null;
         Home();
@@ -180,6 +189,11 @@ internal sealed partial class GameClient : IDisposable
 
     public void Poll()
     {
+        if (Browser != null)
+        {
+            if (Browser.Exiting) Quit();
+            return;
+        }
         Network?.Poll();
         if (Network?.Exiting == true || Solo?.Exiting == true)
         {
@@ -190,7 +204,12 @@ internal sealed partial class GameClient : IDisposable
     }
 
     public void ToggleMotion() => Still = !Still;
-    public bool Flush() => _active?.Flush() ?? true;
+    public bool Flush()
+    {
+        if (_launch.Record is { } path && Browser?.Recording is { } journal)
+            WorkshopRecording.Write(path, journal);
+        return _active?.Flush() ?? true;
+    }
     private void Quit() => Exiting = true;
 
     public void Dispose()

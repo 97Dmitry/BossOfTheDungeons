@@ -40,23 +40,30 @@ internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art
         : room.Depth <= Dungeon.CampaignDepth ? $"Этаж {room.Depth} / {Dungeon.CampaignDepth}"
         : $"Эхо {room.Depth - Dungeon.CampaignDepth} / {Dungeon.FinalDepth - Dungeon.CampaignDepth}";
 
-    public void Draw(Journey game, float seconds, bool still)
+    public void Draw(Journey game, float seconds, bool still) =>
+        Draw(game.Orders!, game.Selected, game.Title, game.LastTurn, seconds, still, false);
+
+    public void Draw(HallBrowser editor, float seconds, bool still) =>
+        Draw(editor.Orders!, editor.Selected, editor.Current.Name, editor.Run!.LastAction, seconds, still, true);
+
+    private void Draw(BattleOrders board, int selection, string title, PlayedTurn? previous,
+        float seconds, bool still, bool testing)
     {
-        var run = game.Run!;
-        var battle = run.Battle!;
-        var stats = game.Combat!.Stats;
-        var next = game.Preview?.Next;
-        var hero = run.Hero;
+        var battle = board.Battle;
+        var stats = board.Combat.Stats;
+        var next = board.Choices[selection].Forecast?.Next;
+        var hero = board.Hero;
         var charge = Rhythm.For(hero.Class);
         c.Fill(0, 0, Stage.Width, 66, Ink * .95f);
         c.Fill(0, 65, Stage.Width, 1, Gold);
         c.Gem(31, 33, 7, Gold);
-        c.Label(game.Title, 54, 11, 39, Paper, 330, title: true);
-        c.Label(Position(battle.Room), 405, 20, 26, Gold, 170);
+        c.Label(title, 54, 11, 39, Paper, 330, title: true);
+        c.Label(testing ? "Мастерская" : Position(battle.Room), 405, 20, 26, Gold, 170);
         c.Label($"Такт {battle.Round} / {Battle.RoundLimit}", 1010, 20, 26, Gold, 175);
-        c.Button(Stage.Journal, "J   Журнал", false);
+        if (testing) c.Label("Пробный бой", 1212, 20, 26, Teal, 183);
+        else c.Button(Stage.Journal, "J   Журнал", false);
 
-        if (game.LastTurn is { } last)
+        if (previous is { } last)
         {
             var end = last.Result.Next;
             int dealt = last.Before.Enemies.Sum(e => e.Health) - end.Enemies.Sum(e => e.Health);
@@ -91,7 +98,7 @@ internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art
             if (!enemy.Alive) continue;
             int x = Stage.EnemyX(i, battle.Enemies.Count);
             int? projected = next?.Enemies[i].Health;
-            bool primary = game.Target == i && game.Action!.Value.TargetsEnemy();
+            bool primary = board.Target == i && board.Action(selection).TargetsEnemy();
             bool affected = projected < enemy.Health;
             bool selected = primary || affected;
             int size = Size(enemy, battle.Enemies.Count);
@@ -124,7 +131,7 @@ internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art
             Conditions(x, enemy.Effects);
         }
 
-        DrawActions(game, battle);
+        DrawActions(board, selection, testing);
     }
 
     private Battle? _orderState;
@@ -157,7 +164,7 @@ internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art
     {
         if (effects.Active.Count == 0) return;
         var status = effects.Active.GroupBy(e => e.Kind).Select(g =>
-            $"{Journey.EffectName(g.Key)} {g.Max(e => e.Turns)}");
+            $"{BattleOrders.EffectName(g.Key)} {g.Max(e => e.Turns)}");
         c.Fill(x - 149, 578, 298, 26, Ink * .92f);
         c.Label(string.Join("   ·   ", status), x, 579, 21, Coral, 288, true);
     }
@@ -183,18 +190,19 @@ internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art
         c.Label(label, x, y, 24, Paper, width - 8, true, true);
     }
 
-    private void DrawActions(Journey game, Battle battle)
+    private void DrawActions(BattleOrders board, int selection, bool testing)
     {
-        var choices = game.Choices;
-        var choice = choices[game.Selected];
+        var battle = board.Battle;
+        var choices = board.Choices;
+        var choice = choices[selection];
         c.Fill(0, 610, Stage.Width, 200, Ink);
         c.Fill(0, 610, Stage.Width, 2, Brass);
         c.Gem(720, 611, 7, Gold);
         for (int i = 0; i < choices.Count; i++)
         {
             var box = Stage.Skill(i, choices.Count);
-            var order = ((Decision.Act)choices[i].Order!).Command;
-            bool picked = i == game.Selected;
+            var order = board.Action(i);
+            bool picked = i == selection;
             if (picked) c.Light(box.Center.X, box.Center.Y, 105, Gold * .7f);
             art.Skill(batch, order, box, choices[i].Blocked == null);
             c.Frame(box, picked ? Gold : Brass, picked ? 3 : 1);
@@ -212,9 +220,9 @@ internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art
         string target = battle.Provoker is { } id ? $"Провокация · {battle.Enemies[id].Name}" : "← →   Цель";
         c.Label(c.Hints($"↑ ↓   Приём      {target}      Enter   Ход"),
             43, 765, 23, battle.Provoker != null ? Coral : Muted, 451);
-        c.Button(Inspect, "I   Осмотр", false);
-        c.Button(ToMenu, "Esc   Меню", false);
-        if (battle.CanEmpower(game.Run!.Hero)) c.Button(Stage.Empower, "F   Усиление", game.Action?.Kind == ActionKind.Empower);
-        if (battle.CanInterrupt(game.Target)) c.Button(Stage.Interrupt, "X   Срыв", game.Action?.Kind == ActionKind.Interrupt);
+        if (!testing) c.Button(Inspect, "I   Осмотр", false);
+        c.Button(ToMenu, testing ? "Esc   Сброс" : "Esc   Меню", false);
+        if (battle.CanEmpower(board.Hero)) c.Button(Stage.Empower, "F   Усиление", board.Action(selection).Kind == ActionKind.Empower);
+        if (battle.CanInterrupt(board.Target)) c.Button(Stage.Interrupt, "X   Срыв", board.Action(selection).Kind == ActionKind.Interrupt);
     }
 }

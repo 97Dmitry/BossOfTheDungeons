@@ -40,6 +40,11 @@ internal sealed partial class Controls
             {
                 if (input.Clicked || input.Back || input.Confirm) result = Playback.Skip;
             }
+            else if (client?.Browser is { } editor)
+            {
+                if (editor.Orders != null) Fight(editor, input);
+                else Browse(editor, input);
+            }
             else if (game == null) Menu(client!, input);
             else if (client is { Still: false } && game.Choices[game.Selected].Replay != null &&
                 (input.Key(Keys.R) || input.Pad(Buttons.X) || input.Hit(MenuPainter.Replay)))
@@ -57,20 +62,18 @@ internal sealed partial class Controls
     {
         if (game.Screen == Screen.Camp && HandleCamp(game, input)) return;
         if (input.Back) { game.Back(); return; }
-        bool battle = game.Screen == Screen.Battle;
+        if (game.Screen == Screen.Battle) { Fight(game, input); return; }
         if (game.Screen == Screen.Talents && HandleTree(game, input)) return;
 
         if (game.Choices[game.Selected].Fitting != null && (input.Key(Keys.C) || input.Pad(Buttons.Y))) game.Compare(1);
-        else if (input.Confirm || input.Hit(battle ? Stage.Apply : Stage.Accept)) game.Confirm();
-        else if (input.Hit(battle ? BattlePainter.ToMenu : Stage.Back)) game.Back();
+        else if (input.Confirm || input.Hit(Stage.Accept)) game.Confirm();
+        else if (input.Hit(Stage.Back)) game.Back();
         else if (input.Move != 0) game.Move(input.Move);
         else if (input.Left || input.Key(Keys.A)) game.Adjust(-1);
         else if (input.Right || input.Key(Keys.D) || game.AdjustHint.Length > 0 && input.Hit(Stage.Adjust)) game.Adjust(1);
         else if (input.Key(Keys.J) || input.Pad(Buttons.Back) || game.HasLog && input.Hit(Stage.Journal)) game.Log();
-        else if (input.Key(Keys.I) || input.Pad(Buttons.Y) || battle && input.Hit(BattlePainter.Inspect)) game.Inspect();
-        else if (battle && (input.Key(Keys.X) || input.Pad(Buttons.RightShoulder) || input.Hit(Stage.Interrupt))) game.Interrupt();
-        else if (battle && (input.Key(Keys.F) || input.Pad(Buttons.X) || input.Hit(Stage.Empower))) game.Empower();
-        else if (!battle && input.Page != 0) game.Select(Stage.Page(game.Selected, game.Choices.Count, input.Page));
+        else if (input.Key(Keys.I) || input.Pad(Buttons.Y)) game.Inspect();
+        else if (input.Page != 0) game.Select(Stage.Page(game.Selected, game.Choices.Count, input.Page));
         else
         {
             if (!input.Clicked && input.KeysNow == _keys) return;
@@ -79,17 +82,54 @@ internal sealed partial class Controls
             for (int i = 0; i < count; i++)
             {
                 int row = i - first;
-                if (input.Number(i) || (battle ? input.Hit(Stage.Skill(i, count)) :
-                    row is >= 0 and < 8 && input.Hit(Stage.Option(row))))
+                if (input.Number(i) || row is >= 0 and < 8 && input.Hit(Stage.Option(row)))
                 {
                     game.Select(i);
                     return;
                 }
             }
-            if (!battle || !input.Clicked) return;
-            int enemies = game.Run!.Battle!.Enemies.Count;
+        }
+    }
+
+    private void Fight(IBattleInput game, Input input)
+    {
+        if (input.Back || input.Hit(BattlePainter.ToMenu)) game.Back();
+        else if (input.Confirm || input.Hit(Stage.Apply)) game.Confirm();
+        else if (input.Move != 0) game.Move(input.Move);
+        else if (input.Left || input.Key(Keys.A)) game.Adjust(-1);
+        else if (input.Right || input.Key(Keys.D)) game.Adjust(1);
+        else if (game is Journey solo && (input.Key(Keys.J) || input.Pad(Buttons.Back) || input.Hit(Stage.Journal))) solo.Log();
+        else if (game is Journey live && (input.Key(Keys.I) || input.Pad(Buttons.Y) || input.Hit(BattlePainter.Inspect))) live.Inspect();
+        else if (input.Key(Keys.X) || input.Pad(Buttons.RightShoulder) || input.Hit(Stage.Interrupt)) game.Interrupt();
+        else if (input.Key(Keys.F) || input.Pad(Buttons.X) || input.Hit(Stage.Empower)) game.Empower();
+        else if (input.Clicked || input.KeysNow != _keys)
+        {
+            var board = game.Orders!;
+            int count = board.Choices.Count;
+            for (int i = 0; i < count; i++)
+            {
+                if (!input.Number(i) && !input.Hit(Stage.Skill(i, count))) continue;
+                game.Select(i);
+                return;
+            }
+            int enemies = board.Battle.Enemies.Count;
             for (int i = 0; i < enemies; i++)
                 if (input.Hit(Stage.Target(i, enemies))) game.Aim(i);
+        }
+    }
+
+    private static void Browse(HallBrowser editor, Input input)
+    {
+        if (input.Back || input.Hit(HallPainter.Back)) editor.Back();
+        else if (input.Confirm || input.Hit(HallPainter.Accept)) editor.Confirm();
+        else if (input.Move != 0) editor.Move(input.Move);
+        else if (input.Left || input.Key(Keys.A) || input.Hit(HallPainter.Prev)) editor.Adjust(-1);
+        else if (input.Right || input.Key(Keys.D) || input.Hit(HallPainter.Next)) editor.Adjust(1);
+        else if (input.Key(Keys.F5) || input.Pad(Buttons.Y) || input.Hit(HallPainter.Reload)) editor.Reload();
+        else
+        {
+            for (int i = 0; i < editor.Current.Exits.Length; i++)
+                if (input.Number(i) || input.Hit(HallPainter.Exit(i))) editor.Select(i);
         }
     }
 }

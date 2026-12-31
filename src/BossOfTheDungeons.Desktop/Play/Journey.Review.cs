@@ -3,6 +3,7 @@ using BossOfTheDungeons.Desktop.Audio;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Heroes;
+using static BossOfTheDungeons.Desktop.Play.BattleOrders;
 
 namespace BossOfTheDungeons.Desktop.Play;
 

@@ -31,3 +31,6 @@ done
 export SDL_VIDEODRIVER=offscreen EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null
 timeout 90 env -u DOTNET_ROOT PATH=/nonexistent "./$name" --demo --still --capture "$work/gates.png"
 file "$work/gates.png" | grep -F 'PNG image data, 1440 x 810'
+timeout 90 env -u DOTNET_ROOT PATH=/nonexistent "./$name" --mod "$root/examples/two-doors.json" \
+    --seed 37 --still --mute --capture "$work/workshop.png"
+file "$work/workshop.png" | grep -F 'PNG image data, 1440 x 810'

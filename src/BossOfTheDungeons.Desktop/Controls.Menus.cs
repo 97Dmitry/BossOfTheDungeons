@@ -13,7 +13,7 @@ internal sealed partial class Controls
 
     public void BeginInput(GameClient client)
     {
-        object? page = client.Solo != null ? null : client.Network is { } net
+        object? page = client.Solo != null || client.Browser != null ? null : client.Network is { } net
             ? net.Prompt == null ? null : net.Choices
             : client.Page.Prompt == null ? null : client.Page;
         if (ReferenceEquals(page, _editPage)) return;

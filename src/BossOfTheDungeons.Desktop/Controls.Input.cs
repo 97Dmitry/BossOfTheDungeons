@@ -19,6 +19,7 @@ internal sealed partial class Controls
         return text switch
         {
             "C   Далее" => "Y   Далее",
+            "F5   Перечитать" => "Y   Перечитать",
             "−" => "LT",
             "+" => "RT",
             _ => text.Replace("PgUp", "LB").Replace("PgDn", "RB").Replace("+/−", "RT/LT")

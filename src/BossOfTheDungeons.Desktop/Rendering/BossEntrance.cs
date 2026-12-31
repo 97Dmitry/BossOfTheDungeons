@@ -50,21 +50,23 @@ internal sealed class BossEntrance
         _ => Frames.Wait
     };
 
-    private BossEntrance(string location, int height, (CharacterClassEnum, Spot)[] heroes, (EnemyKind, Spot)[] guardians)
+    private BossEntrance(string location, int height, (CharacterClassEnum, Spot)[] heroes,
+        (EnemyKind, Spot)[] guardians, bool inheritance = true)
     {
         Location = location.ToUpperInvariant();
         _height = height;
         _heroes = heroes;
         _guardians = guardians;
-        Hint = Guardians == 1 ? Advice(_guardians[0].Kind)
-            : "Выживший хранитель\nунаследует силу павшего.";
+        Hint = Guardians == 1 ? Advice(_guardians[0].Kind) : inheritance
+            ? "Выживший хранитель\nунаследует силу павшего."
+            : "Срыв доступен только\nодин раз за бой.";
     }
 
     public static BossEntrance? From(Battle battle, CharacterClassEnum hero) =>
         !battle.Enemies.Any(e => e.Boss) ? null :
         new(battle.Room.Location, BattlePainter.Height, [(hero, BattlePainter.HeroSpot)],
             [.. battle.Enemies.Select((e, i) => (e.Kind, BattlePainter.EnemySpot(e, i, battle.Enemies.Count)))
-                .Where(e => Bestiary.Get(e.Kind).Boss)]);
+                .Where(e => Bestiary.Get(e.Kind).Boss)], battle.Room.TwinGate);
 
     public static BossEntrance? From(RoomBattle battle, PartyFilm opening)
     {

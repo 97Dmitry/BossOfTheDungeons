@@ -9,7 +9,8 @@ namespace BossOfTheDungeons.Desktop;
 
 internal sealed record Launch(bool Save, string? Path, int? Seed, bool Still, string? Capture, bool Demo,
     string? Review = null, string? Host = null, string? Guest = null, int? Players = null,
-    string? Recovery = null, string? Watch = null, string? KeyFile = null, DateOnly? Day = null, bool Mute = false)
+    string? Recovery = null, string? Watch = null, string? KeyFile = null, DateOnly? Day = null, bool Mute = false,
+    string? Mod = null, string? Record = null)
 {
     public const string Help = """
         Собор безымянных · MonoGame
@@ -22,6 +23,8 @@ internal sealed record Launch(bool Save, string? Path, int? Seed, bool Still, st
         --expedition АДРЕС --key-file ФАЙЛ [--save ФАЙЛ]   начать или продолжить Дозор
         --standings АДРЕС [ГГГГ-ММ-ДД]   рейтинг Дозора
         --demo          учебный бой мага на втором этаже без сохранения
+        --mod ФАЙЛ      проверить залы и начать пробный поход без сохранения (по умолчанию сид 37)
+        --record ФАЙЛ   с --mod записать завершённую попытку в новый файл при выходе
         --still         отключить движение и вспышки
         --mute          запустить без звука, настройки открываются клавишей F9
         --capture PNG   снимок меню, одиночного похода или разбора в новый файл .png и выход
@@ -34,7 +37,7 @@ internal sealed record Launch(bool Save, string? Path, int? Seed, bool Still, st
         string? review = null, host = null, guest = null, recovery = null, watch = null, key = null;
         bool standings = false;
         DateOnly? day = null;
-        string? path = null, capture = null;
+        string? path = null, capture = null, mod = null, record = null;
         for (int i = 0; i < args.Length; i++)
         {
             bool value = i + 1 < args.Length && !string.IsNullOrWhiteSpace(args[i + 1]) &&
@@ -44,6 +47,8 @@ internal sealed record Launch(bool Save, string? Path, int? Seed, bool Still, st
                 case "--seed" when value && !demo && seed == null && int.TryParse(args[i + 1], out int n):
                     seed = n; i++; break;
                 case "--save" when value && save && path == null: path = args[++i]; break;
+                case "--mod" when value && mod == null: mod = args[++i]; break;
+                case "--record" when value && record == null: record = args[++i]; break;
                 case "--review" when value && review == null: review = args[++i]; break;
                 case "--host" when value && host == null: host = args[++i]; break;
                 case "--adr" when value && guest == null: guest = args[++i]; break;
@@ -72,13 +77,16 @@ internal sealed record Launch(bool Save, string? Path, int? Seed, bool Still, st
             }
         }
         int modes = new[] { review, host, guest, watch }.Count(s => s != null);
-        if (modes > 1 || modes > 0 && !save || players != null && host == null ||
+        if (record != null && (mod == null || capture != null) ||
+            mod != null && (modes > 0 || path != null || demo) ||
+            modes > 1 || modes > 0 && !save || players != null && host == null ||
             capture != null && (host != null || guest != null || watch != null) ||
             host != null && path == null || recovery != null && guest == null ||
             (guest != null || review != null || standings) && path != null ||
             modes > 0 && host == null && seed != null ||
             (key != null) != (watch != null && !standings)) return null;
-        return new Launch(save, path, seed, still, capture, demo, review, host, guest, players, recovery, watch, key, day, mute);
+        return new Launch(save && mod == null, path, seed, still, capture, demo, review, host, guest, players,
+            recovery, watch, key, day, mute, mod, record);
     }
 
     public Journey Begin(CampaignSession session)

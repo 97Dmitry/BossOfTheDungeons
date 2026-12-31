@@ -95,6 +95,30 @@ printf 'q\n' | timeout 60 env PATH=/nonexistent \
     "$game" --plain --save "$work/copy.sqlite" > "$work/resumed-game"
 grep -Fq 'Продолжить' "$work/resumed-game"
 
+# The example is embedded in the single executable. Exercise both the
+# deterministic route and the independent recording without touching SQLite.
+(
+    cd "$work"
+    timeout 60 env PATH=/nonexistent "$game" --new-mod doors.json
+    printf '1\n1\n1\n1\n1\n2\nq\n' | timeout 60 env PATH=/nonexistent \
+        "$game" --mod doors.json --seed 37 --plain --record trial.botd > trial.log
+    timeout 60 env PATH=/nonexistent "$game" --check-mod doors.json --replay trial.botd > replay.log
+    grep -Fq 'Маршрут пройден' replay.log
+    grep -Fq '+3 оск.' replay.log
+    # Same pack ID, different route. The previous trial must stop before playback.
+    bear="$root/examples/bear.json"
+    if timeout 60 env PATH=/nonexistent "$game" --check-mod "$bear" --replay trial.botd 2> mismatch.log; then
+        exit 1
+    fi
+    grep -Fq 'Контрольная сумма набора не совпадает' mismatch.log
+    printf '1\n1\n1\n1\n1\n2\n1\n1\n1\nq\n' | timeout 60 env PATH=/nonexistent \
+        "$game" --mod "$bear" --seed 37 --plain --record bear.botd > bear.log
+    timeout 60 env PATH=/nonexistent "$game" --check-mod "$bear" --replay bear.botd > second.log
+    grep -Fq 'Логово пепельного зверя' second.log
+    grep -Fq 'Маршрут пройден' second.log
+    test ! -e run.sqlite
+)
+
 ./BossOfTheDungeons.RelayHost --relay 127.0.0.1:0 --public https://127.0.0.1 \
     --config "$work/identity" --service </dev/null > "$work/relay.log" &
 pid=$!

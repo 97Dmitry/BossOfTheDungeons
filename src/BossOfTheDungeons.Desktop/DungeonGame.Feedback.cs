@@ -24,7 +24,8 @@ internal sealed partial class DungeonGame
     {
         bool wasOpen = _settings.Open;
         bool muted = _settings.Options.Muted;
-        bool home = _client.Solo == null && _client.Network == null && _client.Page.Title == "Собор безымянных";
+        bool home = _client.Solo == null && _client.Network == null && _client.Browser == null &&
+            _client.Page.Title == "Собор безымянных";
         bool consumed = _settings.Read(Bounds, keys, mouse, pad, IsActive, home);
         _muteChanged |= muted != _settings.Options.Muted;
         if (wasOpen && !_settings.Open) PersistOptions();
@@ -52,8 +53,9 @@ internal sealed partial class DungeonGame
     {
         var party = _client.Network?.FeedbackRoom?.Battle ?? _room.Ending;
         var run = _client.Solo?.Run;
-        var room = _battle.Room ?? run?.Battle?.Room;
-        var region = Scenery.At(party?.Depth ?? room?.Depth ?? run?.DisplayDepth ?? 1,
+        var editor = _client.Browser;
+        var room = _battle.Room ?? run?.Battle?.Room ?? editor?.Orders?.Battle.Room;
+        var region = Scenery.At(party?.Depth ?? room?.Depth ?? editor?.Current.Depth ?? run?.DisplayDepth ?? 1,
             party?.Atlas ?? (room?.Visit != null || run?.Atlas != null),
             party?.Trial ?? room?.Visit?.Trial ?? false);
         if (room?.Route == Route.Secret || party?.Enemies is [{ Kind: EnemyKind.Tollkeeper }])

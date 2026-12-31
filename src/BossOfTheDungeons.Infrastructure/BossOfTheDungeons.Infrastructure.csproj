@@ -9,5 +9,6 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
     <PackageReference Include="Polly.Core" />
     <InternalsVisibleTo Include="BossOfTheDungeons.Tests" />
+    <EmbeddedResource Include="../../examples/two-doors.json" LogicalName="Workshop.TwoDoors" />
   </ItemGroup>
 </Project>

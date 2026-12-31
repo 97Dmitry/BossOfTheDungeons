@@ -81,7 +81,7 @@ internal sealed partial class Journey
         Choices = choices.Count > 0 ? choices : [new("Назад", "Здесь пока нет доступных действий.")];
         Selected = Math.Clamp(index, 0, Choices.Count - 1);
         _message = null;
-        if (screen != Screen.Battle) Combat = null;
+        if (screen != Screen.Battle) Orders = null;
     }
 
     private void Navigate(Sheet page)
@@ -213,12 +213,7 @@ internal sealed partial class Journey
     {
         if (Exiting || delta == 0) return;
         if (Screen == Screen.Talents) { ChangeBranch(delta); return; }
-        if (Screen == Screen.Battle)
-        {
-            var enemies = Run!.Battle!.Enemies;
-            int[] alive = [.. Enumerable.Range(0, enemies.Count).Where(i => enemies[i].Alive)];
-            Aim(alive[(Array.IndexOf(alive, Target) + delta % alive.Length + alive.Length) % alive.Length]);
-        }
+        if (Screen == Screen.Battle) Aim(Orders!.Shift(delta));
         else if (Current.Adjust is { } change)
         {
             var choices = Choices.ToArray();

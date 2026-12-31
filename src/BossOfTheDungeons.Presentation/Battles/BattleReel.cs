@@ -18,10 +18,11 @@ internal sealed class BattleReel
     private readonly int _depth;
     private readonly bool _atlas;
     private readonly bool _trial;
+    private readonly bool _flooded;
     public bool Ending { get; }
 
     private BattleReel(CharacterClassEnum[] heroes, bool[] active, EnemyKind[] enemies, int[] slots,
-        int depth, bool atlas, bool trial, bool ending)
+        int depth, bool atlas, bool trial, bool flooded, bool ending)
     {
         Heroes = heroes;
         _active = active;
@@ -30,6 +31,7 @@ internal sealed class BattleReel
         _depth = depth;
         _atlas = atlas;
         _trial = trial;
+        _flooded = flooded;
         Ending = ending;
     }
 
@@ -39,7 +41,7 @@ internal sealed class BattleReel
         var room = before.Room;
         var reel = new BattleReel([kind], [true], [.. before.Enemies.Select(e => e.Kind)],
             [.. Enumerable.Range(0, before.Enemies.Count).Where(i => before.Enemies[i].Alive)],
-            room.Depth, room.Visit != null, room.Visit?.Trial == true, current.Over);
+            room.Depth, room.Visit != null, room.Visit?.Trial == true, room.Route == Route.Secret, current.Over);
         if (turn == null) reel.Entrance();
         var skill = turn?.Command.Skill ?? SkillId.Basic;
         Move? move = null;
@@ -82,7 +84,7 @@ internal sealed class BattleReel
                 prior == null && field.Events.Any(e => e.Seat == h.Seat &&
                     e.Kind is EventKind.EnemyStrike or EventKind.WoundDamage or EventKind.Collapse or EventKind.Wave))],
             [.. field.Enemies.Select(e => e.Kind)], [.. field.Enemies.Select(e => e.Index)],
-            field.Depth, field.Atlas, field.Trial, now.FinalBattle != null);
+            field.Depth, field.Atlas, field.Trial, field.Enemies is [{ Kind: EnemyKind.Tollkeeper }], now.FinalBattle != null);
         if (prior == null) reel.Entrance();
         foreach (var e in field.Events)
             reel.Add(e.Kind, e.Seat, e.Subject, e.Amount, e.Skill, e.ExecutedMove);
@@ -172,13 +174,13 @@ internal sealed class BattleReel
         c.Text(1, 1, view.Width - 2, "◆  Последний ход  ◆", Tone.Gold, true);
         c.Rule(0, 2, view.Width);
         if (c.HalfColors)
-            BattleBackdrop.Draw(c, _depth, _atlas, _trial, 3, floor, left, 0,
-                flooded: Enemies is [EnemyKind.Tollkeeper]);
+            BattleBackdrop.Draw(c, _depth, _atlas, _trial, 3, floor, left, 0, _flooded);
         int scale = floor >= 16 && view.Width / (Heroes.Length + Slots.Length) >= 34 ? 2 : 1;
         BattleImpact.Draw(view, this, left, floor, scale);
         c.Rule(0, floor + 1, view.Width);
         string label = scene.Kind switch
         {
+            Action.Arrival => Bestiary.Get(Enemies[scene.Subject]).Name,
             Action.Strike or Action.Aid or Action.Shout => Skill.Get(scene.Skill).Name,
             Action.Counter => Bestiary.Get(Enemies[scene.Subject]).Name + " · удар",
             Action.Wound => "Урон от эффектов",

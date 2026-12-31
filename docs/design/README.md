@@ -9,6 +9,7 @@
 | Область | Спецификации |
 | --- | --- |
 | Дозор | [Ежедневный маршрут, очки и общий хранитель](specs/modes/daily-watch.md) |
+| Мастерская | [Пользовательские залы, переходы и изолированные попытки](specs/modes/workshop.md) |
 | Лагерь | [Карта, службы и тайник у колодца](specs/interface/camp.md) |
 | Обратная связь | [Кадры и свет](specs/interface/desktop.md#кадры-и-свет) · [Звук, субтитры, знаки состояний и нагрузка](specs/interface/feedback.md) |
 | Поход | [Режимы и испытания](specs/modes/challenges.md) · [Хроника и энциклопедия](specs/interface/chronicle.md) · [Предпросмотр и отмена решения](specs/interface/visible-choices.md) |

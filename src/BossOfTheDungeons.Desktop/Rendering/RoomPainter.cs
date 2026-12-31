@@ -171,7 +171,7 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
         }
         if (effects.Length == 0) return;
         c.Fill(left, 445, w, 30, Ink * .93f);
-        c.Label(string.Join(" · ", effects.Select(s => $"{Journey.EffectName(s.Kind)} {s.Turns}")),
+        c.Label(string.Join(" · ", effects.Select(s => $"{BattleOrders.EffectName(s.Kind)} {s.Turns}")),
             x, 448, 20, Coral, w - 12, true);
     }
 }

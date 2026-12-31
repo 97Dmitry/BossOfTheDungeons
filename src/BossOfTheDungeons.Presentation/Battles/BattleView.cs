@@ -1,7 +1,6 @@
 namespace BossOfTheDungeons.Presentation.Battles;
 
-// Both live input and retrospective comparisons use this view. Only BattleScreen
-// has a session capable of committing the selected action.
+// Forecasts never commit a command. The surrounding screen owns the live session.
 internal sealed class BattleView
 {
     private Character Hero { get; }
@@ -11,6 +10,7 @@ internal sealed class BattleView
     private readonly int[] _alive;
     private ActionKind _mode = ActionKind.Attack;
     public Combat Combat { get; }
+    public string? HallTitle { get; init; }
     public int Target { get; private set; }
     public Command[] Commands => [Attack(SkillId.Basic), .. Hero.Skills.Select(Attack), Command.Guard, Command.Flask];
 
@@ -118,7 +118,7 @@ internal sealed class BattleView
         int depth = battle.Room.Depth;
         var scene = new BattleScene(Hero, battle, combat.Stats, Target, _alive, _lastTurn, interrupt, empower);
         string prefix = !_review ? "" : battle.Drank ? "После фляги · " : "Разбор · ";
-        string floor = Labels.Encounter(battle.Room);
+        string floor = HallTitle ?? Labels.Encounter(battle.Room);
         string location = battle.Room.Visit is { } visit
             ? $"Круг {visit.Rank} · {(visit.Peril ? "Пролом" : "Дозор")} · Тревога {visit.Alarm}"
             : $"{Dungeon.Region(depth)} · {Dungeon.Describe(battle.Room.Route, depth).Name}";
@@ -127,10 +127,11 @@ internal sealed class BattleView
         string? status = battle.Contract is { } contract ? ContractScreen.Status(contract) : null;
         return new Page(status == null ? heading : $"{heading} · {status}", options, i => Details(i, Preview(i)))
         {
-            CompactTitle = battle.Room.Visit is { Trial: true } trial
+            CompactTitle = HallTitle != null ? $"{Layout.Clip(HallTitle, 14)} · {battle.Round}/{Battle.RoundLimit}"
+                : battle.Room.Visit is { Trial: true } trial
                 ? $"{prefix}Испытание {trial.Position} · {battle.Round}/{Battle.RoundLimit}"
                 : _review || status == null ? heading : $"{floor} {clock} {status}",
-            Tag = _review ? "ТОЛЬКО ПРОГНОЗ" : location.ToUpperInvariant(),
+            Tag = _review ? "ТОЛЬКО ПРОГНОЗ" : HallTitle != null ? "МАСТЕРСКАЯ" : location.ToUpperInvariant(),
             Draw = layout =>
             {
                 var turn = Preview(layout.Choice);

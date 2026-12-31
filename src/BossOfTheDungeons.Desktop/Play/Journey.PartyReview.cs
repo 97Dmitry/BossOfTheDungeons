@@ -7,6 +7,7 @@ using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Expeditions;
 using BossOfTheDungeons.Domain.Heroes;
 using BossOfTheDungeons.Domain.Parties;
+using static BossOfTheDungeons.Desktop.Play.BattleOrders;
 
 namespace BossOfTheDungeons.Desktop.Play;
 

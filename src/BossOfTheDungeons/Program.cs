@@ -15,6 +15,10 @@ internal static class Program
           --save ПУТЬ    сохранять поход в файл SQLite (по умолчанию run.sqlite)
           --review ПУТЬ  открыть разбор боёв без изменения сохранения
           --check-save ПУТЬ  проверить файл SQLite, журнал похода и хронику
+          --new-mod ФАЙЛ создать пример набора залов в новом файле
+          --mod-catalog  вывести доступные регионы, условия и противников
+          --check-mod ФАЙЛ [--replay ЖУРНАЛ]  проверить набор и повторить решения
+          --mod ФАЙЛ [--seed N] [--record ЖУРНАЛ]  открыть мастерскую залов
           --no-save      играть без сохранения и загрузки похода
           --plain        вводить команды по одной строке
           --ascii        простые символы вместо псевдографики, без анимации
@@ -39,6 +43,8 @@ internal static class Program
     {
         Console.OutputEncoding = new UTF8Encoding(false);
         Console.InputEncoding = new UTF8Encoding(false);
+        if (args is ["--new-mod" or "--mod-catalog" or "--check-mod" or "--mod", ..])
+            return WorkshopCommand.Run(args);
         if (args is ["--expedition" or "--standings", ..]) return WatchCommand.RunAsync(args).GetAwaiter().GetResult();
         if (args is ["--relay", ..]) return RelayCommand.RunAsync(args).GetAwaiter().GetResult();
         if (args is ["--check-relay", ..]) return NetworkGame.CheckRelay(args).GetAwaiter().GetResult();

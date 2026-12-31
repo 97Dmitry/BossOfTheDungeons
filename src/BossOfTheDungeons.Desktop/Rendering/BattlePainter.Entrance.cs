@@ -8,7 +8,7 @@ namespace BossOfTheDungeons.Desktop.Rendering;
 
 internal sealed partial class BattlePainter
 {
-    internal void DrawEntrance(BossEntrance shot, float seconds)
+    internal void DrawEntrance(BossEntrance shot, float seconds, string? hall = null)
     {
         float age = shot.Time, close = 1 - shot.PullBack;
         int bottom = shot.BackdropHeight;
@@ -43,7 +43,7 @@ internal sealed partial class BattlePainter
 
         float dark = Pose.Ease(.71f, 0, age);
         c.Fill(0, 0, Stage.Width, bottom, Ink * dark);
-        if (shot.Title > 0) DrawInscription(shot);
+        if (shot.Title > 0) DrawInscription(shot, hall);
         int bar = (int)MathHelper.Lerp(66, 350, Pose.Ease(.6f, 0, age));
         c.Fill(0, 0, Stage.Width, bar, Ink);
         c.Fill(0, bar, Stage.Width, 1, Brass * close);
@@ -53,7 +53,7 @@ internal sealed partial class BattlePainter
         c.Label(c.Hints("Enter   Пропустить"), Stage.Width / 2, 764, 23, Muted, 510, true);
     }
 
-    private void DrawInscription(BossEntrance shot)
+    private void DrawInscription(BossEntrance shot, string? hall)
     {
         float reveal = shot.Title;
         for (int i = 0; i < 87; i++)
@@ -62,12 +62,12 @@ internal sealed partial class BattlePainter
         int x = 81 - (int)((1 - reveal) * 55);
         bool paired = shot.Guardians > 1;
         int top = paired ? 197 : 234;
-        c.Label(shot.Location, x + 5, top, 26, accent * reveal, 582);
+        c.Label(hall?.ToUpperInvariant() ?? shot.Location, x + 5, top, 26, accent * reveal, 582);
         for (int i = 0; i < shot.Guardians; i++)
             c.Label(Bestiary.Get(shot.Guardian(i).Kind).Name, x, top + 44 + 75 * i,
                 paired ? 61 : 74, Paper * reveal, 617, title: true);
 
-        int line = top + (paired ? 219 : 159);
+        int line = top + (paired ? 219 + 75 * (shot.Guardians - 2) : 159);
         c.Gem(x + 11, line, 9, Gold * reveal);
         c.Gem(x + 11, line, 5, Ink * reveal);
         int length = (int)(527 * reveal);

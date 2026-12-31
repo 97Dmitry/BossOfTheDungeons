@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Desktop.Rendering.Enemies;
 using BossOfTheDungeons.Desktop.Rendering.Ranged;
 using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Battles;
@@ -78,6 +79,7 @@ internal sealed class Illustrations : IDisposable
     public Texture2D Glow { get; }
     public Texture2D Brushes { get; }
     public Texture2D Flames { get; }
+    public BearLayers Bear { get; }
     private readonly Texture2D _heroes, _enemies, _skills, _techniques, _legion, _keepers;
     public FontSystem Text { get; } = new();
     public FontSystem Title { get; } = new();
@@ -106,6 +108,7 @@ internal sealed class Illustrations : IDisposable
         Echo = Read("Echo");
         _techniques = Read("Techniques");
         _legion = Read("Legion");
+        Bear = new(_legion, Additional[1]);
         _keepers = Read("Keepers");
         _heroes = Read("Heroes");
         _enemies = Read("Enemies");
@@ -176,6 +179,7 @@ internal sealed class Illustrations : IDisposable
 
     public void Dispose()
     {
+        Bear.Dispose();
         foreach (var t in new[] { Gate, Regions, Beyond, Echo, Paths, Equipment, Wardrobe, Courtyard, Residents,
                      Flooded, _tollkeeper, _travellers, Pixel, Glow, Brushes, Flames, _heroes, _enemies, _skills, _techniques, _legion, _keepers }) t.Dispose();
         Text.Dispose();

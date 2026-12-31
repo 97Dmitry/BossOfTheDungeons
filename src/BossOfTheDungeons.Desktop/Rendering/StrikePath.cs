@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Desktop.Rendering.Enemies;
 using BossOfTheDungeons.Domain.Enemies;
 using BossOfTheDungeons.Domain.Heroes;
 using Microsoft.Xna.Framework;
@@ -14,6 +15,8 @@ internal readonly struct StrikePath
     private readonly float _seconds;
     private readonly int _width, _height;
     private readonly float _time;
+    private readonly Pose _current;
+    private readonly Spot _position;
     private readonly Vector2 _grip;
     public bool TraceBlade { get; }
     public bool Ranger { get; }
@@ -22,6 +25,8 @@ internal readonly struct StrikePath
     {
         _clip = clip;
         _time = film.Time;
+        _current = film.Sample(clip.Actor);
+        _position = film.Position(clip.Actor);
         var actor = film.Actor(clip.Actor);
         bool player = clip.Actor < 0;
         _rig = player ? Skeleton.For(actor.Class) : Skeleton.For(actor.Kind);
@@ -35,12 +40,38 @@ internal readonly struct StrikePath
             clip.Style is AttackStyle.Slash or AttackStyle.Overhead or AttackStyle.Crush or AttackStyle.Cleave;
         _grip = clip.Style switch
         {
-            AttackStyle.Bite => new(.88f, _rig.Neck + .12f),
+            AttackStyle.Claw => BearArm.Claw(1),
+            _ when !player && actor.Kind == EnemyKind.Widow =>
+                film.Enraged(clip.Actor) ? new(.68f, .38f) : new(.64f, .70f),
+            _ when !player && actor.Kind == EnemyKind.Leech => new(.633f, .37f),
+            _ when !player && clip.Melee => actor.Kind switch
+            {
+                EnemyKind.Hound => new(.89f, .64f),
+                EnemyKind.Viper => new(.82f, .27f),
+                EnemyKind.Chimera => new(.89f, .53f),
+                EnemyKind.Briar => new(.89f, .53f),
+                EnemyKind.Kiln => new(.91f, .66f),
+                _ when _rig.Tool.Radius > 0 => new(_rig.Tool.X2, _rig.Tool.Y2),
+                _ => new(_rig.Grip, .48f)
+            },
             AttackStyle.Shot when Ranger => new(.986f, .32f),
             AttackStyle.Shot when !player => new(.99f, .39f),
-            AttackStyle.Spell when !player && actor.Kind == EnemyKind.Chimera => new(.89f, .39f),
-            AttackStyle.Spell when !player && actor.Kind == EnemyKind.Kiln => new(.57f, .46f),
-            AttackStyle.Spell when !player && actor.Kind == EnemyKind.Ringer => new(.81f, .39f),
+            AttackStyle.Spell when !player => actor.Kind switch
+            {
+                EnemyKind.Chimera => new(.89f, .53f),
+                EnemyKind.Oracle => new(.914f, .354f),
+                EnemyKind.Kiln => new(.575f, .57f),
+                EnemyKind.Wisp => new(.736f, .43f),
+                EnemyKind.Astronomer => new(.79f, .227f),
+                EnemyKind.Namesake => new(.792f, .279f),
+                EnemyKind.Gardener => new(.917f, .352f),
+                EnemyKind.Iva => new(.814f, .157f),
+                EnemyKind.Tollkeeper => new(.835f, .50f),
+                EnemyKind.Ringer => new(.858f, .537f),
+                EnemyKind.Smelter => new(.175f, .64f),
+                EnemyKind.Cinderling => new(.71f, .275f),
+                _ => new(_rig.Grip, .48f)
+            },
             _ when _rig.Form == RigType.Caster => new(.87f, .32f),
             _ => new(_rig.Grip, .48f)
         };
@@ -48,13 +79,18 @@ internal readonly struct StrikePath
 
     private Vector2 Project(Vector2 point, float at)
     {
-        var spot = _clip.Position(at);
-        var bones = _rig.Animate(_seconds + at - _time, _clip.Sample(at));
+        // Current joints include recoil and a lethal reflection. Historical
+        // samples follow the original swing or the instant of release.
+        var spot = at == _time ? _position : _clip.Position(at);
+        var pose = at == _time ? _current : _clip.Sample(at);
+        var bones = _rig.Animate(_seconds + at - _time, pose);
         var local = bones.Project(_rig.Bind(point));
+        if (pose.Paw.Weight > 0) local = new BearArm(_rig, bones, pose.Paw).Project(point, local);
         return new(spot.X + _clip.Direction * (local.X - .5f) * _width, spot.Floor + (local.Y - 1) * _height);
     }
 
     public Vector2 Joint(float u, float v) => Project(new(u, v), _time);
+    public Vector2 Claw(int index, float at) => Project(BearArm.Claw(index), at);
     public Vector2 Source(float contact) => Project(_grip, _clip.Melee ? _time : Math.Min(_time, contact - _clip.Flight));
 
     public void Trace(Canvas canvas, float contact, Color tint)

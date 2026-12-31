@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Desktop.Rendering.Enemies;
 using Microsoft.Xna.Framework;
 
 namespace BossOfTheDungeons.Desktop.Rendering.Ranged;
@@ -39,6 +40,11 @@ internal readonly record struct RangedFrame(Canvas C, ActionClip Clip, StrikePat
             mark.Hit, mark.Target == clip.Target, victim.Floor, party ? 208 : 92, party ? .74f : 1,
             film.Time - clip.Start, age, Charge(clip, mark.Hit, age),
             Math.Clamp(1 + age / clip.Flight, 0, 1), Math.Clamp(age / clip.Motion.Recovery, 0, 1));
+        if (clip.Foe is { } kind)
+        {
+            Invocation.Draw(frame, kind);
+            if (RelicImpact.Draw(frame)) return;
+        }
         switch (clip.Art)
         {
             case RangedArt.Arrow or RangedArt.Pin or RangedArt.Volley or RangedArt.Needles or RangedArt.GlassHail:

@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Desktop.Rendering.Enemies;
 using BossOfTheDungeons.Desktop.Rendering.Ranged;
 using BossOfTheDungeons.Domain.Enemies;
 using BossOfTheDungeons.Domain.Heroes;
@@ -9,7 +10,7 @@ namespace BossOfTheDungeons.Desktop.Rendering;
 // The shared player/network poses contain no game state or simulation time.
 internal readonly record struct Pose(float Lean = 0, float Swing = 0, float Reach = 0, float Crouch = 0,
     float Recoil = 0, float Death = 0, float Stride = 0, float Lift = 0, float Travel = 0, float Aside = 0,
-    float Draw = 0, float Loosed = 0)
+    float Draw = 0, float Loosed = 0, PawPose Paw = default, float Jaw = 0)
 {
     internal static float Ease(float a, float b, float t)
     {
@@ -17,7 +18,7 @@ internal readonly record struct Pose(float Lean = 0, float Swing = 0, float Reac
         return v * v * (3 - 2 * v);
     }
 
-    private static float Pulse(float a, float peak, float b, float t) =>
+    internal static float Pulse(float a, float peak, float b, float t) =>
         Ease(a, peak, t) * (1 - Ease(peak, b, t));
 
     public static Pose Run(float steps, float weight, bool back, bool quick)
@@ -135,7 +136,7 @@ internal readonly record struct Attachment(float X1, float Y1, float X2, float Y
 // The bind points describe the anatomies and equipment in the different sprite cells.
 // In particular a serpent's coil, a biped's feet and a floating wisp have different constraints.
 internal readonly record struct Skeleton(RigType Form, float Shoulder, float Neck, float Grip, float Rate,
-    Attachment Tool = default, Attachment Staff = default)
+    Attachment Tool = default, Attachment Staff = default, Vector2 Hinge = default)
 {
     public bool Airborne => Form == RigType.Spirit;
 
@@ -162,11 +163,12 @@ internal readonly record struct Skeleton(RigType Form, float Shoulder, float Nec
 
     public static Skeleton For(EnemyKind enemy) => enemy switch
     {
-        EnemyKind.Viper => new(RigType.Serpent, .56f, .23f, .75f, 3.12f),
+        EnemyKind.Viper => new(RigType.Serpent, .56f, .23f, .75f, 3.12f, Hinge: new(.62f, .302f)),
         EnemyKind.Leech => new(RigType.Serpent, .56f, .32f, .78f, 2.96f,
             new(.84f, .13f, .74f, .71f, .061f)),
-        EnemyKind.Hound or EnemyKind.Bear => new(RigType.Beast, .58f, .47f, .77f, 3.45f),
-        EnemyKind.Chimera => new(RigType.Wing, .62f, .44f, .80f, 2.8f),
+        EnemyKind.Hound => new(RigType.Beast, .58f, .47f, .77f, 3.45f, Hinge: new(.77f, .61f)),
+        EnemyKind.Bear => new(RigType.Beast, .48f, .39f, .74f, 2.26f),
+        EnemyKind.Chimera => new(RigType.Wing, .62f, .44f, .80f, 2.8f, Hinge: new(.817f, .54f)),
         EnemyKind.Widow => new(RigType.Spider, .52f, .43f, .69f, 3.5f),
         EnemyKind.Guard => new(RigType.Shield, .48f, .3f, .68f, 2.1f,
             new(.66f, .57f, .97f, .37f, .065f)),
@@ -199,7 +201,7 @@ internal readonly record struct Skeleton(RigType Form, float Shoulder, float Nec
     };
 
     public readonly record struct Joint(Vector2 Point, float Depth, float Spine, float Head,
-        float Arm, float Weapon, float Train, float Foot, float Hard, float Staff);
+        float Arm, float Weapon, float Train, float Foot, float Hard, float Staff, float Jaw);
 
     public Joint Bind(Vector2 point)
     {
@@ -216,7 +218,14 @@ internal readonly record struct Skeleton(RigType Form, float Shoulder, float Nec
         float train = Pose.Ease(.42f, .15f, u) * Pose.Ease(.97f, .77f, v);
         float foot = Pose.Ease(.54f, .92f, v) * Math.Clamp((u - .5f) * 7, -1, 1);
         float depth = .14f * MathF.Sqrt(Math.Max(0, 1 - 4 * (u - .5f) * (u - .5f)));
-        return new(point, depth, spine, head, arm, weapon, train, foot, Tool.Influence(point), Staff.Influence(point));
+        float jaw = 0;
+        if (Hinge != default)
+        {
+            float dy = v - Hinge.Y;
+            float lever = Pose.Ease(Hinge.X, .97f, u) * Pose.Ease(.25f, .13f, Math.Abs(dy));
+            jaw = lever * Math.Clamp(dy * .81f, -.024f, .073f);
+        }
+        return new(point, depth, spine, head, arm, weapon, train, foot, Tool.Influence(point), Staff.Influence(point), jaw);
     }
 
     // Rigid rotations around local bone pivots, composed from hips to weapon.
@@ -248,12 +257,12 @@ internal readonly record struct Skeleton(RigType Form, float Shoulder, float Nec
         var train = Bend(.37f, .43f, .07f, trailing * flutter + .17f * pose.Travel,
             -.16f * pose.Lean, trailing * .12f) * spine;
         var staff = Bend(Staff.X1, Staff.Y1, .05f, .12f * pose.Lean + .015f * breath) * root;
-        return new(root, spine, head, arm, weapon, train, staff, pose.Stride, pose.Lift, Form, pose.Draw);
+        return new(root, spine, head, arm, weapon, train, staff, pose.Stride, pose.Lift, Form, pose.Draw, pose.Jaw);
     }
 }
 
 internal readonly record struct Bones(Matrix Root, Matrix Spine, Matrix Head, Matrix Arm, Matrix Weapon,
-    Matrix Train, Matrix Staff, float Stride, float Lift, RigType Form, float Draw)
+    Matrix Train, Matrix Staff, float Stride, float Lift, RigType Form, float Draw, float Jaw)
 {
     public Vector2 Project(Skeleton.Joint joint)
     {
@@ -283,6 +292,7 @@ internal readonly record struct Bones(Matrix Root, Matrix Spine, Matrix Head, Ma
             lower.Y -= .114f * lift;
         }
         var posed = Vector3.Lerp(lower, body, joint.Spine);
+        posed.Y += Jaw * joint.Jaw;
         if (joint.Hard > 0) posed = Vector3.Lerp(posed, Vector3.Transform(bind, Weapon), joint.Hard);
         if (joint.Staff > 0) posed = Vector3.Lerp(posed, Vector3.Transform(bind, Staff), joint.Staff);
         if (Form == RigType.Bow && Draw > 0)

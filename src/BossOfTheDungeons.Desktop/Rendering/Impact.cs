@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Desktop.Rendering.Enemies;
 using BossOfTheDungeons.Desktop.Rendering.Ranged;
 using BossOfTheDungeons.Desktop.Play;
 using BossOfTheDungeons.Domain.Abilities;
@@ -69,8 +70,10 @@ internal static class Impact
 
         // Draw the entire volley under the labels, including overlapping flights.
         foreach (var mark in film.Marks)
-            if (mark.Origin.Art != RangedArt.None && mark.Event.Kind is EventKind.Strike or EventKind.EnemyStrike)
+            if (mark.Launches)
                 RangedFrame.Draw(c, film, art, mark, seconds);
+            else if (mark.Origin.Melee && mark.Event.Kind == EventKind.EnemyStrike)
+                EnemyFrame.Draw(c, film, art, mark, seconds);
 
         // A single hit can inflict several conditions. Give each actor one readable line.
         var conditions = new string?[count - film.First];
@@ -87,7 +90,8 @@ internal static class Impact
             if (age > .5f) continue;
             Color tint = Tone(mark.Origin);
             bool attack = hit.Kind is EventKind.Strike or EventKind.EnemyStrike;
-            if (attack && mark.Origin.Melee)
+            bool enemyContact = hit.Kind == EventKind.EnemyStrike && mark.Origin.Melee;
+            if (hit.Kind == EventKind.Strike && mark.Origin.Melee)
             {
                 var clip = mark.Origin;
                 if (mark.Target == clip.Target)
@@ -118,7 +122,7 @@ internal static class Impact
                     EventKind.Wave or EventKind.Collapse => Color.Crimson,
                     _ => tint
                 };
-                if (!attack || mark.Origin.Melee || hit.Critical) Burst(c, target, tint, amount, hit.Critical);
+                if (!enemyContact && (!attack || mark.Origin.Melee || hit.Critical)) Burst(c, target, tint, amount, hit.Critical);
                 string value = hit.Kind switch
                 {
                     EventKind.Ailment or EventKind.WoundDamage => $"Раны −{hit.Amount}",
@@ -179,7 +183,7 @@ internal static class Impact
         }
         if (!traced && age < .13f)
             WeaponTrail.Blade(c, clip, source, target, tint, 1 + .24f * age / .13f, hit);
-        if (clip.Style == AttackStyle.Crush || clip.Move == Move.Fracture)
+        if (clip.Style == AttackStyle.Crush)
             WeaponTrail.Fracture(c, target, tint, age);
         if (clip.Skill == SkillId.Smite)
         {

@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Desktop.Rendering.Enemies;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
@@ -68,6 +69,12 @@ internal sealed class ActorRig(SpriteBatch batch, Illustrations art) : IDisposab
         }
 
         var bones = rig.Animate(seconds, pose);
+        bool swipe = pose.Paw.Weight > 0;
+        if (swipe)
+        {
+            texture = art.Bear.Body;
+            source = texture.Bounds;
+        }
         float swing = MathF.Sin(step ?? 0);
         float lift = step == null ? 0 : MathF.Cos(step.Value);
         var joints = Weights(rig);
@@ -119,9 +126,23 @@ internal sealed class ActorRig(SpriteBatch batch, Illustrations art) : IDisposab
         device.BlendState = BlendState.AlphaBlend;
         device.DepthStencilState = DepthStencilState.None;
         device.SamplerStates[0] = SamplerState.LinearClamp;
-        _material.Texture = texture;
-        _material.CurrentTechnique.Passes[0].Apply();
-        device.DrawUserIndexedPrimitives(PrimitiveType.TriangleList, _vertices, 0, _vertices.Length, Faces, 0, Faces.Length / 3);
+        void DrawMesh(Texture2D layer)
+        {
+            _material.Texture = layer;
+            _material.CurrentTechnique.Passes[0].Apply();
+            device.DrawUserIndexedPrimitives(PrimitiveType.TriangleList, _vertices, 0, _vertices.Length, Faces, 0, Faces.Length / 3);
+        }
+        DrawMesh(texture);
+        if (swipe)
+        {
+            var arm = new BearArm(rig, bones, pose.Paw);
+            for (int i = 0; i < joints.Length; i++)
+            {
+                var point = arm.Project(joints[i].Point, bones.Project(joints[i]));
+                _vertices[i].Position = new(bounds.Left + (1 - point.X) * width, bounds.Top + point.Y * height, 0);
+            }
+            DrawMesh(art.Bear.Arm);
+        }
         batch.Begin(samplerState: SamplerState.LinearClamp);
     }
 

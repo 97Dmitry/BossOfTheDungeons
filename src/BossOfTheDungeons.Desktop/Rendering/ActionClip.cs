@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Desktop.Rendering.Enemies;
 using BossOfTheDungeons.Desktop.Rendering.Ranged;
 using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Battles;
@@ -9,7 +10,7 @@ using EnemyMove = BossOfTheDungeons.Domain.Enemies.Move;
 namespace BossOfTheDungeons.Desktop.Rendering;
 
 internal enum Gesture { Swing, Cast, Bow, Guard, Drink, Mend, Stagger }
-internal enum AttackStyle { Slash, Thrust, Overhead, Cleave, Rush, Hook, Bite, Crush, Shot, Spell, Support }
+internal enum AttackStyle { Slash, Thrust, Overhead, Cleave, Rush, Hook, Bite, Claw, Crush, Shot, Spell, Support }
 
 // Actor numbers are stable formation slots. Non-negative slots are foes,
 // negative slots are heroes (-1 is seat zero in both clients).
@@ -26,6 +27,7 @@ internal sealed class ActionClip
     public int Target { get; }
     public SkillId Skill { get; }
     public Move? Move { get; }
+    public EnemyKind? Foe { get; }
     public AttackStyle Style { get; }
     public Gesture Gesture { get; }
     public RangedArt Art { get; }
@@ -100,6 +102,7 @@ internal sealed class ActionClip
         var style = move switch
         {
             EnemyMove.Strike or EnemyMove.Bleed or EnemyMove.GlassHail when foe == EnemyKind.Roy => AttackStyle.Shot,
+            EnemyMove.Strike or EnemyMove.Bleed or EnemyMove.Slam when foe == EnemyKind.Bear => AttackStyle.Claw,
             EnemyMove.Feed => AttackStyle.Bite,
             EnemyMove.Slam or EnemyMove.Crush or EnemyMove.Sentence => AttackStyle.Crush,
             EnemyMove.Poison when foe is EnemyKind.Viper or EnemyKind.Widow => AttackStyle.Bite,
@@ -113,16 +116,17 @@ internal sealed class ActionClip
             _ => AttackStyle.Spell
         };
         return new(actor, target, default, move, style, start, from, to, 1, false, support,
-            foe is EnemyKind.Hound or EnemyKind.Viper or EnemyKind.Widow, RangedMotion.Enemy(foe, move));
+            foe is EnemyKind.Hound or EnemyKind.Viper or EnemyKind.Widow, RangedMotion.Enemy(foe, move), foe);
     }
 
     private ActionClip(int actor, int target, SkillId skill, Move? move, AttackStyle style, float start,
-        Spot home, Spot to, int hits, bool multiple, Gesture? support, bool quick, RangedArt art)
+        Spot home, Spot to, int hits, bool multiple, Gesture? support, bool quick, RangedArt art, EnemyKind? foe = null)
     {
         Actor = actor;
         Target = target;
         Skill = skill;
         Move = move;
+        Foe = foe;
         Start = start;
         Style = support == null ? style : AttackStyle.Support;
         Gesture = support ?? style switch
@@ -138,10 +142,11 @@ internal sealed class ActionClip
         _quick = quick;
         int gap = Math.Abs(to.X - home.X);
         bool heavy = Style is AttackStyle.Overhead or AttackStyle.Crush;
+        var strike = Melee && foe.HasValue ? EnemyMotion.For(foe.Value, move) : null;
         if (Melee)
         {
             // The stopping line is measured from the front of the defender.
-            float reach = Style switch
+            float reach = strike?.Reach ?? Style switch
             {
                 AttackStyle.Bite or AttackStyle.Thrust or AttackStyle.Rush => .38f,
                 AttackStyle.Hook => .56f,
@@ -152,7 +157,7 @@ internal sealed class ActionClip
             _lane = Math.Min(1, Travel / 270f) * (home.Size > 245 ? 15 : 8);
         }
 
-        float run = Travel == 0 ? 0 : (.14f + Travel / (quick ? 2040f : 1560f));
+        float run = Travel == 0 ? 0 : (.14f + Travel / (quick ? 2040f : foe == EnemyKind.Bear ? 1330f : 1560f));
         Arrival = start + run;
         Art = Gesture is Gesture.Cast or Gesture.Bow ? art : RangedArt.None;
         Motion = RangedMotion.Timing(Art, gap);
@@ -160,20 +165,20 @@ internal sealed class ActionClip
         Flight = Gesture switch
         {
             Gesture.Bow or Gesture.Cast => Motion.Flight,
-            Gesture.Swing => heavy || Style == AttackStyle.Cleave ? .22f : .155f,
+            Gesture.Swing => strike?.Flight ?? (heavy || Style == AttackStyle.Cleave ? .22f : .155f),
             _ => 0
         };
         float wind = Gesture switch
         {
             Gesture.Bow or Gesture.Cast => Motion.Wind,
-            Gesture.Swing => heavy ? .29f : quick ? .115f : .18f,
+            Gesture.Swing => strike?.Wind ?? (heavy ? .29f : quick ? .115f : .18f),
             _ => .22f
         };
         Hit = Arrival + wind + Flight;
         _follow = Gesture switch
         {
             Gesture.Cast or Gesture.Bow => Motion.Recovery,
-            Gesture.Swing => heavy ? .29f : .21f,
+            Gesture.Swing => strike?.Recovery ?? (heavy ? .29f : .21f),
             _ => .25f
         };
         Departure = Hit + (Hits - 1) * Cadence + _follow + (multiple && Melee ? .16f : 0);
@@ -237,7 +242,8 @@ internal sealed class ActionClip
             float p = Approach(time);
             bool back = time > Departure;
             float weight = Pose.Ease(0, .17f, p) * (1 - Pose.Ease(.81f, 1, p));
-            return Pose.Run(p * Steps, weight, back, _quick);
+            var run = Pose.Run(p * Steps, weight, back, _quick);
+            return Foe is { } foe ? EnemyMotion.Travel(foe, run) : run;
         }
         if (Gesture == Gesture.Guard) return Pose.Guard(t);
         if (Gesture == Gesture.Stagger) return Pose.Hurt(t);
@@ -256,6 +262,7 @@ internal sealed class ActionClip
         {
             Gesture.Bow => Pose.Shoot(Art, phase),
             Gesture.Cast => Pose.Cast(Art, phase),
+            _ when Foe is { } kind => EnemyMotion.Strike(kind, Move, Style, phase),
             _ => Pose.Strike(Style, phase, hit)
         };
     }

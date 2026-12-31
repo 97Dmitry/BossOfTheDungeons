@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Desktop.Rendering.Ranged;
 using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Enemies;
@@ -10,6 +11,12 @@ internal sealed record Fighter(int Slot, string Name, Spot Home, CharacterClassE
 
 internal readonly record struct Mark(BattleEvent Event, int Target, float At, ActionClip Origin, int Hit = 0)
 {
+    // Slow has no damage event. Animate the cast once even when the target
+    // resists, without synthesising a strike, a recoil or a damage label.
+    public bool Launches => Origin.Art != RangedArt.None &&
+        (Event.Kind is EventKind.Strike or EventKind.EnemyStrike ||
+            Event.Kind == EventKind.EnemyMove && Origin.Move == Move.Slow);
+
     public bool Hurts => Event.Kind is EventKind.Strike or EventKind.Ailment or EventKind.Harvest
         or EventKind.Reflection or EventKind.Execution or EventKind.Explosion or EventKind.EnemyStrike
         or EventKind.WoundDamage or EventKind.Wave or EventKind.Collapse;
@@ -151,6 +158,7 @@ internal class CombatFilm
             var e = beat.Event;
             int target = e.Kind switch
             {
+                EventKind.EnemyMove or EventKind.Slowed when clip.Move == Move.Slow => clip.Target,
                 EventKind.EnemyStrike or EventKind.Wound or EventKind.WoundDamage or EventKind.Wave or
                     EventKind.Collapse or EventKind.Prayer or EventKind.Guard or EventKind.Flask or
                     EventKind.Barrier or EventKind.Leech or EventKind.Empowered or EventKind.Revived => beat.Hero,
@@ -188,8 +196,18 @@ internal class CombatFilm
             if (mark.At > Time) break;
             if (mark.Target != slot) continue;
             float age = Time - mark.At;
-            if (mark.Event.Kind == EventKind.Death) return Pose.Fall(age / .46f);
-            if (mark.Hurts && age < .24f) pose = Pose.Hurt(age / .24f);
+            if (mark.Event.Kind == EventKind.Death)
+            {
+                var fall = Pose.Fall(age / .46f);
+                return fall with { Paw = pose.Paw };
+            }
+            if (mark.Hurts && age < .24f)
+            {
+                var hurt = Pose.Hurt(age / .24f);
+                // A reflection can hit during the follow-through. Preserve
+                // the articulated limb while the torso takes the recoil.
+                pose = pose.Paw.Weight > 0 ? pose with { Recoil = hurt.Recoil } : hurt;
+            }
         }
         return pose;
     }

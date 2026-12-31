@@ -1,5 +1,4 @@
 using BossOfTheDungeons.Domain.Abilities;
-using BossOfTheDungeons.Domain.Enemies;
 using Microsoft.Xna.Framework;
 using static BossOfTheDungeons.Desktop.Rendering.Canvas;
 using static BossOfTheDungeons.Desktop.Rendering.Trail;
@@ -15,14 +14,6 @@ internal static class WeaponTrail
         float side = clip.Direction;
         float gain = 1 - Pose.Ease(1, 1.24f, t);
         bool heavy = clip.Style is AttackStyle.Overhead or AttackStyle.Crush;
-        if (clip.Style == AttackStyle.Bite)
-        {
-            // Both jaws close on one point.
-            for (int sign = -1; sign <= 1; sign += 2)
-                new Trail(hand + new Vector2(0, sign * 18), target, new Vector2(side * 20, sign * 32))
-                    .Ribbon(c, t, .54f, 9, tint, gain);
-            return;
-        }
 
         // Secondary targets of a sweep (also possible with the Fan support)
         // are struck by a travelling edge beyond the reach of the weapon.

@@ -114,6 +114,36 @@ public sealed class PartyBoardTests(ITestOutputHelper output)
         Assert.Same(item, run.Heroes[other].Inventory.Bag[^1]);
     }
 
+    [Theory]
+    [InlineData(Ascendancy.Guardian, "Герой 2 сможет использовать особое свойство")]
+    [InlineData(Ascendancy.Berserker, "Герой 2 получит только характеристики")]
+    [InlineData(Ascendancy.None, "Герой 2 получит только характеристики")]
+    public void BothPlayersSeeWhetherTheRecipientCanUseTheGiftPower(Ascendancy path, string expected)
+    {
+        var run = PartyCampaign.Start([new("Борис", CharacterClassEnum.Warrior), new("Ива", CharacterClassEnum.Warrior)], 29);
+        PartyCampaignTests.Through(run, Dungeon.BossInterval);
+        if (path != Ascendancy.None)
+            Assert.True(run.Play(1, new PartyDecision.Personal(1, new Decision.Specialize(path))));
+        var offer = Assert.Single(Board.Choices(run, 0), choice => choice.Decision is PartyDecision.OfferGift gift &&
+            run.Gift(0, gift.ItemId)?.Unique == UniqueId.IronEcho);
+
+        void CheckTerms(IEnumerable<string> lines)
+        {
+            var terms = Assert.Single(lines, line => line.Contains(expected));
+            if (path != Ascendancy.Guardian) Assert.Contains("Страж", terms);
+        }
+
+        CheckTerms(Board.Preview(run, 0, offer)!);
+        Assert.True(run.Play(0, offer.Decision));
+        foreach (int seat in new[] { 0, 1 })
+        {
+            CheckTerms(Board.Describe(run, seat));
+            CheckTerms(PartyCampView.Build(run, seat).Details(0).Select(line => line.Text));
+        }
+        Assert.DoesNotContain(Board.Describe(run, 0), line => line.Contains("Примерка"));
+        Assert.Contains(Board.Describe(run, 1), line => line.Contains("Примерка"));
+    }
+
     [Fact]
     public void TheFullTacticalPathToTheAtlasIsRepresentableAsSeatChoices()
     {

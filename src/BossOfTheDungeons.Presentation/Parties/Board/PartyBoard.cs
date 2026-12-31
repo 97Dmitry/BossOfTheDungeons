@@ -119,6 +119,7 @@ public sealed partial class PartyBoard : IPartyBoard
         {
             var lines = new Panel { $"Подарок · герой {gift.Seat + 1} → герой {gift.To + 1}" };
             var item = run.Gift(gift.Seat, gift.ItemId)!;
+            PartyCampView.GiftPower(lines, run, seat, gift, item);
             if (seat == gift.To) Fit(lines, run.Heroes[seat], item);
             else lines.AddRange(GearInfo.Describe(item));
             lines.Add("Подарить эту вещь ещё раз не получится.");

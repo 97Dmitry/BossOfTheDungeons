@@ -97,6 +97,16 @@ internal static class PartyCampView
             : "Павшие не платят и не получают награду.");
     }
 
+    internal static void GiftPower(Panel panel, PartyCampaign run, int viewer, PartyDecision.OfferGift gift, Item item)
+    {
+        if (viewer != gift.Seat && viewer != gift.To) return;
+        if (item.RequiredPath == Ascendancy.None) return;
+        if (run.Heroes[gift.To].Path == item.RequiredPath)
+            panel.Add($"Герой {gift.To + 1} сможет использовать особое свойство, когда наденет вещь.", Tone.Green);
+        else
+            panel.Hint($"Герой {gift.To + 1} получит только характеристики. Для особого свойства нужен подкласс «{Talents.Describe(item.RequiredPath).Name}».");
+    }
+
     internal static Panel Summary(PartyCampaign run, int viewer, PartyDecision? decision, Dungeon? room)
     {
         var panel = new Panel();
@@ -120,6 +130,7 @@ internal static class PartyCampView
                 var item = run.Gift(gift.Seat, gift.ItemId)!;
                 var recipient = run.Heroes[gift.To];
                 panel.Title($"Подарок · Герой {gift.Seat + 1} → Герой {gift.To + 1}");
+                GiftPower(panel, run, viewer, gift, item);
                 panel.AddRange(GearInfo.Compare(recipient, item, recipient.Inventory.PreferredSlot(item)));
                 panel.Hint($"Предмет №{gift.ItemId} можно подарить только один раз.");
                 break;

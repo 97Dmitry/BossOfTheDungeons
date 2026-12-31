@@ -3,12 +3,17 @@ namespace BossOfTheDungeons.Tests;
 public class DocumentationTests
 {
     [Fact]
+    public void AgentInstructionsLinkToTheWritingGuide()
+    {
+        string root = RepositoryRoot();
+        string guide = Path.Combine(root, "docs", "development", "writing.md");
+        Assert.Contains(guide, LocalLinks(Path.Combine(root, "AGENTS.md")));
+    }
+
+    [Fact]
     public void EveryPageAndScreenshotIsReachableFromTheHandbook()
     {
-        string? root = AppContext.BaseDirectory;
-        while (root != null && !File.Exists(Path.Combine(root, "BossOfTheDungeons.sln")))
-            root = Path.GetDirectoryName(root);
-        Assert.NotNull(root);
+        string root = RepositoryRoot();
         string docs = Path.Combine(root, "docs");
         string index = Path.Combine(docs, "README.md");
         Assert.Equal(index, Assert.Single(Directory.EnumerateFiles(docs)));
@@ -38,6 +43,15 @@ public class DocumentationTests
         }
         string[] entryPoints = LocalLinks(Path.Combine(root, "README.md")).ToArray();
         Assert.Contains(index, entryPoints);
+    }
+
+    private static string RepositoryRoot()
+    {
+        string? root = AppContext.BaseDirectory;
+        while (root != null && !File.Exists(Path.Combine(root, "BossOfTheDungeons.sln")))
+            root = Path.GetDirectoryName(root);
+        Assert.NotNull(root);
+        return root;
     }
 
     // The handbook uses relative inline links. No network requests or generated site required.

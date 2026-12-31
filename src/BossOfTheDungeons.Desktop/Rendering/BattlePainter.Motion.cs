@@ -37,38 +37,48 @@ internal sealed partial class BattlePainter
         if (_film.Ended) Skip();
     }
 
+    internal static Spot HeroSpot => new(HeroX, Floor, 304);
+    internal static Spot EnemySpot(Enemy enemy, int slot, int count) =>
+        new(Stage.EnemyX(slot, count), Floor, Size(enemy, count));
+
+    internal void DrawActors(CombatFilm film, float seconds)
+    {
+        var clip = film.Current;
+        float focus = clip.Focus(film.Time);
+        void DrawActor(int slot)
+        {
+            var actor = film.Actor(slot);
+            if (!film.Visible(slot)) return;
+            var spot = film.Position(slot);
+            var pose = film.Sample(slot);
+            if (!film.InFocus(slot)) pose = pose with { Aside = focus };
+            if (slot < 0) Hero(actor.Class, spot.X, spot.Floor, spot.Size, seconds, false, pose);
+            else Enemy(actor.Kind, film.Enraged(slot), spot.X, spot.Floor, spot.Size, seconds, false, pose);
+        }
+
+        // Hold the original target slot while the attacker passes the front rank.
+        for (int i = film.First; i < film.EnemyCount; i++)
+            if (!film.InFocus(i)) DrawActor(i);
+        for (int i = film.First; i < film.EnemyCount; i++)
+        {
+            if (i == clip.Actor || !film.InFocus(i)) continue;
+            var spot = film.Position(i);
+            if (film.Visible(i) && film.Sample(i).Death == 0)
+                Impact.Focus(c, spot, focus);
+            DrawActor(i);
+        }
+        Impact.Footsteps(c, film, clip);
+        DrawActor(clip.Actor);
+        Impact.Draw(c, film, art, seconds);
+    }
+
     public void DrawMotion(float seconds)
     {
         if (_film is not { } film) return;
         var before = film.Before;
         var room = before.Room;
         var action = film.Current;
-        int n = before.Enemies.Count;
-        int X(int actor) => actor < 0 ? HeroX : Stage.EnemyX(actor, n);
-        int Height(int actor) => actor < 0 ? 304 : Size(before.Enemies[actor], n);
-        int Dashing(int actor)
-        {
-            int home = X(actor);
-            if (action.Actor != actor || action.Gesture != Gesture.Swing) return home;
-            int gap = X(action.Target) - home;
-            int reach = (int)(.39f * (Height(actor) + Height(action.Target)));
-            return home + (int)(Math.Sign(gap) * Math.Max(0, Math.Abs(gap) - reach) * film.Sample(actor).Dash);
-        }
-
-        void DrawActor(int i)
-        {
-            var pose = film.Sample(i);
-            if (i == TurnFilm.Hero)
-                Hero(film.Class, Dashing(i), Floor, Height(i), seconds, false, pose);
-            else if (before.Enemies[i] is { Alive: true } enemy)
-                Enemy(enemy.Kind, film.Enraged(i), Dashing(i), Floor, Height(i), seconds, false, pose);
-        }
-
-        // Keep the striking actor in front throughout a lunge across other slots.
-        for (int i = TurnFilm.Hero; i < n; i++)
-            if (i != action.Actor) DrawActor(i);
-        DrawActor(action.Actor);
-        Impact.Draw(c, film, HeroX, Floor);
+        DrawActors(film, seconds);
 
         string actorName = action.Actor < 0 ? Archetypes.For(film.Class).Name : before.Enemies[action.Actor].Name;
         string title = action.Gesture switch
@@ -86,7 +96,10 @@ internal sealed partial class BattlePainter
         c.Label($"Такт {before.Round} / {Battle.RoundLimit}", 1192, 20, 26, Gold, 183);
         c.Fill(0, 610, Stage.Width, 200, Ink);
         c.Fill(0, 610, Stage.Width, 2, Brass);
-        c.Label(actorName, 55, 636, 28, Teal, 760);
+        string label = action.MultipleTargets ? $"{actorName}    →    Все враги" :
+            action.Actor == action.Target ? actorName :
+            $"{actorName}    →    {film.Actor(action.Target).Name}";
+        c.Label(label, 55, 636, 28, Teal, 880);
         c.Label(title, 55, 666, 44, Gold, 760, title: true);
         c.Label("Нажмите, чтобы пропустить", 1145, 676, 26, Muted, 488, true);
         int progress = (int)(1330 * film.Time / film.Duration);

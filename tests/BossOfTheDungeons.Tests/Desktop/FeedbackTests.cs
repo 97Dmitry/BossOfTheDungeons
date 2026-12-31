@@ -139,14 +139,15 @@ public class FeedbackTests
             [foe], [blow, blow with { Seat = 1, Amount = 4 }], false, false, null);
         var sounds = new List<Cue>();
         var track = new FeedbackTrack(sounds.Add);
-        track.Play(null, battle, battle.Events, .4f, false);
-        track.Advance(.25f);
-        Assert.Equal([Cue.Gate, Cue.Hit, Cue.Bell], sounds);
+        var film = new PartyFilm(null, battle);
+        track.Play(film, false, opening: true);
+        track.Advance(film.Marks[0].At / film.Rate + .01f);
+        Assert.Equal([Cue.Gate, Cue.Hit, Cue.Bell], sounds.Where(cue => cue != Cue.Step));
         Assert.Contains("Ива", track.Caption!.Value.Text);
-        track.Advance(.4f);
+        track.Advance((film.Marks[^1].At - film.Marks[0].At) / film.Rate);
         Assert.Equal(Cue.Hit, sounds[^1]);
         var next = battle with { Events = [blow with { Seat = 1, Kind = EventKind.Guard }] };
-        track.Play(battle, next, next.Events, .4f, true);
+        track.Play(new PartyFilm(battle, next), true);
         Assert.Contains("Лист", track.Caption!.Value.Text);
         Assert.Single(sounds, c => c == Cue.Bell);
     }

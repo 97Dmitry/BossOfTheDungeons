@@ -10,47 +10,97 @@ namespace BossOfTheDungeons.Desktop.Rendering;
 
 internal static class Impact
 {
-    public static void Draw(Canvas c, TurnFilm film, int heroX, int floor)
+    public static void Focus(Canvas c, Spot spot, float strength)
     {
-        int count = film.Before.Enemies.Count;
-        Vector2 Centre(int actor) => new(actor < 0 ? heroX : Stage.EnemyX(actor, count), floor - 142);
+        var centre = new Vector2(spot.X, spot.Floor - 2);
+        var point = centre + new Vector2(-spot.Size * .38f, 0);
+        for (int i = 1; i <= 24; i++)
+        {
+            float angle = MathHelper.Pi * (1 - i / 24f);
+            var next = centre + new Vector2(spot.Size * .38f * MathF.Cos(angle), 9 * MathF.Sin(angle));
+            c.Line(point, next, 3, Gold * (.88f * strength));
+            point = next;
+        }
+        c.Gem(spot.X, spot.Floor + 7, 6, Gold * strength);
+    }
+
+    public static void Footsteps(Canvas c, CombatFilm film, ActionClip clip)
+    {
+        bool retreat = film.Time > clip.Departure;
+        if (!film.HasFootsteps(clip, retreat)) return;
+        for (int i = 1; i <= clip.Steps; i++)
+        {
+            float at = clip.Plant(i, retreat);
+            float t = (film.Time - at) / .205f;
+            if (t is < 0 or >= 1) continue;
+            var spot = clip.Position(at);
+            float heel = ((retreat ? clip.Steps - i : i) % 2 == 0 ? -.21f : .21f) * spot.Size;
+            for (int j = 0; j < 5; j++)
+            {
+                float x = heel + (retreat ? 1 : -1) * (8 + 14 * j) * t;
+                float h = MathF.Sin(t * MathF.PI) * (5 + j % 3 * 7);
+                c.Gem(spot.X + clip.Direction * (int)x, spot.Floor - (int)h, 2 + j % 3, Paper * (.56f * (1 - t)));
+            }
+        }
+    }
+
+    public static void Draw(Canvas c, CombatFilm film, Illustrations art, float seconds)
+    {
+        int count = film.EnemyCount;
+        bool party = film.First < -1;
+        int floor = film.Actor(-1).Home.Floor;
+        Vector2 Centre(int actor) => film.Position(actor).Centre;
+        Color Tone(ActionClip action) => Tint(action, film.Actor(action.Actor).Class);
         foreach (var clip in film.Actions)
         {
             float t = clip.Progress(film.Time);
             if (t is < 0 or > 1) continue;
             Vector2 origin = Centre(clip.Actor);
-            if (clip.Gesture == Gesture.Guard) Shield(c, origin, clip.Actor < 0, t);
+            if (clip.Skill == SkillId.Shout)
+            {
+                if (!c.ReduceFlashes) c.Light((int)Centre(clip.Target).X, floor - 85, 114, Coral * MathF.Sin(t * MathF.PI));
+            }
+            else if (clip.Gesture == Gesture.Guard)
+                Shield(c, clip.Skill == SkillId.Cover ? Centre(clip.Target) : origin, clip.Actor < 0, t);
             if (clip.Gesture is Gesture.Mend or Gesture.Drink)
                 Renew(c, clip.Gesture == Gesture.Drink ? origin : Centre(clip.Target), t);
             if (clip.Gesture == Gesture.Cast && !c.ReduceFlashes)
             {
                 float strength = MathF.Sin(Pose.Ease(0, .53f, t) * MathF.PI);
-                c.Light((int)origin.X, floor - 89, 190, Tint(clip, film.Class) * (.8f * strength));
+                c.Light((int)origin.X, floor - 89, 190, Tone(clip) * (.8f * strength));
             }
         }
 
         // A single hit can inflict several conditions. Give each actor one readable line.
-        var conditions = new string?[count + 1];
-        Span<int> numbers = stackalloc int[count + 1];
+        var conditions = new string?[count - film.First];
+        Span<int> numbers = stackalloc int[count - film.First];
         numbers.Clear();
         foreach (var mark in film.Marks)
             if (mark.Hurts && film.Time - mark.At is >= 0 and < .35f)
-                numbers[mark.Target + 1]++;
+                numbers[mark.Target - film.First]++;
         foreach (var mark in film.Marks)
         {
             var hit = mark.Event;
             var target = Centre(mark.Target);
             float age = film.Time - mark.At;
             if (age > .5f) continue;
-            Color tint = Tint(mark.Origin, film.Class);
+            Color tint = Tone(mark.Origin);
             if (hit.Kind is EventKind.Strike or EventKind.EnemyStrike)
             {
-                float t = (age + .19f) / .205f;
-                if (t is >= 0 and <= 1)
+                var clip = mark.Origin;
+                if (clip.Melee && mark.Target == clip.Target)
+                    target.X -= clip.Direction * film.Actor(mark.Target).Home.Size * .16f;
+                if (age >= -clip.Flight && age <= .43f && clip.Flight > 0)
                 {
-                    bool hero = mark.Origin.Actor < 0;
-                    var source = Centre(mark.Origin.Actor) + new Vector2(hero ? 103 : -86, -46);
-                    Contact(c, mark.Origin.Gesture, source, target, tint, t, mark.Hit);
+                    var path = new StrikePath(art, film, clip, seconds);
+                    var hand = path.Source(mark.At);
+                    if (path.TraceBlade && mark.Target == clip.Target)
+                    {
+                        path.Trace(c, mark.At, tint);
+                        if (age >= 0) After(c, clip, hand, target, tint, age, mark.Hit, traced: true);
+                    }
+                    else if (age <= 0) Contact(c, clip, hand, target, tint, 1 + age / clip.Flight, mark.Hit);
+                    else After(c, clip, hand, target, tint, age, mark.Hit);
                 }
             }
 
@@ -74,23 +124,25 @@ internal static class Impact
                     EventKind.Collapse => "Обвал",
                     _ => $"−{hit.Amount}{(hit.Critical ? "!" : "")}"
                 };
-                int row = --numbers[mark.Target + 1];
-                int y = (int)(target.Y - 112 - amount * 64 - row * 46);
-                c.Label(value, (int)target.X, y, hit.Critical ? 54 : 44,
+                int row = --numbers[mark.Target - film.First];
+                int y = party ? (int)(target.Y - 69 - amount * 38 - row * 29) :
+                    (int)(target.Y - 112 - amount * 64 - row * 46);
+                int font = party ? 30 : hit.Critical ? 54 : 44;
+                c.Label(value, (int)target.X, party ? Math.Max(196, y) : y, font,
                     (hit.Critical ? Gold : Paper) * (1 - Pose.Ease(.71f, 1, amount)), 248, true, true);
             }
             switch (hit.Kind)
             {
                 case EventKind.Wound or EventKind.Afflicted when hit.Status is { } status && amount < 1:
                     if (!c.ReduceFlashes) Affliction(c, target, status, amount);
-                    ref string? caption = ref conditions[mark.Target + 1];
+                    ref string? caption = ref conditions[mark.Target - film.First];
                     string name = Journey.EffectName(status);
                     if (caption == null) caption = name;
                     else if (!caption.Contains(name, StringComparison.Ordinal)) caption += $" · {name}";
                     break;
                 case EventKind.Enrage or EventKind.ThirdPhase:
                     if (!c.ReduceFlashes) c.Light((int)target.X, (int)target.Y, 262, Color.OrangeRed * (1 - amount));
-                    c.Label(hit.Kind == EventKind.Enrage ? "Фаза II" : "Фаза III", (int)target.X, 131, 47, Gold, 280, true, true);
+                    c.Label(hit.Kind == EventKind.Enrage ? "Фаза II" : "Фаза III", (int)target.X, party ? 241 : 131, party ? 28 : 47, Gold, 280, true, true);
                     break;
                 case EventKind.Prayer:
                     Renew(c, target, amount);
@@ -100,24 +152,40 @@ internal static class Impact
                     break;
             }
         }
-        for (int i = TurnFilm.Hero; i < count; i++)
+        for (int i = film.First; i < count; i++)
         {
-            if (conditions[i + 1] is not { } caption) continue;
+            if (party || conditions[i - film.First] is not { } caption) continue;
             int x = (int)Centre(i).X;
             c.Fill(x - 142, floor + 3, 284, 37, Ink * .9f);
             c.Label(caption, x, floor + 8, 24, Coral, 278, true, true);
         }
     }
 
-    public static void Contact(Canvas c, Gesture gesture, Vector2 source, Vector2 target, Color tint, float t, int hit = 0)
+    public static void Contact(Canvas c, ActionClip clip, Vector2 source, Vector2 target, Color tint, float t, int hit = 0)
     {
-        if (c.ReduceFlashes) return;
-        switch (gesture)
+        if (t is < 0 or > 1) return;
+        if (clip.Style == AttackStyle.Hook || clip.Skill == SkillId.Fetters)
+            WeaponTrail.Chain(c, source, target, t, tint);
+        else if (clip.Style == AttackStyle.Shot || clip.Skill == SkillId.Needles)
+            WeaponTrail.Arrow(c, clip, source, target, tint, t, hit);
+        else if (clip.Melee)
+            WeaponTrail.Blade(c, clip, source, target, tint, t, hit);
+        else SpellTrail.Cast(c, clip, source, target, tint, t);
+    }
+
+    private static void After(Canvas c, ActionClip clip, Vector2 source, Vector2 target, Color tint, float age, int hit, bool traced = false)
+    {
+        if (age is < 0 or > .43f) return;
+        if (clip.Style == AttackStyle.Hook || clip.Skill == SkillId.Fetters)
         {
-            case Gesture.Swing: Cut(c, target, source.X < target.X, hit, tint, t); break;
-            case Gesture.Bow: Arrow(c, source, target, t); break;
-            default: Spell(c, source, target, tint, t); break;
+            if (age < .18f) WeaponTrail.Chain(c, source, target, 1 - age / .18f, tint);
+            return;
         }
+        if (!traced && clip.Melee && age < .13f)
+            WeaponTrail.Blade(c, clip, source, target, tint, 1 + .24f * age / .13f, hit);
+        if (clip.Style == AttackStyle.Crush || clip.Move == Move.Fracture)
+            WeaponTrail.Fracture(c, target, tint, age);
+        SpellTrail.After(c, clip, source, target, tint, age);
     }
 
     public static Color Tint(ActionClip clip, CharacterClassEnum hero)
@@ -132,6 +200,9 @@ internal static class Impact
                 Move.Siphon or Move.Toll or Move.Oblivion or Move.Eclipse => Color.MediumPurple,
                 _ => Coral
             };
+        if (clip.Skill is SkillId.DoubleStrike or SkillId.Needles or SkillId.Smoke or SkillId.Plague
+            or SkillId.DistillVenom or SkillId.Hex) return Color.YellowGreen;
+        if (clip.Skill == SkillId.EmberWard) return Color.OrangeRed;
         var school = clip.Skill == SkillId.Basic ? Archetypes.For(hero).BasicType : Skill.Get(clip.Skill).Type;
         return school switch
         {
@@ -141,64 +212,6 @@ internal static class Impact
             DamageType.HolyDamage => Color.LightGoldenrodYellow,
             _ => Gold
         };
-    }
-
-    private static Vector2 Arc(Vector2 from, Vector2 to, float t, float height) =>
-        Vector2.Lerp(from, to, t) - Vector2.UnitY * (height * 4 * t * (1 - t));
-
-    private static void Spell(Canvas c, Vector2 start, Vector2 end, Color color, float t)
-    {
-        if (color == Color.DeepSkyBlue)
-        {
-            var previous = start;
-            int links = 29;
-            for (int i = 1; i <= links && i <= t * (links + 6); i++)
-            {
-                var point = Arc(start, end, (float)i / links, 88);
-                if (i != links) point.Y += 37 * MathF.Sin(12 * i + (int)(t * 6) * 2.4f);
-                c.Line(previous, point, 9, color * .57f);
-                c.Line(previous, point, 3, Color.White);
-                c.Light((int)point.X, (int)point.Y, 72, color * .66f);
-                previous = point;
-            }
-            return;
-        }
-        for (int i = 9; i >= 0; i--)
-        {
-            float f = Math.Max(0, t - i * .027f);
-            var point = Arc(start, end, f, 87);
-            point.Y += i * MathF.Sin(14 * f);
-            float gain = 1 - i * .096f;
-            c.Light((int)point.X, (int)point.Y, 94 - 6 * i, color * gain);
-            c.Light((int)point.X, (int)point.Y, 39 - 3 * i, Color.White * (gain * gain));
-        }
-    }
-
-    private static void Arrow(Canvas c, Vector2 start, Vector2 end, float t)
-    {
-        var tip = Arc(start, end, t, 52);
-        var tail = Arc(start, end, t - .16f, 52);
-        c.Line(tail, tip, 6, Ink);
-        c.Line(tail, tip, 3, Paper);
-        c.Gem((int)tip.X, (int)tip.Y, 7, Gold);
-        c.Light((int)tip.X, (int)tip.Y, 38, Gold);
-    }
-
-    private static void Cut(Canvas c, Vector2 target, bool hero, int hit, Color tint, float t)
-    {
-        float side = hero ? 1 : -1;
-        float slope = hit % 2 == 0 ? 1 : -1;
-        Vector2 Point(float p) => target + new Vector2((p * 2 - 1) * 133 * side, 235 * slope * (p * p - .54f));
-        var last = Point(t);
-        for (int i = 1; i <= 14; i++)
-        {
-            float f = t - i * .036f;
-            if (f < 0) break;
-            Vector2 point = Point(f);
-            c.Line(last, point, 20 - i, tint * ((15 - i) / 18f));
-            c.Line(last, point, Math.Max(1, (15 - i) / 2), Color.White);
-            last = point;
-        }
     }
 
     public static void Shield(Canvas c, Vector2 point, bool hero, float t)

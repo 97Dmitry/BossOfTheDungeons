@@ -57,7 +57,7 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
             Panel(x, Math.Min(340, 668 / foes - 9), e.Name, e.Health, e.MaxHealth, e.Initiative,
                 e.Readiness, e.Blocking ? "Блок" : e.Health <= 0 ? "Пал" : $"Стадия {e.Phase}", e.Effects, false);
         }
-        _motion.Draw(actors, c, battle, time, still);
+        _motion.Draw(actors, battle, time, still);
 
         c.Fill(0, Height, Stage.Width, Stage.Height - Height, Ink);
         c.Fill(0, Height, Stage.Width, 2, Brass);

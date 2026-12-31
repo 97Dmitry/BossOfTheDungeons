@@ -18,7 +18,7 @@ public class MotionTests
         var room = new RoomView(Guid.NewGuid(), 1, 1, 1, 0, [], [], Battle: battle);
         var motion = new PartyMotion();
         motion.Update(room, 0, false);
-        Assert.Null(motion.Current);
+        Assert.Null(motion.Film);
         var finished = battle with
         {
             Enemies = [foe with { Health = 0 }],
@@ -26,21 +26,28 @@ public class MotionTests
         };
         var next = room with { Revision = 2, Sequence = 2, Battle = null, FinalBattle = finished };
         motion.Update(next, 0, false);
-        Assert.Equal(strike, motion.Current);
+        var film = Assert.IsType<PartyFilm>(motion.Film);
+        var clip = Assert.Single(film.Actions);
+        var hits = film.Marks.Where(m => m.Event.Kind == EventKind.Strike).ToArray();
+        Assert.Equal(2, hits.Length);
+        Assert.Equal(2, clip.Hits);
+        Assert.Equal(SkillId.DoubleStrike, clip.Skill);
         Assert.Same(finished, motion.Ending);
-        Assert.True(motion.PendingDeath(0));
-        motion.Update(next with { Sequence = 3 }, .5f, false);
-        Assert.Equal(strike, motion.Current);
-        motion.Update(next, .5f, false);
-        Assert.Equal(EventKind.Death, motion.Current?.Kind);
-        motion.Update(next, .5f, false);
-        Assert.False(motion.PendingDeath(0));
+        Assert.False(film.Actor(0).Hidden);
+        motion.Update(next with { Sequence = 3 }, hits[0].At + .03f, false);
+        Assert.Same(film, motion.Film);
+        Assert.True(film.Sample(0).Recoil > 0);
+        Assert.Equal(0, film.Sample(0).Death);
+        motion.Update(next, hits[1].At - hits[0].At, false);
+        Assert.True(film.Sample(0).Death > 0);
+        motion.Update(next, film.Duration, false);
+        Assert.Equal(1, film.Sample(0).Death);
         Assert.Null(motion.Ending);
-        Assert.Null(motion.Current);
+        Assert.Null(motion.Film);
         motion.Update(next with { Revision = 3 }, 0, true);
-        Assert.Null(motion.Current);
+        Assert.Null(motion.Film);
         motion.Update(next with { Revision = 4, Generation = 2 }, 0, false);
-        Assert.Null(motion.Current);
+        Assert.Null(motion.Film);
         motion.Update(room, 0, false);
         motion.Update(next, 0, false);
         Assert.NotNull(motion.Ending);
@@ -195,7 +202,7 @@ public class MotionTests
             var hand = rig.Bind(new Vector2(.95f, .45f));
             var breathe = rig.Animate(1.33f, default);
             if (!rig.Airborne) Assert.InRange(Vector2.Distance(breathe.Project(rest), rest.Point), 0, .002f);
-            var swing = rig.Animate(.3f, Pose.Attack(.55f));
+            var swing = rig.Animate(.3f, Pose.Strike(AttackStyle.Slash, .55f, 0));
             var armTravel = swing.Project(hand) - hand.Point;
             var chestTravel = swing.Project(chest) - chest.Point;
             Assert.True((armTravel - chestTravel).Length() > .001f);

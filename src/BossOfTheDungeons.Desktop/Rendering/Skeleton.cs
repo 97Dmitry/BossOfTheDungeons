@@ -7,7 +7,7 @@ namespace BossOfTheDungeons.Desktop.Rendering;
 // Positions are actor-local: +X faces the opponent and feet are at Y=1.
 // The shared player/network poses contain no game state or simulation time.
 internal readonly record struct Pose(float Lean = 0, float Swing = 0, float Reach = 0, float Crouch = 0,
-    float Dash = 0, float Recoil = 0, float Death = 0)
+    float Recoil = 0, float Death = 0, float Stride = 0, float Lift = 0, float Travel = 0, float Aside = 0)
 {
     internal static float Ease(float a, float b, float t)
     {
@@ -18,23 +18,55 @@ internal readonly record struct Pose(float Lean = 0, float Swing = 0, float Reac
     private static float Pulse(float a, float peak, float b, float t) =>
         Ease(a, peak, t) * (1 - Ease(peak, b, t));
 
-    public static Pose Attack(float progress, bool cast = false)
+    public static Pose Run(float steps, float weight, bool back, bool quick)
     {
-        // Brake before the strike, make contact at 55%, then let the weapon follow through.
-        float wind = Pulse(0, .23f, .49f, progress);
-        float contact = Pulse(.22f, .55f, .96f, progress);
-        float follow = Pulse(.35f, .63f, 1, progress);
-        if (cast)
-            return new(.46f * contact - .6f * wind, -.48f * wind + .22f * follow, contact, .35f * wind);
-        return new(contact - .65f * wind, follow - wind, contact * .75f, .85f * wind + .34f * follow,
-            Ease(.18f, .53f, progress) * (1 - Ease(.64f, .97f, progress)));
+        // The leg cycle follows distance, so slowing down into a plant slows the feet too.
+        float swing = MathF.Sin(steps * MathF.PI);
+        float lift = MathF.Cos(steps * MathF.PI);
+        float lean = back ? -.26f : quick ? .86f : .63f;
+        return new(weight * (lean + .10f * swing), weight * (-.29f - .35f * swing), weight * .17f * swing,
+            weight * (.19f + .46f * lift * lift), Stride: weight * swing, Lift: weight * lift, Travel: weight);
+    }
+
+    public static Pose Strike(AttackStyle style, float t, int hit)
+    {
+        float wind = Pulse(0, .29f, .53f, t);
+        float contact = Pulse(.29f, .55f, .96f, t);
+        float follow = Pulse(.36f, .61f, 1, t);
+        bool reverse = (hit & 1) != 0;
+        return style switch
+        {
+            AttackStyle.Overhead => new(1.05f * contact - .82f * wind, 1.24f * follow - 1.46f * wind,
+                .95f * contact, .78f * follow - .24f * wind),
+            AttackStyle.Crush => new(1.15f * follow - .6f * wind, 1.56f * follow - 1.3f * wind,
+                contact, 1.34f * follow - .38f * wind),
+            AttackStyle.Thrust => new(1.14f * contact - .56f * wind, .32f * contact + .33f * wind,
+                1.38f * contact - .72f * wind, .84f * wind + .45f * contact),
+            AttackStyle.Hook => new(contact - .54f * wind - .52f * follow, .94f * wind - 1.2f * follow,
+                1.48f * contact - .63f * follow, .91f * wind),
+            AttackStyle.Cleave => new(1.04f * contact - .8f * wind, .72f * wind - .78f * follow,
+                1.1f * contact - .61f * wind, .91f * wind + .49f * follow),
+            AttackStyle.Rush => new(1.43f * contact - .52f * wind, -.85f * contact,
+                1.31f * contact, wind + .79f * follow),
+            AttackStyle.Bite => new(1.08f * contact - .68f * wind, .78f * follow - .44f * wind,
+                1.13f * contact - .31f * wind, .9f * wind - .17f * contact),
+            _ => new(contact - .65f * wind, (reverse ? -1 : 1) * (1.13f * follow - wind),
+                .85f * contact, .72f * wind + .34f * follow)
+        };
+    }
+
+    public static Pose Cast(float t)
+    {
+        float build = Pulse(0, .18f, .33f, t);
+        float release = Pulse(.18f, .32f, .96f, t);
+        return new(.52f * release - .6f * build, -.78f * build + .19f * release, release, .35f * build);
     }
 
     public static Pose Shoot(float progress)
     {
-        float draw = Pulse(0, .22f, .35f, progress);
-        float release = Pulse(.24f, .37f, .89f, progress);
-        return new(-.46f * draw + .3f * release, -.1f * draw, release - draw * .65f, .2f * draw);
+        float draw = Pulse(0, .19f, .31f, progress);
+        float release = Pulse(.22f, .32f, .89f, progress);
+        return new(-.41f * draw + .27f * release, -.15f * draw, release - draw * .46f, .28f * draw);
     }
 
     public static Pose Guard(float progress)
@@ -156,7 +188,7 @@ internal readonly record struct Skeleton(RigType Form, float Shoulder, float Nec
             arm *= Pose.Ease(.79f, .5f, v) * Pose.Ease(Neck - .17f, Neck + .08f, v);
         float weapon = Pose.Ease(Grip - .09f, Grip + .1f, u);
         float train = Pose.Ease(.42f, .15f, u) * Pose.Ease(.97f, .77f, v);
-        float foot = Pose.Ease(.63f, .96f, v) * (2 * u - 1);
+        float foot = Pose.Ease(.54f, .92f, v) * Math.Clamp((u - .5f) * 7, -1, 1);
         float depth = .14f * MathF.Sqrt(Math.Max(0, 1 - 4 * (u - .5f) * (u - .5f)));
         return new(point, depth, spine, head, arm, weapon, train, foot, Tool.Influence(point), Staff.Influence(point));
     }
@@ -179,22 +211,23 @@ internal readonly record struct Skeleton(RigType Form, float Shoulder, float Nec
         var spine = Bend(.5f, .64f, .09f, .14f * pose.Lean + .017f * breath,
             .18f * pose.Lean, -.11f * pose.Crouch) * Matrix.CreateTranslation(
             shift + .041f * pose.Lean, .05f * pose.Crouch - .012f * breath, .035f * pose.Lean) * root;
-        var head = Bend(Shoulder, Neck, .1f, -.06f * pose.Lean + .026f * trailing, -.07f * pose.Lean) * spine;
+        var head = Bend(Shoulder, Neck, .1f, -.06f * pose.Lean + .026f * trailing, -.07f * pose.Lean) *
+            Matrix.CreateTranslation(creature ? .081f * pose.Reach : 0, 0, 0) * spine;
         float raise = Form switch { RigType.Bow => .035f, RigType.Shield => .11f, _ => .21f };
         var arm = Bend(Shoulder, Neck + .06f, .1f, raise * pose.Swing - .026f * breath,
             .25f * pose.Reach, -.13f * pose.Reach) * Matrix.CreateTranslation(
             (creature ? .089f : .038f) * pose.Reach, -.027f * pose.Reach, 0) * spine;
         var weapon = Bend(Grip, .48f, .11f, Form == RigType.Blade ? .31f * pose.Swing : .055f * pose.Swing) * arm;
         float flutter = Form is RigType.Wing or RigType.Spirit ? .14f : .042f;
-        var train = Bend(.37f, .43f, .07f, trailing * flutter + .1f * pose.Dash,
+        var train = Bend(.37f, .43f, .07f, trailing * flutter + .17f * pose.Travel,
             -.16f * pose.Lean, trailing * .12f) * spine;
         var staff = Bend(Staff.X1, Staff.Y1, .05f, .12f * pose.Lean + .015f * breath) * root;
-        return new(root, spine, head, arm, weapon, train, staff, pose.Dash, Form == RigType.Serpent);
+        return new(root, spine, head, arm, weapon, train, staff, pose.Stride, pose.Lift, Form);
     }
 }
 
 internal readonly record struct Bones(Matrix Root, Matrix Spine, Matrix Head, Matrix Arm, Matrix Weapon,
-    Matrix Train, Matrix Staff, float Stride, bool Coiled)
+    Matrix Train, Matrix Staff, float Stride, float Lift, RigType Form)
 {
     public Vector2 Project(Skeleton.Joint joint)
     {
@@ -208,10 +241,20 @@ internal readonly record struct Bones(Matrix Root, Matrix Spine, Matrix Head, Ma
         }
         if (joint.Train > 0) body = Vector3.Lerp(body, Vector3.Transform(bind, Train), joint.Train);
         var lower = Vector3.Transform(bind, Root);
-        if (!Coiled)
+        if (Form == RigType.Serpent)
         {
-            lower.X += joint.Foot * Stride * .094f;
-            lower.Y -= Math.Max(0, -joint.Foot) * MathF.Sin(Stride * MathF.PI) * .19f;
+            lower.X += .056f * Lift * MathF.Sin(bind.Y * 9);
+            lower.Y -= MathF.Abs(.025f * Stride * joint.Foot);
+        }
+        else if (Form != RigType.Spirit)
+        {
+            // Front and rear legs exchange support. A grounded foot moves back
+            // against the root while the opposite knee and heel clear the floor.
+            float foot = joint.Foot;
+            if (Form == RigType.Spider) foot *= MathF.Cos(19 * bind.X);
+            float lift = Math.Max(0, foot * Lift);
+            lower.X += .152f * foot * Stride + .065f * lift * (1 - Math.Abs(foot));
+            lower.Y -= .114f * lift;
         }
         var posed = Vector3.Lerp(lower, body, joint.Spine);
         if (joint.Hard > 0) posed = Vector3.Lerp(posed, Vector3.Transform(bind, Weapon), joint.Hard);

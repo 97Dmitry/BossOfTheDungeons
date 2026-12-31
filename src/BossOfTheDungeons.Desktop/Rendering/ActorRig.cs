@@ -58,9 +58,8 @@ internal sealed class ActorRig(SpriteBatch batch, Illustrations art) : IDisposab
         float scale = (float)size / Math.Max(source.Width, source.Height);
         int width = (int)(source.Width * scale), height = (int)(source.Height * scale);
         var bounds = new Rectangle(x - width / 2, baseline - height, width, height);
-        float leap = MathF.Sin(pose.Dash * MathF.PI);
         batch.Draw(art.Glow, new Rectangle(x - width, baseline - 32, width * 2, 70),
-            Color.Black * (1 - pose.Death) * (1 - .5f * leap));
+            Color.Black * (1 - pose.Death) * (1 - .46f * pose.Aside));
         if (still)
         {
             batch.Draw(texture, bounds, source, Color.White, 0, Vector2.Zero,
@@ -73,6 +72,7 @@ internal sealed class ActorRig(SpriteBatch batch, Illustrations art) : IDisposab
         float lift = step == null ? 0 : MathF.Cos(step.Value);
         var joints = Weights(rig);
         Color tint = Color.Lerp(Color.White, new Color(255, 115, 92), ReduceFlashes ? 0 : pose.Recoil);
+        tint = Color.Lerp(tint, new Color(129, 142, 175), pose.Aside);
         for (int i = 0; i < joints.Length; i++)
         {
             var joint = joints[i];
@@ -102,7 +102,7 @@ internal sealed class ActorRig(SpriteBatch batch, Illustrations art) : IDisposab
                     * (1 - Pose.Ease(.16f, .37f, edge));
             }
             _vertices[i] = new(
-                new Vector3(bounds.Left + point.X * width, bounds.Top + point.Y * height - leap * size * .13f, 0),
+                new Vector3(bounds.Left + point.X * width, bounds.Top + point.Y * height, 0),
                 color,
                 new Vector2((source.Left + source.Width * bind.X) / texture.Width,
                     (source.Top + source.Height * bind.Y) / texture.Height));

@@ -1,4 +1,3 @@
-using BossOfTheDungeons.Application.Rooms.Contracts;
 using BossOfTheDungeons.Desktop.Rendering;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Enemies;
@@ -9,76 +8,47 @@ namespace BossOfTheDungeons.Desktop.Audio;
 // never produce sound. Skipping drains only outstanding high-priority markers.
 internal sealed class FeedbackTrack(Action<Cue> emit)
 {
-    private readonly List<CombatCue> _marks = [];
+    private List<CombatCue> _marks = [];
     private int _next;
     private float _time, _remaining, _impact;
     public CombatCue? Caption { get; private set; }
     public int Shake => _impact <= 0 ? 0 : (int)(5 * _impact * MathF.Sin(17 * _impact));
 
-    public void Play(TurnFilm film, bool still)
+    public void Play(CombatFilm film, bool still, bool opening = false)
     {
         Begin();
+        if (opening) emit(Cue.Gate);
         foreach (var mark in film.Marks)
         {
             var e = mark.Event;
-            string? name = (uint)e.Subject < film.Before.Enemies.Count ? film.Before.Enemies[e.Subject].Name : null;
-            var cue = e.Kind == EventKind.Death && mark.Target == TurnFilm.Hero
-                ? CombatCue.Fallen("Герой")
-                : CombatCue.Describe(e.Kind, e.Status, name, "Герой", e.Amount, e.Critical);
+            string? name = (uint)e.Subject < film.EnemyCount ? film.Actor(e.Subject).Name : null;
+            var hero = film.Actor(mark.Target < 0 ? mark.Target : -1).Name;
+            var cue = e.Kind == EventKind.Death && mark.Target < 0
+                ? CombatCue.Fallen(hero)
+                : CombatCue.Describe(e.Kind, e.Status, name, hero, e.Amount, e.Critical);
             if (cue is { } hit)
                 _marks.Add(hit with
                 {
-                    At = mark.At,
+                    At = mark.At / film.Rate,
                     Heavy = hit.Heavy ||
                     e.Kind == EventKind.EnemyStrike && mark.Origin.Move is { } move && Intent.IsHeavy(move)
                 });
         }
-        Dispatch(still);
-    }
-
-    // Public events include non-animated status changes. Place each one on
-    // the preceding visible beat; the same hit timing is used by PartyMotion.
-    public void Play(RoomBattle? before, RoomBattle battle, RoomEvent[] beats, float interval, bool still)
-    {
-        Begin();
-        if (before == null) emit(Cue.Gate);
-        // A hero may fall during the opening or immediately after a rescue.
-        // Tie each bell to that hero's last hit, even in a multi-target attack.
-        Span<int> fatal = stackalloc int[battle.Heroes.Length];
-        fatal.Fill(-1);
-        foreach (var hero in battle.Heroes)
+        if (!still)
         {
-            if (hero.Life > 0) continue;
-            fatal[hero.Seat] = Array.FindLastIndex(battle.Events, e => e.Seat == hero.Seat &&
-                e.Kind is EventKind.EnemyStrike or EventKind.WoundDamage or EventKind.Collapse or EventKind.Wave);
-        }
-        int i = 0;
-        float contact = 0;
-        for (int j = 0; j < battle.Events.Length; j++)
-        {
-            var e = battle.Events[j];
-            if (i < beats.Length && ReferenceEquals(beats[i], e))
+            foreach (var clip in film.Actions)
             {
-                contact = (i++ + (e.Kind is EventKind.Strike or EventKind.EnemyStrike ? .55f : 0)) * interval;
-            }
-            if ((uint)e.Seat >= battle.Heroes.Length) continue;
-            var name = (uint)e.Subject < battle.Enemies.Length ? battle.Enemies[e.Subject].Name : null;
-            var cue = CombatCue.Describe(e.Kind, e.Status, name, battle.Heroes[e.Seat].Name, e.Amount, e.Critical);
-            if (cue is { } hit && (name != null || e.Kind != EventKind.Afflicted))
-                _marks.Add(hit with
+                if (!film.HasFootsteps(clip, false)) continue;
+                bool retreat = film.HasFootsteps(clip, true);
+                for (int step = 1; step <= clip.Steps; step++)
                 {
-                    At = contact,
-                    Heavy = hit.Heavy ||
-                    e.ExecutedMove is { } move && Intent.IsHeavy(move)
-                });
-            if (fatal[e.Seat] == j)
-                _marks.Add(CombatCue.Fallen(battle.Heroes[e.Seat].Name) with { At = contact });
+                    _marks.Add(new(Cue.Step, "", clip.Plant(step, false) / film.Rate));
+                    if (retreat) _marks.Add(new(Cue.Step, "", clip.Plant(step, true) / film.Rate));
+                }
+            }
+            // Preserve event order when several impacts share one timestamp.
+            _marks = [.. _marks.OrderBy(cue => cue.At)];
         }
-        // The public event tail may have truncated an earlier lethal hit.
-        foreach (var hero in battle.Heroes)
-            if (hero.Life == 0 && fatal[hero.Seat] < 0 && before != null &&
-                (uint)hero.Seat < before.Heroes.Length && before.Heroes[hero.Seat].Life > 0)
-                _marks.Add(CombatCue.Fallen(hero.Name) with { At = contact });
         Dispatch(still);
     }
 
@@ -122,6 +92,7 @@ internal sealed class FeedbackTrack(Action<Cue> emit)
             int bit = 1 << (int)cue.Sound;
             if ((heard & bit) == 0 || cue.Priority >= 3) emit(cue.Sound);
             heard |= bit;
+            if (cue.Sound == Cue.Step) continue;
             if (cue.Heavy && !immediate) _impact = 1;
             if (Caption is { } current && current.Priority > cue.Priority && _remaining > .45f) continue;
             Caption = cue;

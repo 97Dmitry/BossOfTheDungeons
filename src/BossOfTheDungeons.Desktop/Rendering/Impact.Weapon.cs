@@ -101,37 +101,4 @@ internal static class WeaponTrail
         }
     }
 
-    public static void Arrow(Canvas c, ActionClip clip, Vector2 hand, Vector2 target, Color tint, float t, int hit)
-    {
-        bool shard = clip.Move == Move.GlassHail || clip.Skill == SkillId.Needles;
-        float height = clip.Skill switch
-        {
-            SkillId.Pin => 22,
-            SkillId.Volley => 118,
-            SkillId.Needles => 50 - hit * 48,
-            _ => shard ? 105 : 59
-        };
-        var arc = new Trail(hand, target, new Vector2(0, -Loft(hand, target, height)));
-        var tip = arc.At(t);
-        var dir = arc.Tangent(t);
-        var cross = new Vector2(dir.Y, -dir.X);
-        float size = shard ? 56 : 92;
-        var tail = tip - dir * size;
-        arc.Ribbon(c, t, .24f, 5, tint, .52f);
-        Stroke(c, tail, tip, 7, Ink);
-        Stroke(c, tail, tip, 3, Paper);
-        for (int side = -1; side <= 1; side += 2)
-        {
-            var barb = tip - dir * (shard ? 35 : 17) + cross * (side * 8);
-            Stroke(c, tip, barb, 5, tint);
-            if (shard) Stroke(c, tail, barb, 3, tint);
-            else
-                for (int i = 0; i < 3; i++)
-                {
-                    var feather = tail + dir * (13 + 6 * i);
-                    Stroke(c, feather, feather - dir * 12 + cross * (side * 8), 4, Coral);
-                }
-        }
-        Glow(c, tip, 34, tint);
-    }
 }

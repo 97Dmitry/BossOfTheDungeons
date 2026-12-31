@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Desktop.Rendering.Ranged;
 using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Enemies;
@@ -75,6 +76,8 @@ internal sealed class Illustrations : IDisposable
     public Texture2D Paths { get; }
     public Texture2D Pixel { get; }
     public Texture2D Glow { get; }
+    public Texture2D Brushes { get; }
+    public Texture2D Flames { get; }
     private readonly Texture2D _heroes, _enemies, _skills, _techniques, _legion, _keepers;
     public FontSystem Text { get; } = new();
     public FontSystem Title { get; } = new();
@@ -122,6 +125,8 @@ internal sealed class Illustrations : IDisposable
             light[i] = Color.White * (strength * strength);
         }
         Glow.SetData(light);
+        Brushes = BrushAtlas.Create(device);
+        Flames = FlameAtlas.Create(device);
     }
 
     public void Skill(SpriteBatch batch, Command action, Rectangle area, bool enabled)
@@ -172,7 +177,7 @@ internal sealed class Illustrations : IDisposable
     public void Dispose()
     {
         foreach (var t in new[] { Gate, Regions, Beyond, Echo, Paths, Equipment, Wardrobe, Courtyard, Residents,
-                     Flooded, _tollkeeper, _travellers, Pixel, Glow, _heroes, _enemies, _skills, _techniques, _legion, _keepers }) t.Dispose();
+                     Flooded, _tollkeeper, _travellers, Pixel, Glow, Brushes, Flames, _heroes, _enemies, _skills, _techniques, _legion, _keepers }) t.Dispose();
         Text.Dispose();
         Title.Dispose();
     }

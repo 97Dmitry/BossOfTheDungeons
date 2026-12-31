@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Domain.Enemies;
 using BossOfTheDungeons.Domain.Heroes;
 using Microsoft.Xna.Framework;
 
@@ -15,6 +16,7 @@ internal readonly struct StrikePath
     private readonly float _time;
     private readonly Vector2 _grip;
     public bool TraceBlade { get; }
+    public bool Ranger { get; }
 
     public StrikePath(Illustrations art, CombatFilm film, ActionClip clip, float seconds)
     {
@@ -23,6 +25,7 @@ internal readonly struct StrikePath
         var actor = film.Actor(clip.Actor);
         bool player = clip.Actor < 0;
         _rig = player ? Skeleton.For(actor.Class) : Skeleton.For(actor.Kind);
+        Ranger = player && actor.Class == CharacterClassEnum.Ranger;
         _seconds = seconds + (player ? 0 : (int)actor.Kind * .31f);
         var source = player ? art.HeroFrame(actor.Class).Source : art.EnemyFrame(actor.Kind, film.Enraged(clip.Actor)).Source;
         float scale = (float)actor.Home.Size / Math.Max(source.Width, source.Height);
@@ -33,8 +36,11 @@ internal readonly struct StrikePath
         _grip = clip.Style switch
         {
             AttackStyle.Bite => new(.88f, _rig.Neck + .12f),
-            AttackStyle.Shot when player && actor.Class == CharacterClassEnum.Ranger => new(.90f, .34f),
-            AttackStyle.Shot => new(.90f, .42f),
+            AttackStyle.Shot when Ranger => new(.986f, .32f),
+            AttackStyle.Shot when !player => new(.99f, .39f),
+            AttackStyle.Spell when !player && actor.Kind == EnemyKind.Chimera => new(.89f, .39f),
+            AttackStyle.Spell when !player && actor.Kind == EnemyKind.Kiln => new(.57f, .46f),
+            AttackStyle.Spell when !player && actor.Kind == EnemyKind.Ringer => new(.81f, .39f),
             _ when _rig.Form == RigType.Caster => new(.87f, .32f),
             _ => new(_rig.Grip, .48f)
         };
@@ -48,7 +54,8 @@ internal readonly struct StrikePath
         return new(spot.X + _clip.Direction * (local.X - .5f) * _width, spot.Floor + (local.Y - 1) * _height);
     }
 
-    public Vector2 Source(float contact) => Project(_grip, _clip.Melee ? _time : contact - _clip.Flight);
+    public Vector2 Joint(float u, float v) => Project(new(u, v), _time);
+    public Vector2 Source(float contact) => Project(_grip, _clip.Melee ? _time : Math.Min(_time, contact - _clip.Flight));
 
     public void Trace(Canvas canvas, float contact, Color tint)
     {

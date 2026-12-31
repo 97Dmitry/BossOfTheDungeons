@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Desktop.Rendering.Ranged;
 using FontStashSharp;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -18,6 +19,21 @@ internal sealed class Canvas(SpriteBatch batch, Illustrations art, Controls inpu
 
     public void Light(int x, int y, int radius, Color tint) =>
         batch.Draw(art.Glow, new Rectangle(x - radius, y - radius, radius * 2, radius * 2), tint);
+
+    public void Brush(BrushKind kind, Vector2 start, Vector2 end, float width, Color tint) =>
+        Stroke(art.Brushes, BrushAtlas.Source(kind), start, end, width, tint);
+
+    public void Fire(Vector2 tail, Vector2 root, float width, float time, float gain, bool jet = false) =>
+        Stroke(art.Flames, FlameAtlas.Source(jet, time), tail, root, width, Color.White * gain);
+
+    private void Stroke(Texture2D atlas, Rectangle source, Vector2 start, Vector2 end, float width, Color tint)
+    {
+        var axis = end - start;
+        if (width <= 0 || tint.A == 0 || axis.LengthSquared() < .01f) return;
+        batch.Draw(atlas, start, source, tint, MathF.Atan2(axis.Y, axis.X),
+            new Vector2(0, source.Height * .5f), new Vector2(axis.Length() / source.Width, width / source.Height),
+            SpriteEffects.None, 0);
+    }
 
     public void Line(Vector2 start, Vector2 end, int thickness, Color tint)
     {

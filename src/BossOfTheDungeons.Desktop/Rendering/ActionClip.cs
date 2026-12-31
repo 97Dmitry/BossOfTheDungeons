@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Desktop.Rendering.Ranged;
 using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Enemies;
@@ -27,6 +28,8 @@ internal sealed class ActionClip
     public Move? Move { get; }
     public AttackStyle Style { get; }
     public Gesture Gesture { get; }
+    public RangedArt Art { get; }
+    public RangedMotion Motion { get; }
     public float Start { get; }
     public float Hit { get; }
     public float End { get; }
@@ -81,7 +84,7 @@ internal sealed class ActionClip
             _ => null
         };
         return new(actor, target, skill, null, style, start, from, to, hits, multiple, support,
-            hero is CharacterClassEnum.Shadow or CharacterClassEnum.Thief);
+            hero is CharacterClassEnum.Shadow or CharacterClassEnum.Thief, RangedMotion.Player(hero, skill));
     }
 
     public static ActionClip Enemy(int actor, int target, EnemyKind foe, Move? move, float start,
@@ -110,11 +113,11 @@ internal sealed class ActionClip
             _ => AttackStyle.Spell
         };
         return new(actor, target, default, move, style, start, from, to, 1, false, support,
-            foe is EnemyKind.Hound or EnemyKind.Viper or EnemyKind.Widow);
+            foe is EnemyKind.Hound or EnemyKind.Viper or EnemyKind.Widow, RangedMotion.Enemy(foe, move));
     }
 
     private ActionClip(int actor, int target, SkillId skill, Move? move, AttackStyle style, float start,
-        Spot home, Spot to, int hits, bool multiple, Gesture? support, bool quick)
+        Spot home, Spot to, int hits, bool multiple, Gesture? support, bool quick, RangedArt art)
     {
         Actor = actor;
         Target = target;
@@ -151,26 +154,25 @@ internal sealed class ActionClip
 
         float run = Travel == 0 ? 0 : (.14f + Travel / (quick ? 2040f : 1560f));
         Arrival = start + run;
-        Cadence = Gesture == Gesture.Cast ? .21f : quick ? .235f : .27f;
+        Art = Gesture is Gesture.Cast or Gesture.Bow ? art : RangedArt.None;
+        Motion = RangedMotion.Timing(Art, gap);
+        Cadence = Art != RangedArt.None ? Motion.Interval : quick ? .235f : .27f;
         Flight = Gesture switch
         {
-            Gesture.Bow => .18f + gap / 4000f,
-            Gesture.Cast => skill == SkillId.Needles ? .24f : .22f + gap / 4800f,
+            Gesture.Bow or Gesture.Cast => Motion.Flight,
             Gesture.Swing => heavy || Style == AttackStyle.Cleave ? .22f : .155f,
             _ => 0
         };
         float wind = Gesture switch
         {
-            Gesture.Bow => .34f,
-            Gesture.Cast => .315f,
+            Gesture.Bow or Gesture.Cast => Motion.Wind,
             Gesture.Swing => heavy ? .29f : quick ? .115f : .18f,
             _ => .22f
         };
         Hit = Arrival + wind + Flight;
         _follow = Gesture switch
         {
-            Gesture.Cast => skill == SkillId.Drain || move is EnemyMove.Siphon or EnemyMove.Feed or EnemyMove.Collect ? .46f : .25f,
-            Gesture.Bow => .18f,
+            Gesture.Cast or Gesture.Bow => Motion.Recovery,
             Gesture.Swing => heavy ? .29f : .21f,
             _ => .25f
         };
@@ -252,8 +254,8 @@ internal sealed class ActionClip
         float phase = age <= 0 ? peak * (1 + age / before) : peak + (1 - peak) * age / after;
         return Gesture switch
         {
-            Gesture.Bow => Pose.Shoot(phase),
-            Gesture.Cast => Pose.Cast(phase),
+            Gesture.Bow => Pose.Shoot(Art, phase),
+            Gesture.Cast => Pose.Cast(Art, phase),
             _ => Pose.Strike(Style, phase, hit)
         };
     }

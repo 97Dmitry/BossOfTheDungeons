@@ -95,6 +95,11 @@ internal sealed class ActorRig(SpriteBatch batch, Illustrations art) : IDisposab
                 point.X = 1 - point.X;
             }
             Color color = tint;
+            // The ranger atlas includes the nocked tip beyond the bow.
+            // Hide that part of the mesh while the released shaft is in flight.
+            if (!enemy && rig.Form == RigType.Bow && pose.Loosed > 0)
+                color *= 1 - pose.Loosed * Pose.Ease(.823f, .879f, joint.Point.X) *
+                    Pose.Ease(.09f, .045f, Math.Abs(joint.Point.Y - .32f));
             if (pose.Death > 0)
             {
                 float edge = pose.Death * 1.65f - (1 - bind.Y) - i % 13 * .0125f;

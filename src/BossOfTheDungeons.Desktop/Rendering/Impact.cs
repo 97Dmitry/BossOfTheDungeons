@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Desktop.Rendering.Ranged;
 using BossOfTheDungeons.Desktop.Play;
 using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Battles;
@@ -64,12 +65,12 @@ internal static class Impact
                 Shield(c, clip.Skill == SkillId.Cover ? Centre(clip.Target) : origin, clip.Actor < 0, t);
             if (clip.Gesture is Gesture.Mend or Gesture.Drink)
                 Renew(c, clip.Gesture == Gesture.Drink ? origin : Centre(clip.Target), t);
-            if (clip.Gesture == Gesture.Cast && !c.ReduceFlashes)
-            {
-                float strength = MathF.Sin(Pose.Ease(0, .53f, t) * MathF.PI);
-                c.Light((int)origin.X, floor - 89, 190, Tone(clip) * (.8f * strength));
-            }
         }
+
+        // Draw the entire volley under the labels, including overlapping flights.
+        foreach (var mark in film.Marks)
+            if (mark.Origin.Art != RangedArt.None && mark.Event.Kind is EventKind.Strike or EventKind.EnemyStrike)
+                RangedFrame.Draw(c, film, art, mark, seconds);
 
         // A single hit can inflict several conditions. Give each actor one readable line.
         var conditions = new string?[count - film.First];
@@ -85,10 +86,11 @@ internal static class Impact
             float age = film.Time - mark.At;
             if (age > .5f) continue;
             Color tint = Tone(mark.Origin);
-            if (hit.Kind is EventKind.Strike or EventKind.EnemyStrike)
+            bool attack = hit.Kind is EventKind.Strike or EventKind.EnemyStrike;
+            if (attack && mark.Origin.Melee)
             {
                 var clip = mark.Origin;
-                if (clip.Melee && mark.Target == clip.Target)
+                if (mark.Target == clip.Target)
                     target.X -= clip.Direction * film.Actor(mark.Target).Home.Size * .16f;
                 if (age >= -clip.Flight && age <= .43f && clip.Flight > 0)
                 {
@@ -116,7 +118,7 @@ internal static class Impact
                     EventKind.Wave or EventKind.Collapse => Color.Crimson,
                     _ => tint
                 };
-                Burst(c, target, tint, amount, hit.Critical);
+                if (!attack || mark.Origin.Melee || hit.Critical) Burst(c, target, tint, amount, hit.Critical);
                 string value = hit.Kind switch
                 {
                     EventKind.Ailment or EventKind.WoundDamage => $"Раны −{hit.Amount}",
@@ -161,31 +163,32 @@ internal static class Impact
         }
     }
 
-    public static void Contact(Canvas c, ActionClip clip, Vector2 source, Vector2 target, Color tint, float t, int hit = 0)
+    private static void Contact(Canvas c, ActionClip clip, Vector2 source, Vector2 target, Color tint, float t, int hit)
     {
-        if (t is < 0 or > 1) return;
-        if (clip.Style == AttackStyle.Hook || clip.Skill == SkillId.Fetters)
+        if (clip.Style == AttackStyle.Hook)
             WeaponTrail.Chain(c, source, target, t, tint);
-        else if (clip.Style == AttackStyle.Shot || clip.Skill == SkillId.Needles)
-            WeaponTrail.Arrow(c, clip, source, target, tint, t, hit);
-        else if (clip.Melee)
-            WeaponTrail.Blade(c, clip, source, target, tint, t, hit);
-        else SpellTrail.Cast(c, clip, source, target, tint, t);
+        else WeaponTrail.Blade(c, clip, source, target, tint, t, hit);
     }
 
     private static void After(Canvas c, ActionClip clip, Vector2 source, Vector2 target, Color tint, float age, int hit, bool traced = false)
     {
-        if (age is < 0 or > .43f) return;
-        if (clip.Style == AttackStyle.Hook || clip.Skill == SkillId.Fetters)
+        if (clip.Style == AttackStyle.Hook)
         {
             if (age < .18f) WeaponTrail.Chain(c, source, target, 1 - age / .18f, tint);
             return;
         }
-        if (!traced && clip.Melee && age < .13f)
+        if (!traced && age < .13f)
             WeaponTrail.Blade(c, clip, source, target, tint, 1 + .24f * age / .13f, hit);
         if (clip.Style == AttackStyle.Crush || clip.Move == Move.Fracture)
             WeaponTrail.Fracture(c, target, tint, age);
-        SpellTrail.After(c, clip, source, target, tint, age);
+        if (clip.Skill == SkillId.Smite)
+        {
+            var centre = target - Vector2.UnitY * 50;
+            float fade = 1 - Pose.Ease(.025f, .27f, age);
+            Trail.Stroke(c, target - Vector2.UnitY * 145, target + Vector2.UnitY * 89, 11, Gold * fade);
+            Trail.Stroke(c, centre - Vector2.UnitX * 49, centre + Vector2.UnitX * 49, 8, Paper * fade);
+            Trail.Glow(c, centre, 62, Gold * fade);
+        }
     }
 
     public static Color Tint(ActionClip clip, CharacterClassEnum hero)

@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Desktop.Rendering.Ranged;
 using BossOfTheDungeons.Domain.Enemies;
 using BossOfTheDungeons.Domain.Heroes;
 using Microsoft.Xna.Framework;
@@ -7,7 +8,8 @@ namespace BossOfTheDungeons.Desktop.Rendering;
 // Positions are actor-local: +X faces the opponent and feet are at Y=1.
 // The shared player/network poses contain no game state or simulation time.
 internal readonly record struct Pose(float Lean = 0, float Swing = 0, float Reach = 0, float Crouch = 0,
-    float Recoil = 0, float Death = 0, float Stride = 0, float Lift = 0, float Travel = 0, float Aside = 0)
+    float Recoil = 0, float Death = 0, float Stride = 0, float Lift = 0, float Travel = 0, float Aside = 0,
+    float Draw = 0, float Loosed = 0)
 {
     internal static float Ease(float a, float b, float t)
     {
@@ -55,18 +57,42 @@ internal readonly record struct Pose(float Lean = 0, float Swing = 0, float Reac
         };
     }
 
-    public static Pose Cast(float t)
+    public static Pose Cast(RangedArt art, float t)
     {
-        float build = Pulse(0, .18f, .33f, t);
-        float release = Pulse(.18f, .32f, .96f, t);
-        return new(.52f * release - .6f * build, -.78f * build + .19f * release, release, .35f * build);
+        float build = Pulse(0, .205f, .32f, t);
+        float release = Pulse(.215f, .32f, .94f, t);
+        float pull = Pulse(.36f, .71f, 1, t);
+        float aim = build + release;
+        return art switch
+        {
+            RangedArt.Needles or RangedArt.Lance or RangedArt.Sparks =>
+                new(1.11f * release - .8f * build, .33f * release - .92f * build,
+                    release - .62f * build, .54f * build + .41f * release),
+            RangedArt.Drain or RangedArt.Siphon or RangedArt.Collect =>
+                new(.89f * release - .82f * pull, -.51f * aim + .78f * pull, release - .8f * pull, .28f * aim),
+            RangedArt.Nightfall or RangedArt.Eclipse or RangedArt.Sanctuary or RangedArt.HeavyAir or
+                RangedArt.Plague or RangedArt.GlassHail or RangedArt.Storm or RangedArt.Exile =>
+                new(-.66f * build + .41f * pull, -1.26f * aim + .65f * pull, release, .87f * build - .39f * release),
+            RangedArt.Crucible or RangedArt.Flare or RangedArt.Forge or RangedArt.Fetters or RangedArt.Bloom =>
+                new(-.6f * build + .81f * release, -1.31f * build + 1.12f * release, release, -.38f * build + .96f * release),
+            RangedArt.Breath =>
+                new(-.75f * build + .92f * release, .45f * release, release - .57f * build, .81f * build + .25f * release),
+            RangedArt.Fireball =>
+                new(-.88f * build + 1.14f * release, .89f * build - .73f * release,
+                    release - .61f * build, .92f * build - .14f * release),
+            _ => new(.71f * release - .62f * build, -.86f * build + .19f * release, release, .4f * build)
+        };
     }
 
-    public static Pose Shoot(float progress)
+    public static Pose Shoot(RangedArt art, float progress)
     {
-        float draw = Pulse(0, .19f, .31f, progress);
-        float release = Pulse(.22f, .32f, .89f, progress);
-        return new(-.41f * draw + .27f * release, -.15f * draw, release - draw * .46f, .28f * draw);
+        float draw = Pulse(0, .26f, .37f, progress);
+        float release = Pulse(.235f, .32f, .84f, progress);
+        float aim = art is RangedArt.Volley or RangedArt.GlassHail ? 1.48f : .45f;
+        float brace = art == RangedArt.Pin ? .9f : .55f;
+        return new(-brace * draw + .24f * release, -aim * draw, release, .49f * draw,
+            Draw: draw * (1 - Ease(.32f, .39f, progress)),
+            Loosed: Ease(.314f, .339f, progress) * (1 - Ease(.89f, 1, progress)));
     }
 
     public static Pose Guard(float progress)
@@ -222,12 +248,12 @@ internal readonly record struct Skeleton(RigType Form, float Shoulder, float Nec
         var train = Bend(.37f, .43f, .07f, trailing * flutter + .17f * pose.Travel,
             -.16f * pose.Lean, trailing * .12f) * spine;
         var staff = Bend(Staff.X1, Staff.Y1, .05f, .12f * pose.Lean + .015f * breath) * root;
-        return new(root, spine, head, arm, weapon, train, staff, pose.Stride, pose.Lift, Form);
+        return new(root, spine, head, arm, weapon, train, staff, pose.Stride, pose.Lift, Form, pose.Draw);
     }
 }
 
 internal readonly record struct Bones(Matrix Root, Matrix Spine, Matrix Head, Matrix Arm, Matrix Weapon,
-    Matrix Train, Matrix Staff, float Stride, float Lift, RigType Form)
+    Matrix Train, Matrix Staff, float Stride, float Lift, RigType Form, float Draw)
 {
     public Vector2 Project(Skeleton.Joint joint)
     {
@@ -259,6 +285,15 @@ internal readonly record struct Bones(Matrix Root, Matrix Spine, Matrix Head, Ma
         var posed = Vector3.Lerp(lower, body, joint.Spine);
         if (joint.Hard > 0) posed = Vector3.Lerp(posed, Vector3.Transform(bind, Weapon), joint.Hard);
         if (joint.Staff > 0) posed = Vector3.Lerp(posed, Vector3.Transform(bind, Staff), joint.Staff);
+        if (Form == RigType.Bow && Draw > 0)
+        {
+            // Pull the rear hand towards the cheek, brace the bow hand, then
+            // allow the limbs to spring back as the string returns to rest.
+            float stringHand = Pose.Ease(.16f, 0, Math.Abs(bind.X - .5f)) *
+                Pose.Ease(.12f, 0, Math.Abs(bind.Y - .32f));
+            float bow = Pose.Ease(.62f, .74f, bind.X) * Pose.Ease(.69f, .57f, bind.Y);
+            posed.X += Draw * (.063f * bow - .041f * stringHand);
+        }
         float perspective = 1 / (1 - (posed.Z - joint.Depth) * .24f);
         return new(.5f + (posed.X - .5f) * perspective, 1 + (posed.Y - 1) * perspective);
     }

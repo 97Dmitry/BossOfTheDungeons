@@ -32,6 +32,8 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
     public void Draw(NetworkSession net, RoomBattle battle, float time, bool still)
     {
         int heroes = battle.Heroes.Length, foes = battle.Enemies.Length;
+        // A high volley or a wide afterglow must not cover the public HUD.
+        _motion.Draw(actors, battle, time, still);
         c.Fill(0, 0, Stage.Width, 62, Ink * .95f);
         c.Fill(0, 61, Stage.Width, 1, Gold);
         string title = battle.District is { } district ? Atlas.Describe(district).Name :
@@ -57,8 +59,6 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
             Panel(x, Math.Min(340, 668 / foes - 9), e.Name, e.Health, e.MaxHealth, e.Initiative,
                 e.Readiness, e.Blocking ? "Блок" : e.Health <= 0 ? "Пал" : $"Стадия {e.Phase}", e.Effects, false);
         }
-        _motion.Draw(actors, battle, time, still);
-
         c.Fill(0, Height, Stage.Width, Stage.Height - Height, Ink);
         c.Fill(0, Height, Stage.Width, 2, Brass);
         if (Ending != null)

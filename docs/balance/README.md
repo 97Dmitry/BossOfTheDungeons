@@ -22,8 +22,8 @@ dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --filt
 | Сколько ходов и фляг стоит [совместная защита](joint-defense.md) для двух, трёх и четырёх героев? | [BraceComparisonTests](../../tests/BossOfTheDungeons.Simulation.Tests/Parties/BraceComparisonTests.cs) |
 | Как [тайник у колодца](camp-cache.md) влияет на доход, кузню и победы над Ключником? | [CacheEconomyTests](../../tests/BossOfTheDungeons.Simulation.Tests/Economy/CacheEconomyTests.cs) |
 | Чем отличается риск в [Затопленном склепе](flooded-crypt.md) и Сокровищнице? | [CryptBalanceTests](../../tests/BossOfTheDungeons.Simulation.Tests/Economy/CryptBalanceTests.cs) |
-| Что меняет выбор таланта на одном поле боя? | [TacticalChoiceTests](../../tests/BossOfTheDungeons.Simulation.Tests/Combat/TacticalChoiceTests.cs) |
-| Можно ли пройти три круга каждым подклассом с кузней и без неё? | [TacticalReleaseTests и TacticalForgeReleaseTests](../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/BuildDiversityTests.cs) |
+| Как талант влияет на [выбор хода](builds.md#примеры-решений) в одном и том же бою? | [TacticalChoiceTests](../../tests/BossOfTheDungeons.Simulation.Tests/Combat/TacticalChoiceTests.cs) |
+| Все ли [48 сборок](builds.md) проходят три круга с кузней и без неё? | [TacticalReleaseTests и TacticalForgeReleaseTests](../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/BuildDiversityTests.cs) |
 | Как на исход влияют маршрут и ставка? | [AtlasRouteComparisonTests](../../tests/BossOfTheDungeons.Simulation.Tests/Expeditions/AtlasRouteComparisonTests.cs) |
 | Как меняется результат при перестановке правителей? | [AtlasTrialComparisonTests](../../tests/BossOfTheDungeons.Simulation.Tests/Expeditions/AtlasTrialComparisonTests.cs) |
 | Как влияют молитвы и воскрешение? | [PrayerComparisonTests](../../tests/BossOfTheDungeons.Simulation.Tests/Parties/PrayerComparisonTests.cs) и [RescueComparisonTests](../../tests/BossOfTheDungeons.Simulation.Tests/Parties/RescueComparisonTests.cs) |

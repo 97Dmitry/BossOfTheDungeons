@@ -225,11 +225,11 @@ public sealed class BraceTests
         Assert.True(run.Play(revive));
         Assert.Null(run.Preview(offer));
         Assert.False(run.Play(offer));
-        run.CancelPending();
+        Assert.True(run.Play(new PartyDecision.Decline(revive.Seat, run.Pending!.Number)));
         Assert.True(run.Play(offer));
         Assert.Null(run.Preview(revive));
         Assert.False(run.Play(revive));
-        run.CancelPending();
+        Assert.True(run.Play(new PartyDecision.Decline(offer.Seat, run.Pending!.Number)));
         Assert.True(run.Play(revive));
         int number = run.Pending!.Number;
         Assert.True(run.Play(new PartyDecision.Confirm(offer.Seat, number)));

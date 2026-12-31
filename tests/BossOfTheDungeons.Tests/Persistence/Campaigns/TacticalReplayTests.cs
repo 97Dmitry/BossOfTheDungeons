@@ -5,14 +5,6 @@ namespace BossOfTheDungeons.Tests.Persistence;
 
 public sealed class TacticalReplayTests
 {
-    private static Campaign Reload(Campaign run)
-    {
-        using var buffer = new MemoryStream();
-        Replay.Write(buffer, run);
-        buffer.Position = 0;
-        return Replay.Read(buffer);
-    }
-
     private static void SameState(Battle a, Battle b)
     {
         Assert.Equal((a.Time, a.Round, a.HeroReadiness, a.HeroActions, a.Groups, a.TicksFinished),
@@ -63,7 +55,7 @@ public sealed class TacticalReplayTests
             if (run.Battle?.Enemies.FirstOrDefault(e => e.Kind == guardian && e.Alive) is { Phase: >= 2 } boss &&
                 phases.Add(boss.Phase))
             {
-                var copy = Reload(run);
+                var copy = SaveFile.Reload(run);
                 SameState(run.Battle, copy.Battle!);
                 Assert.True(copy.Play(decision));
                 Assert.True(run.Play(decision));
@@ -88,13 +80,13 @@ public sealed class TacticalReplayTests
                 continue;
             }
 
-            var linked = Reload(run);
+            var linked = SaveFile.Reload(run);
             SameState(run.Battle, linked.Battle!);
             Assert.True(run.Play(decision));
             Assert.True(linked.Play(decision));
             Assert.Equal(run.LastTurn!.Events, linked.LastTurn!.Events);
             if (run.Battle == null || run.Battle.Enemies[index].Alive) continue;
-            var reloaded = Reload(run);
+            var reloaded = SaveFile.Reload(run);
             SameState(run.Battle, reloaded.Battle!);
             Assert.DoesNotContain(reloaded.Battle!.Enemies, e => e.AllySource == index);
             return;
@@ -119,7 +111,7 @@ public sealed class TacticalReplayTests
             Assert.True(charge > 0);
             Assert.Equal(0, run.LastTurn.Next.Charge);
             Assert.Equal(charge, Assert.Single(run.LastTurn.Events, e => e.Kind == EventKind.Forget).Amount);
-            var copy = Reload(run);
+            var copy = SaveFile.Reload(run);
             var replayed = new BattleReview(copy, copy.Depth).Turns[^1].Result;
             Assert.Equal(run.LastTurn.Events, replayed.Events);
             var panel = new Panel();
@@ -139,7 +131,7 @@ public sealed class TacticalReplayTests
         Assert.True(run.Play(new Decision.SetSkill(1, SkillId.Slow)));
         Assert.True(run.Play(new Decision.Enter(Route.Shelter)));
         Assert.True(run.Play(new Decision.Act(Command.Attack(SkillId.Slow))));
-        var copy = Reload(run);
+        var copy = SaveFile.Reload(run);
         Assert.Equal(run.History, copy.History);
         Assert.Equal(run.LastTurn!.Events, copy.LastTurn!.Events);
         SameState(run.LastTurn.Next, copy.LastTurn.Next);
@@ -154,7 +146,7 @@ public sealed class TacticalReplayTests
             .Select(seed => Campaign.Start("Ход", CharacterClassEnum.Warrior, seed))
             .First(c => c.Play(new Decision.Enter(Route.Altar)) && c.Battle!.Pending.Length == 1 &&
                 c.Play(new Decision.Act(Command.Flask)));
-        var loaded = Reload(run);
+        var loaded = SaveFile.Reload(run);
         Assert.True(loaded.Battle!.Drank);
         Assert.Equal(0, Assert.Single(loaded.Battle.Pending));
         SameState(run.Battle!, loaded.Battle);
@@ -199,7 +191,7 @@ public sealed class TacticalReplayTests
         {
             if (choice is Decision.Venture && run.Depth == 30)
             {
-                var full = Reload(run);
+                var full = SaveFile.Reload(run);
                 while (full.DecisionsLeft > 85) Assert.True(full.Play(new Decision.SwitchSkills()));
                 var menu = new Menu(new ScriptedTerminal("0"));
                 Assert.False(new Session(full, menu, () => { }).Play(choice));
@@ -209,7 +201,7 @@ public sealed class TacticalReplayTests
             Assert.True(run.Play(choice));
             if (run.OpeningDefeat != null) break;
         }
-        var copy = Reload(run);
+        var copy = SaveFile.Reload(run);
         Assert.Equal(31, copy.Depth);
         Assert.Equal(CampaignState.Camp, copy.State);
         Assert.Equal(ReturnKind.Lost, copy.Atlas!.LastReturn!.Kind);

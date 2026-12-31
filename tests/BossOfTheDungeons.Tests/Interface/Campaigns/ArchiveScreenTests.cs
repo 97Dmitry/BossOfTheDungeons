@@ -36,7 +36,7 @@ public sealed class ArchiveScreenTests
         var first = Campaign.Start(new string('Ж', Character.NameLimit), CharacterClassEnum.ShadowMage, int.MinValue);
         var second = Campaign.Start("Лис", CharacterClassEnum.Ranger, 6);
         Store.WriteChronicle(RunBook.Empty.Record(first).Record(second));
-        var before = Assert.IsType<byte[]>(Store.Chronicle);
+        var before = Assert.IsType<RunBook>(Store.Chronicle);
         var list = Play(width, height, "5", "1", "s", "", "1", "0", "6", "1", "q");
         Assert.Equal(list[3], list[5]);
         Assert.Same(before, Store.Chronicle);
@@ -51,7 +51,7 @@ public sealed class ArchiveScreenTests
     {
         var run = PartyCampaign.Start([new("Лис", CharacterClassEnum.Warrior), new("Ива", CharacterClassEnum.Mage)], 37);
         var journal = NetworkJournal.Start(NetworkJournalJson.Instance, run);
-        Store.WriteChronicle(RunBook.Empty.Record(run));
+        Store.WriteChronicle(RunBook.Empty.Record(run, journal));
         Store.CreateNetwork(journal.Relinquish(journal.PrepareTransfer(1, Guid.NewGuid()).Transfer!));
         var archive = new RunArchive(Store);
         archive.Retry();
@@ -94,7 +94,7 @@ public sealed class ArchiveScreenTests
         Assert.Contains("Энциклопедия", start[4]);
         var run = Store.Read()!;
         var book = Store.ReadChronicle();
-        var before = Assert.IsType<byte[]>(Store.Chronicle);
+        var before = Assert.IsType<RunBook>(Store.Chronicle);
         var old = Assert.IsType<byte[]>(Store.Journal);
         Assert.Equal(run.History.Count, Assert.Single(book.Attempts).Decisions);
         var terminal = new ScriptedTerminal("1", "r", "1", "0", "0", "q") { Width = 120, Height = 36 };
@@ -111,7 +111,7 @@ public sealed class ArchiveScreenTests
     {
         Play(100, 25, "1", "1", "Ива", "e", "q");
         var old = Assert.IsType<byte[]>(Store.Journal);
-        var saved = Assert.IsType<byte[]>(Store.Chronicle);
+        var saved = Assert.IsType<RunBook>(Store.Chronicle);
         Play(100, 25, "6", "6", "1", "q");
         Assert.Same(saved, Store.Chronicle);
         Play(100, 25, "6", "6", "2", "q");
@@ -123,19 +123,15 @@ public sealed class ArchiveScreenTests
         Assert.Same(old, Store.Journal);
     }
 
-    [Theory]
-    [InlineData("null")]
-    [InlineData("{")]
-    [InlineData("""{"Version":99,"Attempts":[],"Records":[],"Achievements":[],"Knowledge":null}""")]
-    public void DamagedChronicleDoesNotBlockTheJournalOrGetOverwritten(string content)
+    [Fact]
+    public void DamagedChronicleDoesNotBlockTheJournalOrGetOverwritten()
     {
-        var broken = System.Text.Encoding.UTF8.GetBytes(content);
-        Store.Chronicle = broken;
+        Store.DamagedChronicle = true;
         var frames = Play(100, 25, "1", "1", "Ива", "e", "q");
         Assert.Contains("Ошибка Хроники", frames[^1]);
         Assert.Equal(CampaignState.Fighting, Store.Read()!.State);
         Play(100, 25, "6", "5", "0", "6", "1", "q");
-        Assert.Same(broken, Store.Chronicle);
+        Assert.True(Store.DamagedChronicle);
         Play(100, 25, "6", "6", "2", "5", "0", "q");
         Assert.Single(Store.ReadChronicle().Attempts);
     }
@@ -159,7 +155,7 @@ public sealed class ArchiveScreenTests
     public void AFailedJournalWriteLeavesTheWholeChronicleUntouched()
     {
         Store.WriteChronicle(RunBook.Empty);
-        var before = Assert.IsType<byte[]>(Store.Chronicle);
+        var before = Assert.IsType<RunBook>(Store.Chronicle);
         var broken = "{"u8.ToArray();
         Store.Journal = broken;
         Store.FailJournalWrites = true;

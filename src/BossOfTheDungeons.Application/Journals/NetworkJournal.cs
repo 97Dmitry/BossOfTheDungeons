@@ -39,7 +39,7 @@ public sealed partial record NetworkJournal
     }
 
     // The host has already played this batch on a candidate copy. Leave the
-    // published journal unchanged until the candidate file replaces it.
+    // published journal unchanged until the transaction commits.
     public NetworkJournal Append(NetworkCommit commit)
     {
         if (Status != HostStatus.Active) throw new InvalidDataException("Этот хост больше не может записывать решения отряда.");

@@ -169,11 +169,4 @@ public sealed partial class PartyCampaign
         Pending = null;
         return true;
     }
-
-    // Loading an unfinished vote must neither execute it nor leave valid old replies.
-    public void CancelPending()
-    {
-        if (Pending is { } proposal)
-            Play(new PartyDecision.Decline(proposal.Decision.Seat, proposal.Number));
-    }
 }

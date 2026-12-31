@@ -44,7 +44,7 @@ public sealed partial class PartyProcessTests
             using (before.OpenSession())
             {
                 before.CreateNetwork(journal);
-                before.WriteChronicle(RunBook.Empty.Record(journal.Restore()));
+                before.WriteChronicle(RunBook.Empty.Record(journal.Restore(), journal));
             }
             using var old = Host(before);
             var (url, pin) = await Invitation(old);

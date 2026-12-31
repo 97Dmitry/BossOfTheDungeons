@@ -35,9 +35,6 @@ public sealed class PartyConnectionTests(ITestOutputHelper output)
         public ValueTask DisposeAsync() => Client.DisposeAsync();
     }
 
-    private static GameRequest Request(RoomView view, string action) =>
-        new(view.Attempt, view.Generation, view.Revision, Guid.NewGuid(), action);
-
     private static string Option(RoomView view, string prefix) =>
         Assert.Single(view.Choices, choice => choice.Id.StartsWith(prefix, StringComparison.Ordinal)).Id;
 
@@ -75,8 +72,8 @@ public sealed class PartyConnectionTests(ITestOutputHelper output)
                 Assert.True(join.Accepted);
                 Assert.Null(join.State);
                 var owner = room.HostView();
-                Assert.False((await guest.Client.SendAsync(Request(owner, "guard"))).Accepted);
-                Assert.True(room.Send(PartyRoom.Local, Request(owner, Option(owner, "allow-"))).Accepted);
+                Assert.False((await guest.Client.SendAsync(owner.Request("guard"))).Accepted);
+                Assert.True(room.Send(PartyRoom.Local, owner.Request(Option(owner, "allow-"))).Accepted);
                 var admitted = await guest.Read(room.HostView().Sequence);
                 Assert.Equal(i + 1, admitted.Seat);
                 Assert.NotNull(admitted.Ticket);
@@ -116,7 +113,7 @@ public sealed class PartyConnectionTests(ITestOutputHelper output)
             var views = await Sync();
             async Task Apply(int seat, string action)
             {
-                var request = Request(views[seat], action);
+                var request = views[seat].Request(action);
                 long started = Stopwatch.GetTimestamp();
                 var result = seat == 0 ? room.Send(PartyRoom.Local, request)
                     : await guests[seat - 1].Client.SendAsync(request);
@@ -128,7 +125,7 @@ public sealed class PartyConnectionTests(ITestOutputHelper output)
             for (int seat = 0; seat < 4; seat++) await Apply(seat, Option(views[seat], "ready-"));
             var local = PartyCampaign.Start(Roster, 37, views[0].Attempt);
             Assert.Equal(0, store.ReadNetwork()!.Revision);
-            var paid = Request(views[1], "skill:Cover");
+            var paid = views[1].Request("skill:Cover");
             var ticket = views[1].Ticket;
             Assert.True(local.Play(1, new PartyDecision.Personal(1, new Decision.BuySkill(SkillId.Cover))));
             // Deliberately discard the acknowledgement. Reconnect using only
@@ -178,11 +175,11 @@ public sealed class PartyConnectionTests(ITestOutputHelper output)
                 if (!previewed && seat > 0)
                 {
                     await Task.Delay(TimeSpan.FromMilliseconds(20), TestContext.Current.CancellationToken);
-                    var forecast = await guests[seat - 1].Client.SendAsync(Request(views[seat], attack.Id) with { Preview = true });
+                    var forecast = await guests[seat - 1].Client.SendAsync(views[seat].Request(attack.Id, preview: true));
                     Assert.True(forecast.Accepted);
                     Assert.NotEmpty(forecast.Preview!);
                     Assert.Equal(views[seat].Sequence, room.HostView().Sequence);
-                    Assert.False(room.Send(PartyRoom.Local, Request(views[0], attack.Id)).Accepted);
+                    Assert.False(room.Send(PartyRoom.Local, views[0].Request(attack.Id)).Accepted);
                     previewed = true;
                 }
                 Assert.True(local.Play(seat, new PartyDecision.Act(seat, Command.Attack(SkillId.Basic, target))));

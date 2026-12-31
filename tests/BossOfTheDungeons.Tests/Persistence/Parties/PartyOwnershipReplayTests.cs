@@ -2,11 +2,8 @@ using BossOfTheDungeons.Tests.Progression;
 
 namespace BossOfTheDungeons.Tests.Persistence;
 
-public sealed class PartyOwnershipReplayTests : IDisposable
+public sealed class PartyOwnershipReplayTests
 {
-    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("botd-doses-");
-    public void Dispose() => _folder.Delete(true);
-
     private static PartyDecision.Act Choose(PartyBattle battle, bool drink = false)
     {
         int seat = battle.ActiveSeat!.Value;
@@ -45,12 +42,9 @@ public sealed class PartyOwnershipReplayTests : IDisposable
         return run;
     }
 
-    private PartyCampaign Reload(PartyCampaign run)
+    private static PartyCampaign Reload(PartyCampaign run)
     {
-        var store = new SaveStore(Path.Combine(_folder.FullName, "party.sqlite"));
-        using (store.OpenSession()) store.WriteParty(run);
-        using var session = store.OpenSession();
-        var copy = store.ReadParty()!;
+        var copy = PartyHistory.Reload(run);
         Assert.Equal(run.AttemptId, copy.AttemptId);
         Assert.Equal(run.History, copy.History);
         Assert.Equal(run.Leader, copy.Leader);

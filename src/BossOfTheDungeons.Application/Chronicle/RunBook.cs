@@ -29,7 +29,7 @@ public sealed record Attempt(Guid Id, StartConditions Start, string Name, Ascend
 
     public bool Valid => Id != Guid.Empty && Start.Valid && Character.ValidName(Name) && Enum.IsDefined(Path) &&
         (Names?.Valid(Cleared, State) ?? (Start.PartySize == 1 && Start.Rules == default && Cleared <= Dungeon.BossInterval)) &&
-        HostGeneration >= 0 && (HostGeneration == 0 ? !Transferred : Start.PartySize > 1) &&
+        (Start.PartySize == 1 ? HostGeneration == 0 && !Transferred : HostGeneration > 0) &&
         Decisions is >= 0 and <= Campaign.DecisionLimit && Returns >= 0 && Returns <= Decisions && Ticks >= 0 && Cleared >= 0 && Crowns >= 0 &&
         Seals is >= 0 and <= 3 && Enum.IsDefined(State) && (State != CampaignState.Victory || Start.Rules.HasGoal);
 }
@@ -76,17 +76,17 @@ public sealed record RunBook(int Version, ImmutableArray<Attempt> Attempts, Immu
         return Record(attempt, run.Atlas, Knowledge.Include(run), seat: 0);
     }
 
-    public RunBook Record(PartyCampaign run, NetworkJournal? journal = null)
+    public RunBook Record(PartyCampaign run, NetworkJournal journal)
     {
-        if (journal != null && (journal.AttemptId != run.AttemptId || journal.Status == HostStatus.Waiting))
+        if (journal.AttemptId != run.AttemptId || journal.Status == HostStatus.Waiting)
             throw new InvalidDataException("Для хроники нужен подтверждённый журнал этого отряда.");
-        int seat = journal?.HostSeat ?? 0;
+        int seat = journal.HostSeat;
         var host = run.Heroes[seat];
         var start = new StartConditions(RulesEdition.Version, RulesEdition.Party,
             RunMode.Normal, ChallengeId.None, run.Seed, host.Class, run.Roster.Count);
         var attempt = new Attempt(run.AttemptId, start, host.Name, host.Path, run.History.Count,
             run.ElapsedTicks + (run.Battle?.Round ?? 0), run.Cleared, run.Atlas?.Crowns ?? 0,
-            run.Atlas?.Seals.Count ?? 0, run.State, run.Names, run.Returns, journal?.Generation ?? 0, journal?.Status == HostStatus.Transferred);
+            run.Atlas?.Seals.Count ?? 0, run.State, run.Names, run.Returns, journal.Generation, journal.Status == HostStatus.Transferred);
         return Record(attempt, run.Atlas, Knowledge.Include(run), seat);
     }
 

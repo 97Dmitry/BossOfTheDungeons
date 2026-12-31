@@ -427,7 +427,8 @@ public sealed class ModeTests
             var store = new SaveStore(path);
             if (slot == "corrupt") File.WriteAllText(path, "not a database");
             if (slot == "party")
-                store.WriteParty(PartyCampaign.Start([new("Лис", CharacterClassEnum.Rogue), new("Волк", CharacterClassEnum.Warrior)], 1));
+                store.CreateNetwork(NetworkJournal.Start(NetworkJournalJson.Instance,
+                    PartyCampaign.Start([new("Лис", CharacterClassEnum.Rogue), new("Волк", CharacterClassEnum.Warrior)], 1)));
             if (slot is "party" or "book")
                 store.WriteChronicle(RunBook.Empty.Record(Campaign.Start("Лис", CharacterClassEnum.Mage, 7)));
             var bytes = File.Exists(path) ? File.ReadAllBytes(path) : null;

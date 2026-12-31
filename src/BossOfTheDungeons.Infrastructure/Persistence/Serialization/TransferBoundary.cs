@@ -1,5 +1,6 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using BossOfTheDungeons.Contracts.Replays;
 using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Equipment;
@@ -11,7 +12,7 @@ namespace BossOfTheDungeons.Infrastructure.Persistence.Serialization;
 internal static class TransferBoundary
 {
     private static string Checksum<T>(T value) =>
-        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value, Replay.Options)));
+        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value, DecisionCodec.Options)));
 
     // Only the checksum is persisted. Keep ordered sets and numeric game values
     // independent of the current UI language, single-file launch path and clock.

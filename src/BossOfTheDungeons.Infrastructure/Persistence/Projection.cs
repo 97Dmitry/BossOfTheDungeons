@@ -1,6 +1,6 @@
 using System.Text;
 using System.Text.Json;
-using BossOfTheDungeons.Infrastructure.Persistence.Serialization;
+using BossOfTheDungeons.Contracts.Replays;
 
 namespace BossOfTheDungeons.Infrastructure.Persistence;
 
@@ -19,18 +19,8 @@ internal static class Projection
     internal static int CheckSize(long length) => length is >= 0 and <= MaxBytes
         ? (int)length : throw new InvalidDataException("Журнал слишком велик.");
 
-    internal static MemoryStream Input(string document)
-    {
-        CheckSize(Encoding.UTF8.GetByteCount(document));
-        return new MemoryStream(Encoding.UTF8.GetBytes(document), writable: false);
-    }
-
-    internal static string Encode(Action<Stream> write)
-    {
-        using var buffer = new MemoryStream();
-        write(buffer);
-        return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, CheckSize(buffer.Length));
-    }
+    internal static int AddBytes(int total, string payload) =>
+        CheckSize((long)total + Encoding.UTF8.GetByteCount(payload));
 
     internal static T Parse<T>(string text) where T : struct, Enum =>
         Enum.TryParse<T>(text, out var value) && Enum.IsDefined(value) && text == value.ToString()
@@ -40,7 +30,7 @@ internal static class Projection
     {
         try
         {
-            return JsonSerializer.Deserialize<T>(json, options ?? Replay.Options)
+            return JsonSerializer.Deserialize<T>(json, options ?? DecisionCodec.Options)
                 ?? throw new InvalidDataException("Пустая запись в сохранении.");
         }
         catch (Exception error) when (error is JsonException or NotSupportedException)

@@ -15,7 +15,7 @@ public sealed partial class PartyProcessTests
         using var session = store.OpenSession();
         store.CreateNetwork(journal);
         local = journal.Restore();
-        store.WriteChronicle(RunBook.Empty.Record(local));
+        store.WriteChronicle(RunBook.Empty.Record(local, journal));
         Assert.Equal(0, local.Battle!.ActiveSeat);
         return local;
     }

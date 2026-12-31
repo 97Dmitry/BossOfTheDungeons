@@ -1,100 +1,12 @@
-{
-  "Version": 15,
-  "Revision": 6,
-  "AttemptId": "cd873f8a-1679-4376-8699-554b7d5217ed",
-  "Seed": 37,
-  "Roster": [
-    {
-      "Name": "Лис",
-      "Class": "Shadow"
-    },
-    {
-      "Name": "Ива",
-      "Class": "Warrior"
-    }
-  ],
-  "Actions": [
-    {
-      "party": "personal",
-      "Action": {
-        "action": "buySkill",
-        "Skill": "Cover"
-      },
-      "Seat": 0
-    },
-    {
-      "party": "personal",
-      "Action": {
-        "action": "skill",
-        "Index": 1,
-        "Skill": "Cover"
-      },
-      "Seat": 0
-    },
-    {
-      "party": "propose",
-      "Action": {
-        "action": "enter",
-        "Route": "Treasury",
-        "Prayer": "None"
-      },
-      "Payer": null,
-      "Seat": 0
-    },
-    {
-      "party": "confirm",
-      "Proposal": 3,
-      "Seat": 0
-    },
-    {
-      "party": "confirm",
-      "Proposal": 3,
-      "Seat": 1
-    },
-    {
-      "party": "act",
-      "Action": {
-        "Kind": "Attack",
-        "Skill": "Cover",
-        "Target": 1
-      },
-      "Seat": 0
-    },
-    {
-      "party": "act",
-      "Action": {
-        "Kind": "Attack",
-        "Skill": "SteelStrike",
-        "Target": 0
-      },
-      "Seat": 1
-    },
-    {
-      "party": "act",
-      "Action": {
-        "Kind": "Attack",
-        "Skill": "DoubleStrike",
-        "Target": 0
-      },
-      "Seat": 0
-    },
-    {
-      "party": "act",
-      "Action": {
-        "Kind": "Attack",
-        "Skill": "SteelStrike",
-        "Target": 0
-      },
-      "Seat": 1
-    },
-    {
-      "party": "act",
-      "Action": {
-        "Kind": "Attack",
-        "Skill": "DoubleStrike",
-        "Target": 0
-      },
-      "Seat": 0
-    }
-  ]
-}
+[
+  {"party":"personal","Action":{"action":"buySkill","Skill":"Cover"},"Seat":0},
+  {"party":"personal","Action":{"action":"skill","Index":1,"Skill":"Cover"},"Seat":0},
+  {"party":"propose","Action":{"action":"enter","Route":"Treasury","Prayer":"None"},"Payer":null,"Seat":0},
+  {"party":"confirm","Proposal":3,"Seat":0},
+  {"party":"confirm","Proposal":3,"Seat":1},
+  {"party":"act","Action":{"Kind":"Attack","Skill":"Cover","Target":1},"Seat":0},
+  {"party":"act","Action":{"Kind":"Attack","Skill":"SteelStrike","Target":0},"Seat":1},
+  {"party":"act","Action":{"Kind":"Attack","Skill":"DoubleStrike","Target":0},"Seat":0},
+  {"party":"act","Action":{"Kind":"Attack","Skill":"SteelStrike","Target":0},"Seat":1},
+  {"party":"act","Action":{"Kind":"Attack","Skill":"DoubleStrike","Target":0},"Seat":0}
+]

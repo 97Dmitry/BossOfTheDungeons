@@ -1,3 +1,5 @@
+using BossOfTheDungeons.Tests.Persistence;
+
 namespace BossOfTheDungeons.Tests.Progression;
 
 public sealed partial class PartyCampaignTests
@@ -51,7 +53,7 @@ public sealed partial class PartyCampaignTests
         Fight(run, third);
 
         if (!fulfilled) Assert.Equal(453, run.History.Count);
-        var replay = Load(run);
+        var replay = PartyHistory.Reload(run);
         Assert.Equal(run.History, replay.History);
         foreach (var campaign in new[] { run, replay })
         {

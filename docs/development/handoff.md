@@ -11,9 +11,11 @@
 
 При передаче хоста игра отправляет [закодированный журнал](../../src/BossOfTheDungeons.Infrastructure/Persistence/Serialization/NetworkJournalJson.cs).
 [Предел 4 МиБ](../../src/BossOfTheDungeons.Application/Rooms/Contracts/Protocol.cs)
-относится к передаваемым данным. Локальная база занимает больше места.
-Поле `NetworkVersion` задаёт формат сетевого журнала.
-Поля `Version` и `Revision` задают [правила воспроизведения](replays.md).
+действует на весь документ UTF-8, включая 64 символа `Digest`. Хост
+проверяет размер при записи журнала в SQLite. Поле `NetworkVersion` равно 2.
+Поля `Version` и `Revision` задают [правила воспроизведения](replays.md)
+и равны 15 и 6. У [протокола комнаты](../design/specs/network/listen-server.md#протокол-комнат)
+свой номер версии.
 
 `AttemptId`, `Seed` и `Roster` определяют исходное состояние.
 `CommittedRevision` равна длине `Commits`. Одна запись хранит место

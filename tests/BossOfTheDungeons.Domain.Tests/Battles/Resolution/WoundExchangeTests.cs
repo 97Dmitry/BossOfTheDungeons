@@ -1,6 +1,6 @@
-using static BossOfTheDungeons.Tests.Battles.Arena;
 using static BossOfTheDungeons.Domain.Abilities.SkillId;
 using static BossOfTheDungeons.Domain.Battles.Status;
+using static BossOfTheDungeons.Tests.Battles.Arena;
 
 namespace BossOfTheDungeons.Tests.Battles;
 
@@ -153,11 +153,11 @@ public sealed class WoundExchangeTests
     {
         var effects = new Effects();
         effects.Apply(Poison, 4, 3);
-        Assert.Equal(0, effects.ConsumeWeakestDoses(2, requireAll: true));
+        Assert.Empty(effects.TakeDoses(2, requireAll: true));
         effects.Apply(Bleed, 1, 3);
         effects.Apply(Poison, 1, 1);
         effects.Apply(Poison, 6, 2);
-        Assert.Equal(2, effects.ConsumeWeakestDoses(2, requireAll: true));
+        Assert.Equal([new Effect(Poison, 1, 1), new Effect(Poison, 4, 3)], effects.TakeDoses(2, requireAll: true));
         Assert.Equal([new Effect(Bleed, 1, 3), new Effect(Poison, 6, 2)], effects.Active);
     }
 }

@@ -46,10 +46,7 @@ public sealed class JournalLimitTests
         Assert.Empty(run.Atlas!.Visits);
         Assert.Equal(16_384, run.History.Count);
 
-        using var stream = new MemoryStream();
-        Replay.Write(stream, run);
-        stream.Position = 0;
-        Assert.Equal(run.History, Replay.Read(stream).History);
+        Assert.Equal(run.History, SaveFile.Reload(run).History);
     }
 
     [Theory]
@@ -74,10 +71,7 @@ public sealed class JournalLimitTests
         Assert.Equal(16_384 - left, run.History.Count);
         // Replay applies accepted decisions without the UI admission check.
         Assert.True(run.Play(entry));
-        using var stream = new MemoryStream();
-        Replay.Write(stream, run);
-        stream.Position = 0;
-        Assert.Equal(CampaignState.Fighting, Replay.Read(stream).State);
+        Assert.Equal(CampaignState.Fighting, SaveFile.Reload(run).State);
     }
 
     [Fact]

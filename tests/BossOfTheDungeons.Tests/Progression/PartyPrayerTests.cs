@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Tests.Persistence;
 using BossOfTheDungeons.Tests.Simulation;
 
 namespace BossOfTheDungeons.Tests.Progression;
@@ -110,9 +111,6 @@ public sealed class PartyPrayerTests
             var best = first with { Group = first.Group with { Start = party } };
             book = book with { Records = [.. book.Records, best] };
         }
-        using var buffer = new MemoryStream();
-        book.Write(buffer);
-        buffer.Position = 0;
-        Assert.Equal([1, 2, 3, 4], RunBookJson.Read(buffer).Records.Select(r => r.Group.Start.PartySize));
+        Assert.Equal([1, 2, 3, 4], SaveFile.Reload(book).Records.Select(r => r.Group.Start.PartySize));
     }
 }

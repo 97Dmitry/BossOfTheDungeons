@@ -69,18 +69,21 @@ dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-class Bo
 подтверждения на одну редакцию состава. После старта передавайте место
 отправителя и его решение в [PartyCampaign.Play](../../src/BossOfTheDungeons.Domain/Parties/PartyCampaign.cs).
 [PartyBattle](../../src/BossOfTheDungeons.Domain/Battles/PartyBattle.cs) останавливает
-общие часы на одном герое. [Групповой журнал](replays.md) хранит состав
-и принятые решения. Для проверки не нужны сеть или второй терминал.
+общие часы на одном герое. В [журнале хоста](replays.md#сетевой-журнал-хоста)
+каждая запись содержит один принятый запрос и все его решения. Проверить
+повтор боя и разбор можно без запуска комнаты.
 
 ```sh
 dotnet test --project tests/BossOfTheDungeons.Domain.Tests -c Release --filter-class BossOfTheDungeons.Tests.Battles.PartyBattleTests
-dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-class BossOfTheDungeons.Tests.Progression.PartyCampaignTests BossOfTheDungeons.Tests.Persistence.PartyReplayTests
+dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-class BossOfTheDungeons.Tests.Progression.PartyCampaignTests BossOfTheDungeons.Tests.Persistence.NetworkJournalTests BossOfTheDungeons.Tests.Persistence.PartyReplayTests
 dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-class BossOfTheDungeons.Tests.Interface.PartyReviewTests BossOfTheDungeons.Tests.Interface.PrayerScreenTests
 ```
 
-Тесты интерфейса воспроизводят [четыре контрольные записи](../../tests/BossOfTheDungeons.Tests/Fixtures)
-для проверки голосования о маршруте, подъёма союзника, очищения и передышки.
-Команда игры `--review` открывает файл сохранения SQLite.
+В [Fixtures](../../tests/BossOfTheDungeons.Tests/Fixtures) лежат четыре массива
+решений для проверки голосования о маршруте, подъёма союзника, очищения
+и передышки. [ExampleSave](../../tests/BossOfTheDungeons.Tests/Interface/ExampleSave.cs)
+задаёт сид и состав, применяет решения и готовит журнал в памяти.
+Для разбора в игре укажите путь к базе SQLite в `--review`.
 
 ## Где искать правило
 

@@ -1,14 +1,21 @@
-using System.Text;
+using System.Text.Json;
 using BossOfTheDungeons.Tests.Simulation;
 
 namespace BossOfTheDungeons.Tests.Persistence;
 
 public sealed class ReplayTests
 {
-    private static Campaign Load(string json)
+    private static Campaign ReadRecordedDecisions(Campaign run, string actions)
     {
-        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(json));
-        return Replay.Read(stream);
+        using var file = new SaveFile();
+        file.Store.Write(run);
+        using var document = JsonDocument.Parse(actions);
+        int position = 0;
+        foreach (var order in document.RootElement.EnumerateArray())
+            file.Store.Sql("INSERT INTO decision(attempt,position,payload) SELECT attempt,$1,$2 FROM campaign",
+                (++position).ToString(), order.GetRawText());
+        file.Store.Sql("UPDATE campaign SET history_length=$1", position.ToString());
+        return file.Store.Read()!;
     }
 
     // The preview ends with the hero's own action. A committed turn also
@@ -28,21 +35,6 @@ public sealed class ReplayTests
         return expected;
     }
 
-    private static Campaign Reload(Campaign run)
-    {
-        using var stream = new MemoryStream();
-        Replay.Write(stream, run);
-        stream.Position = 0;
-        return Replay.Read(stream);
-    }
-
-    private static string Save(Campaign run)
-    {
-        using var stream = new MemoryStream();
-        Replay.Write(stream, run);
-        return Encoding.UTF8.GetString(stream.ToArray());
-    }
-
     [Theory]
     [InlineData(CharacterClassEnum.Warrior)]
     [InlineData(CharacterClassEnum.Shadow)]
@@ -55,16 +47,15 @@ public sealed class ReplayTests
     public void EveryClassUsesTheCurrentRulesFromTheFirstDecision(CharacterClassEnum kind)
     {
         var run = Campaign.Start("Сова", kind, 37);
-        var initial = Save(run);
-        Assert.Contains("\"Version\":15", initial);
-        Assert.Contains("\"Revision\":4", initial);
-        Assert.DoesNotContain("Encounters", initial);
-        Assert.Throws<InvalidDataException>(() => Load(initial.Replace("\"Version\":15", "\"Version\":15,\"Encounters\":\"Hunts\"")));
-        Assert.Equal(kind, Load(initial).Hero.Class);
+        using var file = new SaveFile();
+        file.Store.Write(run);
+        Assert.Equal(RulesEdition.Version.ToString(), file.Store.Sql("SELECT version FROM campaign"));
+        Assert.Equal(RulesEdition.Solo.ToString(), file.Store.Sql("SELECT revision FROM campaign"));
+        Assert.Equal(kind, file.Store.Read()!.Hero.Class);
         Assert.True(run.Play(new Decision.Learn(Talent.Vigor)));
         Assert.True(run.Play(new Decision.Enter(Route.Altar)));
         Assert.True(run.Play(new Decision.Act(Command.Attack(run.Hero.Profile.First))));
-        var copy = Reload(run);
+        var copy = SaveFile.Reload(run);
         Assert.Equal(run.State, copy.State);
         Assert.Equal(run.Hero.Stats(), copy.Hero.Stats());
         Assert.Equal(run.Hero.Skills, copy.Hero.Skills);
@@ -94,7 +85,7 @@ public sealed class ReplayTests
             if (baseline.Depth == 4 && decision is Decision.Enter) break;
             Assert.True(baseline.Play(decision));
         }
-        var run = Reload(baseline);
+        var run = SaveFile.Reload(baseline);
         for (int i = 0; i < 3; i++)
         {
             var room = run.Scout(Route.Boss);
@@ -109,7 +100,7 @@ public sealed class ReplayTests
             Assert.True(copy.Play(new Decision.Act(Command.Attack(SkillId.Basic))));
         }
         Assert.True(run.Play(new Decision.Act(Command.Flask)));
-        run = Reload(run);
+        run = SaveFile.Reload(run);
         var combat = new Combat(run.Hero, run.Battle!, run.Seed);
         foreach (var skill in run.Hero.Skills) Assert.NotNull(combat.Preview(Command.Attack(skill)));
         Assert.Null(run.LastRewards);
@@ -117,7 +108,7 @@ public sealed class ReplayTests
         AtlasCheckpoint.Finish(run);
         var expected = Uniques.For(Ascendancy.Inquisitor);
         Assert.Same(expected, Assert.Single(baseline.LastRewards!.Drops.Skip(2)));
-        foreach (var copy in new[] { run, Reload(run) })
+        foreach (var copy in new[] { run, SaveFile.Reload(run) })
         {
             Assert.Equal(4, copy.Cleared);
             Assert.Same(expected, Assert.Single(copy.LastRewards!.Drops.Skip(2)));
@@ -141,7 +132,7 @@ public sealed class ReplayTests
         var expected = run.Scout(Route.Altar).Hunt!;
         Assert.NotNull(expected);
         Assert.True(run.Play(new Decision.Enter(Route.Altar)));
-        run = Reload(run);
+        run = SaveFile.Reload(run);
         Assert.Equal(expected, run.Battle!.Room.Hunt);
         while (run.Battle is { } battle)
         {
@@ -150,7 +141,7 @@ public sealed class ReplayTests
         }
         Assert.Equal(5, run.Cleared);
         Assert.Equal(expected.Prize, run.LastRewards!.Drops[1]);
-        var copy = Reload(run);
+        var copy = SaveFile.Reload(run);
         Assert.Contains(expected.Prize, copy.Hero.Inventory.Bag);
         var review = new BattleReview(copy, 5);
         Assert.Equal(expected, review.Opening.Room.Hunt);
@@ -163,8 +154,13 @@ public sealed class ReplayTests
     [InlineData(999)]
     public void InvalidHeaderIsRejectedBeforeReadingActions(int version)
     {
-        var json = $$"""{"Version":{{version}},"Name":"Ива","Class":"Mage","Seed":1,"Actions":[{"action":"unknown"}]}""";
-        var error = Assert.Throws<InvalidDataException>(() => Load(json));
+        using var file = new SaveFile();
+        var run = Campaign.Start("Ива", CharacterClassEnum.Mage, 1);
+        Assert.True(run.Play(new Decision.Enter(Route.Treasury)));
+        file.Store.Write(run);
+        file.Store.Sql("UPDATE campaign SET version=$1", version.ToString());
+        file.Store.Sql("UPDATE decision SET payload='{}'");
+        var error = Assert.Throws<InvalidDataException>(file.Store.Read);
         Assert.Contains($"Версия журнала {version}", error.Message);
         Assert.Contains("несовместима", error.Message);
     }
@@ -173,20 +169,17 @@ public sealed class ReplayTests
     public void AtlasCheckpointsPreserveTheStakeAndNeverDepositItTwice()
     {
         var run = AtlasCheckpoint.Completed();
-        Assert.Contains($"\"Version\":{Replay.CurrentVersion}", Save(run));
         Assert.True(run.Play(new Decision.OpenAtlas()));
         var order = new Decision.Venture(District.Foundry, false);
         Assert.True(run.Play(order));
         var turn = new Decision.Act(Command.Guard);
         Assert.True(run.Play(turn));
-        string save = Save(run);
-        Assert.Contains($"\"Version\":{Replay.CurrentVersion}", save);
-        var revived = Load(save);
+        var revived = SaveFile.Reload(run);
         Assert.Equal(run.LastTurn!.Events, revived.LastTurn!.Events);
         Assert.Equal(run.Battle!.Room.Visit!.Prize.Drops[0].Affixes.ToArray(),
             revived.Battle!.Room.Visit!.Prize.Drops[0].Affixes.ToArray());
         AtlasCheckpoint.Finish(revived);
-        var fork = Reload(revived);
+        var fork = SaveFile.Reload(revived);
         Assert.Equal(CampaignState.Crossroads, fork.State);
         Assert.Equal(revived.Hero.Health, fork.Hero.Health);
         Assert.Equal(revived.Atlas!.TripTurns, fork.Atlas!.TripTurns);
@@ -194,7 +187,7 @@ public sealed class ReplayTests
         int coins = fork.Hero.Gold, items = fork.Hero.Inventory.Bag.Count;
         var cargo = fork.Atlas.Cargo;
         Assert.True(fork.Play(new Decision.Extract()));
-        var home = Reload(Reload(fork));
+        var home = SaveFile.Reload(SaveFile.Reload(fork));
         Assert.Equal(coins + cargo.Gold, home.Hero.Gold);
         Assert.Equal(items + cargo.Drops.Length, home.Hero.Inventory.Bag.Count);
         Assert.Equal(fork.History, home.History);
@@ -212,14 +205,14 @@ public sealed class ReplayTests
         var run = AtlasCheckpoint.OpenWithoutUniques(seed);
         var order = new Decision.Venture(district, false);
         var ordinary = run.Scout(order)!.Visit!.Prize;
-        var breach = Reload(run).Scout(order with { Peril = true })!.Visit!.Prize;
+        var breach = SaveFile.Reload(run).Scout(order with { Peril = true })!.Visit!.Prize;
         Assert.Equal(ordinary.Trophies.ToArray(), breach.Trophies.ToArray());
         Assert.Equal(ordinary.Drops.Where(i => i.Unique != UniqueId.None), breach.Drops.Where(i => i.Unique != UniqueId.None));
         var bar = run.Hero.Skills.ToArray();
         int inBag = run.Hero.Inventory.Bag.Count(i => i.Unique == unique);
         Assert.True(run.Play(order));
         AtlasCheckpoint.Finish(run);
-        var fork = Reload(run);
+        var fork = SaveFile.Reload(run);
         Assert.Equal(CampaignState.Crossroads, fork.State);
         var cargo = fork.Atlas!.Cargo;
         Assert.Equal(ordinary.Trophies.ToArray(), cargo.Trophies.ToArray());
@@ -236,7 +229,7 @@ public sealed class ReplayTests
             Assert.Equal(inBag, fork.Hero.Inventory.Bag.Count(i => i.Unique == unique));
         }
         Assert.True(fork.Play(new Decision.Extract()));
-        var home = Reload(fork);
+        var home = SaveFile.Reload(fork);
         Assert.Equal(bar, home.Hero.Skills);
         if (unique == UniqueId.None) Assert.True(home.Play(new Decision.SetSkill(3, page)));
         else
@@ -254,21 +247,21 @@ public sealed class ReplayTests
         var order = new Decision.Venture(District.Foundry, false);
         var type = Assert.Single(run.Scout(order)!.Visit!.Prize.Essences);
         Assert.Equal(DamageType.PhysicalDamage, type);
-        Assert.Equal(type, Assert.Single(Reload(run).Scout(order with { Peril = true })!.Visit!.Prize.Essences));
+        Assert.Equal(type, Assert.Single(SaveFile.Reload(run).Scout(order with { Peril = true })!.Visit!.Prize.Essences));
         int stock = run.Hero.EssenceCount(type);
         Assert.True(stock > 0);
         Assert.True(run.Play(order));
         AtlasCheckpoint.Finish(run);
-        var take = Reload(run);
+        var take = SaveFile.Reload(run);
         Assert.Equal(type, Assert.Single(take.Atlas!.Cargo.Essences));
         Assert.Equal(stock, take.Hero.EssenceCount(type));
         Assert.True(take.Play(new Decision.Extract()));
         Assert.Empty(take.Atlas.Cargo.Essences);
         Assert.False(take.Play(new Decision.Extract()));
-        Assert.Equal(stock + 1, Reload(take).Hero.EssenceCount(type));
+        Assert.Equal(stock + 1, SaveFile.Reload(take).Hero.EssenceCount(type));
         Assert.True(run.Play(order with { Peril = true }));
         AtlasCheckpoint.Lose(run);
-        var lost = Reload(run);
+        var lost = SaveFile.Reload(run);
         Assert.Empty(lost.Atlas!.Cargo.Essences);
         Assert.Equal(type, Assert.Single(lost.Atlas.LastReturn!.Cargo.Essences));
         Assert.Equal(stock, lost.Hero.EssenceCount(type));
@@ -286,14 +279,14 @@ public sealed class ReplayTests
         var run = AtlasCheckpoint.OpenWithoutUniques(seed);
         foreach (var slot in run.Hero.Inventory.Equipped.Keys.ToArray())
             Assert.True(run.Play(new Decision.Unequip(slot)));
-        var before = Reload(run);
+        var before = SaveFile.Reload(run);
         int stock = run.Hero.EssenceCount(type), shards = run.Hero.Shards;
         var refine = new Decision.Refine(index, affix, type);
         var temper = new Decision.Temper(index, affix);
         Assert.True(run.Play(refine));
         Assert.False(run.Play(refine));
         Assert.True(before.Play(refine));
-        var after = Reload(run);
+        var after = SaveFile.Reload(run);
         Assert.Equal(1, after.EssenceCrafts);
         Assert.Equal(stock - 1, after.Hero.EssenceCount(type));
         Assert.Equal(shards - 4, after.Hero.Shards);
@@ -307,12 +300,12 @@ public sealed class ReplayTests
         if (finalTier == 2)
         {
             Assert.False(after.Play(temper));
-            Assert.Equal(Save(run), Save(after));
+            Assert.Equal(run.History, after.History);
             return;
         }
         Assert.True(run.Play(temper));
         Assert.True(after.Play(temper));
-        var copy = Reload(after);
+        var copy = SaveFile.Reload(after);
         var result = copy.Hero.Inventory.Bag[index];
         Assert.Equal(finalTier, result.Affixes[affix].Tier);
         Assert.Equal(affix, result.TemperedAffix);
@@ -322,7 +315,7 @@ public sealed class ReplayTests
         Assert.Equal(shards - 16, copy.Hero.Shards);
         Assert.False(copy.Play(temper));
         Assert.False(copy.Play(new Decision.Forge(index, affix)));
-        Assert.Equal(Save(run), Save(copy));
+        Assert.Equal(run.History, copy.History);
     }
 
     [Fact]
@@ -337,14 +330,14 @@ public sealed class ReplayTests
         var order = new Decision.Venture(District.Gardens, true);
         Assert.True(run.Play(order));
         AtlasCheckpoint.Lose(run);
-        var again = Reload(run);
+        var again = SaveFile.Reload(run);
         Assert.Equal(Keepsake.Lens, again.Hero.Keepsake);
         Assert.Equal(District.Observatory, Assert.Single(again.Atlas!.Seals));
         Assert.Equal(ReturnKind.Lost, again.Atlas.LastReturn!.Kind);
         int failed = again.Depth;
         Assert.Equal(failed, Assert.Single(again.Atlas.Losses));
         Assert.True(again.Play(order));
-        var review = new BattleReview(Reload(again), failed);
+        var review = new BattleReview(SaveFile.Reload(again), failed);
         Assert.Equal(Keepsake.Lens, review.Hero.Keepsake);
         Assert.NotNull(review.Defeat);
         Assert.Equal(run.LastTurn!.Events, review.Turns[^1].Result.Events);
@@ -367,8 +360,7 @@ public sealed class ReplayTests
         if (!trainFirst) Assert.True(run.Play(root));
         Assert.True(run.Play(new Decision.Train(Discipline.Feast)));
         Assert.True(run.Play(new Decision.Enter(Route.Treasury)));
-        var saved = Save(run);
-        var loaded = Load(saved);
+        var loaded = SaveFile.Reload(run);
         Assert.Equal(run.History, loaded.History);
         Assert.Equal(hero.Shards, loaded.Hero.Shards);
         Assert.Equal(hero.Stats(), loaded.Hero.Stats());
@@ -384,18 +376,18 @@ public sealed class ReplayTests
     public void FireAndPoisonSurviveSwitchingLoadoutsAndReviewingTheResult(Talent final)
     {
         var run = EchoCheckpoint.Before(17);
-        var fresh = Reload(run);
+        var fresh = SaveFile.Reload(run);
         Assert.True(fresh.Play(new Decision.Refund()));
-        var reset = Reload(fresh);
+        var reset = SaveFile.Reload(fresh);
         Assert.Empty(reset.Hero.Learned);
         foreach (var id in new[] { Talent.WeaponSparks, Talent.PotentWounds, Talent.FractureIgnition, final })
             Assert.True(reset.Play(new Decision.Learn(id)));
-        var ready = Reload(reset);
+        var ready = SaveFile.Reload(reset);
         Assert.True(ready.Play(new Decision.SwitchSkills()));
         Assert.True(ready.Play(new Decision.Enter(Route.Shelter)));
         var command = Command.Attack(SkillId.Sunder);
         var expected = PlayAndCheck(ready, command);
-        var loaded = Reload(ready);
+        var loaded = SaveFile.Reload(ready);
         Assert.Equal(2, loaded.Hero.ActiveSet.Number);
         Assert.True(loaded.Hero.Has(final));
         Assert.Equal(expected.Events, loaded.LastTurn!.Events);
@@ -412,7 +404,7 @@ public sealed class ReplayTests
         Assert.True(run.Play(new Decision.RefundPath()));
         Assert.True(run.Play(new Decision.Train(Discipline.Bloodlust)));
         Assert.True(run.Play(new Decision.Train(Discipline.Frenzy)));
-        var restored = Reload(run);
+        var restored = SaveFile.Reload(run);
         Assert.Equal(run.History, restored.History);
         Assert.Equal(gold - PathTalents.RefundPrice, restored.Hero.Gold);
         Assert.True(restored.Hero.Disciplines.SetEquals([Discipline.Bloodlust, Discipline.Frenzy]));
@@ -436,14 +428,12 @@ public sealed class ReplayTests
         Assert.True(run.Play(new Decision.Enter(Route.Boss)));
         Assert.True(run.Play(new Decision.Act(Command.Guard)));
         Assert.True(run.Play(new Decision.Act(Command.Attack(SkillId.Basic))));
-        var charged = Reload(run);
+        var charged = SaveFile.Reload(run);
         Assert.True(charged.Battle!.CanEmpower(charged.Hero));
         var attack = Command.Empower(SkillId.Basic);
         var expected = PlayAndCheck(charged, attack);
         Assert.True(charged.Play(new Decision.Act(Command.Flask)));
-        var json = Save(charged);
-        Assert.Contains($"\"Version\":{Replay.CurrentVersion}", json);
-        var restored = Load(json);
+        var restored = SaveFile.Reload(charged);
         var review = new BattleReview(restored, 4);
         Assert.Equal(expected.Events, review.Turns[^2].Result.Events);
         Assert.Equal(expected.Next.Time, restored.Battle!.Time);
@@ -460,8 +450,7 @@ public sealed class ReplayTests
     public void TrophySlotAndFacetSurviveCombatReplay()
     {
         var run = EchoCheckpoint.Before(17);
-        var older = Save(run);
-        Assert.True(run.Hero.Trophies.SetEquals(Load(older).Hero.Trophies));
+        Assert.True(run.Hero.Trophies.SetEquals(SaveFile.Reload(run).Hero.Trophies));
         var id = run.Hero.Trophies.First();
         Assert.True(run.Play(new Decision.SetSkill(3, id)));
         var (first, second) = Facets.For(id);
@@ -470,8 +459,7 @@ public sealed class ReplayTests
         Assert.True(run.Play(new Decision.Shape(id, second)));
         Assert.True(run.Play(new Decision.Enter(Route.Shelter)));
         Assert.True(run.Play(new Decision.Act(Command.Attack(id))));
-        var json = Save(run);
-        var restored = Load(json);
+        var restored = SaveFile.Reload(run);
         Assert.Equal(second, restored.Hero.ActiveSet.FacetOf(id));
         Assert.Equal(first, restored.Hero.ReserveSet!.FacetOf(id));
         Assert.Equal(run.LastTurn!.Events, new BattleReview(restored, 17).Turns[^1].Result.Events);
@@ -491,9 +479,10 @@ public sealed class ReplayTests
         Assert.DoesNotContain(preview.Events, e => e.Kind is EventKind.Interrupted or EventKind.MissedInterrupt);
         var expected = PlayAndCheck(run, command);
         Assert.Contains(expected.Events, e => e.Kind == outcome);
-        var json = Save(run);
-        Assert.Contains("\"Kind\":\"Interrupt\"", json);
-        var restored = Load(json);
+        using var file = new SaveFile();
+        file.Store.Write(run);
+        Assert.Contains("\"Kind\":\"Interrupt\"", file.Store.Sql("SELECT group_concat(payload) FROM decision"));
+        var restored = file.Store.Read()!;
         var last = new BattleReview(restored, 4).Turns[^1];
         Assert.True(last.Before.CanInterrupt(0));
         Assert.Equal(command, last.Command);
@@ -502,7 +491,7 @@ public sealed class ReplayTests
         Assert.Equal(expected.Next.Mana, restored.Battle!.Mana);
         Assert.True(restored.Battle.InterruptSpent);
         Assert.False(restored.Play(new Decision.Act(command)));
-        Assert.Equal(json, Save(restored));
+        Assert.Equal(run.History, restored.History);
     }
 
     [Theory]
@@ -517,10 +506,11 @@ public sealed class ReplayTests
         Assert.True(run.Play(new Decision.BuySkill(SkillId.FireBall)));
         Assert.True(run.Play(new Decision.SetSkill(1, SkillId.FireBall)));
         if (!signFirst) Assert.True(run.Play(order));
-        var json = Save(run);
-        Assert.Contains("\"action\":\"switchSkills\"", json);
-        var restored = Load(json);
-        Assert.Equal(json, Save(restored));
+        using var file = new SaveFile();
+        file.Store.Write(run);
+        Assert.Contains("\"action\":\"switchSkills\"", file.Store.Sql("SELECT group_concat(payload) FROM decision"));
+        var restored = file.Store.Read()!;
+        Assert.Equal(run.History, restored.History);
         Assert.Equal(2, restored.Hero.ActiveSet.Number);
         Assert.Equal(SkillId.FireBall, restored.Hero.Skills[1]);
         Assert.False(restored.Hero.Links.ContainsKey(Support.OnGuard));
@@ -528,7 +518,7 @@ public sealed class ReplayTests
         Assert.Equal(SkillId.Sunder, restored.Hero.Links[Support.OnGuard]);
         Assert.Equal(order, restored.Contract!.Order);
         Assert.True(restored.Play(new Decision.Enter(Route.Shelter)));
-        var review = new BattleReview(Reload(restored), 17);
+        var review = new BattleReview(SaveFile.Reload(restored), 17);
         Assert.Equal(1, review.Hero.ActiveSet.Number);
         Assert.Equal(SkillId.FireBall, review.Hero.ReserveSet!.Skills[1]);
     }
@@ -537,17 +527,19 @@ public sealed class ReplayTests
     public void SigningRestoresTheMidBattlePromiseWithoutChangingTheOriginal()
     {
         var campaign = EchoCheckpoint.Before();
-        string unsigned = Save(campaign);
-        var run = Load(unsigned);
+        var unsigned = campaign.History.ToArray();
+        var run = SaveFile.Reload(campaign);
         var order = new Decision.Sign(ContractKind.Pilgrimage, Slot.Weapon2, WeaponItemTypeEnum.Shield);
         var expected = run.Offer(order)!.Reward;
         Assert.True(run.Play(order));
         Assert.True(run.Play(new Decision.Enter(Route.Altar)));
         Assert.True(run.Play(new Decision.Act(Command.Guard)));
-        string signed = Save(run);
-        Assert.Contains("\"action\":\"contract\"", signed);
-        Assert.Throws<InvalidDataException>(() => Load(signed.Replace("\"Kind\":\"Pilgrimage\"", "\"Kind\":\"Unknown\"")));
-        var restored = Load(signed);
+        using var file = new SaveFile();
+        file.Store.Write(run);
+        var restored = file.Store.Read()!;
+        Assert.Contains("\"action\":\"contract\"", file.Store.Sql("SELECT group_concat(payload) FROM decision"));
+        file.Store.Sql("UPDATE decision SET payload=replace(payload,'Pilgrimage','Unknown')");
+        Assert.Throws<InvalidDataException>(file.Store.Read);
         var contract = restored.Contract!;
         Assert.Same(contract, restored.Battle!.Contract);
         Assert.Equal(order, contract.Order);
@@ -557,8 +549,8 @@ public sealed class ReplayTests
         Assert.Equal(Route.Altar, Assert.Single(contract.Visited));
         Assert.Equal(expected.Affixes.ToArray(), contract.Reward.Affixes.ToArray());
         Assert.Equal(run.Hero.Shards, restored.Hero.Shards);
-        Assert.Equal(signed, Save(restored));
-        Assert.Equal(unsigned, Save(campaign));
+        Assert.Equal(run.History, restored.History);
+        Assert.Equal(unsigned, campaign.History);
     }
 
     [Fact]
@@ -585,7 +577,7 @@ public sealed class ReplayTests
         Assert.Same(reward, bag[^1]);
         Assert.Single(bag, item => ReferenceEquals(item, reward));
         Assert.True(run.Play(new Decision.Forge(bag.Count - 1)));
-        var restored = Reload(run);
+        var restored = SaveFile.Reload(run);
         Assert.Null(restored.Contract);
         Assert.Equal(run.Hero.Shards, restored.Hero.Shards);
         Assert.Equal(bag.Count, restored.Hero.Inventory.Bag.Count);
@@ -604,14 +596,15 @@ public sealed class ReplayTests
     public void ReplayingTheRecordedMageFightRestoresTheTreasuryLoot()
     {
         // A recorded playthrough, independent of the current writer and simulation strategy.
-        var run = Load("""
-            {"Version":15,"Revision":4,"Mode":"Normal","Challenge":"None","AttemptId":"2563327d-fdea-4bc7-abf5-a3dd2a803722","Name":"Тарра","Class":"Mage","Seed":6557,"Actions":[
+        var hero = Campaign.Start("Тарра", CharacterClassEnum.Mage, 6557);
+        var run = ReadRecordedDecisions(hero, """
+            [
               {"action":"equip","Index":0,"Slot":"Weapon1"},
               {"action":"equip","Index":0,"Slot":"Weapon2"},
               {"action":"enter","Prayer":"None","Route":"Treasury"},
               {"action":"act","Command":{"Kind":"Attack","Skill":"FireBall","Target":0}},
               {"action":"act","Command":{"Kind":"Attack","Skill":"FireBall","Target":0}}
-            ]}
+            ]
             """);
         Assert.Equal(CampaignState.Camp, run.State);
         Assert.Equal(1, run.Cleared);
@@ -655,7 +648,7 @@ public sealed class ReplayTests
             new Decision.Act(Command.Guard)
         ];
         foreach (var decision in preparation) Assert.True(run.Play(decision), decision.ToString());
-        var loaded = Reload(run);
+        var loaded = SaveFile.Reload(run);
         Assert.Equal(preparation, loaded.History);
         Assert.Equal(run.Seed, loaded.Seed);
         Assert.Equal(run.Hero.Name, loaded.Hero.Name);
@@ -688,7 +681,7 @@ public sealed class ReplayTests
         var original = game.Play(training: build == null ? Training.Standard : Training.Path);
         Assert.Equal(build == null ? CampaignState.Fallen : CampaignState.Completed, original.State);
         Assert.NotEqual(Ascendancy.None, original.Hero.Path);
-        var loaded = Reload(original);
+        var loaded = SaveFile.Reload(original);
         Assert.Equal(original.History, loaded.History);
         Assert.Equal(original.State, loaded.State);
         Assert.Equal(original.Cleared, loaded.Cleared);
@@ -700,30 +693,31 @@ public sealed class ReplayTests
         Assert.False(loaded.Play(new Decision.Enter(Route.Shelter)));
     }
 
-    private const string ValidHeader =
-        """{"Version":15,"Revision":4,"Mode":"Normal","Challenge":"None","AttemptId":"2563327d-fdea-4bc7-abf5-a3dd2a803722",""";
+    [Theory]
+    [InlineData("UPDATE hero SET name=char(27) || '[H'")]
+    [InlineData("UPDATE hero SET name=''")]
+    [InlineData("UPDATE hero SET class='Other'")]
+    [InlineData("UPDATE hero SET class='1'")]
+    [InlineData("UPDATE hero SET class='Mage, Mage'")]
+    [InlineData("UPDATE campaign SET kind='unknown'")]
+    [InlineData("UPDATE campaign SET party_size=2")]
+    [InlineData("UPDATE campaign SET history_length=-1")]
+    [InlineData("UPDATE campaign SET history_length=16385")]
+    [InlineData("UPDATE campaign SET history_length=NULL")]
+    [InlineData("UPDATE campaign SET slot=2")]
+    [InlineData("INSERT INTO hero(seat,attempt,name,class) SELECT 1,attempt,name,class FROM hero")]
+    [InlineData("DELETE FROM hero")]
+    public void InvalidCampaignAndHeroRowsCannotStartAReplay(string damage)
+    {
+        using var file = new SaveFile();
+        file.Store.Write(Campaign.Start("Ива", CharacterClassEnum.Mage, 9));
+        file.Store.Sql("PRAGMA ignore_check_constraints=ON; " + damage);
+        Assert.Throws<InvalidDataException>(file.Store.Read);
+        Assert.Throws<InvalidDataException>(file.Store.ReadForReview);
+    }
 
     [Theory]
-    [InlineData("")]
     [InlineData("null")]
-    [InlineData("{\"Version\":15,\"Revision\":4}")]
-    [InlineData(ValidHeader + """ "Name":null,"Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData(ValidHeader + """ "Name":"a","Class":"Mage","Seed":9,"Actions":null}""")]
-    [InlineData(ValidHeader + """ "Name":"a","Class":"Mage","Seed":9,"Actions":[null]}""")]
-    [InlineData(ValidHeader + """ "Name":"a","Class":"Mage","Actions":[]}""")]
-    [InlineData(ValidHeader + """ "Name":"a","Class":"Other","Seed":9,"Actions":[]}""")]
-    [InlineData(ValidHeader + """ "Name":"a","Class":1,"Seed":9,"Actions":[]}""")]
-    [InlineData(ValidHeader + """ "Name":"a","Class":"Mage","Seed":9,"Seed":7,"Actions":[]}""")]
-    [InlineData(ValidHeader + """ "Name":"\u001b[H","Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData(ValidHeader + """ "Name":"a","Class":"Mage","Seed":9,"Gold":999,"Actions":[]}""")]
-    [InlineData("""{"Version":15,"Version":15,"Revision":4,"Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":15,"Revision":4,"Revision":4,"Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":15,"Revision":"4","Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
-    [InlineData("""{"Version":"15","Revision":4,"Name":"a","Class":"Mage","Seed":9,"Actions":[]}""")]
-    public void MalformedOrAmbiguousHeaderIsRejected(string json) =>
-        Assert.Throws<InvalidDataException>(() => Load(json));
-
-    [Theory]
     [InlineData("{}")]
     [InlineData("""{"action":"skip"}""")]
     [InlineData("""{"action":"enter","Route":"Shelter"}""")]
@@ -738,15 +732,7 @@ public sealed class ReplayTests
     [InlineData("""{"action":"enter","Prayer":"None","Route":"Shelter"},{"action":"act","Command":{"Kind":"Guard","Skill":"Basic","Target":2}}""")]
     public void InvalidHistoryNeverReturnsAPartialRun(string actions)
     {
-        var json = ValidHeader + $$""" "Name":"a","Class":"Mage","Seed":9,"Actions":[{{actions}}]}""";
-        Assert.Throws<InvalidDataException>(() => Load(json));
-    }
-
-    [Fact]
-    public void OlderOrNewerRulesDoNotReplaySilently()
-    {
-        var error = Assert.Throws<InvalidDataException>(() =>
-            Load("""{"Version":999,"Mode":"Normal","Challenge":"None","AttemptId":"2563327d-fdea-4bc7-abf5-a3dd2a803722","Name":"a","Class":"Warrior","Seed":0,"Actions":[]}"""));
-        Assert.Contains("999", error.Message);
+        var run = Campaign.Start("Ива", CharacterClassEnum.Mage, 9);
+        Assert.Throws<InvalidDataException>(() => ReadRecordedDecisions(run, $"[{actions}]"));
     }
 }

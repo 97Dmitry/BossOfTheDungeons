@@ -39,11 +39,7 @@ public sealed class CoordinationTests
         Take(0, "allow-");
     }
 
-    private GameRequest Request(int seat, string action)
-    {
-        var v = View(seat);
-        return new(v.Attempt, v.Generation, v.Revision, Guid.NewGuid(), action, Sequence: v.Sequence);
-    }
+    private GameRequest Request(int seat, string action) => View(seat).Request(action);
 
     private GameRequest Pick(int seat, string prefix) =>
         Request(seat, Assert.Single(View(seat).Choices, c => c.Id.StartsWith(prefix, StringComparison.Ordinal)).Id);

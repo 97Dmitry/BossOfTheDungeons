@@ -1,3 +1,5 @@
+using BossOfTheDungeons.Tests.Network;
+
 namespace BossOfTheDungeons.Tests.Interface;
 
 public sealed class PartyLobbyViewTests
@@ -8,71 +10,64 @@ public sealed class PartyLobbyViewTests
     [InlineData(3, 75, 16)]
     [InlineData(4, 76, 16)]
     [InlineData(4, 120, 36)]
-    public void EveryoneCanInspectTheHostRosterAndRulesBeforeConfirmingAndInReview(int size, int width, int height)
+    public void ReviewShowsTheAgreedRosterAndRulesWithoutOfferingAnotherVote(int size, int width, int height)
     {
-        var lobby = new PartyLobby(size, int.MinValue);
-        for (int i = 0; i < size; i++)
-            Assert.True(lobby.Choose(i, new PartyMember($"Север {i + 1}", CharacterClassEnum.Mage)));
-        int revision = lobby.Revision;
-        for (int i = 0; i < size - 1; i++) Assert.True(lobby.Confirm(i, revision));
-
-        var page = PartyLobbyView.Build(lobby, size - 1);
-        Assert.Equal("Подтвердить", page.Options[0].Label);
-        Assert.Equal("Отказаться", page.Options[1].Label);
-        Assert.Null(page.Options[0].Blocked);
-        var text = Render(page, 0, width, height);
-        Assert.Contains($"Готовы {size - 1}/{size}", text);
-        Assert.Contains("Хост · Герой 1", text);
-        Assert.Contains(Labels.Seed(int.MinValue, compact: true), text);
-        Assert.Contains("У каждого своя добыча", text);
-        Assert.Contains("до конца похода", text);
-        Assert.Contains("поражение", text);
-        Assert.Null(lobby.Campaign);
-        Assert.Equal(revision, lobby.Revision);
-        Assert.True(lobby.Confirm(size - 1, revision));
-        Assert.NotNull(lobby.Campaign);
-
-        var review = PartyLobbyView.Build(new PartyLobby(lobby.Campaign), 0, readOnly: true);
+        var run = PartyCampaign.Start(
+            [.. Enumerable.Range(1, size).Select(i => new PartyMember($"Север {i}", CharacterClassEnum.Mage))], int.MinValue);
+        var review = PartyLobbyView.Build(run);
         Assert.Equal(size, review.Options.Count);
         Assert.DoesNotContain(review.Options, o => o.Label is "Подтвердить" or "Отказаться");
         for (int i = 0; i < size; i++)
         {
             string frame = Render(review, i, width, height);
+            Assert.Contains("Хост · Герой 1", frame);
+            Assert.Contains(Labels.Seed(int.MinValue, compact: true), frame);
             Assert.Contains($"Готовы {size}/{size}", frame);
             Assert.Contains($"Север {i + 1}", frame);
             Assert.Contains(Labels.Class(CharacterClassEnum.Mage), frame);
             Assert.Contains("готов", review.Options[i].Value);
+            Assert.Contains("У каждого своя добыча", frame);
+            Assert.Contains("до конца похода", frame);
+            Assert.Contains("поражение", frame);
         }
+        Assert.Empty(run.History);
     }
 
     [Fact]
-    public void EmptySeatsBlockStartAndChangingAChoiceClearsTheDisplayedConfirmations()
+    public void ChangingTheGuestClearsReadinessAndInvalidatesTheHostsEarlierVote()
     {
-        var lobby = new PartyLobby(2, 37);
-        Assert.True(lobby.Choose(0, new PartyMember("Меч", CharacterClassEnum.Warrior)));
-        var missing = PartyLobbyView.Build(lobby, 0);
-        Assert.NotNull(missing.Options[0].Blocked);
-        Assert.Contains("Свободно", Render(missing, 0, 42, 16));
-        Assert.True(lobby.Choose(1, new PartyMember("Жар", CharacterClassEnum.Mage)));
-        Assert.True(lobby.Confirm(0, lobby.Revision));
-        var old = PartyLobbyView.Build(lobby, 0);
-        int revision = lobby.Revision;
-        Assert.NotNull(old.Options[0].Blocked);
-        Assert.Null(old.Options[1].Blocked);
-        Assert.True(lobby.Choose(1, new PartyMember("Тень", CharacterClassEnum.Shadow)));
-        Assert.False(lobby.Confirm(1, revision));
-        var changed = PartyLobbyView.Build(lobby, 0);
-        Assert.Null(changed.Options[0].Blocked);
-        Assert.Contains("Готовы 0/2", Render(changed, 0, 42, 16));
-        Assert.Contains("Готовы 1/2", Render(old, 0, 42, 16));
-        Assert.Contains("Жар", Render(old, 3, 42, 16));
-        Assert.Contains("Тень", Render(changed, 3, 42, 16));
-        Assert.True(lobby.Confirm(1, lobby.Revision));
-        var decline = PartyLobbyView.Build(lobby, 0);
-        Assert.Contains("Отказ сбросит", Render(decline, 1, 42, 16));
-        Assert.True(lobby.Decline(0, lobby.Revision));
-        Assert.Contains("Готовы 0/2", Render(PartyLobbyView.Build(lobby, 1), 0, 42, 16));
-        Assert.Null(lobby.Campaign);
+        var room = new PartyRoom(new("Меч", CharacterClassEnum.Warrior), 2, 37,
+            new InMemoryJournalStore(() => null, _ => Assert.Fail("Состав ещё не подтверждён.")),
+            NetworkJournalJson.Instance, new PartyBoard());
+        GameRequest Pick(string prefix)
+        {
+            var view = room.HostView();
+            return view.Request(Assert.Single(view.Choices, c => c.Id.StartsWith(prefix, StringComparison.Ordinal)).Id);
+        }
+
+        Assert.Empty(room.HostView().Choices);
+        Assert.Contains("2. свободно", room.HostView().Lines);
+        Assert.True(room.Join("mage", new("Жар", CharacterClassEnum.Mage)).Accepted);
+        Assert.True(room.Send(PartyRoom.Local, Pick("allow-")).Accepted);
+        var ready = Pick("ready-");
+        Assert.True(room.Send(PartyRoom.Local, ready).Accepted);
+        var agreed = room.HostView();
+        Assert.Contains(agreed.Lines, line => line.Contains("Меч") && line.EndsWith(" · готов", StringComparison.Ordinal));
+        Assert.Equal("Сбросить готовность всех", Assert.Single(agreed.Choices).Label);
+
+        room.Leave("mage");
+        Assert.Empty(room.HostView().Choices);
+        Assert.True(room.Join("shadow", new("Тень", CharacterClassEnum.Shadow)).Accepted);
+        Assert.True(room.Send(PartyRoom.Local, Pick("allow-")).Accepted);
+        var changed = room.HostView();
+        Assert.Contains(agreed.Lines, line => line.Contains("Жар"));
+        Assert.Contains(changed.Lines, line => line.Contains("Тень"));
+        Assert.DoesNotContain(changed.Lines, line => line.EndsWith(" · готов", StringComparison.Ordinal));
+        Assert.False(room.Send(PartyRoom.Local, ready with { Id = Guid.NewGuid() }).Accepted);
+        Assert.True(room.Send(PartyRoom.Local, Pick("ready-")).Accepted);
+        Assert.True(room.Send(PartyRoom.Local, Pick("reset-")).Accepted);
+        Assert.DoesNotContain(room.HostView().Lines, line => line.EndsWith(" · готов", StringComparison.Ordinal));
+        Assert.Contains(room.HostView().Choices, c => c.Label == "Подтвердить состав");
     }
 
     private static string Render(Page page, int choice, int width, int height)

@@ -19,8 +19,8 @@ public sealed class ReleaseReplayTests : IDisposable
         Assert.Equal(0, new Game(new Menu(terminal), Store, 37).Run());
         Assert.Equal(0, terminal.Remaining);
         Assert.Contains("Такт", terminal.Frames[^1]);
-        Assert.Equal(Replay.CurrentVersion.ToString(CultureInfo.InvariantCulture), Store.Sql("SELECT version FROM campaign"));
-        Assert.Equal(Replay.CurrentRevision.ToString(CultureInfo.InvariantCulture), Store.Sql("SELECT revision FROM campaign"));
+        Assert.Equal(RulesEdition.Version.ToString(CultureInfo.InvariantCulture), Store.Sql("SELECT version FROM campaign"));
+        Assert.Equal(RulesEdition.Solo.ToString(CultureInfo.InvariantCulture), Store.Sql("SELECT revision FROM campaign"));
         var expected = Campaign.Start("Тур", CharacterClassEnum.Warrior, 37);
         Assert.True(expected.Play(new Decision.Enter(Route.Shelter)));
         Assert.True(expected.Play(new Decision.Act(Command.Guard)));
@@ -69,8 +69,8 @@ public sealed class ReleaseReplayTests : IDisposable
     }
 
     [Theory]
-    [InlineData(Replay.CurrentRevision - 1)]
-    [InlineData(Replay.CurrentRevision + 1)]
+    [InlineData(RulesEdition.Solo - 1)]
+    [InlineData(RulesEdition.Solo + 1)]
     public void WrongEditionIsRejectedBeforeInvalidActionsAndOnlyReplacedAfterConsent(int revision)
     {
         var run = Campaign.Start("Лис", CharacterClassEnum.Warrior, 9);

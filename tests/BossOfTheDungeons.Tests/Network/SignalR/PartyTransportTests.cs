@@ -86,7 +86,7 @@ public sealed class PartyTransportTests
             Assert.Equal(1, firstUpdate.Seat);
             Assert.Equal("Защита", Assert.Single(firstUpdate.Choices).Label);
             Assert.Equal("Маг", Assert.Single((await Read(second)).Lines));
-            var request = new GameRequest(view.Attempt, 1, 0, Guid.NewGuid(), "guard");
+            var request = view.Request("guard");
             var result = await other.SendAsync(request);
             Assert.Equal(request, await Read(endpoint.Requests));
             Assert.Equal(request.Id, result.Id);
@@ -159,7 +159,7 @@ public sealed class PartyTransportTests
         await using var client = await PartyClient.ConnectAsync(server.Address, server.Fingerprint, _ => { },
             () => closed.TrySetResult(), TestContext.Current.CancellationToken);
         Assert.True((await client.JoinAsync(new("Лис", CharacterClassEnum.Rogue))).Accepted);
-        var request = new GameRequest(Guid.NewGuid(), 1, 0, Guid.NewGuid(), new string('x', 5000));
+        var request = new GameRequest(Guid.NewGuid(), 1, 0, Guid.NewGuid(), new string('x', 5000), Sequence: 1);
         Assert.NotNull(await Record.ExceptionAsync(() => client.SendAsync(request)));
         await closed.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         Assert.Equal(Assert.Single(endpoint.Names).Key, await Read(endpoint.Left));
@@ -183,7 +183,7 @@ public sealed class PartyTransportTests
         await closed.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
         Assert.Equal(key, await Read(endpoint.Left));
         Assert.False(updates.Reader.TryRead(out _));
-        Assert.True((await other.SendAsync(new(Guid.NewGuid(), 1, 0, Guid.NewGuid(), "guard"))).Accepted);
+        Assert.True((await other.SendAsync(new(Guid.NewGuid(), 1, 0, Guid.NewGuid(), "guard", Sequence: 1))).Accepted);
     }
 
     [Fact]

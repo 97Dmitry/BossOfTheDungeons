@@ -27,11 +27,7 @@ public sealed class PartySectionRoomTests
 
     private RoomView View(string client) => client == Owner ? _room.HostView() : _views[client];
 
-    private GameRequest Request(string client, string id, bool preview = false)
-    {
-        var view = View(client);
-        return new(view.Attempt, view.Generation, view.Revision, Guid.NewGuid(), id, preview);
-    }
+    private GameRequest Request(string client, string id, bool preview = false) => View(client).Request(id, preview);
 
     private Reply Pick(string client, string prefix, bool preview = false)
     {

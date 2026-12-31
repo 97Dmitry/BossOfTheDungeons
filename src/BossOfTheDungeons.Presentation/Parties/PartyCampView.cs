@@ -1,15 +1,8 @@
 namespace BossOfTheDungeons.Presentation.Parties;
 
-// Keep the rendered proposal and both replies together. A delayed keypress can only
-// refer to the displayed number, even if the leader has since changed the route.
-internal sealed class PartyCampView
+internal static class PartyCampView
 {
-    private readonly Dictionary<int, PartyDecision> _actions = [];
-
-    public Page Page { get; }
-    public PartyDecision? Reply(int choice) => _actions.GetValueOrDefault(choice);
-
-    public PartyCampView(PartyCampaign run, int viewer, bool readOnly = false)
+    public static Page Build(PartyCampaign run, int viewer)
     {
         var proposal = run.Pending;
         var entry = proposal?.Decision as PartyDecision.Propose;
@@ -28,68 +21,20 @@ internal sealed class PartyCampView
         };
         if (proposal != null)
             header.Add($"Ждём ответа · {string.Join(", ", proposal.Waiting.Select(i => i + 1))}", Tone.Gold);
-        if (proposal != null && !readOnly)
-        {
-            bool asked = proposal.Required.Contains(viewer);
-            if (proposal.Waiting.Contains(viewer)) _actions.Add(0, new PartyDecision.Confirm(viewer, proposal.Number));
-            if (asked || proposal.Decision.Seat == viewer) _actions.Add(1, new PartyDecision.Decline(viewer, proposal.Number));
-            options.Add(new("Подтвердить", "", Tone.Green,
-                _actions.ContainsKey(0) ? null : asked ? "Вы уже дали согласие." : "Решает получатель."));
-            options.Add(new("Отказаться", "", Tone.Red, !_actions.ContainsKey(1) ? "Вы не участвуете в голосовании." : null));
-            pages.Add(summary);
-            pages.Add(summary);
-        }
-        else
-        {
-            options.Add(proposal == null
-                ? new("Отряд", "", Tone.Gold, "Пока никто ничего не предложил.", "·")
-                : new("Условия", "", Tone.Gold));
-            pages.Add(summary);
-        }
+        options.Add(new(proposal == null ? "Отряд" : "Условия", Color: Tone.Gold));
+        pages.Add(summary);
 
         for (int i = 0; i < run.Heroes.Count; i++)
         {
             var hero = run.Heroes[i];
             string state = !run.Alive(i) ? "пал" : proposal?.Waiting.Contains(i) == true ? "ждём"
                 : proposal?.Confirmed.Contains(i) == true ? "готов" : $"ур. {hero.Level}";
-            options.Add(new($"Герой {i + 1} {hero.Name}", state, Tone.Teal, Labels.Identity(hero), "·"));
+            options.Add(new($"Герой {i + 1} {hero.Name}", state, Tone.Teal, Marker: "·"));
             var personal = room?.Visit != null && i != run.Leader ? run.Scout(i, entry!.Action) : room;
             pages.Add(Personal(run, i, entry?.Action, personal));
         }
-        if (proposal == null && !readOnly && run.Alive(viewer))
-        {
-            var rescue = run.Battle == null ? Rescue.Seal : Rescue.Spark;
-            for (int i = 0; i < run.Heroes.Count; i++)
-            {
-                var pair = new PartyDecision.Brace(viewer, i);
-                if (run.Preview(pair) is { } plan)
-                {
-                    _actions.Add(options.Count, pair);
-                    options.Add(new($"Щит к щиту · {run.Heroes[i].Name}", $"по {plan.Cost} м.", Tone.Teal));
-                    pages.Add(Summary(run, viewer, pair, null));
-                }
-                var request = new PartyDecision.Revive(viewer, i, rescue);
-                if (run.Preview(request) is not { } result) continue;
-                _actions.Add(options.Count, request);
-                string name = rescue == Rescue.Spark ? "Искра" : "Печать";
-                options.Add(new($"{name} → {i + 1} {run.Heroes[i].Name}", $"+{result.Life} Ж", Tone.Green));
-                pages.Add(Summary(run, viewer, request, null));
-            }
-        }
-        if (proposal == null && !readOnly && run.State == CampaignState.Camp &&
-            run.Depth >= Prayers.UnlockDepth && run.Alive(viewer))
-        {
-            foreach (var offer in PrayerScreen.Offers(run.Heroes[viewer], run.Shops[viewer]))
-            {
-                if (offer.Row.Blocked == null)
-                    _actions.Add(options.Count, new PartyDecision.Personal(viewer, offer.Purchase));
-                options.Add(offer.Row);
-                offer.Details.Hint("Enter — купить за своё золото.");
-                pages.Add(offer.Details);
-            }
-        }
         string title = proposal == null ? "Сводка отряда" : $"Предложение №{proposal.Number}";
-        Page = new Page(title, options, i => pages[i])
+        return new Page(title, options, i => pages[i])
         {
             Header = header,
             Tag = Labels.Seed(run.Seed),

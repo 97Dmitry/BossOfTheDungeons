@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Json;
 using BossOfTheDungeons.Contracts.Replays;
 using BossOfTheDungeons.Tests.Interface;
 using BossOfTheDungeons.Tests.Simulation;
@@ -29,8 +28,7 @@ public sealed class CryptJournalTests
         Assert.Equal(run.Hero.Gold + (accept ? run.Trade!.Gold : 0), saved.Hero.Gold);
         Assert.Equal(run.Hero.Shards + (accept ? run.Trade!.Shards : 0), saved.Hero.Shards);
         Assert.Equal(accept, saved.SecretUnlocked);
-        var journal = JsonSerializer.Deserialize<Replay>(store.Journal!, Replay.Options)!;
-        store.Journal = JsonSerializer.SerializeToUtf8Bytes(journal with { Actions = [.. journal.Actions, deal] }, Replay.Options);
+        store.Journal = DecisionCodec.Encode([.. saved.History, deal]);
         Assert.Throws<InvalidDataException>(() => store.Read());
     }
 
@@ -40,11 +38,7 @@ public sealed class CryptJournalTests
         var store = new MemoryCampaignStore();
         var run = CryptCheckpoint.Before(6, open: false, bargain: false);
         store.Write(run);
-        var journal = JsonSerializer.Deserialize<Replay>(store.Journal!, Replay.Options)!;
-        store.Journal = JsonSerializer.SerializeToUtf8Bytes(journal with
-        {
-            Actions = [.. journal.Actions, new Decision.Enter(Route.Secret)]
-        }, Replay.Options);
+        store.Journal = DecisionCodec.Encode([.. run.History, new Decision.Enter(Route.Secret)]);
         Assert.Throws<InvalidDataException>(() => store.Read());
         run = CryptCheckpoint.Before(6, open: true, bargain: false);
         CryptCheckpoint.Prepare(run);

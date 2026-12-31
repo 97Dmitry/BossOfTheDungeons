@@ -1,14 +1,12 @@
-using System.Text;
-using System.Text.Json.Nodes;
 using BossOfTheDungeons.Tests.Progression;
 
 namespace BossOfTheDungeons.Tests.Persistence;
 
 public sealed class PartyReplayTests : IDisposable
 {
-    private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("botd-party-");
-    private SaveStore Store => new(Path.Combine(_folder.FullName, "party.sqlite"));
-    public void Dispose() => _folder.Delete(true);
+    private readonly SaveFile _file = new();
+    private SaveStore Store => _file.Store;
+    public void Dispose() => _file.Dispose();
 
     private static PartyCampaign Camp(int size) => PartyCampaign.Start(
         Enumerable.Range(0, size).Select(i => new PartyMember("Лис", CharacterClassEnum.Shadow)).ToArray(), 37);
@@ -24,14 +22,11 @@ public sealed class PartyReplayTests : IDisposable
         return run;
     }
 
-    private static byte[] Save(PartyCampaign run)
+    private PartyCampaign Reload(PartyCampaign run)
     {
-        using var buffer = new MemoryStream();
-        PartyReplay.Write(buffer, run);
-        return buffer.ToArray();
+        Store.WriteNetwork(PartyHistory.Journal(run));
+        return Store.ReadNetwork()!.Restore();
     }
-
-    private static PartyCampaign Reload(PartyCampaign run) => PartyReplay.Read(new MemoryStream(Save(run)));
 
     [Fact]
     public void AllFourNamesSurviveReloadBeforeTheBellAndContinueIntoTheAtlas()
@@ -39,8 +34,6 @@ public sealed class PartyReplayTests : IDisposable
         var source = PartyCampaignTests.AtlasStart();
         var run = PartyCampaign.Start(source.Roster, source.Seed, source.AttemptId);
         var expected = new GateNames(StoryChoice.Give, StoryChoice.Keep, StoryChoice.Pass, StoryChoice.Give);
-        var store = Store;
-        using var session = store.OpenSession();
         bool checkedCrown = false;
         foreach (var original in source.History)
         {
@@ -51,8 +44,7 @@ public sealed class PartyReplayTests : IDisposable
                     PartyCampaignTests.Agree(run, new Decision.Testimony(scene.Chapter, expected.Answer(scene.Chapter)));
                 if (run.Depth == Dungeon.CampaignDepth)
                 {
-                    store.WriteParty(run);
-                    run = store.ReadParty()!;
+                    run = Reload(run);
                     Assert.Equal(expected, run.Names);
                     Assert.All(run.Story, page => Assert.Null(page.Ending));
                 }
@@ -72,7 +64,7 @@ public sealed class PartyReplayTests : IDisposable
                 var lines = board.Describe(run, seat);
                 Assert.All(endings, page => Assert.Contains(page.Ending!, lines));
             }
-            var attempt = Assert.Single(RunBook.Empty.Record(run).Attempts);
+            var attempt = Assert.Single(RunBook.Empty.Record(run, PartyHistory.Journal(run)).Attempts);
             Assert.True(attempt.Valid);
             Assert.Equal(expected, attempt.Names);
             Assert.Equal(endings.Select(p => p.Dialogue), attempt.Story.Select(p => p.Dialogue));
@@ -95,21 +87,19 @@ public sealed class PartyReplayTests : IDisposable
         var offer = run.Cache;
         var balances = run.Heroes.Select(h => (h.Gold, h.Shards)).ToArray();
         var choice = new Decision.Cache(open);
+        Store.CreateNetwork(PartyHistory.Journal(run));
         Assert.True(run.Play(new PartyDecision.Propose(0, choice)));
         int proposal = run.Pending!.Number;
         Assert.True(run.Play(new PartyDecision.Confirm(1, proposal)));
-        var store = Store;
-        using var session = store.OpenSession();
-        store.WriteParty(run);
-        var resumed = store.ReadParty()!;
+        Assert.Throws<InvalidDataException>(() => PartyHistory.Journal(run));
+        var resumed = Store.ReadNetwork()!.Restore();
         Assert.Null(resumed.Pending);
         Assert.False(resumed.Play(new PartyDecision.Confirm(0, proposal)));
         Assert.Equal(offer, resumed.Cache);
         Assert.Equal(balances, resumed.Heroes.Select(h => (h.Gold, h.Shards)));
 
         PartyCampaignTests.Agree(resumed, choice);
-        store.WriteParty(resumed);
-        var copy = Reload(store.ReadParty()!);
+        var copy = Reload(resumed);
         Assert.Equal(resumed.History, copy.History);
         Assert.Null(copy.Cache);
         Assert.Equal(open, copy.CacheResult!.Opened);
@@ -127,24 +117,22 @@ public sealed class PartyReplayTests : IDisposable
     public void TheFinalVoteGrantsThePartyOneClueAndSurvivesARestartInTheCrypt()
     {
         var run = PartyCampaignTests.AtTrade();
-        var store = Store;
-        using var session = store.OpenSession();
+        Store.CreateNetwork(PartyHistory.Journal(run));
         var deal = run.Trade!;
         var before = run.Heroes.Select(h => (h.Gold, h.Shards)).ToArray();
         var decision = new Decision.Bargain(true);
         Assert.True(run.Play(new PartyDecision.Propose(0, decision)));
         int n = run.Pending!.Number;
         Assert.True(run.Play(new PartyDecision.Confirm(0, n)));
-        store.WriteParty(run);
-        var resumed = store.ReadParty()!;
+        Assert.Throws<InvalidDataException>(() => PartyHistory.Journal(run));
+        var resumed = Store.ReadNetwork()!.Restore();
         Assert.Null(resumed.Pending);
         Assert.False(resumed.SecretUnlocked);
         Assert.False(resumed.Play(new PartyDecision.Confirm(1, n)));
         Assert.Equal(deal, resumed.Trade);
         Assert.Equal(before, resumed.Heroes.Select(h => (h.Gold, h.Shards)));
         PartyCampaignTests.Agree(resumed, decision);
-        store.WriteParty(resumed);
-        var copy = store.ReadParty()!;
+        var copy = Reload(resumed);
         Assert.True(copy.SecretUnlocked);
         Assert.False(copy.Play(new PartyDecision.Propose(0, decision)));
         Assert.Equal(before.Select(b => (b.Gold + deal.Gold, b.Shards + deal.Shards)),
@@ -152,21 +140,24 @@ public sealed class PartyReplayTests : IDisposable
         PartyCampaignTests.Agree(copy, new Decision.Enter(Route.Shelter));
         PartyCampaignTests.Win(copy);
         PartyCampaignTests.Agree(copy, new Decision.Enter(Route.Secret));
-        store.WriteParty(copy);
-        var crypt = store.ReadParty()!;
+        var crypt = Reload(copy);
         Assert.Equal(copy.History, crypt.History);
         Assert.Equal(copy.TradeResult, crypt.TradeResult);
         Assert.Equal(EnemyKind.Tollkeeper, Assert.Single(crypt.Battle!.Enemies).Kind);
         Assert.Equal(copy.Battle!.Enemies[0].Health, crypt.Battle.Enemies[0].Health);
 
-        // A replay cannot smuggle an unopened door by changing an earlier payment.
-        var json = JsonNode.Parse(Save(copy))!.AsObject();
-        var actions = json["Actions"]!.AsArray();
-        foreach (var action in actions)
-            if (action!["Action"]?["action"]?.GetValue<string>() == "bargain")
-                action["Action"]!["Accept"] = false;
-        using var forged = new MemoryStream(Encoding.UTF8.GetBytes(json.ToJsonString()));
-        Assert.Throws<InvalidDataException>(() => PartyReplay.Read(forged));
+        // Even a well-formed journal must fail at the secret door if the party refused the map.
+        var forged = NetworkJournal.Start(NetworkJournalJson.Instance, PartyCampaign.Start(copy.Roster, copy.Seed, copy.AttemptId));
+        foreach (var commit in Store.ReadNetwork()!.Commits)
+        {
+            if (commit.Decisions[0] is PartyDecision.Propose { Action: Decision.Bargain } vote)
+            {
+                var refusal = vote with { Action = new Decision.Bargain(false) };
+                forged = forged.Append(commit with { Decisions = commit.Decisions.SetItem(0, refusal) });
+            }
+            else forged = forged.Append(commit);
+        }
+        Assert.Throws<InvalidDataException>(() => forged.Restore());
     }
 
     private static void Compare(PartyCampaign expected, PartyCampaign restored)
@@ -175,7 +166,7 @@ public sealed class PartyReplayTests : IDisposable
         Assert.Equal(expected.Roster, restored.Roster);
         Assert.Equal(expected.History, restored.History);
         Assert.Equal(expected.Leader, restored.Leader);
-        Assert.Equal(Save(expected), Save(restored));
+        Assert.Equal(PartyHistory.Journal(expected).Digest, PartyHistory.Journal(restored).Digest);
         var left = expected.Battle!;
         var right = restored.Battle!;
         Assert.Equal((left.Time, left.ActiveSeat, left.Round), (right.Time, right.ActiveSeat, right.Round));
@@ -229,54 +220,52 @@ public sealed class PartyReplayTests : IDisposable
     }
 
     [Fact]
-    public void ReloadInvalidatesPartialConsentWithoutModifyingTheFile()
+    public void NeitherAPartialVoteNorARefusalCanReachTheHostCheckpoint()
     {
         var run = Camp(3);
-        Assert.True(run.Play(0, new PartyDecision.Propose(0, new Decision.Enter(Route.Shelter))));
-        Assert.True(run.Play(1, new PartyDecision.Confirm(1, 1)));
-        var store = Store;
-        using var session = store.OpenSession();
-        store.WriteParty(run);
-        var before = Save(store.ReadForReview()!.Party!);
-        var inspected = store.ReadForReview()!;
+        var journal = PartyHistory.Journal(run);
+        Store.CreateNetwork(journal);
+        string before = Store.Checkpoint();
+        var proposal = new PartyDecision.Propose(0, new Decision.Enter(Route.Shelter));
+        var reply = new PartyDecision.Confirm(1, 1);
+        Assert.True(run.Play(proposal));
+        Assert.True(run.Play(reply));
+        var partial = new NetworkCommit(1, Guid.NewGuid(), $"yes-{Guid.NewGuid():N}", [proposal, reply]);
+        Assert.Throws<InvalidDataException>(() => journal.Append(partial).Restore());
+        Assert.Throws<InvalidDataException>(() => PartyHistory.Journal(run));
+
+        var refusal = new PartyDecision.Decline(2, 1);
+        Assert.True(run.Play(refusal));
+        Assert.Throws<InvalidDataException>(() => journal.Append(partial with
+        {
+            Seat = refusal.Seat,
+            Decisions = partial.Decisions.Add(refusal)
+        }));
+        Assert.Throws<InvalidDataException>(() => PartyHistory.Journal(run));
+        var inspected = Store.ReadForReview()!;
         Assert.Null(inspected.Solo);
-        Assert.Equal(run.History, inspected.Party!.History);
-        Assert.Equal([1], inspected.Party.Pending!.Confirmed);
-        var copy = store.ReadParty()!;
-        Assert.Null(copy.Pending);
-        Assert.False(copy.Play(0, new PartyDecision.Confirm(0, 1)));
+        Assert.Empty(inspected.Party!.History);
+        Assert.Null(inspected.Party.Pending);
+        var copy = Store.ReadNetwork()!.Restore();
+        Assert.False(copy.Play(reply));
         Assert.Null(copy.Battle);
-        Assert.Equal(before, Save(store.ReadForReview()!.Party!));
-        Assert.Equal(copy.History, Reload(copy).History);
-        store.WriteParty(copy);
-        var resumed = store.ReadForReview()!.Party!;
-        Assert.Null(resumed.Pending);
-        Assert.Equal(copy.History, resumed.History);
-        Assert.True(copy.Play(0, new PartyDecision.Propose(0, new Decision.Enter(Route.Treasury))));
-        Assert.True(copy.Pending!.Number > 1);
-        Assert.Equal(3, copy.Pending.Waiting.Count());
+        Assert.Equal(before, Store.Checkpoint());
+        Assert.True(copy.Play(new PartyDecision.Propose(0, new Decision.Enter(Route.Treasury))));
+        Assert.Equal([0, 1, 2], copy.Pending!.Waiting);
     }
 
     [Theory]
-    [InlineData("version", "Версия")]
-    [InlineData("revision", "Редакция")]
-    [InlineData("roster", "отряд")]
-    [InlineData("class", "класс")]
-    [InlineData("identity", "идентификатор")]
-    public void BadHeaderIsDiagnosedBeforeObsoleteDecisions(string error, string expected)
+    [InlineData("UPDATE campaign SET version = -1", "Версия")]
+    [InlineData("UPDATE campaign SET revision = -1", "Редакция")]
+    [InlineData("DELETE FROM hero WHERE seat = 1", "состав отряда")]
+    [InlineData("UPDATE hero SET class = 'Shadow, Shadow' WHERE seat = 0", "Неизвестное значение")]
+    [InlineData("UPDATE campaign SET attempt = '00000000-0000-0000-0000-000000000000'", "заголовок")]
+    public void HeaderAndRosterErrorsAreReportedBeforeAnUnreadableDecision(string damage, string expected)
     {
-        var json = JsonNode.Parse(Save(Camp(2)))!.AsObject();
-        switch (error)
-        {
-            case "version": json["Version"] = Replay.CurrentVersion - 1; break;
-            case "revision": json["Revision"] = -1; break;
-            case "roster": json["Roster"]!.AsArray().RemoveAt(1); break;
-            case "class": json["Roster"]![0]!["Class"] = "Shadow, Shadow"; break;
-            case "identity": json.Remove("AttemptId"); break;
-        }
-        json["Actions"] = JsonNode.Parse("""[{"party":"obsolete"}]""");
-        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(json.ToJsonString()));
-        Assert.Contains(expected, Assert.Throws<InvalidDataException>(() => PartyReplay.Read(stream)).Message);
+        Store.CreateNetwork(PartyHistory.Journal(Fight(2)));
+        Store.Sql($"PRAGMA foreign_keys=OFF; {damage}; UPDATE decision SET payload = '{{';");
+        Assert.Contains(expected, Assert.Throws<InvalidDataException>(Store.ReadNetwork).Message);
+        Assert.Contains(expected, Assert.Throws<InvalidDataException>(Store.ReadForReview).Message);
     }
 
     [Fact]
@@ -284,16 +273,18 @@ public sealed class PartyReplayTests : IDisposable
     {
         var run = Fight(3);
         int seat = run.Battle!.ActiveSeat!.Value;
-        Assert.True(run.Play(seat, new PartyDecision.Act(seat, Command.Guard)));
-        var json = JsonNode.Parse(Save(run))!.AsObject();
-        var last = json["Actions"]!.AsArray()[^1]!.AsObject();
-        void Reject() => PartyReplay.Read(new MemoryStream(Encoding.UTF8.GetBytes(json.ToJsonString())));
-        last["Seat"] = (seat + 1) % 3;
-        Assert.Contains($"№{run.History.Count}", Assert.Throws<InvalidDataException>(Reject).Message);
-        last.Remove("Seat");
-        Assert.Throws<InvalidDataException>(Reject);
-        Assert.Throws<InvalidDataException>(() => Replay.Read(new MemoryStream(Save(run))));
-        Store.Write(Campaign.Start("Лис", CharacterClassEnum.Shadow, 37));
-        Assert.Throws<InvalidDataException>(Store.ReadParty);
+        var journal = PartyHistory.Journal(run);
+        int other = (seat + 1) % 3;
+        var order = new PartyDecision.Act(other, Command.Guard);
+        var forged = new NetworkCommit(seat, Guid.NewGuid(), "guard", [order]);
+        Assert.Throws<InvalidDataException>(() => journal.Append(forged));
+        var outOfTurn = journal.Append(forged with { Seat = other });
+        Assert.Contains($"№{run.History.Count + 1}", Assert.Throws<InvalidDataException>(outOfTurn.Restore).Message);
+
+        Assert.True(run.Play(new PartyDecision.Act(seat, Command.Guard)));
+        Store.CreateNetwork(PartyHistory.Journal(run));
+        Store.Sql("UPDATE decision SET payload = json_remove(payload, '$.Seat') WHERE revision = (SELECT max(revision) FROM network_commit)");
+        var error = Assert.Throws<InvalidDataException>(Store.ReadNetwork);
+        Assert.IsType<System.Text.Json.JsonException>(error.InnerException);
     }
 }

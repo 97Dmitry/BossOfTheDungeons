@@ -1,6 +1,19 @@
 namespace BossOfTheDungeons.Application.Ports;
 
-public sealed record SavedRun(Campaign? Solo = null, PartyCampaign? Party = null, NetworkJournal? Network = null);
+public sealed class SavedRun
+{
+    public Campaign? Solo { get; }
+    public PartyCampaign? Party { get; }
+    public NetworkJournal? Network { get; }
+
+    public SavedRun(Campaign solo) => Solo = solo;
+
+    public SavedRun(NetworkJournal journal)
+    {
+        Network = journal;
+        Party = journal.Restore();
+    }
+}
 
 public interface IChronicleStore
 {
@@ -15,9 +28,4 @@ public interface ICampaignStore : IChronicleStore
     IDisposable OpenSession();
     Campaign? Read();
     void Write(Campaign run);
-}
-
-public interface IPartyStore : IChronicleStore
-{
-    void WriteParty(PartyCampaign run);
 }

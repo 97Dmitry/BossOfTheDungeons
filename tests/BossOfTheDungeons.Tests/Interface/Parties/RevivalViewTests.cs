@@ -13,35 +13,36 @@ public sealed class RevivalViewTests
     public void ThePayerAndFallenOwnerSeeTheSameTermsBeforeChoosing(int width, int height, Rescue item)
     {
         var run = RevivalTests.Opportunity(item);
-        var menu = new PartyCampView(run, 0);
-        int proposal = Enumerable.Range(0, menu.Page.Options.Count)
-            .Single(i => menu.Reply(i) is PartyDecision.Revive { To: 2 });
-        var request = Assert.IsType<PartyDecision.Revive>(menu.Reply(proposal));
+        var board = new PartyBoard();
+        var offer = Assert.Single(board.Choices(run, 0), c => c.Id == "revive:2");
+        var request = Assert.IsType<PartyDecision.Revive>(offer.Decision);
         Assert.Equal(new PartyDecision.Revive(0, 2, item), request);
         var preview = run.Preview(request)!;
+        var terms = Assert.IsType<string[]>(board.Preview(run, 0, offer));
+        Assert.Contains(terms, line => line.Contains($"{preview.Life}/{preview.After.Life}"));
         Assert.True(run.Play(0, request));
-        var payer = new PartyCampView(run, 0);
-        var other = new PartyCampView(run, 1);
-        var target = new PartyCampView(run, 2);
-        Assert.Null(other.Reply(0));
-        Assert.Null(other.Reply(1));
-        foreach (var view in new[] { payer, target })
+        int vote = run.Pending!.Number;
+        Assert.False(run.Play(1, new PartyDecision.Confirm(1, vote)));
+        Assert.False(run.Play(1, new PartyDecision.Decline(1, vote)));
+        foreach (int seat in new[] { 0, 2 })
         {
-            var frame = Layout.Render(view.Page, 0, 0, width, height, color: false);
+            var view = PartyCampView.Build(run, seat);
+            var frame = Layout.Render(view, 0, 0, width, height, color: false);
             Assert.Contains(Rescues.Name(item), frame.Text);
             Assert.Contains("Ива", frame.Text);
             Assert.Contains("Огонь", frame.Text);
             Assert.Contains($"{preview.Life}/{preview.After.Life}", frame.Text);
-            var text = string.Join("\n", view.Page.Details(0).Select(line => line.Text));
-            Assert.Contains(item == Rescue.Seal ? "Штраф до конца похода" : "Штрафа нет", text);
-            if (item == Rescue.Seal) Assert.Contains($"резерв {preview.Before.ReservedMana} → {preview.After.ReservedMana}", text);
-            Assert.IsType<PartyDecision.Confirm>(view.Reply(0));
-            Assert.IsType<PartyDecision.Decline>(view.Reply(1));
+            var lines = view.Details(0).Select(line => line.Text).ToArray();
+            Assert.Equal(terms, lines);
+            var shared = board.Describe(run, seat);
+            Assert.All(terms, term => Assert.Contains(term, shared));
+            Assert.Contains(lines, line => line.Contains(item == Rescue.Seal ? "Штраф до конца похода" : "Штрафа нет"));
+            if (item == Rescue.Seal)
+                Assert.Contains(lines, line => line.Contains($"резерв {preview.Before.ReservedMana} → {preview.After.ReservedMana}"));
+            Assert.DoesNotContain(view.Options, option => option.Label is "Подтвердить" or "Отказаться");
         }
-        var review = new PartyCampView(run, 2, readOnly: true);
-        Assert.Null(review.Reply(0));
-        Assert.True(run.Play(2, target.Reply(1)!));
-        Assert.False(run.Play(0, payer.Reply(0)!));
+        Assert.True(run.Play(2, new PartyDecision.Decline(2, vote)));
+        Assert.False(run.Play(0, new PartyDecision.Confirm(0, vote)));
         Assert.Equal(1, run.Heroes[0].Count(item));
     }
 }

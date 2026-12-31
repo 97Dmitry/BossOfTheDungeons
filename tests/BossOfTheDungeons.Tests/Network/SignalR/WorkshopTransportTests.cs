@@ -12,9 +12,7 @@ public sealed class WorkshopTransportTests : IDisposable
     public void Dispose() => _folder.Delete(true);
 
     private static GameRequest Pick(RoomView view, string prefix) =>
-        new(view.Attempt, view.Generation, view.Revision, Guid.NewGuid(),
-            Assert.Single(view.Choices, c => c.Id.StartsWith(prefix, StringComparison.Ordinal)).Id,
-            Sequence: view.Sequence);
+        view.Request(Assert.Single(view.Choices, c => c.Id.StartsWith(prefix, StringComparison.Ordinal)).Id);
 
     [Fact]
     public async Task KestrelRefusesGuestOnlyRewardEditThenRunsTheMatchingRouteAcrossBothSeats()

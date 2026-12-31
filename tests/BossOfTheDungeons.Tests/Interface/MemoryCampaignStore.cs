@@ -1,13 +1,17 @@
+using BossOfTheDungeons.Contracts.Replays;
+
 namespace BossOfTheDungeons.Tests.Interface;
 
-// Retain only the serialized inputs between launches. Each read reconstructs
-// an independent game, so mutating a review cannot change the checkpoint.
-internal sealed class MemoryCampaignStore(string path = "run.sqlite") : ICampaignStore, IPartyStore
+// Keep only the starting conditions and accepted decisions between launches.
+internal sealed class MemoryCampaignStore(string path = "run.sqlite") : ICampaignStore
 {
     private bool _inUse;
     public string Location => path;
     public byte[]? Journal { get; set; }
-    public byte[]? Chronicle { get; set; }
+    private Campaign? _start;
+    private bool _network;
+    public RunBook? Chronicle { get; private set; }
+    public bool DamagedChronicle { get; set; }
     public bool FailJournalWrites { get; set; }
     public bool FailChronicleWrites { get; set; }
     public int CheckpointAttempts { get; private set; }
@@ -24,42 +28,47 @@ internal sealed class MemoryCampaignStore(string path = "run.sqlite") : ICampaig
         public void Dispose() => owner._inUse = false;
     }
 
-    private static T? Decode<T>(byte[]? payload, Func<Stream, T> read) where T : class
+    public Campaign? Read()
     {
-        if (payload == null) return null;
-        using var buffer = new MemoryStream(payload, writable: false);
-        return read(buffer);
+        if (Journal == null) return null;
+        if (_start == null) throw new InvalidDataException("Нет начальных условий похода.");
+        var run = _start.Restart();
+        foreach (var decision in DecisionCodec.Decode(Journal))
+            if (!run.Play(decision)) throw new InvalidDataException("Недопустимое решение.");
+        return run;
     }
 
-    public Campaign? Read() => Decode(Journal, Replay.Read);
-    public PartyCampaign? ReadParty() => Decode(Journal, PartyReplay.Read);
-    public NetworkJournal? ReadNetwork() => Decode(Journal, NetworkJournalJson.Read);
-    public SavedRun? ReadForReview() => Decode(Journal, Replay.ReadForReview);
-    public RunBook ReadChronicle() => Decode(Chronicle, RunBookJson.Read) ?? RunBook.Empty;
+    public SavedRun? ReadForReview()
+    {
+        if (Journal == null) return null;
+        if (!_network) return new SavedRun(Read()!);
+        var journal = NetworkJournalJson.Instance.Decode(Journal);
+        return new SavedRun(journal);
+    }
 
-    public void Write(Campaign run) => Checkpoint(stream => Replay.Write(stream, run));
-    public void WriteParty(PartyCampaign run) => Checkpoint(stream => PartyReplay.Write(stream, run));
+    public RunBook ReadChronicle() => DamagedChronicle
+        ? throw new InvalidDataException("Повреждена хроника.") : Chronicle ?? RunBook.Empty;
+
+    public void Write(Campaign run)
+    {
+        CheckpointAttempts++;
+        if (FailJournalWrites) throw new IOException("Сбой записи похода.");
+        _start = run.Restart();
+        Journal = DecisionCodec.Encode(run.History);
+        _network = false;
+    }
 
     public void CreateNetwork(NetworkJournal journal)
     {
         Assert.Null(Journal);
-        Checkpoint(stream => NetworkJournalJson.Write(stream, journal));
-    }
-
-    private void Checkpoint(Action<Stream> write)
-    {
-        CheckpointAttempts++;
-        if (FailJournalWrites) throw new IOException("Сбой записи похода.");
-        using var buffer = new MemoryStream();
-        write(buffer);
-        Journal = buffer.ToArray();
+        Journal = NetworkJournalJson.Instance.Encode(journal);
+        _network = true;
     }
 
     public void WriteChronicle(RunBook book)
     {
         if (FailChronicleWrites) throw new IOException("Сбой записи хроники.");
-        using var buffer = new MemoryStream();
-        book.Write(buffer);
-        Chronicle = buffer.ToArray();
+        Chronicle = book;
+        DamagedChronicle = false;
     }
 }

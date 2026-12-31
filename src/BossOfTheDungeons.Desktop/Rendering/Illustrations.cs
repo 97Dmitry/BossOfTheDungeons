@@ -13,12 +13,6 @@ namespace BossOfTheDungeons.Desktop.Rendering;
 // Bounds are in source pixels. Each sheet has its own gutters and baselines.
 internal sealed class Illustrations : IDisposable
 {
-    private static readonly Rectangle[] Heroes =
-    [
-        new(0, 27, 450, 397), new(461, 62, 397, 355), new(890, 4, 420, 422), new(1330, 0, 430, 424),
-        new(0, 459, 442, 407), new(448, 492, 366, 366), new(840, 458, 443, 409), new(1327, 450, 435, 422)
-    ];
-
     private static Rectangle Bounds(EnemyKind kind, bool enraged) => kind switch
     {
         EnemyKind.Guard => new(5, 58, 376, 348),
@@ -80,7 +74,8 @@ internal sealed class Illustrations : IDisposable
     public Texture2D Brushes { get; }
     public Texture2D Flames { get; }
     public BearLayers Bear { get; }
-    private readonly Texture2D _heroes, _enemies, _skills, _techniques, _legion, _keepers;
+    public FrameLibrary Frames { get; }
+    private readonly Texture2D _enemies, _skills, _techniques, _legion, _keepers;
     public FontSystem Text { get; } = new();
     public FontSystem Title { get; } = new();
 
@@ -94,6 +89,11 @@ internal sealed class Illustrations : IDisposable
             using var stream = Open(name + ".png");
             return Texture2D.FromStream(device, stream, DefaultColorProcessors.PremultiplyAlpha);
         }
+        Frames = new(name =>
+        {
+            using var stream = Open(name + ".png");
+            return Texture2D.FromStream(device, stream, pixels => FrameLibrary.Prepare(name, pixels));
+        });
         Gate = Read("Gate");
         Paths = Read("Paths");
         Equipment = Read("Equipment");
@@ -110,7 +110,6 @@ internal sealed class Illustrations : IDisposable
         _legion = Read("Legion");
         Bear = new(_legion, Additional[1]);
         _keepers = Read("Keepers");
-        _heroes = Read("Heroes");
         _enemies = Read("Enemies");
         _skills = Read("Skills");
         using var regular = Open("DejaVuSansCondensed.ttf");
@@ -140,9 +139,6 @@ internal sealed class Illustrations : IDisposable
             sheet.Width / 5 - 4, sheet.Height / 4 - 4);
         batch.Draw(sheet, area, rect, Color.White * (enabled ? 1f : .45f));
     }
-
-    public (Texture2D Texture, Rectangle Source) HeroFrame(CharacterClassEnum hero) =>
-        (_heroes, Heroes[(int)hero]);
 
     public (Texture2D Texture, Rectangle Source) Traveller(bool bell) =>
         (_travellers, new(bell ? 0 : 887, 0, 887, 887));
@@ -179,9 +175,10 @@ internal sealed class Illustrations : IDisposable
 
     public void Dispose()
     {
+        Frames.Dispose();
         Bear.Dispose();
         foreach (var t in new[] { Gate, Regions, Beyond, Echo, Paths, Equipment, Wardrobe, Courtyard, Residents,
-                     Flooded, _tollkeeper, _travellers, Pixel, Glow, Brushes, Flames, _heroes, _enemies, _skills, _techniques, _legion, _keepers }) t.Dispose();
+                     Flooded, _tollkeeper, _travellers, Pixel, Glow, Brushes, Flames, _enemies, _skills, _techniques, _legion, _keepers }) t.Dispose();
         Text.Dispose();
         Title.Dispose();
     }

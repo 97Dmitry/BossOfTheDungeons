@@ -124,6 +124,7 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
                     actors.Traveller(traveller, top - 16, top - 148, time, still);
                 else if (crypt)
                     actors.Enemy(EnemyKind.Tollkeeper, false, 1052, top - 16, top - 148, time, still);
+                else if (classes) ClassPreview(id, top, time, still);
                 else actors.Hero(id, 1052, top - 16, top - 148, time, still);
             }
         }
@@ -134,6 +135,13 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
         if (game.AdjustHint.Length > 0) c.Button(Stage.Adjust, $"← →   {game.AdjustHint}", false);
         else if (classes) Bottom(game.Rules.Name);
         else if (run != null) Bottom($"Здоровье {run.Battle?.Life ?? run.Hero.Health}/{run.Hero.Stats().Life}   ·   Сид {run.Seed}");
+    }
+
+    private void ClassPreview(CharacterClassEnum hero, int top, float time, bool still)
+    {
+        int size = Math.Min(222, top - 160);
+        actors.ClassPortrait(hero, new(897 - size / 2, (top + 94 - size) / 2, size, size), time, still);
+        actors.Hero(hero, 1184, top - 16, top - 135, time, still);
     }
 
     public void Landing(GameClient client, Controls input, float time)
@@ -170,9 +178,9 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
                 actors.Hero(CharacterClassEnum.Warrior, 907, 407, 271, time, client.Still);
                 actors.Hero(CharacterClassEnum.Mage, 1146, 426, 308, time, client.Still);
             }
-            else if (net?.Title == "Класс героя" && selected < 8)
-                actors.Hero((CharacterClassEnum)selected, 1052, 404, 295, time, client.Still);
-            int top = chosen.Detail.Length > 165 ? 220 : 433;
+            bool classes = net?.Title == "Класс героя" && selected < 8;
+            int top = chosen.Detail.Length > 165 ? (classes ? 326 : 220) : 433;
+            if (classes) ClassPreview((CharacterClassEnum)selected, top, time, client.Still);
             Card(chosen, chosen.Name, net == null ? "Выбрать" : net.Busy ? "Подождите…" : "Подтвердить", top);
         }
         c.Button(Stage.Back, home ? "Esc   Выйти" : "Esc   Назад", false);

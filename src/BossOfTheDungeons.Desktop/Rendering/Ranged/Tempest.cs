@@ -82,8 +82,8 @@ internal static class Tempest
             }
         }
         if (f.Charging) return;
-        float spread = Ease(.02f, .8f, f.T);
-        var crown = new Vector2(f.Target.X - 46 * f.Direction * s, f.Top + 35 * s);
+        float spread = f.Route.Spread(f.T);
+        var crown = f.Route.Crown;
         // Storm branches overhead and descends onto each enemy. A hostile
         // shock instead follows the shortest route straight into the hero.
         var source = shock ? f.Hand : crown;
@@ -94,7 +94,7 @@ internal static class Tempest
             Arc(f.C, f.Hand, crown, f.Top, seed, spread, Iris, gain * .78f);
             Glow(f.C, crown, 100, Sky * (spread * gain * .76f));
         }
-        float leader = shock ? f.T : Math.Max(0, (f.T - .72f) / .28f);
+        float leader = f.Route.Leader(f.T);
         Arc(f.C, source, f.Target, f.Top, -seed, leader, color, gain);
         if (f.Age < 0) return;
         for (int i = 0; i < 6; i++)
@@ -111,8 +111,7 @@ internal static class Tempest
         var c = f.C;
         float s = f.Scale;
         float gain = f.Wind * (1 - Ease(0, .52f, f.Rest));
-        var target = f.Target;
-        var path = new Trail(f.Hand, target, -Vector2.UnitY * (lance ? 0 : Loft(f.Hand, target, 65 * s)));
+        var path = f.Route.Arc(lance ? 0 : 65);
         var tip = path.At(f.T);
         var dir = path.Tangent(f.T);
         var side = new Vector2(-dir.Y, dir.X);
@@ -164,8 +163,7 @@ internal static class Tempest
         for (int i = 0; i < 16; i++)
         {
             float t = Math.Clamp(f.T * (1 + i * .019f) - i * .019f, 0, 1);
-            float h = (i * 83 % 213 - 108) * f.Scale;
-            var arc = new Trail(f.Hand, f.Target, new Vector2(0, -Loft(f.Hand, f.Target, h)));
+            var arc = f.Route.Arc(i * 83 % 213 - 108);
             var tip = arc.At(t);
             var tail = arc.At(Math.Max(0, t - .11f - i % 4 * .04f));
             var color = i % 3 == 0 ? Sky : Amber;
@@ -196,9 +194,9 @@ internal static class Tempest
         float gain = f.Wind * f.Fade;
         // A pointed vault rises out of two buttresses. Narrow lancet windows
         // inside the vault fill with light before the centre shaft drops.
-        float height = (f.Floor - f.Top - 12) * Ease(0, .63f, f.T);
         var foot = new Vector2(f.Target.X, f.Floor);
-        var apex = foot - Vector2.UnitY * height;
+        var apex = f.Route.Vault(f.T);
+        float height = f.Floor - apex.Y;
         var c = f.C;
         if (f.Primary)
         {
@@ -265,7 +263,7 @@ internal static class Tempest
             new Vector2(f.Hand.X + f.Direction * 44 * f.Scale, Max(f.Top + 7, f.Hand.Y - 94 * f.Scale));
         if (f.Primary || funeral) Bell(f, pivot, brass, funeral);
         if (f.Charging) return;
-        var source = funeral ? pivot + Vector2.UnitY * (94 * f.Scale) : f.Hand;
+        var source = f.Route.Toll;
         // The compression travels at the leading edge. Trailing harmonics
         // follow with a phase lag, passing through the victim as they fade.
         int voices = f.Art == RangedArt.Overtone ? 6 : 3;

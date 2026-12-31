@@ -24,6 +24,7 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
 
     private readonly PartyMotion _motion = new();
     public RoomBattle? Ending => _motion.Ending;
+    public BossEntrance? Entrance => _motion.Entrance;
     public bool Bracing => _motion.Film?.Current.Gesture == Gesture.Brace;
     public void Skip() => _motion.Skip();
 
@@ -60,17 +61,24 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
         return signal.Ready ? $"Готов · В{foe + 1}" : $"Цель В{foe + 1}";
     }
 
+    internal static string Location(RoomBattle battle) =>
+        battle.District is { } district ? Atlas.Describe(district).Name :
+        battle.Enemies is [{ Kind: EnemyKind.Tollkeeper }] ? Dungeon.Describe(Route.Secret, battle.Depth).Name :
+        battle.Atlas ? "Атлас" : Dungeon.Region(battle.Depth);
+
     public void Draw(NetworkSession net, RoomBattle battle, float time, bool still)
     {
+        if (Entrance != null)
+        {
+            actors.DrawEntrance(Entrance, time);
+            return;
+        }
         int heroes = battle.Heroes.Length, foes = battle.Enemies.Length;
         // A high volley or a wide afterglow must not cover the public HUD.
         _motion.Draw(actors, battle, time, still);
         c.Fill(0, 0, Stage.Width, 62, Ink * .95f);
         c.Fill(0, 61, Stage.Width, 1, Gold);
-        string title = battle.District is { } district ? Atlas.Describe(district).Name :
-            battle.Enemies is [{ Kind: EnemyKind.Tollkeeper }] ? Dungeon.Describe(Route.Secret, battle.Depth).Name :
-            battle.Atlas ? "Атлас" : Dungeon.Region(battle.Depth);
-        c.Label(title, 36, 11, 34, Gold, 430, title: true);
+        c.Label(Location(battle), 36, 11, 34, Gold, 430, title: true);
         string who = battle.Brace != null ? "Щит к щиту" :
             Ending != null ? "Завершение боя" : battle.ActiveSeat is not { } active ? "Отряд" :
             active == net.Room!.Seat ? "Ваш ход" : $"Ходит {battle.Heroes[active].Name}";
@@ -89,8 +97,11 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
                 badge = $"−{pair.Cost} М   ·   +{gain} Б";
                 highlighted = true;
             }
-            Panel(Card(~h.Seat, heroes), $"Г{h.Seat + 1}  {h.Name}", h.Life, h.MaxLife, h.Initiative,
-                h.Readiness, h.Guarded ? "Защита · " + state : state, h.Effects, highlighted, badge);
+            var card = Card(~h.Seat, heroes);
+            Panel(card, $"Г{h.Seat + 1}  {h.Name}", h.Life, h.MaxLife, h.Initiative,
+                h.Readiness, h.Guarded ? "Защита · " + state : state, h.Effects, highlighted, badge, portrait: true);
+            actors.ClassPortrait(h.Class, new(card.Left + 5, badge.Length > 0 ? 69 : 78, 22, 22),
+                time + h.Seat * .6f, still || !h.Online || h.Life == 0);
         }
 
         foreach (var e in battle.Enemies)
@@ -141,13 +152,14 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
     }
 
     private void Panel(Rectangle card, string name, int hp, int max, float speed, int ready,
-        string state, RoomEffect[] effects, bool active, string badge)
+        string state, RoomEffect[] effects, bool active, string badge, bool portrait = false)
     {
         int x = card.Center.X, left = card.X, w = card.Width;
         c.Fill(left, card.Y, w, card.Height, Ink * .92f);
         c.Frame(card, active ? Gold : Brass, active ? 2 : 1);
         int inset = badge.Length > 0 ? 0 : 11;
-        c.Label(name, x, 68 + inset, 23, active ? Gold : Paper, w - 12, true, true);
+        int icon = portrait ? 26 : 0;
+        c.Label(name, x + icon / 2, 68 + inset, 23, active ? Gold : Paper, w - 12 - icon, true, true);
         c.Fill(left + 6, 94 + inset, (int)((w - 12) * (double)hp / max), 23, new Color(152, 40, 54));
         c.Label($"{hp} / {max}", x, 93 + inset, 21, Paper, w - 12, true);
         c.Label(state, x, 118 + inset, 21, Teal, w - 12, true);

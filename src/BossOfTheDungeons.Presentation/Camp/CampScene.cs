@@ -69,7 +69,7 @@ internal static class CampScene
         if (menu >= 13)
         {
             int floor = (menu + 11) / 2;
-            Sprites.Hero(hero.Class).Paint(c, left / 2 - 7, floor, Sprites.Accent(hero.Class), Tone.Gold);
+            BattlePoses.Portrait(c, hero.Class, left / 2 - 7, floor, view.Phase);
             Sprites.Fire(c, left / 2 + 7, floor, view.Phase);
             if (floor + 1 < menu - 1) c.Rule(2, floor + 1, left - 4, Tone.Edge);
         }

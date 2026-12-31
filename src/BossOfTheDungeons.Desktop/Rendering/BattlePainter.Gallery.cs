@@ -8,6 +8,21 @@ namespace BossOfTheDungeons.Desktop.Rendering;
 
 internal sealed partial class BattlePainter
 {
+    public void ClassPortrait(CharacterClassEnum hero, Rectangle area, float time, bool still)
+    {
+        int index = (int)hero;
+        var texture = art.Frames.Get(index < 4 ? "PortraitsOne" : "PortraitsTwo");
+        int frame = Frames.Portrait(time, still);
+        var source = new Rectangle(frame * texture.Width / 4 + 3, index % 4 * texture.Height / 4 + 3,
+            texture.Width / 4 - 6, texture.Height / 4 - 6);
+        batch.Draw(texture, area, source, Color.White);
+        c.Frame(area, Brass);
+        if (area.Width < 40) return;
+        area.Inflate(4, 4);
+        c.Frame(area, Gold);
+        c.Gem(area.Center.X, area.Bottom, 6, Teal);
+    }
+
     // Each lit point follows a painted detail (e.g. the coin, the vial or the bow).
     private readonly record struct Accent(int X, int Y, Color Tone);
 

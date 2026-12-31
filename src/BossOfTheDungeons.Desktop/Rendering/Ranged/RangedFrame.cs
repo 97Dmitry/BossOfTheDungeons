@@ -17,10 +17,18 @@ internal enum BrushKind { Beam, Plume, Mist, Shard }
 
 // One sample per confirmed contact. Hand follows the actor during preparation
 // and is fixed at the release joint during flight. Target is the victim's chest.
-internal readonly record struct RangedFrame(Canvas C, ActionClip Clip, StrikePath Path, Vector2 Hand,
-    Vector2 Target, int Slot, int Hit, bool Primary, int Floor, float Top, float Scale,
+internal readonly record struct RangedFrame(Canvas C, StrikePath Path, FlightPath Route,
     float Time, float Age, float Wind, float T, float Rest)
 {
+    public ActionClip Clip => Route.Clip;
+    public Vector2 Hand => Route.Hand;
+    public Vector2 Target => Route.Target;
+    public int Slot => Route.Slot;
+    public int Hit => Route.Hit;
+    public int Floor => Route.Floor;
+    public float Top => Route.Top;
+    public float Scale => Route.Scale;
+    public bool Primary => Slot == Clip.Target;
     public RangedArt Art => Clip.Art;
     public int Direction => Clip.Direction;
     public float Fade => 1 - Pose.Ease(.08f, 1, Rest);
@@ -34,12 +42,9 @@ internal readonly record struct RangedFrame(Canvas C, ActionClip Clip, StrikePat
         float age = film.Time - mark.At;
         if (!Active(clip, mark.Hit, age)) return;
         var path = new StrikePath(art, film, clip, seconds);
-        var victim = film.Position(mark.Target);
-        bool party = film.First < -1;
-        var frame = new RangedFrame(c, clip, path, path.Source(mark.At), victim.Centre, mark.Target,
-            mark.Hit, mark.Target == clip.Target, victim.Floor, party ? 208 : 92, party ? .74f : 1,
-            film.Time - clip.Start, age, Charge(clip, mark.Hit, age),
-            Math.Clamp(1 + age / clip.Flight, 0, 1), Math.Clamp(age / clip.Motion.Recovery, 0, 1));
+        var (wind, t, rest) = Progress(clip, mark.Hit, age);
+        var frame = new RangedFrame(c, path, FlightPath.For(film, mark, path),
+            film.Time - clip.Start, age, wind, t, rest);
         if (clip.Foe is { } kind)
         {
             Invocation.Draw(frame, kind);
@@ -75,4 +80,6 @@ internal readonly record struct RangedFrame(Canvas C, ActionClip Clip, StrikePat
         age >= -clip.Flight - Windup(clip, hit) && age < clip.Motion.Recovery;
     internal static float Charge(ActionClip clip, int hit, float age) =>
         Math.Clamp(1 + (age + clip.Flight) / Windup(clip, hit), 0, 1);
+    internal static (float Wind, float T, float Recovery) Progress(ActionClip clip, int hit, float age) =>
+        (Charge(clip, hit, age), Math.Clamp(1 + age / clip.Flight, 0, 1), Math.Clamp(age / clip.Motion.Recovery, 0, 1));
 }

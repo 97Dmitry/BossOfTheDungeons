@@ -18,6 +18,17 @@ internal sealed class Canvas(int width, int height, bool halfColors)
         cell = new Cell(glyph, ink, back ?? cell.Back);
     }
 
+    public void Light(int center, int y, int radius, Tone back)
+    {
+        if ((uint)y >= height) return;
+        int right = Math.Min(width - 1, center + radius);
+        for (int x = Math.Max(0, center - radius); x <= right; x++)
+        {
+            ref var cell = ref _cells[y * width + x];
+            cell = cell with { Back = back };
+        }
+    }
+
     public void Fill(int x, int y, int w, int h, Tone tone)
     {
         int left = Math.Max(0, x);

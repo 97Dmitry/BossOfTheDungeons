@@ -255,15 +255,7 @@ internal sealed class ActionClip
         if (Gesture == Gesture.Stagger) return Pose.Hurt(t);
         if (Gesture is Gesture.Drink or Gesture.Mend) return Pose.Heal(t);
 
-        // A blade peaks on contact. A ranged attack peaks on release, so a
-        // second dart can leave the hand while the first is still in flight.
-        float peak = Melee ? .55f : .32f;
-        float first = Melee ? Hit : Hit - Flight;
-        int hit = Math.Clamp((int)MathF.Floor((time - first) / Cadence + .75f), 0, Hits - 1);
-        float age = time - (first + Cadence * hit);
-        float before = hit == 0 ? first - Arrival : Cadence * .75f;
-        float after = hit + 1 == Hits ? _follow + (Melee ? 0 : Flight) : Cadence * .25f;
-        float phase = age <= 0 ? peak * (1 + age / before) : peak + (1 - peak) * age / after;
+        var (phase, hit) = StrikeTiming(time);
         return Gesture switch
         {
             Gesture.Bow => Pose.Shoot(Art, phase),
@@ -271,5 +263,19 @@ internal sealed class ActionClip
             _ when Foe is { } kind => EnemyMotion.Strike(kind, Move, Style, phase),
             _ => Pose.Strike(Style, phase, hit)
         };
+    }
+
+    // Both the painted animation and its effects peak on contact for blades
+    // and on release for projectiles, including overlapping flights.
+    public (float Phase, int Hit) StrikeTiming(float time)
+    {
+        float peak = Melee ? .55f : .32f;
+        float first = Melee ? Hit : Hit - Flight;
+        int hit = Math.Clamp((int)MathF.Floor((time - first) / Cadence + .75f), 0, Hits - 1);
+        float age = time - (first + Cadence * hit);
+        float before = hit == 0 ? first - Arrival : Cadence * .75f;
+        float after = hit + 1 == Hits ? _follow + (Melee ? 0 : Flight) : Cadence * .25f;
+        float phase = age <= 0 ? peak * (1 + age / before) : peak + (1 - peak) * age / after;
+        return (phase, hit);
     }
 }

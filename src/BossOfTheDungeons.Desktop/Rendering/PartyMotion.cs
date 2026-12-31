@@ -8,15 +8,24 @@ namespace BossOfTheDungeons.Desktop.Rendering;
 internal sealed class PartyMotion
 {
     private RoomView? _previous;
+    internal BossEntrance? Entrance { get; private set; }
     internal PartyFilm? Film { get; private set; }
     internal RoomBattle? Ending => Film == null ? null : _previous?.FinalBattle;
-    public void Skip() => Film = null;
+    public void Skip()
+    {
+        Entrance = null;
+        Film = null;
+    }
     public static int Left(int seat, int heroes) => 24 + (2 * seat + 1) * 334 / heroes;
     public static int Right(int slot, int foes) => 748 + (2 * slot + 1) * 334 / foes;
 
     public void Update(RoomView? view, float delta, bool still, FeedbackTrack? feedback = null)
     {
-        Film?.Advance(delta);
+        if (Entrance != null)
+        {
+            if (Entrance.Advance(delta)) Entrance = null;
+        }
+        else Film?.Advance(delta);
         if (Film?.Ended == true) Skip();
         var old = _previous?.Battle ?? _previous?.FinalBattle;
         var now = view?.Battle ?? view?.FinalBattle;
@@ -51,6 +60,8 @@ internal sealed class PartyMotion
                 return;
             }
             var film = new PartyFilm(_previous.Battle, now);
+            Entrance = !still && _previous.Battle == null && view.Battle != null
+                ? BossEntrance.From(now, film) : null;
             feedback?.Play(film, still, opening: _previous.Battle == null);
             Film = still || film.Ended ? null : film;
         }

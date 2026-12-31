@@ -69,9 +69,7 @@ internal static class Inferno
     {
         float age = Max(0, f.Age);
         if (age >= .22f) return;
-        float rise = Min(f.Hand.Y, f.Target.Y) - f.Top - 39;
-        float loft = Math.Clamp((65 + f.Slot * 38) * f.Scale, 0, Max(0, rise));
-        var arc = new Trail(f.Hand, f.Target, -Vector2.UnitY * loft);
+        var arc = f.Route.Comet;
         float s = f.Scale * (1 - Ease(0, .17f, age));
         float distance = f.T + age / f.Clip.Flight;
         var front = arc.At(f.T);
@@ -93,22 +91,22 @@ internal static class Inferno
         }
         Glow(f.C, front, (int)(157 * s), Flame * .79f);
         var head = front + dir * (32 * s);
-        f.C.Fire(front - dir * (266 * s), head, 147 * s, f.Time + f.Slot * .09f, 1);
-        f.C.Fire(front - dir * (185 * s) + cross * (14 * s), head, 96 * s, f.Time + .17f, .6f);
+        float length = Min(266 * s, Vector2.Distance(f.Hand, front));
+        float width = s * (.42f + .58f * Ease(0, .28f, f.T));
+        f.C.Fire(front - dir * length, head, 147 * width, f.Time + f.Slot * .09f, 1);
+        f.C.Fire(front - dir * (.70f * length) + cross * (14 * width), head, 96 * width, f.Time + .17f, .6f);
     }
 
     private static void Breath(RangedFrame f)
     {
         float fade = 1 - Ease(0, .29f, f.Age);
         if (fade <= 0) return;
-        float p = f.T;
         var axis = f.Target - f.Hand;
         var dir = Vector2.Normalize(axis);
         var side = new Vector2(dir.Y, -dir.X);
-        var throat = f.Joint(.84f, .4f);
-        if (Vector2.DistanceSquared(throat, f.Hand) > 85 * 85) throat = f.Hand;
-        var front = Vector2.Lerp(throat, f.Target, p);
-        float span = p * f.Scale;
+        var throat = f.Route.Joint;
+        var front = f.Route.Emitter(f.T);
+        float span = f.T * f.Scale;
         float curl = 29 * Sin(11 * f.Time) * span;
         var end = front + side * curl;
         f.C.Fire(end, throat, 346 * span, f.Time, fade, jet: true);
@@ -164,12 +162,10 @@ internal static class Inferno
         bool forge = f.Art == RangedArt.Forge;
         bool flare = f.Art == RangedArt.Flare;
         float t = f.T;
-        var origin = new Vector2(f.Target.X, f.Floor - 5);
-        var gate = new Vector2(f.Target.X, f.Top + 16);
         // Trace the route over the floor before a vent erupts, or send
         // molten metal up to the mould above the victim.
-        var start = forge ? gate : origin;
-        var edge = new Trail(f.Hand, start, new Vector2(0, forge ? 22 : 52));
+        var edge = f.Route.Vent;
+        var start = edge.To;
         edge.Ribbon(f.C, Ease(0, .65f, t), .4f, 14, Flame, 1 - Ease(.64f, 1, t));
         float open = Ease(.29f, .68f, t);
         float width = open * f.Scale;
@@ -190,7 +186,7 @@ internal static class Inferno
             for (int i = -5; i <= 5; i++)
             {
                 float swing = Sin(f.Time * 17 + 2 * i);
-                var foot = origin + Vector2.UnitX * (i * width * 17);
+                var foot = start + Vector2.UnitX * (i * width * 17);
                 var end = tip + new Vector2(i * (flare ? 29 : 14) + swing * 20,
                     Abs(i) * 7 - Ease(0, .18f, f.Age) * (143 + swing * 42)) * width;
                 end.Y = Max(f.Top, Min(end.Y, foot.Y));
@@ -204,7 +200,7 @@ internal static class Inferno
     private static void Mantle(RangedFrame f)
     {
         float p = Ease(0, .42f, f.T);
-        var start = f.Joint(.5f, .53f);
+        var start = f.Route.Joint;
         for (int i = 0; i < 9; i++)
         {
             float arc = (i - 4) * .19f;

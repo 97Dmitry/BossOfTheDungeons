@@ -22,9 +22,8 @@ internal static class Archery
         bool crossbow = f.Direction < 0;
         var accent = needle ? Venom : crossbow ? Jade : volley ? Teal : pin ? Fire : Gold;
         float size = f.Scale * (needle ? .72f : crossbow ? .83f : 1);
-        float height = needle ? 79 - 63 * (f.Hit % 3) : pin ? 18 : volley ? 93 + f.Slot * 35 : 52;
-        var target = f.Target + Vector2.UnitY * (needle ? (f.Hit % 3 - 1) * 29 * f.Scale : 0);
-        var path = Arc(f, f.Hand, target, height);
+        var path = f.Route.Arrow();
+        var target = path.To;
         if (f.Primary && !needle && f.Ranger)
             Bowstring(f, accent);
         if (f.Charging)
@@ -40,7 +39,9 @@ internal static class Archery
             }
             else if (f.Ranger)
             {
-                var nock = f.Joint(.505f, .318f);
+                // The draw is painted into the early frames.
+                if (f.Wind < .57f) return;
+                var nock = f.Path.Bow.Nock;
                 dir = Vector2.Normalize(point - nock);
                 size = Vector2.Distance(point, nock) / 144;
             }
@@ -54,7 +55,7 @@ internal static class Archery
         if (volley && !f.Clip.MultipleTargets)
             for (int i = -1; i <= 1; i += 2)
             {
-                var flank = Arc(f, f.Hand, target + Vector2.UnitY * (i * 34 * size), height - 60 * i);
+                var flank = f.Route.Arrow(i);
                 var head = flank.At(f.T);
                 var direction = flank.Tangent(f.T);
                 float fade = 1 - Pose.Ease(0, .08f, f.Age);
@@ -98,21 +99,11 @@ internal static class Archery
         Shaft(f.C, tip, axis, size, accent, f.Fade, needle, pin);
     }
 
-    private static Trail Arc(RangedFrame f, Vector2 from, Vector2 target, float height)
-    {
-        float rise = Math.Min(height * f.Scale, Math.Abs(target.X - from.X) * .32f);
-        float a = MathF.Sqrt(Math.Max(0, from.Y - f.Top - 12));
-        float b = MathF.Sqrt(Math.Max(0, target.Y - f.Top - 12));
-        return new(from, target, new(0, -Math.Min(rise, .25f * (a + b) * (a + b))));
-    }
-
     private static void Bowstring(RangedFrame f, Color accent)
     {
         float elapsed = f.Age + f.Clip.Flight;
-        if (elapsed > .155f) return;
-        var top = f.Joint(.706f, .018f);
-        var bottom = f.Joint(.73f, .62f);
-        var nock = f.Joint(.505f, .318f);
+        if (elapsed > .155f || f.Wind < .57f) return;
+        var (top, nock, bottom) = f.Path.Bow;
         if (!f.Charging)
         {
             var rest = (top + bottom) * .5f;
@@ -181,7 +172,7 @@ internal static class Archery
             var offset = new Vector2(6 * i * i, 19 * i) * f.Scale;
             var origin = f.Hand + offset * f.Wind;
             origin.Y = Math.Max(origin.Y, f.Top + 16);
-            var path = Arc(f, origin, f.Target + Vector2.UnitY * (i * 17 * f.Scale), 62 - i * 36);
+            var path = f.Route.Shaft(origin, f.Target + Vector2.UnitY * (i * 17 * f.Scale), 62 - i * 36);
             var tip = path.At(f.T);
             var dir = path.Tangent(f.T);
             float scale = f.Scale * (1 - Math.Abs(i) * .12f) * f.Wind;

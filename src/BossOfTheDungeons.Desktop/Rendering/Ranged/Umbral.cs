@@ -93,7 +93,7 @@ internal static class Umbral
         {
             float t = f.T * (1 - (1 - f.T) * i * .35f);
             float bend = i == 2 ? -53 : i == 1 ? 145 : 63;
-            var arc = new Trail(f.Hand, f.Target, new(0, -Loft(f.Hand, f.Target, bend * f.Scale)));
+            var arc = f.Route.Arc(bend);
             var centre = arc.At(t);
             var tangent = arc.Tangent(t);
             float size = (flock ? .72f : 1.18f) * f.Scale * Ease(0, .19f, t) * (1 - Ease(0, .48f, f.Rest));
@@ -282,9 +282,8 @@ internal static class Umbral
     {
         bool rain = f.Art == RangedArt.Plague;
         float spread = Ease(0, .68f, f.T);
-        float height = rain ? f.Top + 63 * f.Scale : f.Floor - 43 * f.Scale;
-        var front = new Vector2(f.Target.X, height);
-        var travel = new Trail(f.Hand, front, new Vector2(0, rain ? -Loft(f.Hand, front, 35) : 57));
+        var travel = f.Route.Smoke;
+        float height = travel.To.Y;
         // Uneven eddies form a moving smoke front. Spores hang above the
         // fighters, while the thief's low fog spills over the floor and rises.
         for (int i = 0; i < 18; i++)
@@ -320,7 +319,7 @@ internal static class Umbral
         bool flower = f.Art == RangedArt.Bloom;
         var origin = new Vector2(f.Target.X, f.Floor);
         float grow = Ease(0, .74f, f.T);
-        var sting = new Trail(f.Hand, f.Target, new(0, -Loft(f.Hand, f.Target, 89 * f.Scale)));
+        var sting = f.Route.Arc(89);
         for (int stem = -1; stem <= 1; stem++)
         {
             var last = flower ? origin : f.Hand;

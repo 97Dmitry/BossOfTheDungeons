@@ -5,12 +5,15 @@ using Microsoft.Xna.Framework;
 
 namespace BossOfTheDungeons.Desktop.Rendering;
 
-// Sample the same bone, cell aspect ratio, facing and idle clock as ActorRig.
+// Painted frames own the spell emitters. The articulated paw and melee trails
+// still use continuous paths between their key poses.
 // A blade leaves a trace of where its tip was. Projectiles leave the hand
 // at release and then travel independently of their owner's recovery.
 internal readonly struct StrikePath
 {
     private readonly ActionClip _clip;
+    private readonly Fighter _actor;
+    private readonly bool _enraged;
     private readonly Skeleton _rig;
     private readonly float _seconds;
     private readonly int _width, _height;
@@ -28,11 +31,14 @@ internal readonly struct StrikePath
         _current = film.Sample(clip.Actor);
         _position = film.Position(clip.Actor);
         var actor = film.Actor(clip.Actor);
+        _actor = actor;
+        _enraged = clip.Actor >= 0 && film.Enraged(clip.Actor);
         bool player = clip.Actor < 0;
         _rig = player ? Skeleton.For(actor.Class) : Skeleton.For(actor.Kind);
         Ranger = player && actor.Class == CharacterClassEnum.Ranger;
         _seconds = seconds + (player ? 0 : (int)actor.Kind * .31f);
-        var source = player ? art.HeroFrame(actor.Class).Source : art.EnemyFrame(actor.Kind, film.Enraged(clip.Actor)).Source;
+        var source = player ? FrameAtlas.Hero(actor.Class).Frames[Frames.Ready].Source :
+            art.EnemyFrame(actor.Kind, _enraged).Source;
         float scale = (float)actor.Home.Size / Math.Max(source.Width, source.Height);
         _width = (int)(source.Width * scale);
         _height = (int)(source.Height * scale);
@@ -42,7 +48,7 @@ internal readonly struct StrikePath
         {
             AttackStyle.Claw => BearArm.Claw(1),
             _ when !player && actor.Kind == EnemyKind.Widow =>
-                film.Enraged(clip.Actor) ? new(.68f, .38f) : new(.64f, .70f),
+                _enraged ? new(.68f, .38f) : new(.64f, .70f),
             _ when !player && actor.Kind == EnemyKind.Leech => new(.633f, .37f),
             _ when !player && clip.Melee => actor.Kind switch
             {
@@ -54,25 +60,6 @@ internal readonly struct StrikePath
                 _ when _rig.Tool.Radius > 0 => new(_rig.Tool.X2, _rig.Tool.Y2),
                 _ => new(_rig.Grip, .48f)
             },
-            AttackStyle.Shot when Ranger => new(.986f, .32f),
-            AttackStyle.Shot when !player => new(.99f, .39f),
-            AttackStyle.Spell when !player => actor.Kind switch
-            {
-                EnemyKind.Chimera => new(.89f, .53f),
-                EnemyKind.Oracle => new(.914f, .354f),
-                EnemyKind.Kiln => new(.575f, .57f),
-                EnemyKind.Wisp => new(.736f, .43f),
-                EnemyKind.Astronomer => new(.79f, .227f),
-                EnemyKind.Namesake => new(.792f, .279f),
-                EnemyKind.Gardener => new(.917f, .352f),
-                EnemyKind.Iva => new(.814f, .157f),
-                EnemyKind.Tollkeeper => new(.835f, .50f),
-                EnemyKind.Ringer => new(.858f, .537f),
-                EnemyKind.Smelter => new(.175f, .64f),
-                EnemyKind.Cinderling => new(.71f, .275f),
-                _ => new(_rig.Grip, .48f)
-            },
-            _ when _rig.Form == RigType.Caster => new(.87f, .32f),
             _ => new(_rig.Grip, .48f)
         };
     }
@@ -91,7 +78,38 @@ internal readonly struct StrikePath
 
     public Vector2 Joint(float u, float v) => Project(new(u, v), _time);
     public Vector2 Claw(int index, float at) => Project(BearArm.Claw(index), at);
-    public Vector2 Source(float contact) => Project(_grip, _clip.Melee ? _time : Math.Min(_time, contact - _clip.Flight));
+    private Vector2 AtFrame(float at)
+    {
+        int frame = Frames.Action(_clip, at);
+        var spot = _clip.Position(at);
+        return _clip.Actor < 0 ? FrameSockets.Weapon(_actor.Class, frame, spot) :
+            FrameSockets.Invocation(_actor.Kind, _enraged, frame, spot);
+    }
+
+    public Vector2 Emitter => AtFrame(_time);
+    public (Vector2 Top, Vector2 Nock, Vector2 Bottom) Bow => FrameSockets.Bow(Frames.Action(_clip, _time), _position);
+
+    public Vector2 Source(float contact)
+    {
+        if (_clip.Melee) return _clip.Actor < 0 ? Emitter : Project(_grip, _time);
+        return AtFrame(Math.Min(_time, contact - _clip.Flight));
+    }
+
+    private Vector2 Tip(Vector2 tip, float at, float contact)
+    {
+        if (_clip.Actor >= 0) return Project(tip, at);
+        // Sweep across the gap between the drawn poses. A second cut runs
+        // in the opposite direction without a second trip to the defender.
+        var spot = _clip.Position(contact);
+        bool rising = _clip.StrikeTiming(contact).Hit % 2 == 1;
+        var start = FrameSockets.Weapon(_actor.Class, rising ? 12 : 11, spot);
+        var strike = FrameSockets.Weapon(_actor.Class, 13, spot);
+        var end = FrameSockets.Weapon(_actor.Class, rising ? 11 : 12, spot);
+        if (at >= contact) return Vector2.Lerp(strike, end, Pose.Ease(contact + .03f, contact + .14f, at));
+        float progress = Pose.Ease(contact - _clip.Flight, contact, at);
+        var arc = new Vector2(strike.X, start.Y);
+        return Vector2.Lerp(Vector2.Lerp(start, arc, progress), Vector2.Lerp(arc, strike, progress), progress);
+    }
 
     public void Trace(Canvas canvas, float contact, Color tint)
     {
@@ -99,11 +117,11 @@ internal readonly struct StrikePath
         float opacity = Pose.Ease(-_clip.Flight, -.055f, age) * (1 - Pose.Ease(.035f, .156f, age));
         if (opacity <= 0) return;
         var tip = new Vector2(_rig.Tool.X2, _rig.Tool.Y2);
-        var last = Project(tip, _time);
+        var last = Tip(tip, _time, contact);
         Trail.Glow(canvas, last, 54, tint * (.75f * opacity));
         for (int i = 1; i <= 10; i++)
         {
-            var next = Project(tip, _time - .012f * i);
+            var next = Tip(tip, _time - .012f * i, contact);
             float gain = opacity * (11 - i) / 10;
             Trail.Stroke(canvas, next, last, 16 - i, tint * (gain * .75f));
             Trail.Stroke(canvas, next, last, 6 - i / 2, Canvas.Paper * gain);

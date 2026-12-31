@@ -74,6 +74,7 @@ public sealed partial class PartyTerminal
         int selected = 0, scroll = 0;
         string[]? preview = null;
         bool fresh = false;
+        RoomView? shown = null;
         Key editing = Key.Ignore;
         string text = "";
         string? confirmation = null;
@@ -120,6 +121,9 @@ public sealed partial class PartyTerminal
                     _ => _notice ?? (filter.Length > 0 ? $"Поиск · {filter} · Esc сбросить" : null)
                 };
                 var page = PageFor(view, notice, preview);
+                if (!ReferenceEquals(shown, Current) && BattleReel.Room(shown, Current) is { } reel)
+                    page = page with { Reel = reel, PlayImpact = true };
+                shown = Current;
                 if (editing != Key.Ignore) page = page with { Footer = "Enter подтвердить · Esc отменить" };
                 var input = screen.ReadUntil(page, selected, scroll, editing != Key.Ignore, () => reader.TryPeek(out _));
                 if (input.Key == Key.Quit) return true;

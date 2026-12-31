@@ -8,7 +8,7 @@ internal sealed class BattleScreen(Session session)
     public bool Open()
     {
         int selected = 0, target = 0;
-        bool fresh = false;
+        bool fresh = session.TakeOpening();
         while (Run.Battle is { } battle && Run.DecisionsLeft > 0 && !session.Finished && !session.Menu.Exiting)
         {
             var view = new BattleView(Hero, battle, Run.Seed, target, Run.LastAction);
@@ -50,6 +50,8 @@ internal sealed class BattleScreen(Session session)
             }
             int level = Hero.Level;
             if (!session.Play(new Decision.Act(command))) continue;
+            if (Run.Battle == null && Run.LastAction is { } ending)
+                session.Menu.Ending = BattleReel.Solo(Hero.Class, ending.Result.Next, ending);
             if (session.Finished) return true;
             fresh = true;
             if (Run.LastReturned) PrayerScreen.Returned(session);

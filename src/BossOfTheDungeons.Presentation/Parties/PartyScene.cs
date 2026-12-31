@@ -54,13 +54,13 @@ internal static class PartyScene
         }
 
         int floor = top + 12;
-        bool illustrate = view.Bottom >= floor + 10 &&
+        bool illustrate = view.Bottom >= floor + 7 &&
             battle.Heroes.All(h => Sprites.Hero(h.Class).Width < cell) &&
             battle.Enemies.All(e => Sprites.Monster(e.Kind).Width < cell);
         var canvas = view.Screen;
         int middle = view.Width * battle.Heroes.Length / count;
         if (illustrate && canvas.HalfColors)
-            BattleBackdrop.Draw(canvas, battle.Depth, battle.Atlas, battle.Trial, top + 5, floor, middle, view.Phase,
+            BattleBackdrop.Draw(canvas, battle.Depth, battle.Atlas, battle.Trial, top + 5, floor, middle, view.Page.PlayImpact ? 0 : view.Phase,
                 flooded: battle.Enemies is [{ Kind: EnemyKind.Tollkeeper }]);
 
         void Fighter(int n, string label, int hp, int max, float speed, int ready, RoomEffect[] effects,
@@ -79,7 +79,7 @@ internal static class PartyScene
             canvas.Text(x, top + 3, width, meter, Tone.Teal, true);
             string summary = effects.Length == 0 ? note : Labels.ShortEffects(effects.Select(e => e.Kind), width);
             canvas.Text(x, top + 4, width, summary, effects.Length > 0 ? Tone.Violet : Tone.Copper, true);
-            if (illustrate) sprite.Paint(canvas, x + width / 2, floor, accent, ink);
+            if (illustrate && view.Playing == null) sprite.Paint(canvas, x + width / 2, floor, accent, ink);
         }
 
         foreach (var h in battle.Heroes)
@@ -100,6 +100,7 @@ internal static class PartyScene
             Fighter(battle.Heroes.Length + e.Index, label, e.Health, e.MaxHealth,
                 e.Initiative, e.Readiness, e.Effects, note, Sprites.Monster(e.Kind), Sprites.Accent(e.Kind), Tone.Red, false, targeted);
         }
+        if (illustrate && view.Playing is { } reel) BattleImpact.Draw(view, reel, middle, floor, 1);
         int rule = illustrate ? floor + 1 : top + 5;
         canvas.Rule(0, rule, canvas.Width, Tone.Mist);
         canvas.Put(middle, rule, '◆', Tone.Gold);

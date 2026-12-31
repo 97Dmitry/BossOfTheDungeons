@@ -6,6 +6,7 @@ internal sealed class Menu(ITerminal terminal)
     public Discoveries Knowledge { get; set; } = Discoveries.Empty;
     public void OpenEncyclopedia(Campaign run) => Encyclopedia.Show(this, Knowledge.Include(run));
     public string? Warning { get; set; }
+    public BattleReel? Ending { get; set; }
 
     public int Choose(Page page, int start = 0) => Choose(() => page, start);
 
@@ -21,7 +22,13 @@ internal sealed class Menu(ITerminal terminal)
         {
             int count = page.Options.Count;
             selected = Math.Clamp(selected, 0, count - 1);
-            var input = terminal.Read(page with { Notice = Warning ?? page.Notice, PlayImpact = playImpact }, selected, scroll);
+            var input = terminal.Read(page with
+            {
+                Notice = Warning ?? page.Notice,
+                PlayImpact = playImpact || Ending != null,
+                Reel = Ending ?? page.Reel
+            }, selected, scroll);
+            Ending = null;
             playImpact = false;
             switch (input.Key)
             {

@@ -88,14 +88,16 @@ internal sealed partial class DungeonGame : Game
             var pad = GamePad.GetState(PlayerIndex.One, GamePadDeadZone.Circular);
             bool consumed = SettingsInput(keys, mouse, pad);
             var playback = _controls.Read(_client, Bounds, keys, mouse, IsActive && !consumed, pad,
-                _battle.Playing || _room.Ending != null || _room.Bracing);
+                _battle.Playing || _room.Ending != null || _room.Bracing || _room.Entrance != null);
             if (previousScreen is Screen.Log or Screen.Review && previousScreen != _client.Solo?.Screen)
                 _feedback.Reset();
             if (IsActive && !consumed && !_battle.Playing && _client.Solo is { Screen: Screen.Camp } camp)
                 Walk(camp, Controls.Direction(keys, pad), delta);
             // Room updates remain live under the overlay. Solo cutscenes pause.
             float elapsed = _settings.Open && _client.Network == null ? 0 : delta;
-            _feedback.Advance(elapsed);
+            // A guardian may already have attacked on entry. Its hit cues and
+            // opening action must start together after the reveal.
+            if (_battle.Entrance == null && _room.Entrance == null) _feedback.Advance(elapsed);
             _battle.Advance(elapsed);
             if (playback == Playback.Skip)
             {
@@ -133,6 +135,7 @@ internal sealed partial class DungeonGame : Game
         var net = _client.Network;
         var party = net?.Room is { } view ? view.Battle ?? _room.Ending : null;
         bool battle = _battle.Playing || game?.Screen == Screen.Battle;
+        var entrance = _battle.Entrance ?? _room.Entrance;
         bool still = _client.Still;
         float seconds = still ? 0 : (float)time.TotalGameTime.TotalSeconds;
         var options = _settings.Options;
@@ -144,18 +147,19 @@ internal sealed partial class DungeonGame : Game
         _batch.Begin(samplerState: SamplerState.LinearClamp);
         bool walking = !battle && game is { Screen: Screen.Camp, Courtyard.MapOpen: false };
         if (!walking)
-            _scenery.Draw(Scene().Region, battle ? 614 : party != null ? RoomPainter.Height : Stage.Height, seconds, still, shake);
+            _scenery.Draw(Scene().Region, entrance?.BackdropHeight ??
+                (battle ? BattlePainter.Height : party != null ? RoomPainter.Height : Stage.Height), seconds, still, shake);
         if (_battle.Playing) _battle.DrawMotion(seconds);
         else if (battle) _battle.Draw(game!, seconds, still);
         else if (walking) _camp.Draw(game!, seconds, still, _client.WatchStatus);
         else if (game != null) _menu.Draw(game, seconds, still, _client.WatchStatus, _controls.DragPosition);
         else if (party != null) _room.Draw(net!, party, seconds, still);
         else _menu.Landing(_client, _controls, seconds);
-        if (options.Captions && _feedback.Caption is { } caption &&
+        if (entrance == null && options.Captions && _feedback.Caption is { } caption &&
             (battle || party != null || net?.Room?.FinalBattle != null ||
              game?.Screen is Screen.Loot or Screen.Defeat or Screen.Victory or Screen.Crowned or Screen.Completed))
             CaptionPainter.Draw(_canvas, caption, party != null, battle, _battle.Playing);
-        if (!walking && (net?.Notice ?? game?.Notice ?? _client.Notice) is { } notice)
+        if (!walking && entrance == null && (net?.Notice ?? game?.Notice ?? _client.Notice) is { } notice)
         {
             int width = battle ? BattlePainter.Inspect.Left - 8 :
                 party != null ? RoomPainter.Back.Left - 8 : Stage.Adjust.Left - 8;

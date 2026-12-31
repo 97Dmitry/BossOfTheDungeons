@@ -64,7 +64,7 @@ internal sealed class Canvas(SpriteBatch batch, Illustrations art, Controls inpu
         float scale = Math.Min(1, maxWidth / Math.Max(1f, width));
         var point = new Vector2(center ? MathF.Round(x - width * scale / 2) : x,
             y + MathF.Round(size * (1 - scale) / 2));
-        batch.DrawString(font, text, point + Vector2.UnitY * 2, Color.Black * .85f, scale: new Vector2(scale));
+        batch.DrawString(font, text, point + Vector2.UnitY * 2, Color.Black * (.85f * tint.A / 255f), scale: new Vector2(scale));
         batch.DrawString(font, text, point, tint, scale: new Vector2(scale));
     }
 

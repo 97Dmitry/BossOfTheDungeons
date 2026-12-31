@@ -1,6 +1,9 @@
 namespace BossOfTheDungeons.Presentation.Rendering;
 
-internal sealed record Portrait(Sprite Image, Tone Accent, Tone Light, Panel? Caption = null);
+internal sealed record Portrait(Sprite Image, Tone Accent, Tone Light, Panel? Caption = null)
+{
+    public Func<int, Sprite>? Motion { get; init; }
+}
 
 internal static class Illustrations
 {
@@ -89,7 +92,10 @@ internal static class Illustrations
         if (enemy.Trait != Trait.None) panel.Center(Bestiary.TraitInfo(enemy.Trait).Name, Tone.Violet);
         panel.Center($"Броня {enemy.Defense.Armor} · М {enemy.Defense.Magic}% · Х {enemy.Defense.Chaos}%", Tone.Dim);
         if (enemy.Effects.Active.Count > 0) panel.Center(Labels.Effects(enemy.Effects, time), Tone.Violet);
-        return new(Sprites.Monster(enemy.Kind), Sprites.Accent(enemy.Kind), enemy.Boss ? Tone.Gold : Tone.Red, panel);
+        return new(Sprites.Monster(enemy.Kind), Sprites.Accent(enemy.Kind), enemy.Boss ? Tone.Gold : Tone.Red, panel)
+        {
+            Motion = phase => BattlePoses.Counter(enemy.Kind, (phase % 10) switch { 2 or 4 => 1, 3 => 4, _ => 7 })
+        };
     }
 
     public static Portrait Gear(Item item)

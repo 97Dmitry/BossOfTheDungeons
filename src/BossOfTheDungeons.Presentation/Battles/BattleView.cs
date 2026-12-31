@@ -138,6 +138,7 @@ internal sealed class BattleView
             },
             Adjust = _alive.Length > 1 && battle.Provoker == null ? "цель" : null,
             Animated = true,
+            Reel = _review ? null : BattleReel.Solo(Hero.Class, battle, _lastTurn),
             Shortcuts = shortcuts
         };
     }
@@ -284,7 +285,10 @@ internal sealed class BattleView
                 ? "Вас спровоцировал другой враг. Вы можете атаковать только его." : "Enter — выбрать целью");
             return panel;
         })
-        { Aside = i => Illustrations.Target(battle.Enemies[_alive[i]], battle.Time) }, Array.IndexOf(_alive, Target));
+        {
+            Animated = true,
+            Aside = i => Illustrations.Target(battle.Enemies[_alive[i]], battle.Time)
+        }, Array.IndexOf(_alive, Target));
         if (index >= 0) Target = battle.Provoker ?? _alive[index];
     }
 }

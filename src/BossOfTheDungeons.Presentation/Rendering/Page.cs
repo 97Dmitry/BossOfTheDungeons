@@ -39,6 +39,8 @@ internal sealed record Page(string Title, IReadOnlyList<Option> Options, Func<in
     public Action<Layout>? Draw { get; init; }
     public bool Animated { get; init; }
     public bool PlayImpact { get; init; }
+    public BattleReel? Reel { get; init; }
+    public int Segment { get; init; }
     public bool Horizontal { get; init; }
     public IReadOnlyList<Key> Shortcuts { get; init; } = [];
 }

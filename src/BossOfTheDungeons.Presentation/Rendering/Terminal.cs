@@ -83,12 +83,17 @@ internal sealed class Terminal : ITerminal, IDisposable
             var size = (Width: Console.WindowWidth, Height: Console.WindowHeight);
             bool small = size.Width < Layout.MinimumWidth || size.Height < Layout.MinimumHeight;
             long now = Environment.TickCount64;
-            int burst = !_still && page.PlayImpact ? BattleImpact.Frame(now - start) : 0;
+            long elapsed = now - start;
+            int segment = (int)(elapsed / BattleImpact.Duration);
+            int burst = !_still && page.PlayImpact && segment < (page.Reel?.Count ?? 0)
+                ? BattleImpact.Frame(elapsed % BattleImpact.Duration) : 0;
+            if (burst != 0 && segment != page.Segment) page = page with { Segment = segment };
             // The one-shot impact and the slower ambient animation share a phase.
             // Retire the impact before resuming the ambient clock, even after resize.
             if (burst == 0 && page.PlayImpact) page = page with { PlayImpact = false };
             bool animate = !_still && (page.Animated || burst != 0);
-            long next = burst > 0 ? start + burst * BattleImpact.FrameTime : now + 480 - now % 480;
+            long next = burst > 0 ? start + segment * BattleImpact.Duration + burst * BattleImpact.FrameTime
+                : now + 480 - now % 480;
             var frame = Layout.Render(page, selected, scroll, size.Width, size.Height, _color, _trueColor, _ascii,
                 burst > 0 ? burst : animate ? (int)(now / 480 % 90) : 0);
             Paint(frame, size != _lastSize);
@@ -106,6 +111,14 @@ internal sealed class Terminal : ITerminal, IDisposable
             if (small)
             {
                 if (Input.Parse(key.KeyChar.ToString()).Key == Key.Quit) return new Input(Key.Quit);
+                continue;
+            }
+            // A finishing blow replaces the field before the next menu. Skip
+            // with any key without also buying or accepting the first option.
+            if (burst != 0 && page.Reel is { Ending: true } && size.Width >= 76 && size.Height >= 18)
+            {
+                if (Input.Parse(key.KeyChar.ToString()).Key == Key.Quit) return new Input(Key.Quit);
+                page = page with { PlayImpact = false };
                 continue;
             }
             if (key.Key == ConsoleKey.Escape) return new Input(Key.Back);

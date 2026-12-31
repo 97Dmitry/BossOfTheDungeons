@@ -19,12 +19,13 @@ internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art
     public void Traveller(CampTrade offer, int baseline, int size, float time, bool still) =>
         actors.Draw(art.Traveller(offer.Gold < 0), CampPainter.Resident, false, 1052, baseline, size, time, still, default);
 
-    public void Hero(CharacterClassEnum hero, int x, int baseline, int size, float seconds, bool still, Pose pose = default) =>
-        actors.Draw(art.HeroFrame(hero), Skeleton.For(hero), false, x, baseline, size, seconds, still, pose);
+    public void Hero(CharacterClassEnum hero, int x, int baseline, int size, float seconds, bool still,
+        Pose pose = default, int frame = Frames.Ready) =>
+        actors.DrawHero(hero, new(x, baseline, size), frame, seconds, still, pose);
 
-    public void Enemy(EnemyKind kind, bool enraged, int x, int baseline, int size, float seconds, bool still, Pose pose = default) =>
-        actors.Draw(art.EnemyFrame(kind, enraged), Skeleton.For(kind), true, x, baseline, size,
-            seconds + (int)kind * .31f, still, pose);
+    public void Enemy(EnemyKind kind, bool enraged, int x, int baseline, int size, float seconds, bool still,
+        Pose pose = default, int frame = Frames.Wait) =>
+        actors.DrawEnemy(kind, enraged, new(x, baseline, size), frame, seconds, still, pose);
 
     private static int Size(Enemy enemy, int count) => count switch
     {
@@ -66,6 +67,7 @@ internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art
 
         Readiness(next ?? battle, next != null);
         Hero(hero.Class, HeroX, Floor, 304, seconds, still);
+        ClassPortrait(hero.Class, new(19, 118, 94, 94), seconds, still);
         Panel(HeroX, 100, 322, 133);
         c.Label(hero.Name, HeroX, 101, 28, Paper, 294, true, true);
         Meter(HeroX, 132, 294, battle.Life, stats.Life, next?.Life);

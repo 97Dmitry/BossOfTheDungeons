@@ -48,7 +48,7 @@ internal static class Bindings
 
     private static void SilkNet(RangedFrame f)
     {
-        var path = new Trail(f.Hand, f.Target, -Vector2.UnitY * (48 * f.Scale));
+        var path = f.Route.Web;
         var centre = path.At(f.T);
         float open = Ease(0, .85f, f.T);
         float reach = (18 + 123 * open) * f.Scale * (1 - .41f * Ease(0, .48f, f.Rest));
@@ -77,7 +77,7 @@ internal static class Bindings
         for (int side = -1; side <= 1; side += 2)
         {
             var anchor = new Vector2(f.Target.X + side * f.Scale * 149, f.Floor - 3);
-            float travel = Ease(.21f, 1, f.T);
+            float travel = f.Route.Chain(f.T);
             var grip = f.Target + new Vector2(-side * 53, side * 21) * f.Scale;
             var line = new Trail(anchor, grip, new Vector2(side * 29, -(1 - travel) * 55) * f.Scale);
             f.C.Brush(Shard, anchor - Vector2.UnitX * 50, anchor + Vector2.UnitX * 50, 11, Gold * f.Fade);
@@ -109,7 +109,7 @@ internal static class Bindings
 
     private static void Clock(RangedFrame f)
     {
-        var axis = Vector2.Lerp(f.Hand, f.Target, 1 - Pow(1 - f.T, 2));
+        var axis = f.Route.Emitter(f.T);
         float radius = f.Scale * (33 + 85 * f.T) * (1 - .45f * f.Rest);
         float angle = -PI / 2 + 5.2f * (1 - Pow(1 - f.T, 3));
         Ring(f.C, axis, new Vector2(radius), Steel * f.Fade, 4);

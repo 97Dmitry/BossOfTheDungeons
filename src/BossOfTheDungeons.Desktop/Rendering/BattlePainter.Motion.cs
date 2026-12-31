@@ -11,27 +11,42 @@ namespace BossOfTheDungeons.Desktop.Rendering;
 
 internal sealed partial class BattlePainter
 {
+    public const int Height = 614;
+    internal BossEntrance? Entrance { get; private set; }
     private TurnFilm? _film;
     public Dungeon? Room => _film?.Before.Room;
-    public bool Playing => _film != null;
+    public bool Playing => _film != null || Entrance != null;
 
     // A replay and a live move use the exact same start and end snapshots.
     public void Play(PlayedTurn turn, CharacterClassEnum hero, FeedbackTrack? feedback = null, bool still = false) =>
         Start(new TurnFilm(turn, hero), feedback, still);
 
-    public void PlayOpening(Battle battle, CharacterClassEnum hero, FeedbackTrack? feedback = null, bool still = false) =>
+    public void PlayOpening(Battle battle, CharacterClassEnum hero, FeedbackTrack? feedback = null, bool still = false)
+    {
         Start(TurnFilm.Opening(battle, hero), feedback, still);
+        if (!still) Entrance = BossEntrance.From(battle, hero);
+    }
 
     private void Start(TurnFilm? film, FeedbackTrack? feedback, bool still)
     {
+        Entrance = null;
         _film = still ? null : film;
         if (film != null) feedback?.Play(film, still);
     }
 
-    public void Skip() => _film = null;
+    public void Skip()
+    {
+        Entrance = null;
+        _film = null;
+    }
 
     public void Advance(float deltaSeconds)
     {
+        if (Entrance != null)
+        {
+            if (Entrance.Advance(deltaSeconds)) Entrance = null;
+            return;
+        }
         if (_film == null) return;
         _film.Advance(deltaSeconds);
         if (_film.Ended) Skip();
@@ -43,6 +58,7 @@ internal sealed partial class BattlePainter
 
     internal void DrawActors(CombatFilm film, float seconds)
     {
+        actors.Lights.Draw(batch, art, film, seconds, c.ReduceFlashes);
         var clip = film.Current;
         float focus = clip.Focus(film.Time);
         void DrawActor(int slot)
@@ -52,8 +68,9 @@ internal sealed partial class BattlePainter
             var spot = film.Position(slot);
             var pose = film.Sample(slot);
             if (!film.InFocus(slot)) pose = pose with { Aside = focus };
-            if (slot < 0) Hero(actor.Class, spot.X, spot.Floor, spot.Size, seconds, false, pose);
-            else Enemy(actor.Kind, film.Enraged(slot), spot.X, spot.Floor, spot.Size, seconds, false, pose);
+            int frame = Frames.Sample(film, slot);
+            if (slot < 0) Hero(actor.Class, spot.X, spot.Floor, spot.Size, seconds, false, pose, frame);
+            else Enemy(actor.Kind, film.Enraged(slot), spot.X, spot.Floor, spot.Size, seconds, false, pose, frame);
         }
 
         // Hold the original target slot while the attacker passes the front rank.
@@ -69,11 +86,17 @@ internal sealed partial class BattlePainter
         }
         Impact.Footsteps(c, film, clip);
         DrawActor(clip.Actor);
+        actors.Lights.Clear();
         Impact.Draw(c, film, art, seconds);
     }
 
     public void DrawMotion(float seconds)
     {
+        if (Entrance != null)
+        {
+            DrawEntrance(Entrance, seconds);
+            return;
+        }
         if (_film is not { } film) return;
         var before = film.Before;
         var room = before.Room;

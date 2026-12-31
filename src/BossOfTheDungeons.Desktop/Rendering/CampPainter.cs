@@ -33,9 +33,8 @@ internal sealed class CampPainter(SpriteBatch batch, Illustrations art, Canvas c
 
         int x = (int)walk.Position.X, y = (int)walk.Position.Y;
         c.Light(x, y - 45, 114, Teal * .26f);
-        actors.Draw(art.Standing(run.Hero.Class), Resident, false, x, y, 108 + y / 12,
-            time, still, new Pose(Lean: walk.Moving ? .18f : 0), walk.FacingLeft,
-            walk.Moving ? walk.Distance * .07f : null);
+        int frame = Frames.Walk(walk.Distance, walk.Moving, still);
+        actors.DrawHero(run.Hero.Class, new(x, y, 108 + y / 12), frame, time, still, default, walk.FacingLeft);
         if (run.Trade is { } deal)
             actors.Draw(art.Traveller(deal.Gold < 0), Resident, false, 828, 640, 142, time, still, default);
         foreach (var stop in CampWalk.Stops)

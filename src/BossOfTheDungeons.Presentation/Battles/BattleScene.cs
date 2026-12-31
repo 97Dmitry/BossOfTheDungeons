@@ -169,7 +169,6 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         var after = turn?.Next;
         var c = view.Screen;
         bool gate = battle.Enemies[target].Boss;
-        int left = alive.Length switch { 1 => c.Width / 2, 2 => c.Width / 3, _ => c.Width * 27 / 100 };
         string danger = Danger();
         if (danger.Length > 0) c.Text(0, 1, c.Width, $"◆  {danger}  ◆", Tone.Red, true);
         // Reserve the whole command list. Use spare lines for the scene only if a full sprite fits.
@@ -180,16 +179,23 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         if (gate && !illustrate) y++;
         int baseline = y - 2;
         int room = baseline - top - 3;
-        int scale = room >= 14 && (c.Width - left) / alive.Length >= 34 && left >= 32 ? 2 : 1;
+        // Keep names and selection markers over their original slots until
+        // the fall has finished, including when a counter follows the kill.
+        var slots = illustrate && view.Playing is { } playing ? playing.Slots : alive;
+        int left = slots.Length switch { 1 => c.Width / 2, 2 => c.Width / 3, _ => c.Width * 27 / 100 };
+        int scale = room >= 14 && (c.Width - left) / slots.Length >= 34 && left >= 32 ? 2 : 1;
         if (illustrate)
         {
             if (c.HalfColors)
                 BattleBackdrop.Draw(c, battle.Room, top + 4, baseline, left, view.Page.PlayImpact ? 0 : view.Phase);
             c.Rule(0, baseline + 1, c.Width, Tone.Mist);
-            c.Text(left - 2, baseline - 2, 5, "╲ ╱", Tone.Copper, true);
-            c.Put(left, baseline - 1, '╳', Tone.Gold);
-            c.Text(left - 2, baseline, 5, "╱ ╲", Tone.Copper, true);
-            Sprites.Hero(hero.Class).Paint(c, left / 2, baseline, Sprites.Accent(hero.Class), Tone.Gold, scale);
+            if (view.Playing == null)
+            {
+                c.Text(left - 2, baseline - 2, 5, "╲ ╱", Tone.Copper, true);
+                c.Put(left, baseline - 1, '╳', Tone.Gold);
+                c.Text(left - 2, baseline, 5, "╱ ╲", Tone.Copper, true);
+                Sprites.Hero(hero.Class).Paint(c, left / 2, baseline, Sprites.Accent(hero.Class), Tone.Gold, scale);
+            }
         }
         string power = Power();
         bool wounds = battle.Wounds.Active.Count > 0;
@@ -212,12 +218,18 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
             status = hero.ActiveSet.Aura != Aura.None ? Auras.Describe(hero.ActiveSet.Aura).Name : power;
         c.Text(1, top + 3, left - 2, status, wounds ? Tone.Red : showPowerInTitle ? Tone.Violet : Tone.Gold, true);
         if (gate) GuardianMoves.Charge(view, y - 1, left, battle.InterruptSpent, interrupt);
-        for (int i = 0; i < alive.Length; i++)
+        for (int i = 0; i < slots.Length; i++)
         {
-            int slot = alive[i];
-            int x = left + (c.Width - left) * i / alive.Length;
-            int w = left + (c.Width - left) * (i + 1) / alive.Length - x;
+            int slot = slots[i];
+            int x = left + (c.Width - left) * i / slots.Length;
+            int w = left + (c.Width - left) * (i + 1) / slots.Length - x;
             var enemy = battle.Enemies[slot];
+            if (!enemy.Alive)
+            {
+                c.Text(x, top, w, enemy.Name, Tone.Dim, true);
+                c.Text(x, top + 1, w, "пал", Tone.Dim, true);
+                continue;
+            }
             bool active = slot == target;
             string phase = enemy.Boss ? " " + TacticalInfo.Phase(enemy) : "";
             if (active) c.Fill(x, top, w, 1, Tone.Rust);
@@ -228,8 +240,9 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
             c.Text(x, top + 3, w, Condition(enemy, w), Tone.Violet, true);
             if (illustrate)
             {
-                Sprites.Monster(enemy.Kind).Paint(c, x + w / 2, baseline, Sprites.Accent(enemy.Kind),
-                    enemy.Boss ? Tone.Gold : Tone.Red, scale);
+                if (view.Playing == null)
+                    Sprites.Monster(enemy.Kind).Paint(c, x + w / 2, baseline, Sprites.Accent(enemy.Kind),
+                        enemy.Boss ? Tone.Gold : Tone.Red, scale);
                 if (!gate)
                 {
                     if (active) c.Rule(x + 2, baseline + 1, w - 4, Tone.Copper, '━');
@@ -247,8 +260,8 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
                 c.Text(x, y - 1, w, inline?.Fit(w) ?? text, inline?.Color ?? Tone.Gold, true);
             }
         }
-        if (illustrate && view.Page.PlayImpact && previous != null)
-            BattleImpact.Draw(c, previous, alive, left, baseline, view.Phase);
+        if (illustrate && view.Playing is { } reel)
+            BattleImpact.Draw(view, reel, left, baseline, scale);
         return y;
     }
 

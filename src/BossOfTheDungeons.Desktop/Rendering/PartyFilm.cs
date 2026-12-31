@@ -35,6 +35,7 @@ internal sealed class PartyFilm(RoomBattle? before, RoomBattle battle)
         foreach (var e in battle.Events)
         {
             if ((uint)e.Seat >= battle.Heroes.Length) continue;
+            if (e.Kind == EventKind.Braced && ((uint)e.Subject >= battle.Heroes.Length || e.Subject == e.Seat)) continue;
             if (e.Kind == EventKind.Provoked && e.Skill != SkillId.Shout) continue;
             if ((uint)e.Subject >= battle.Enemies.Length && e.Kind is EventKind.Strike or EventKind.EnemyStrike or
                 EventKind.EnemyMove or EventKind.Interrupted or EventKind.EnemyBlocked or EventKind.Reaction or

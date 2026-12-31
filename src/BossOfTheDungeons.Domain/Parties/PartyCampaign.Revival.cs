@@ -6,7 +6,8 @@ public sealed partial class PartyCampaign
     // are not required to vote on other proposals, including new fights.
     public Revival? Preview(PartyDecision.Revive request)
     {
-        if (!Alive(request.Seat) || request.To < 0 || request.To >= Heroes.Count || Alive(request.To) ||
+        if (Pending?.Decision is PartyDecision.Brace || !Alive(request.Seat) ||
+            request.To < 0 || request.To >= Heroes.Count || Alive(request.To) ||
             Heroes[request.Seat].Count(request.Item) == 0) return null;
         var target = Heroes[request.To];
         if (request.Item == Rescue.Seal && State is CampaignState.Camp or CampaignState.Crossroads)
@@ -31,14 +32,5 @@ public sealed partial class PartyCampaign
             battle.Raise(request.Seat, request.To);
             Resolve(battle, drank: false);
         }
-    }
-
-    // Repeated offers and cancellations must leave room for every possible
-    // remaining turn and flask, even if a fallen hero returns to the fight.
-    private int RevivalBudget()
-    {
-        if (Battle == null) return State == CampaignState.Crossroads ? ExitBudget + 1 : 0;
-        int fight = _entrants.Sum(i => 2 * (Initiative.MaxActions - Battle.Members[i].HeroActions));
-        return fight + (Atlas == null ? 0 : _entrants.Length + 1);
     }
 }

@@ -2,6 +2,20 @@ namespace BossOfTheDungeons.Presentation.Parties.Board;
 
 public sealed partial class PartyBoard
 {
+    private static string Braced(string actor, string partner, int cost) =>
+        $"Щит к щиту · {actor} и {partner} · потрачено по {cost} м.";
+
+    private static string Declined(string name) =>
+        $"{name} отменяет «Щит к щиту». Мана и ход сохранены.";
+
+    public static string? CoordinationNotice(RoomBattle? battle)
+    {
+        if (battle == null || battle.Brace != null) return null;
+        if (battle.DeclinedBy is int seat) return Declined(battle.Heroes[seat].Name);
+        var pair = battle.Events.FirstOrDefault(e => e.Kind == EventKind.Braced);
+        return pair == null ? null : Braced(battle.Heroes[pair.Seat].Name, battle.Heroes[pair.Subject].Name, pair.Amount);
+    }
+
     public (string[] Lines, MenuChoice[] Choices) Present(IEnumerable<RoomSection> sections)
     {
         List<string> lines = [];
@@ -43,6 +57,28 @@ public sealed partial class PartyBoard
                 case RoomSection.Applied applied:
                     lines.Add($"Принято · {applied.Actor} · ревизия {applied.Revision}" +
                         (applied.Action == null ? "" : $" · {applied.Action}"));
+                    break;
+                case RoomSection.Braced pair:
+                    lines.Add(Braced(pair.Actor, pair.Partner, pair.Cost));
+                    break;
+                case RoomSection.Declined declined:
+                    lines.Add(Declined(declined.Name));
+                    break;
+                case RoomSection.Signals signals:
+                    foreach (var mark in signals.Marks)
+                        lines.Add(mark.Hero + (mark.Enemy is int enemy ? $" · цель — враг {enemy + 1}" : "") +
+                            (mark.Ready ? " · готов" : ""));
+                    // Keep the basic attack first and the joint action beside it.
+                    int slot = choices.FindLastIndex(c => c.Id.StartsWith("brace:", StringComparison.Ordinal));
+                    choices.InsertRange(slot < 0 ? Math.Min(1, choices.Count) : slot + 1,
+                        signals.Options.Select(s => new MenuChoice(s.Key, s.Kind switch
+                        {
+                            SignalKind.Target => $"Предложить цель · враг {s.Enemy + 1} {s.Name}",
+                            SignalKind.Clear => "Снять метку",
+                            SignalKind.Ready => "Готов",
+                            SignalKind.Wait => "Снять готовность",
+                            _ => throw new ArgumentOutOfRangeException(nameof(sections))
+                        })));
                     break;
                 case RoomSection.Field field:
                     lines.AddRange(field.Lines);

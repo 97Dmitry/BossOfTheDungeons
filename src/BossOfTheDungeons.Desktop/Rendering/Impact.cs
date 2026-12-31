@@ -64,6 +64,8 @@ internal static class Impact
             }
             else if (clip.Gesture == Gesture.Guard)
                 Shield(c, clip.Skill == SkillId.Cover ? Centre(clip.Target) : origin, clip.Actor < 0, t);
+            else if (clip.Gesture == Gesture.Brace)
+                Brace(c, film, clip);
             if (clip.Gesture is Gesture.Mend or Gesture.Drink)
                 Renew(c, clip.Gesture == Gesture.Drink ? origin : Centre(clip.Target), t);
         }
@@ -226,10 +228,48 @@ internal static class Impact
         Color color = hero ? Color.DeepSkyBlue : Gold;
         float gain = MathF.Sin(t * MathF.PI);
         point.X += hero ? 80 : -80;
-        if (!c.ReduceFlashes) c.Light((int)point.X, (int)point.Y, 198, color * gain);
+        Crest(c, point, color, gain, .62f + .38f * gain);
+    }
+
+    private static void Brace(Canvas c, CombatFilm film, ActionClip clip)
+    {
+        float rise = Pose.Ease(clip.Start, clip.Hit, film.Time);
+        float fade = 1 - Pose.Ease(clip.Hit + .23f, clip.End, film.Time);
+        float strength = rise * fade;
+        var a = film.Position(clip.Actor);
+        var b = film.Position(clip.Target);
+        var start = new Vector2(a.X, a.Floor - 9);
+        var end = new Vector2(b.X, b.Floor - 9);
+        var link = Vector2.Lerp(start, end, rise);
+        c.Line(start, link, 4, Teal * fade);
+        c.Gem((int)link.X, (int)link.Y, 9, Gold * fade);
+        foreach (int slot in (ReadOnlySpan<int>)[clip.Actor, clip.Target])
+        {
+            var spot = film.Position(slot);
+            var centre = spot.Centre + new Vector2(0, (1 - rise) * 55);
+            float scale = Math.Min(1, spot.Size / 204f) * (.44f + .50f * rise);
+            Crest(c, centre, Teal, strength, scale);
+            c.Gem(spot.X, (int)centre.Y, 14, Gold * strength);
+            c.Gem(spot.X, (int)centre.Y, 8, Ink * strength);
+            if (film.Time < clip.Hit) continue;
+            // A paladin's vow can grant a second barrier at the same instant.
+            int gain = 0;
+            foreach (var mark in film.Marks)
+                if (mark.Origin == clip && mark.Target == slot && mark.Event.Kind == EventKind.Barrier && mark.At <= film.Time)
+                    gain += mark.Event.Amount;
+            if (gain <= 0) continue;
+            int y = (int)centre.Y - 56;
+            c.Fill(spot.X - 46, y - 2, 92, 33, Ink * (.88f * fade));
+            c.Label($"+{gain} Б", spot.X, y, 27, Teal * fade, 86, true, true);
+        }
+    }
+
+    private static void Crest(Canvas c, Vector2 point, Color color, float gain, float scale)
+    {
+        if (!c.ReduceFlashes) c.Light((int)point.X, (int)point.Y, (int)(198 * scale), color * gain);
         for (int j = 0; j < 2; j++)
         {
-            float size = (j == 0 ? 1 : .86f) * (.62f + .38f * gain);
+            float size = (j == 0 ? 1 : .86f) * scale;
             ReadOnlySpan<Vector2> corners = [new(0, -117), new(81, -83), new(62, 33), new(0, 102),
                 new(-62, 33), new(-81, -83), new(0, -117)];
             for (int i = 1; i < corners.Length; i++)

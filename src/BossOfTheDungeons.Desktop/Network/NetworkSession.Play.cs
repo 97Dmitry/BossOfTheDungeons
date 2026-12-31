@@ -1,6 +1,7 @@
 using BossOfTheDungeons.Application.Rooms.Contracts;
 using BossOfTheDungeons.Desktop.Play;
 using BossOfTheDungeons.Infrastructure.Multiplayer;
+using BossOfTheDungeons.Presentation.Parties.Board;
 
 namespace BossOfTheDungeons.Desktop.Network;
 
@@ -136,11 +137,22 @@ internal sealed partial class NetworkSession
                 .TakeWhile(line => !line.StartsWith("Ждём ответа", StringComparison.Ordinal)));
             status = terms.Length > 290 ? terms[..290] + "… См. «Сведения об отряде»." : terms;
         }
+        if (view.Battle is { Brace: { } brace } battle)
+        {
+            var actor = battle.Heroes[brace.Seat];
+            var partner = battle.Heroes[brace.Partner];
+            status = $"Щит к щиту · {actor.Name} +{brace.ActorBarrier} Б, {partner.Name} +{brace.PartnerBarrier} Б. " +
+                $"Каждый тратит {brace.Cost} маны. Ход расходует только {actor.Name}. " +
+                (view.Seat == brace.Partner ? "Отказ бесплатный. Вы согласны?" : $"Ждём ответ · {partner.Name}.");
+        }
+        string? receipt = PartyBoard.CoordinationNotice(view.Battle);
         foreach (var item in view.Choices)
         {
             string note = item.Id.StartsWith("handoff:", StringComparison.Ordinal) ? Transfer
+                : item.Id.StartsWith("signal:", StringComparison.Ordinal) ? "Сигнал виден отряду. Он не меняет ход или цель вашей атаки."
                 : item.PreviewOnly() ? "Примерка без оплаты." : status;
-            rows.Add(new(item.Label, $"{item.Label.TrimEnd('.')}. {note}"));
+            string detail = $"{item.Label.TrimEnd('.')}. {note}";
+            rows.Add(new(item.Label, receipt == null ? detail : $"{receipt} {detail}"));
         }
         rows.Add(new("Сведения об отряде", status));
         rows.Add(new("Проверить запрос", view.LastRequest is { } id

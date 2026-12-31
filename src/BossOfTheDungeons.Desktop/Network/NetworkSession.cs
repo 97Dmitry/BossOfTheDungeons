@@ -44,6 +44,8 @@ internal sealed partial class NetworkSession : IDisposable
     public RoomView? FeedbackRoom => Room ?? _visible.Background;
     public bool InRoom => Room != null;
     public string? ActionId => Room is { } view && Selected < view.Choices.Length ? view.Choices[Selected].Id : null;
+    public bool CanPreview => ActionId is { } id && Room?.Battle?.Brace == null &&
+        !id.StartsWith("signal:", StringComparison.Ordinal);
     public string[] Lines => _visible.Lines ?? Room?.Lines ?? [];
     public bool Exiting => _worker.IsCompleted;
     public bool Busy => _visible.Waiting || _visible.Answer.Task.IsCompleted;
@@ -69,7 +71,7 @@ internal sealed partial class NetworkSession : IDisposable
 
     public void Preview()
     {
-        if (ActionId != null) Answer(new(Selected, Preview: true));
+        if (CanPreview) Answer(new(Selected, Preview: true));
     }
 
     public void Submit(string text)

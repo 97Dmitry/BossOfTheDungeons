@@ -31,6 +31,7 @@ internal static class BattleNotes
                 EventKind.EnemyStrike when foe != null => new(Priority.Hit, $"Удар · {foe} → {hero} · {e.Amount}", Tone.Red),
                 EventKind.Strike when foe != null => new(Priority.Hit, $"Удар · {foe} −{e.Amount}", Tone.Teal),
                 EventKind.Guard => new(Priority.Block, $"Защита · {hero}", Tone.Blue),
+                EventKind.Braced => new(Priority.Block, $"Щит к щиту · Г{e.Seat + 1} и Г{e.Subject + 1} · по {e.Amount} маны", Tone.Teal),
                 _ => Describe(e.Kind, e.Status, foe, hero)
             };
         }

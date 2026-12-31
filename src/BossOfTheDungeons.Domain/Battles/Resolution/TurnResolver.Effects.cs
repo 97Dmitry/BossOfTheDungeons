@@ -80,8 +80,7 @@ internal sealed partial class TurnResolver
 
     internal int GrantBarrier(int amount, bool report = true)
     {
-        int remaining = stats.Life * Battle.BarrierPercentPerTurn / 100 - state.BarrierGained;
-        int gain = Math.Min(remaining, Math.Min(stats.Life / 2 - state.Barrier, amount));
+        int gain = Math.Min(state.BarrierCapacity(stats.Life), amount);
         if (gain <= 0) return 0;
         state.BarrierGained += gain;
         state.Barrier += gain;

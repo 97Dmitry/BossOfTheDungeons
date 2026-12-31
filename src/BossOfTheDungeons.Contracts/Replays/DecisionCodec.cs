@@ -121,7 +121,8 @@ public static class DecisionCodec
                 new(typeof(PartyDecision.Decline), "decline"),
                 new(typeof(PartyDecision.PassLead), "lead"),
                 new(typeof(PartyDecision.OfferGift), "gift"),
-                new(typeof(PartyDecision.Revive), "revive")
+                new(typeof(PartyDecision.Revive), "revive"),
+                new(typeof(PartyDecision.Brace), "brace")
             }
         };
     }

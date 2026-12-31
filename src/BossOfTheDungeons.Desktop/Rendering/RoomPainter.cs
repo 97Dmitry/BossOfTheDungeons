@@ -24,10 +24,41 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
 
     private readonly PartyMotion _motion = new();
     public RoomBattle? Ending => _motion.Ending;
+    public bool Bracing => _motion.Film?.Current.Gesture == Gesture.Brace;
     public void Skip() => _motion.Skip();
 
     public void Update(RoomView? view, float delta, bool still, FeedbackTrack? feedback = null) =>
         _motion.Update(view, delta, still, feedback);
+
+    internal static Rectangle Card(int slot, int count)
+    {
+        int centre = slot < 0 ? PartyMotion.Left(~slot, count) : PartyMotion.Right(slot, count);
+        int width = Math.Min(340, 668 / count - 9);
+        return new(centre - width / 2, 66, width, 130);
+    }
+
+    // Clicks only select commands offered in this exact snapshot. In particular,
+    // clicking a partner can never spend mana or answer their vote.
+    internal static int CardChoice(RoomView view, Point point)
+    {
+        if (view.Battle is not { Brace: null } battle) return -1;
+        var mine = Array.Find(battle.Signals, s => s.Seat == view.Seat);
+        int Find(string id) => Array.FindIndex(view.Choices, item => item.Id == id);
+        foreach (var enemy in battle.Enemies)
+            if (enemy.Health > 0 && Card(enemy.Index, battle.Enemies.Length).Contains(point))
+                return Find(mine?.Enemy == enemy.Index ? "signal:clear" : $"signal:{enemy.Index}");
+        foreach (var hero in battle.Heroes)
+            if (hero.Online && hero.Life > 0 && Card(~hero.Seat, battle.Heroes.Length).Contains(point))
+                return Find(hero.Seat != view.Seat ? $"brace:{hero.Seat}" :
+                    mine?.Ready == true ? "signal:wait" : "signal:ready");
+        return -1;
+    }
+
+    internal static string SignalBadge(RoomSignal signal)
+    {
+        if (signal.Enemy is not int foe) return "Готов";
+        return signal.Ready ? $"Готов · В{foe + 1}" : $"Цель В{foe + 1}";
+    }
 
     public void Draw(NetworkSession net, RoomBattle battle, float time, bool still)
     {
@@ -40,33 +71,46 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
             battle.Enemies is [{ Kind: EnemyKind.Tollkeeper }] ? Dungeon.Describe(Route.Secret, battle.Depth).Name :
             battle.Atlas ? "Атлас" : Dungeon.Region(battle.Depth);
         c.Label(title, 36, 11, 34, Gold, 430, title: true);
-        string who = Ending != null ? "Завершение боя" : battle.ActiveSeat is not { } active ? "Отряд" :
+        string who = battle.Brace != null ? "Щит к щиту" :
+            Ending != null ? "Завершение боя" : battle.ActiveSeat is not { } active ? "Отряд" :
             active == net.Room!.Seat ? "Ваш ход" : $"Ходит {battle.Heroes[active].Name}";
         c.Label(who, 720, 15, 29, Teal, 465, true, true);
         c.Label($"Место {net.Room!.Seat + 1}   ·   Такт {battle.Round}/{Battle.RoundLimit}", 1190, 17, 26, Paper, 400, true);
 
         foreach (var h in battle.Heroes)
         {
-            int x = PartyMotion.Left(h.Seat, heroes);
             string state = !h.Online ? "Нет связи" : h.Life == 0 ? "Пал" : $"Мана {h.Mana} · Б {h.Barrier}";
-            Panel(x, 668 / heroes - 9, h.Name, h.Life, h.MaxLife, h.Initiative, h.Readiness,
-                h.Guarded ? "Защита · " + state : state, h.Effects, h.Seat == battle.ActiveSeat);
+            var signal = Array.Find(battle.Signals, s => s.Seat == h.Seat);
+            string badge = signal == null ? "" : SignalBadge(signal);
+            bool highlighted = h.Seat == battle.ActiveSeat;
+            if (battle.Brace is { } pair && (pair.Seat == h.Seat || pair.Partner == h.Seat))
+            {
+                int gain = h.Seat == pair.Seat ? pair.ActorBarrier : pair.PartnerBarrier;
+                badge = $"−{pair.Cost} М   ·   +{gain} Б";
+                highlighted = true;
+            }
+            Panel(Card(~h.Seat, heroes), $"Г{h.Seat + 1}  {h.Name}", h.Life, h.MaxLife, h.Initiative,
+                h.Readiness, h.Guarded ? "Защита · " + state : state, h.Effects, highlighted, badge);
         }
 
         foreach (var e in battle.Enemies)
         {
-            int x = PartyMotion.Right(e.Index, foes);
-            Panel(x, Math.Min(340, 668 / foes - 9), e.Name, e.Health, e.MaxHealth, e.Initiative,
-                e.Readiness, e.Blocking ? "Блок" : e.Health <= 0 ? "Пал" : $"Стадия {e.Phase}", e.Effects, false);
+            string targets = string.Join(" ", battle.Signals.Where(s => s.Enemy == e.Index).Select(s => $"Г{s.Seat + 1}"));
+            Panel(Card(e.Index, foes), $"В{e.Index + 1}  {e.Name}", e.Health, e.MaxHealth, e.Initiative,
+                e.Readiness, e.Blocking ? "Блок" : e.Health <= 0 ? "Пал" : $"Стадия {e.Phase}", e.Effects,
+                targets.Length > 0, targets.Length > 0 ? $"Цель · {targets}" : "");
         }
         c.Fill(0, Height, Stage.Width, Stage.Height - Height, Ink);
         c.Fill(0, Height, Stage.Width, 2, Brass);
-        if (Ending != null)
+        if (Bracing || Ending != null)
         {
-            string outcome = battle.Heroes.Any(h => h.Life > 0) ? "Победа отряда" :
+            string outcome = Bracing ? "Барьеры подняты" : battle.Heroes.Any(h => h.Life > 0) ? "Победа отряда" :
                 battle.Events.Any(e => e.Kind == EventKind.Prayer) ? "Молитва о возврате" : "Поражение отряда";
-            c.Label(outcome, Stage.Width / 2, 568, 48, Gold, 940, true, true);
-            c.Label("Нажмите, чтобы пропустить", Stage.Width / 2, 648, 26, Muted, 488, true);
+            c.Label(outcome, Stage.Width / 2, 548, 48, Gold, 940, true, true);
+            if (Bracing && Array.Find(battle.Events, e => e.Kind == EventKind.Braced) is { } pair)
+                c.Label($"{battle.Heroes[pair.Seat].Name} и {battle.Heroes[pair.Subject].Name} · потрачено по {pair.Amount} маны",
+                    Stage.Width / 2, 616, 28, Teal, 1040, true);
+            c.Label("Нажмите, чтобы пропустить", Stage.Width / 2, 678, 26, Muted, 488, true);
             return;
         }
         int start = First(net.Selected, net.Choices.Count);
@@ -84,22 +128,35 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
         c.Label(c.Hints($"↑ ↓   Выбор    {net.Selected + 1} / {net.Choices.Count}      Enter   Подтвердить"), 42, 767, 22, Muted, 576);
         var current = net.Choices[net.Selected];
         c.Paragraph(current.Detail, 675, 518, 714, 25, Paper, 142);
-        if (net.ActionId != null) c.Button(Preview, "P   Прогноз", false);
+        if (net.CanPreview) c.Button(Preview, "P   Прогноз", false);
         else if (net.ClipboardText != null) c.Button(Preview, "Ctrl+C   Скопировать", false);
+        else if (battle.Brace is { } offer)
+            c.Label($"По {offer.Cost} маны · ход Г{offer.Seat + 1}", Preview.Center.X, Preview.Y + 14, 26, Gold, Preview.Width, true);
+        else if (net.ActionId?.StartsWith("signal:", StringComparison.Ordinal) == true)
+            c.Label("Сигнал без траты хода", Preview.Center.X, Preview.Y + 14, 24, Teal, Preview.Width, true);
+        if (battle.Brace == null)
+            c.Label("Клик по карточке · выбрать действие", 670, 766, 22, Muted, 488);
         c.Button(Accept, net.Busy ? "Подождите…" : "Подтвердить", true);
         c.Button(Back, "Esc   Назад", false);
     }
 
-    private void Panel(int x, int w, string name, int hp, int max, float speed, int ready, string state, RoomEffect[] effects, bool active)
+    private void Panel(Rectangle card, string name, int hp, int max, float speed, int ready,
+        string state, RoomEffect[] effects, bool active, string badge)
     {
-        int left = x - w / 2;
-        c.Fill(left, 76, w, 114, Ink * .9f);
-        c.Frame(new Rectangle(left, 76, w, 114), active ? Gold : Brass);
-        c.Label(name, x, 79, 24, active ? Gold : Paper, w - 12, true, true);
-        c.Fill(left + 6, 106, (int)((w - 12) * (double)hp / max), 24, new Color(152, 40, 54));
-        c.Label($"{hp} / {max}", x, 105, 22, Paper, w - 12, true);
-        c.Label(state, x, 132, 22, Teal, w - 12, true);
-        c.Label($"И {speed:0.##}  ·  Г {Math.Clamp(ready * 100L / Initiative.Threshold, 0, 100)}%", x, 158, 21, Muted, w - 12, true);
+        int x = card.Center.X, left = card.X, w = card.Width;
+        c.Fill(left, card.Y, w, card.Height, Ink * .92f);
+        c.Frame(card, active ? Gold : Brass, active ? 2 : 1);
+        int inset = badge.Length > 0 ? 0 : 11;
+        c.Label(name, x, 68 + inset, 23, active ? Gold : Paper, w - 12, true, true);
+        c.Fill(left + 6, 94 + inset, (int)((w - 12) * (double)hp / max), 23, new Color(152, 40, 54));
+        c.Label($"{hp} / {max}", x, 93 + inset, 21, Paper, w - 12, true);
+        c.Label(state, x, 118 + inset, 21, Teal, w - 12, true);
+        c.Label($"И {speed:0.##}  ·  Г {Math.Clamp(ready * 100L / Initiative.Threshold, 0, 100)}%", x, 142 + inset, 20, Muted, w - 12, true);
+        if (badge.Length > 0)
+        {
+            c.Fill(left + 4, 165, w - 8, 27, new Color(23, 58, 64));
+            c.Label(badge, x, 166, 22, active ? Gold : Teal, w - 12, true);
+        }
         if (effects.Length == 0) return;
         c.Fill(left, 445, w, 30, Ink * .93f);
         c.Label(string.Join(" · ", effects.Select(s => $"{Journey.EffectName(s.Kind)} {s.Turns}")),

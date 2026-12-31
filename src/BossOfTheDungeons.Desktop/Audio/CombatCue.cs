@@ -25,6 +25,7 @@ internal readonly record struct CombatCue(Cue Sound, string Text, float At = 0, 
             EventKind.Death when enemy != null => new(Cue.Death, $"{enemy} · гибель"),
             EventKind.Revived => new(Cue.Revive, $"{hero} · возвращение в бой"),
             EventKind.Guard => new(Cue.Block, $"{hero} · защита"),
+            EventKind.Braced => new(Cue.Block, $"Щит к щиту · {hero}"),
             EventKind.EnemyBlocked when enemy != null => new(Cue.Block, $"{enemy} · блок"),
             EventKind.Flask => new(Cue.Heal, $"{hero} · фляга"),
             EventKind.EnemyHeal when enemy != null => new(Cue.Heal, $"{enemy} · исцеление"),
@@ -49,7 +50,8 @@ internal readonly record struct CombatCue(Cue Sound, string Text, float At = 0, 
     public static string Summary(IEnumerable<PartyEvent> events, IReadOnlyList<Enemy> enemies, Func<int, string> hero)
     {
         var highlights = events.Select(entry => Describe(entry.Event.Kind, entry.Event.Status,
-                (uint)entry.Event.Subject < enemies.Count ? enemies[entry.Event.Subject].Name : null, hero(entry.Seat)))
+                (uint)entry.Event.Subject < enemies.Count ? enemies[entry.Event.Subject].Name : null,
+                entry.Event.Kind == EventKind.Braced ? $"{hero(entry.Seat)} и {hero(entry.Event.Subject)}" : hero(entry.Seat)))
             .OfType<CombatCue>().Where(c => c.Priority >= 2).DistinctBy(c => c.Text)
             .OrderByDescending(c => c.Priority).Take(3).Select(c => c.Text).ToArray();
         return highlights.Length == 0 ? "" : $" {string.Join(". ", highlights)}.";

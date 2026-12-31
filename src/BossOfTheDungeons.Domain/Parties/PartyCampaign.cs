@@ -28,7 +28,7 @@ public sealed partial class PartyCampaign
     public PartyBattle? Battle { get; private set; }
     public PartyBattle? LastBattle { get; private set; }
     // Votes can advance the journal without resolving an action. Conversely a
-    // final vote on a rescue or an entrance can itself include enemy moves.
+    // final vote on a joint action or an entrance can itself include enemy moves.
     private int _battleDecision = -1;
     public bool ResolvedCombat => _battleDecision == History.Count;
     public PartyProposal? Pending { get; private set; }
@@ -99,8 +99,8 @@ public sealed partial class PartyCampaign
         {
             PartyDecision.Confirm confirm => Confirm(confirm),
             PartyDecision.Decline decline => Decline(decline),
-            _ when !Alive(decision.Seat) || Pending?.Decision is PartyDecision.Revive => false,
-            PartyDecision.Revive request => Propose(request),
+            _ when !Alive(decision.Seat) || Pending?.Decision is PartyDecision.Revive or PartyDecision.Brace => false,
+            PartyDecision.Revive or PartyDecision.Brace => Propose(decision),
             PartyDecision.Act act => Act(act),
             _ when Battle != null => false,
             PartyDecision.Personal personal => Personal(personal),

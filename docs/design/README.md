@@ -19,6 +19,7 @@
 | Снаряжение | [Находки, меняющие сборку](specs/progression/build-defining-drops.md) · [Эссенции, перековка и закалка](specs/progression/advanced-crafting.md) |
 | После Эха | [Атлас Изнанки](specs/endgame/atlas.md) · [Дерево, карты и маршруты](specs/endgame/atlas-routes.md) · [Испытание правителей](specs/endgame/atlas-trials.md) |
 | Отряд | [Общий бой](specs/coop/party-combat.md) · [Поход и добыча](specs/coop/expedition.md) · [Гибель и воскрешение](specs/coop/revival.md) · [Молитвы](specs/progression/prayers.md) |
+| Согласование действий | [Цели, готовность и «Щит к щиту»](specs/coop/joint-defense.md) |
 | Сетевая игра | [Хост и гости](specs/network/listen-server.md) · [Подключение из одного файла](specs/network/connection.md) · [Передача хоста](specs/network/handoff.md) |
 | Баланс | [Две сборки каждого подкласса](specs/release/build-diversity.md) · [Требования к подготовке в Эхе и Атласе](specs/endgame/preparation.md) |
 

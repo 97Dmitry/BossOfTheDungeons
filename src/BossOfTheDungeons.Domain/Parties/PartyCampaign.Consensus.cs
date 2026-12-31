@@ -23,6 +23,7 @@ public sealed partial class PartyCampaign
             _ => false
         },
         PartyDecision.Revive request => Preview(request) != null,
+        PartyDecision.Brace request => Preview(request) != null,
         PartyDecision.PassLead pass => pass.Seat == Leader && pass.To != Leader && Alive(pass.To),
         PartyDecision.OfferGift gift => State == CampaignState.Camp && gift.To != gift.Seat &&
             Alive(gift.To) && Gift(gift.Seat, gift.ItemId) != null,
@@ -30,6 +31,22 @@ public sealed partial class PartyCampaign
     };
 
     private int ExitBudget => 1 + Living.Count();
+
+    public BracePlan? Preview(PartyDecision.Brace request)
+    {
+        if (Battle == null || Pending != null && Pending.Decision != request) return null;
+        int remaining = ProposalBudget(request, 1) - (Pending == null ? 0 : 1);
+        return DecisionsLeft >= remaining ? Battle.Brace(request.Seat, request.Partner) : null;
+    }
+
+    // Repeated offers and cancellations must leave room for every possible
+    // remaining turn and flask, even if a fallen hero returns to the fight.
+    private int BattleVoteReserve()
+    {
+        if (Battle == null) return State == CampaignState.Crossroads ? ExitBudget + 1 : 0;
+        int fight = _entrants.Sum(i => 2 * (Initiative.MaxActions - Battle.Members[i].HeroActions));
+        return fight + (Atlas == null ? 0 : _entrants.Length + 1);
+    }
 
     public bool CanProposeCache(bool open) => CanProposeVisit(new Decision.Cache(open));
     public bool CanProposeTrade(bool accept) => CanProposeVisit(new Decision.Bargain(accept));
@@ -51,7 +68,7 @@ public sealed partial class PartyCampaign
         int reserve = visit || decision is PartyDecision.Propose { Action: Decision.Venture or Decision.Trial } ||
             State == CampaignState.Crossroads && decision is not PartyDecision.Propose { Action: Decision.Extract }
             ? ExitBudget : 0;
-        if (decision is PartyDecision.Revive) reserve = RevivalBudget();
+        if (decision is PartyDecision.Revive or PartyDecision.Brace) reserve = BattleVoteReserve();
         return 1 + votes + fight + reserve;
     }
 
@@ -63,6 +80,7 @@ public sealed partial class PartyCampaign
         ImmutableArray<int> required = decision switch
         {
             PartyDecision.Revive request => [request.Seat, request.To],
+            PartyDecision.Brace request => [request.Partner],
             PartyDecision.PassLead pass => [pass.To],
             PartyDecision.OfferGift gift => [gift.To],
             _ => [.. Living]
@@ -88,6 +106,10 @@ public sealed partial class PartyCampaign
         {
             case PartyDecision.Revive request:
                 Revive(request);
+                break;
+            case PartyDecision.Brace request:
+                Battle!.ApplyBrace(request.Seat, request.Partner);
+                Resolve(Battle, drank: false);
                 break;
             case PartyDecision.PassLead pass:
                 Leader = pass.To;

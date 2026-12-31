@@ -87,9 +87,8 @@ internal static class PartyReview
             else
             {
                 var run = At(selected);
-                var fight = run.Pending?.Decision is PartyDecision.Revive ? null :
-                    run.Battle ?? (order is PartyDecision.Act || run.State == CampaignState.Fallen || run.ReturnedAt(selected - 1)
-                        ? run.LastBattle : null);
+                var fight = run.Pending?.Decision is PartyDecision.Revive or PartyDecision.Brace ? null :
+                    run.Battle ?? (run.ResolvedCombat ? run.LastBattle : null);
                 detail = fight != null ? PartyBattleView.Build(fight, seat) :
                     new PartyCampView(run, seat, readOnly: true).Page;
             }
@@ -107,6 +106,7 @@ internal static class PartyReview
         PartyDecision.Act d => Labels.ActionName(d.Action),
         PartyDecision.Personal d => Describe(d.Action),
         PartyDecision.Revive d => $"{Rescues.Name(d.Item)} → {d.To + 1}",
+        PartyDecision.Brace d => $"Щит к щиту → {d.Partner + 1}",
         PartyDecision.Propose d when d.Action.ChosenPrayer != Prayer.None =>
             $"{Describe(d.Action)} · {Prayers.Name(d.Action.ChosenPrayer)} · Герой {d.Payer + 1}",
         PartyDecision.Propose d => $"Предложение · {Describe(d.Action)}",

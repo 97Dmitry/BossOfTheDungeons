@@ -99,7 +99,10 @@ public sealed partial class PartyRoom
         else if (_discussion?.Pending is { } pending)
         {
             if (action == $"no-{_vote:N}" && (pending.Required.Contains(seat) || pending.Decision.Seat == seat))
+            {
+                if (pending.Decision is PartyDecision.Brace) _declinedBy = seat;
                 _discussion = null;
+            }
             else if (action == $"yes-{_vote:N}" && pending.Waiting.Contains(seat))
             {
                 var consent = new PartyDecision.Confirm(seat, pending.Number);
@@ -108,6 +111,10 @@ public sealed partial class PartyRoom
                     return Commit(seat, request, _discussion);
             }
             else return Refuse("Голосование закрыто или вы ответили.");
+        }
+        else if (action.StartsWith("signal:", StringComparison.Ordinal))
+        {
+            if (!Signal(_run, seat, action)) return Refuse("Сигнал недоступен. Проверьте цель и текущий ход.");
         }
         else if (action.StartsWith("section-", StringComparison.Ordinal))
         {
@@ -130,6 +137,7 @@ public sealed partial class PartyRoom
             if (!candidate.Play(seat, option.Decision)) return Refuse("Сейчас это действие недоступно.");
             if (candidate.Pending == null) return Commit(seat, request, candidate);
             foreach (var member in _seats) member.CloseSection();
+            _declinedBy = null;
             _discussion = candidate;
             _vote = Guid.NewGuid();
         }

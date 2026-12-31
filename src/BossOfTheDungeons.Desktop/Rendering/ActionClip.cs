@@ -9,7 +9,7 @@ using EnemyMove = BossOfTheDungeons.Domain.Enemies.Move;
 
 namespace BossOfTheDungeons.Desktop.Rendering;
 
-internal enum Gesture { Swing, Cast, Bow, Guard, Drink, Mend, Stagger }
+internal enum Gesture { Swing, Cast, Bow, Guard, Drink, Mend, Stagger, Brace }
 internal enum AttackStyle { Slash, Thrust, Overhead, Cleave, Rush, Hook, Bite, Claw, Crush, Shot, Spell, Support }
 
 // Actor numbers are stable formation slots. Non-negative slots are foes,
@@ -88,6 +88,10 @@ internal sealed class ActionClip
         return new(actor, target, skill, null, style, start, from, to, hits, multiple, support,
             hero is CharacterClassEnum.Shadow or CharacterClassEnum.Thief, RangedMotion.Player(hero, skill));
     }
+
+    public static ActionClip Brace(int actor, int partner, float start, Spot from, Spot to) =>
+        new(actor, partner, default, null, AttackStyle.Support, start, from, to, 1, false,
+            Gesture.Brace, false, RangedArt.None);
 
     public static ActionClip Enemy(int actor, int target, EnemyKind foe, Move? move, float start,
         Spot from, Spot to, bool interrupted = false)
@@ -171,6 +175,7 @@ internal sealed class ActionClip
         float wind = Gesture switch
         {
             Gesture.Bow or Gesture.Cast => Motion.Wind,
+            Gesture.Brace => .37f,
             Gesture.Swing => strike?.Wind ?? (heavy ? .29f : quick ? .115f : .18f),
             _ => .22f
         };
@@ -178,6 +183,7 @@ internal sealed class ActionClip
         _follow = Gesture switch
         {
             Gesture.Cast or Gesture.Bow => Motion.Recovery,
+            Gesture.Brace => .54f,
             Gesture.Swing => strike?.Recovery ?? (heavy ? .29f : .21f),
             _ => .25f
         };
@@ -245,7 +251,7 @@ internal sealed class ActionClip
             var run = Pose.Run(p * Steps, weight, back, _quick);
             return Foe is { } foe ? EnemyMotion.Travel(foe, run) : run;
         }
-        if (Gesture == Gesture.Guard) return Pose.Guard(t);
+        if (Gesture is Gesture.Guard or Gesture.Brace) return Pose.Guard(t);
         if (Gesture == Gesture.Stagger) return Pose.Hurt(t);
         if (Gesture is Gesture.Drink or Gesture.Mend) return Pose.Heal(t);
 

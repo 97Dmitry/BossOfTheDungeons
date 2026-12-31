@@ -91,7 +91,8 @@ public sealed record Rhythm(string Resource, int Limit, string Name, string Buil
         if (heroClass == CharacterClassEnum.Ranger && attack && !repeat) state.Charge = 0;
         int gain = heroClass switch
         {
-            CharacterClassEnum.Warrior => (action.Skill == SkillId.Basic && action.Kind != ActionKind.Revive ? 1 : 0) + (struck ? 1 : 0),
+            CharacterClassEnum.Warrior => (action.Skill == SkillId.Basic &&
+                action.Kind is not (ActionKind.Revive or ActionKind.Brace) ? 1 : 0) + (struck ? 1 : 0),
             CharacterClassEnum.Shadow => (changed ? 1 : 0) + (events.Any(e => e.Critical) ? 1 : 0),
             CharacterClassEnum.Mage => spent,
             CharacterClassEnum.ShadowMage => Math.Min(2, events

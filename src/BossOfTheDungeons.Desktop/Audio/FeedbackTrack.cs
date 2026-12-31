@@ -23,6 +23,7 @@ internal sealed class FeedbackTrack(Action<Cue> emit)
             var e = mark.Event;
             string? name = (uint)e.Subject < film.EnemyCount ? film.Actor(e.Subject).Name : null;
             var hero = film.Actor(mark.Target < 0 ? mark.Target : -1).Name;
+            if (e.Kind == EventKind.Braced) hero = $"{film.Actor(mark.Origin.Actor).Name} и {hero}";
             var cue = e.Kind == EventKind.Death && mark.Target < 0
                 ? CombatCue.Fallen(hero)
                 : CombatCue.Describe(e.Kind, e.Status, name, hero, e.Amount, e.Critical);

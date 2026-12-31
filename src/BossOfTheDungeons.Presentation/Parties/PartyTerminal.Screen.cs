@@ -41,16 +41,26 @@ public sealed partial class PartyTerminal
             ?? view.Lines.FirstOrDefault(line => line.StartsWith("Ход ·", StringComparison.Ordinal)
             || line.StartsWith("Предлагает", StringComparison.Ordinal));
         var header = new Panel();
-        if (status != null) header.Add(Terminal.SafeText(status), Tone.Teal);
-        if (SettledNote(view) is { } note) header.Add(note);
+        var battle = view.Battle is { } current && current.ValidFor(view.Seat) ? current : null;
+        if (battle?.Brace is { } pair)
+        {
+            header.Add($"Щит к щиту · ход Г{pair.Seat + 1} · по {pair.Cost} маны", Tone.Gold);
+            header.Add($"Г{pair.Seat + 1} +{pair.ActorBarrier} Б · {battle.Heroes[pair.Seat].Name}", Tone.Teal);
+            header.Add($"Г{pair.Partner + 1} +{pair.PartnerBarrier} Б · {battle.Heroes[pair.Partner].Name} · ждём", Tone.Teal);
+        }
+        else if (status != null) header.Add(Terminal.SafeText(status), Tone.Teal);
+        if (battle?.DeclinedBy != null)
+            header.Add("Отказ · мана и ход сохранены", Tone.Ember);
+        else if (SettledNote(view) is { } note) header.Add(note);
         return new($"Отряд · место {view.Seat + 1} · ревизия {view.Revision}", options, Describe)
         {
             Header = header,
             Tag = $"ПОКОЛЕНИЕ {view.Generation}",
-            Draw = view.Battle is { } battle && battle.ValidFor(view.Seat) ? stage => PartyScene.Draw(stage, battle, view.Seat) : null,
+            Draw = battle == null ? null : stage => PartyScene.Draw(stage, battle, view.Seat),
             Animated = view.Battle != null,
             Notice = notice == null ? null : Terminal.SafeText(notice),
-            Footer = "↑↓ Enter  ? прогноз  F поиск  [ ]  Q"
+            Footer = view.Choices.Any(choice => CanPreview(view, choice))
+                ? "↑↓ Enter  ? прогноз  F поиск  [ ]  Q" : "↑↓ Enter выбрать  F поиск  [ ]  Q"
         };
     }
 
@@ -159,6 +169,11 @@ public sealed partial class PartyTerminal
                             : input.Index ?? selected;
                         if ((uint)index >= view.Choices.Length) continue;
                         selected = index;
+                        if (input.Key == Key.Help && !CanPreview(view, view.Choices[index]))
+                        {
+                            _notice = "Для этого действия нет прогноза.";
+                            continue;
+                        }
                         if (fresh && input.Key == Key.Pick)
                         {
                             fresh = false;

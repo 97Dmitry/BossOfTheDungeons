@@ -87,7 +87,8 @@ internal sealed partial class DungeonGame : Game
             var keys = Keyboard.GetState();
             var pad = GamePad.GetState(PlayerIndex.One, GamePadDeadZone.Circular);
             bool consumed = SettingsInput(keys, mouse, pad);
-            var playback = _controls.Read(_client, Bounds, keys, mouse, IsActive && !consumed, pad, _battle.Playing || _room.Ending != null);
+            var playback = _controls.Read(_client, Bounds, keys, mouse, IsActive && !consumed, pad,
+                _battle.Playing || _room.Ending != null || _room.Bracing);
             if (previousScreen is Screen.Log or Screen.Review && previousScreen != _client.Solo?.Screen)
                 _feedback.Reset();
             if (IsActive && !consumed && !_battle.Playing && _client.Solo is { Screen: Screen.Camp } camp)

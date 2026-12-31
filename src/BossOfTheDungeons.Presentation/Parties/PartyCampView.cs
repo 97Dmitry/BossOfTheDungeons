@@ -61,6 +61,13 @@ internal sealed class PartyCampView
             var rescue = run.Battle == null ? Rescue.Seal : Rescue.Spark;
             for (int i = 0; i < run.Heroes.Count; i++)
             {
+                var pair = new PartyDecision.Brace(viewer, i);
+                if (run.Preview(pair) is { } plan)
+                {
+                    _actions.Add(options.Count, pair);
+                    options.Add(new($"Щит к щиту · {run.Heroes[i].Name}", $"по {plan.Cost} м.", Tone.Teal));
+                    pages.Add(Summary(run, viewer, pair, null));
+                }
                 var request = new PartyDecision.Revive(viewer, i, rescue);
                 if (run.Preview(request) is not { } result) continue;
                 _actions.Add(options.Count, request);
@@ -144,6 +151,13 @@ internal sealed class PartyCampView
         var panel = new Panel();
         switch (decision)
         {
+            case PartyDecision.Brace pair when run.Preview(pair) is { } plan:
+                string actor = run.Heroes[plan.Seat].Name, partner = run.Heroes[plan.Partner].Name;
+                panel.Title($"Щит к щиту · по {plan.Cost} м. с каждого");
+                panel.Add($"{actor} · барьер +{plan.ActorBarrier} · тратит ход", Tone.Teal);
+                panel.Add($"{partner} · барьер +{plan.PartnerBarrier} · сохраняет очередь", Tone.Teal);
+                panel.Hint($"Мана спишется, когда {partner} подтвердит предложение. Отказ бесплатный.");
+                break;
             case PartyDecision.Revive request:
                 RevivalTerms(panel, run, request);
                 break;

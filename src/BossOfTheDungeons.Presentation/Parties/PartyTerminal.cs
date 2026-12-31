@@ -84,10 +84,14 @@ public sealed partial class PartyTerminal(bool ascii, bool plain = false, Cancel
         {
             string key = $"{view.Sequence}.{options[_page * PageSize] + 1}";
             Print($"Введите номер, например {key}");
-            Print($"?{key} прогноз · q выход");
+            int example = Array.FindIndex(view.Choices, choice => CanPreview(view, choice));
+            Print(example < 0 ? "q выход" : $"?{view.Sequence}.{example + 1} прогноз · q выход");
         }
         else Print("Ожидание · q выход");
     }
+
+    private static bool CanPreview(RoomView view, MenuChoice choice) =>
+        view.Battle?.Brace == null && !choice.Id.StartsWith("signal:", StringComparison.Ordinal);
 
     internal static GameRequest? Parse(RoomView view, string value)
     {
@@ -100,6 +104,7 @@ public sealed partial class PartyTerminal(bool ascii, bool plain = false, Cancel
             !int.TryParse(value.AsSpan(prefix.Length), out int index) || index < 1 || index > view.Choices.Length)
             return null;
         var choice = view.Choices[index - 1];
+        if (preview && !CanPreview(view, choice)) return null;
         return new(view.Attempt, view.Generation, view.Revision, Guid.NewGuid(), choice.Id, preview || choice.PreviewOnly(), view.Sequence);
     }
 

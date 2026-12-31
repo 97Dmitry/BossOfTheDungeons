@@ -2,7 +2,7 @@ namespace BossOfTheDungeons.Application.Rooms.Contracts;
 
 public static class RoomProtocol
 {
-    public const int Version = 3;
+    public const int Version = 4;
 }
 
 // The transport accepts only these requests. A choice is a key in the server's

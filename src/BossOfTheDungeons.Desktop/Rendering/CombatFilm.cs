@@ -114,6 +114,8 @@ internal class CombatFilm
         foreach (var beat in group)
         {
             var entry = beat.Event;
+            if (entry.Kind == EventKind.Braced && (uint)entry.Subject < _heroes.Length && ~entry.Subject != beat.Hero)
+                return ActionClip.Brace(beat.Hero, ~entry.Subject, start, Actor(beat.Hero).Home, Actor(~entry.Subject).Home);
             if (entry.Kind == EventKind.Strike)
             {
                 if (strikes[entry.Subject]++ == 0) count++;
@@ -158,6 +160,7 @@ internal class CombatFilm
             var e = beat.Event;
             int target = e.Kind switch
             {
+                EventKind.Braced => clip.Target,
                 EventKind.EnemyMove or EventKind.Slowed when clip.Move == Move.Slow => clip.Target,
                 EventKind.EnemyStrike or EventKind.Wound or EventKind.WoundDamage or EventKind.Wave or
                     EventKind.Collapse or EventKind.Prayer or EventKind.Guard or EventKind.Flask or
@@ -190,7 +193,8 @@ internal class CombatFilm
     public Pose Sample(int slot)
     {
         var clip = Current;
-        var pose = clip.Actor == slot ? clip.Sample(Time) : default;
+        bool acting = clip.Actor == slot || clip.Gesture == Gesture.Brace && clip.Target == slot;
+        var pose = acting ? clip.Sample(Time) : default;
         foreach (var mark in _marks)
         {
             if (mark.At > Time) break;

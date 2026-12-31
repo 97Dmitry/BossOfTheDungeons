@@ -57,7 +57,7 @@ internal sealed partial class Controls
             Clipboard.Write(text);
             return;
         }
-        if (net?.ActionId != null && (input.Key(Keys.P) || extra))
+        if (net?.CanPreview == true && (input.Key(Keys.P) || extra))
         {
             net.Preview();
             return;
@@ -73,6 +73,15 @@ internal sealed partial class Controls
             return;
         }
         if (!input.Clicked && input.Page == 0 && input.KeysNow == _keys) return;
+        if (input.Clicked && input.Point is { } point && net?.Room is { Battle: not null } view)
+        {
+            int card = RoomPainter.CardChoice(view, point);
+            if (card >= 0)
+            {
+                net.Select(card);
+                return;
+            }
+        }
         int count = net?.Choices.Count ?? page.Rows.Count;
         int selected = net?.Selected ?? page.Selected;
         if (input.Page != 0)

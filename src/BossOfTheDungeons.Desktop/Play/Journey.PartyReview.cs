@@ -63,6 +63,7 @@ internal sealed partial class Journey
     private static string OrderName(PartyDecision decision, bool echo) => decision switch
     {
         PartyDecision.Act act => Name(act.Action),
+        PartyDecision.Brace brace => $"Щит к щиту · с героем {brace.Partner + 1}",
         PartyDecision.OfferGift gift => $"Подарок герою {gift.To + 1}",
         PartyDecision.Confirm => "Согласие",
         PartyDecision.Decline => "Отказ",

@@ -23,6 +23,14 @@ internal static class PartyScene
     {
         view.Heading($"Такт {battle.Round}/{Battle.RoundLimit}");
         int top = view.Header(1);
+        if (battle.Signals.Length > 0)
+        {
+            var targets = string.Join(" ", battle.Signals.Where(s => s.Enemy.HasValue)
+                .Select(s => $"Г{s.Seat + 1}→В{s.Enemy + 1}"));
+            string ready = string.Join(" ", battle.Signals.Where(s => s.Ready).Select(s => $"Г{s.Seat + 1}"));
+            if (targets.Length > 0) view.Screen.Text(2, top++, view.Width - 4, $"Цели · {targets}", Tone.Gold);
+            if (ready.Length > 0) view.Screen.Text(2, top++, view.Width - 4, $"Готовы · {ready}", Tone.Teal);
+        }
         int count = battle.Heroes.Length + battle.Enemies.Length;
         int cell = view.Width / count;
         if (!view.Wide || view.Bottom < 18 || cell < 13)
@@ -35,6 +43,8 @@ internal static class PartyScene
                     x = 2;
                     top++;
                 }
+                // Reserve two choices and their explanation even at 42×16.
+                if (top >= view.Bottom - 7) break;
                 view.Screen.Text(x, top, signs.Length, signs, Tone.Violet);
                 x += signs.Length + 2;
             }
@@ -54,12 +64,13 @@ internal static class PartyScene
                 flooded: battle.Enemies is [{ Kind: EnemyKind.Tollkeeper }]);
 
         void Fighter(int n, string label, int hp, int max, float speed, int ready, RoomEffect[] effects,
-            string note, Sprite sprite, Tone accent, Tone ink, bool active)
+            string note, Sprite sprite, Tone accent, Tone ink, bool active, bool highlighted)
         {
             int x = view.Width * n / count;
             int width = view.Width * (n + 1) / count - x;
-            if (active) canvas.Fill(x, top, width, 1, Tone.Rust);
-            canvas.Text(x, top, width, (active ? "▸ " : "") + label, active ? Tone.Gold : ink, true);
+            if (active || highlighted) canvas.Fill(x, top, width, 1, Tone.Rust);
+            canvas.Text(x, top, width, (active ? "▸ " : highlighted ? "* " : "") + label,
+                active || highlighted ? Tone.Gold : ink, true);
             canvas.Meter(x + 1, top + 1, width - 2, hp, max, ink);
             canvas.Text(x, top + 2, width, hp == 0 ? "пал" : $"{hp}/{max}", hp == 0 ? Tone.Dim : Tone.Paper, true);
             if (hp == 0) return;
@@ -75,16 +86,19 @@ internal static class PartyScene
         {
             string note = !h.Online ? "нет связи" : h.Guarded ? "защита" : $"М {h.Mana}  Б {h.Barrier}";
             string name = (h.Seat == seat ? "Вы · " : "") + h.Name;
+            if (battle.Signals.Length > 0 || battle.Brace != null) name = $"Г{h.Seat + 1} {name}";
             Fighter(h.Seat, name, h.Life, h.MaxLife, h.Initiative, h.Readiness, h.Effects, note,
-                Sprites.Hero(h.Class), Sprites.Accent(h.Class), Tone.Teal, h.Seat == battle.ActiveSeat);
+                Sprites.Hero(h.Class), Sprites.Accent(h.Class), Tone.Teal, h.Seat == battle.ActiveSeat,
+                battle.Brace?.Partner == h.Seat);
         }
         foreach (var e in battle.Enemies)
         {
             string note = e.Blocking ? "блок" : "";
             string phase = Phase(e);
-            string label = Layout.Clip($"{e.Index + 1} {e.Name}", cell - phase.Length) + phase;
+            bool targeted = battle.Signals.Any(s => s.Enemy == e.Index);
+            string label = Layout.Clip($"{e.Index + 1} {e.Name}", cell - phase.Length - (targeted ? 2 : 0)) + phase;
             Fighter(battle.Heroes.Length + e.Index, label, e.Health, e.MaxHealth,
-                e.Initiative, e.Readiness, e.Effects, note, Sprites.Monster(e.Kind), Sprites.Accent(e.Kind), Tone.Red, false);
+                e.Initiative, e.Readiness, e.Effects, note, Sprites.Monster(e.Kind), Sprites.Accent(e.Kind), Tone.Red, false, targeted);
         }
         int rule = illustrate ? floor + 1 : top + 5;
         canvas.Rule(0, rule, canvas.Width, Tone.Mist);

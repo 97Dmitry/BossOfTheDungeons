@@ -102,6 +102,7 @@ public sealed partial class PartyRoom
         if (_run == null || _run.State == CampaignState.Fallen) return;
         if (_run.Alive(seat))
         {
+            ClearSignals();
             _paused = true;
             ClearResumptions();
             _vote = Guid.NewGuid();

@@ -18,6 +18,9 @@ public sealed partial class PartyRoom
                 return new(false, $"Версии не совпадают. У хоста протокол {RoomProtocol.Version} и правила v{RulesEdition.Version}.{RulesEdition.Party}. " +
                     (request == null || request.Protocol < RoomProtocol.Version || request.Rules < RulesEdition.Version ||
                      request.Edition < RulesEdition.Party ? "Обновите клиент." : "Обновите хост."));
+            // Check before allocating an applicant or evicting an existing ticket.
+            // All admitted seats refer to the same immutable graph even on rejoin.
+            if (ModStamp.Difference(_workshop?.Mod, request.Mod) is { } mismatch) return new(false, mismatch);
             if (!Character.ValidName(request.Name) || !Enum.IsDefined(request.Class) || request.Seen < 0)
                 return new(false, "Проверьте имя и класс героя.");
 
@@ -99,7 +102,7 @@ public sealed partial class PartyRoom
     {
         _seats[seat].Disconnect();
         if (_offered?.To == seat) CancelTransfer();
-        if (_run == null || _run.State == CampaignState.Fallen) return;
+        if (_run == null || _run.State is CampaignState.Fallen or CampaignState.Victory) return;
         if (_run.Alive(seat))
         {
             ClearSignals();
@@ -114,7 +117,7 @@ public sealed partial class PartyRoom
 
     private void ResetLobby()
     {
-        var next = new PartyLobby(Size, _seed);
+        var next = new PartyLobby(Size, _seed, _workshop?.Entry);
         foreach (int i in Seats.Where(Present))
             next.Choose(i, _lobby.Roster[i]!);
         _lobby = next;

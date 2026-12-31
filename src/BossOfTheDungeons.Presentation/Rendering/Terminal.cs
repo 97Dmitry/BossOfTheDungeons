@@ -6,7 +6,7 @@ namespace BossOfTheDungeons.Presentation.Rendering;
 internal enum Key
 {
     Ignore, Up, Down, Left, Right, First, Last, ScrollUp, ScrollDown, Pick, Back, Help, Quit, Text, Erase, Delete,
-    E, F, R, X, C, M
+    E, F, R, X, C, M, Refresh
 }
 
 internal readonly record struct Input(Key Key, int? Index = null, string? Text = null, int MaxScroll = 0, int Columns = 1)
@@ -39,6 +39,9 @@ internal readonly record struct Input(Key Key, int? Index = null, string? Text =
 internal interface ITerminal
 {
     Input Read(Page page, int selected, int scroll, bool editing = false);
+
+    Input ReadUntil(Page page, int selected, int scroll, bool editing, Func<bool>? interrupted) =>
+        Read(page, selected, scroll, editing);
 }
 
 internal sealed class Terminal : ITerminal, IDisposable
@@ -74,7 +77,7 @@ internal sealed class Terminal : ITerminal, IDisposable
     public Input Read(Page page, int selected, int scroll, bool editing = false) =>
         ReadUntil(page, selected, scroll, editing, null);
 
-    internal Input ReadUntil(Page page, int selected, int scroll, bool editing, Func<bool>? interrupted)
+    public Input ReadUntil(Page page, int selected, int scroll, bool editing, Func<bool>? interrupted)
     {
         if (!_interactive) return ReadLine(page, selected, scroll, editing);
         long start = Environment.TickCount64;
@@ -131,7 +134,7 @@ internal sealed class Terminal : ITerminal, IDisposable
                 ConsoleKey.End => new Input(Key.Last),
                 ConsoleKey.Backspace when editing => new Input(Key.Erase),
                 ConsoleKey.Delete when editing => new Input(Key.Delete),
-                _ when editing => Character.IsNameCharacter(key.KeyChar)
+                _ when editing => (page.FreeText ? Printable(key.KeyChar) : Character.IsNameCharacter(key.KeyChar))
                     ? new Input(Key.Text, Text: key.KeyChar.ToString()) : new Input(Key.Ignore),
                 ConsoleKey.UpArrow => new Input(Key.Up),
                 ConsoleKey.DownArrow => new Input(Key.Down),
@@ -145,6 +148,9 @@ internal sealed class Terminal : ITerminal, IDisposable
             return input.On(frame);
         }
     }
+
+    internal static bool Printable(char c) =>
+        c == ' ' || char.IsLetterOrDigit(c) || char.IsPunctuation(c) || char.IsSymbol(c);
 
     private void Paint(Frame frame, bool resized)
     {
@@ -177,7 +183,7 @@ internal sealed class Terminal : ITerminal, IDisposable
         Console.WriteLine(frame.Text);
         string? line = Console.ReadLine();
         if (line == null) return new Input(Key.Quit);
-        if (editing) return line == "0" ? new Input(Key.Back) : new Input(Key.Pick, Text: line);
+        if (editing) return line == (page.FreeText ? "/esc" : "0") ? new Input(Key.Back) : new Input(Key.Pick, Text: line);
         return Input.Parse(line).On(frame);
     }
 

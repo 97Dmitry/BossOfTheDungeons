@@ -13,22 +13,31 @@ internal static class WorkshopMap
         var file = new Panel
         {
             { pack.Id, Tone.Gold },
-            "Измените и сохраните файл, затем нажмите Enter. При ошибке останется прежняя схема.",
+            "Файл обновляется автоматически между боями. Enter — прочитать сейчас. При ошибке останется прежняя схема.",
             { $"Схема {pack.Schema} · SHA-256", Tone.Dim },
             pack.Checksum
         };
-        return new Page($"Мастерская · {pack.Name}", [
+        var choices = new List<Option> {
             new("Начать бой", Color: Tone.Teal), new("Схема залов", $"{pack.Halls.Length}"),
-            new("Перечитать файл"), new("Выйти")
-        ], i => i switch
+            new("Перечитать файл")
+        };
+        if (session.Editor != null) choices.Add(new("Редактор", Color: Tone.Gold));
+        choices.Add(new("Выйти"));
+        return new Page($"Мастерская · {pack.Name}", choices, i => i switch
         {
             1 => Overview(pack),
             2 => file,
-            3 => new Panel { "Закрыть мастерскую." },
+            3 when session.Editor != null => new Panel
+            {
+                { "Редактор маршрута", Tone.Gold },
+                "Меняйте залы, выходы, противников и награды. Проверьте черновик в бою до записи файла."
+            },
+            >= 3 => new Panel { "Закрыть мастерскую." },
             _ => brief
         })
         {
             CompactTitle = pack.Name,
+            Notice = session.Notice,
             Tag = $"SHA-256 · {Layout.Clip(pack.Checksum, 13)}",
             Header = new Panel { { $"Сид {session.Seed} · Воин · {(reloaded ? "Файл обновлён" : "Пробный бой")}", Tone.Teal } },
             Aside = _ => Illustrations.Hero(CharacterClassEnum.Warrior),
@@ -36,7 +45,14 @@ internal static class WorkshopMap
             {
                 layout.Heading();
                 layout.ListAndDetails(layout.Header(1) + 1, "МАСТЕРСКАЯ",
-                    layout.Choice switch { 0 => "ПЕРВЫЙ ЗАЛ", 1 => "МАРШРУТ", 2 => "НАБОР", _ => "ВЫХОД" });
+                    layout.Choice switch
+                    {
+                        0 => "ПЕРВЫЙ ЗАЛ",
+                        1 => "МАРШРУТ",
+                        2 => "НАБОР",
+                        3 when session.Editor != null => "ПРАВКА",
+                        _ => "ВЫХОД"
+                    });
             }
         };
     }
@@ -53,13 +69,14 @@ internal static class WorkshopMap
         return panel;
     }
 
-    public static void Browse(Menu menu, HallPack pack)
+    private static Page Graph(HallPack pack, string? notice)
     {
         var options = pack.Halls.Select(h => new Option(h.Name, h == pack.Start ? "Вход" : "",
             h == pack.Start ? Tone.Gold : Tone.Paper, Marker: h.Symbol)).ToArray();
-        var graph = new Page($"Схема залов · {pack.Name}", options, i => Branch(pack, pack.Halls[i]))
+        return new Page($"Схема залов · {pack.Name}", options, i => Branch(pack, pack.Halls[i]))
         {
             Tag = "МАСТЕРСКАЯ",
+            Notice = notice,
             Aside = i =>
             {
                 var kind = pack.Halls[i].Enemies[0].Kind;
@@ -72,17 +89,26 @@ internal static class WorkshopMap
                 layout.ListAndDetails(2, "ЗАЛЫ", "УСЛОВИЯ И ВЫХОДЫ");
             }
         };
-        int selected = pack.Halls.IndexOf(pack.Start);
-        while ((selected = menu.Choose(graph, selected)) >= 0)
+    }
+
+    public static void Browse(Menu menu, WorkshopSession session)
+    {
+        string focus = session.Pack.Start.Id;
+        while (!menu.Exiting)
         {
+            var pack = session.Pack;
+            int current = pack.Halls.IndexOf(pack.Halls.FirstOrDefault(h => h.Id == focus) ?? pack.Start);
+            var (selected, key) = menu.Select(() => Graph(pack, session.Notice), current, refresh: session.Poll);
+            if (selected < 0) return;
             var hall = pack.Halls[selected];
-            int link = menu.Choose(Doors(pack, hall) with
+            focus = hall.Id;
+            if (key == Key.Refresh) continue;
+            var (link, next) = menu.Select(() => Doors(pack, hall) with
             {
                 Tag = "ПРОСМОТР",
                 Header = new Panel { { "Пробный бой ещё не начат.", Tone.Dim } }
-            });
-            if (link >= 0 && hall.Exits[link].Target is { } target)
-                selected = pack.Halls.IndexOf(pack.Find(target));
+            }, 0, refresh: session.Poll);
+            if (next == Key.Pick && hall.Exits[link].Target is { } target) focus = target;
         }
     }
 

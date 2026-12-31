@@ -4,6 +4,8 @@ public sealed partial class PartyCampaign
 {
     private bool Valid(PartyDecision decision) => Alive(decision.Seat) && decision switch
     {
+        PartyDecision.Passage passage => passage.Seat == Leader && State == CampaignState.Crossroads &&
+            CurrentHall is { } hall && hall.Id == passage.HallId && hall.Exits.Any(e => e.Id == passage.ExitId),
         PartyDecision.Propose { Action: Decision.RefundAtlas, Payer: int payer } refund =>
             refund.Seat == Leader && State == CampaignState.Camp && Atlas is { Talents.Count: > 0 } &&
             Alive(payer) && Heroes[payer].Gold >= Atlas.RefundPrice,
@@ -94,7 +96,7 @@ public sealed partial class PartyCampaign
     {
         if (Pending is not { } proposal || proposal.Number != reply.Proposal ||
             !proposal.Waiting.Contains(reply.Seat) || !Valid(proposal.Decision) ||
-            proposal.Decision is PartyDecision.Propose && !proposal.Required.SequenceEqual(Living)) return false;
+            proposal.Decision is PartyDecision.Propose or PartyDecision.Passage && !proposal.Required.SequenceEqual(Living)) return false;
         if (proposal.Confirmed.Length + 1 < proposal.Required.Length)
         {
             Pending = proposal with { Confirmed = proposal.Confirmed.Add(reply.Seat) };
@@ -104,6 +106,9 @@ public sealed partial class PartyCampaign
         Pending = null;
         switch (proposal.Decision)
         {
+            case PartyDecision.Passage passage:
+                TakePassage(passage);
+                break;
             case PartyDecision.Revive request:
                 Revive(request);
                 break;

@@ -49,6 +49,24 @@ public sealed class ProtocolSerializationTests
     }
 
     [Fact]
+    public void TheOptionalModStampCarriesOnlyAnIdSchemaAndChecksum()
+    {
+        var claim = Guest with { Mod = new("two-doors", 1, new string('a', 64)) };
+        var payload = Payload(claim);
+        Assert.Equal(claim, payload.Deserialize<JoinRequest>(Json));
+        var stamp = payload["mod"]!.AsObject();
+        Assert.Equal(["checksum", "id", "schema"], stamp.Select(field => field.Key).Order(StringComparer.Ordinal));
+        foreach (var field in stamp.ToArray())
+        {
+            var invalid = payload.DeepClone();
+            invalid["mod"]!.AsObject().Remove(field.Key);
+            Assert.Throws<JsonException>(() => invalid.Deserialize<JoinRequest>(Json));
+        }
+        stamp["path"] = "guest.json";
+        Assert.Throws<JsonException>(() => payload.Deserialize<JoinRequest>(Json));
+    }
+
+    [Fact]
     public void OptionalFieldsRemainOptionalAndRecoveryAndPreviewRoundTrip()
     {
         var join = Payload(new { Guest.Name, Guest.Class, Guest.Protocol, Guest.Rules, Guest.Edition });

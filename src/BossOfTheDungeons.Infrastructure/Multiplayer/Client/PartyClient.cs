@@ -14,6 +14,7 @@ public sealed class PartyClient : IAsyncDisposable, IHandoffSource
 {
     private readonly HubConnection _connection;
     private bool _disposed;
+    private volatile ModStamp? _mod;
     private readonly HttpMessageInvoker _transport;
     private readonly HttpMessageInvoker? _relayTransport;
 
@@ -79,13 +80,13 @@ public sealed class PartyClient : IAsyncDisposable, IHandoffSource
             .WithKeepAliveInterval(TimeSpan.FromSeconds(5))
             .WithServerTimeout(TimeSpan.FromSeconds(15))
             .Build();
-        connection.On("Update", update);
+        var client = new PartyClient(connection, transport, outer);
+        connection.On<RoomView>("Update", view => update(client.Checked(view)));
         connection.Closed += _ =>
         {
             onClosed();
             return Task.CompletedTask;
         };
-        var client = new PartyClient(connection, transport, outer);
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -145,13 +146,32 @@ public sealed class PartyClient : IAsyncDisposable, IHandoffSource
         return await _connection.InvokeAsync<bool>("Acknowledge", stamp, timeout.Token);
     }
 
-    public Task<Reply> JoinAsync(JoinRequest request) => Invoke("Join", request);
+    public Task<Reply> JoinAsync(JoinRequest request)
+    {
+        _mod = request.Mod;
+        return Invoke("Join", request);
+    }
+
+    // Admission also produces pushed snapshots, sometimes before Join returns.
+    // Refuse to display or execute commands for a different local ruleset.
+    private RoomView Checked(RoomView view)
+    {
+        if (view.Seat < 0 || ModStamp.Difference(view.Mod, _mod) is not { } error) return view;
+        return new(view.Attempt, view.Generation, view.Revision, long.MaxValue, -1, [error], []);
+    }
+
     public Task<Reply> SendAsync(GameRequest request) => Invoke("Send", request);
 
     private async Task<Reply> Invoke(string method, object request)
     {
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-        return await _connection.InvokeAsync<Reply>(method, request, timeout.Token);
+        var reply = await _connection.InvokeAsync<Reply>(method, request, timeout.Token);
+        if (reply.State is { } view)
+        {
+            var safe = Checked(view);
+            if (!ReferenceEquals(view, safe)) return new(false, safe.Lines[0], safe, reply.Id);
+        }
+        return reply;
     }
 
     public async ValueTask DisposeAsync()

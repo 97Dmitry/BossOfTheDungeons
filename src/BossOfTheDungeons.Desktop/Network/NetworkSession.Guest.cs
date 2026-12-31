@@ -20,7 +20,7 @@ internal sealed partial class NetworkSession
             return;
         }
         string operatorNote = RelayAddress.TryParse(address, true, out var relay)
-            ? $"{Privacy} Оператор {relay.Origin}." : Trust;
+            ? $"{Privacy} Оператор {relay.Origin}." : _pack != null ? $"Мастерская · {_pack.Name}." : Trust;
         string pin = await Ask("Отпечаток SHA-256", "Получите у друга 64 знака по отдельному каналу. " + operatorNote,
             valid: s => s.Length == 64 && s.All(char.IsAsciiHexDigit),
             warning: "Вставьте ровно 64 знака без подписи SHA-256.");
@@ -43,7 +43,7 @@ internal sealed partial class NetworkSession
             {
                 await using var client = await PartyClient.ConnectAsync(address, pin, feed.Publish, feed.Close, Token);
                 var join = await client.JoinAsync(new(hero.Name, hero.Class, Ticket: previous?.Ticket,
-                    Seen: previous?.Revision ?? 0, Recovery: copy?.Transfer));
+                    Seen: previous?.Revision ?? 0, Recovery: copy?.Transfer, Mod: _pack == null ? null : ModStamp.From(_pack)));
                 if (!join.Accepted)
                 {
                     await Inform(join.Message);
@@ -52,7 +52,7 @@ internal sealed partial class NetworkSession
                 if (join.State != null) feed.Publish(join.State);
                 attempt = 0;
                 if (!await Play(feed, client.SendAsync, pairing: join.Message,
-                    receive: view => Receive(client, view, store, copy))) return;
+                    receive: _pack != null ? null : view => Receive(client, view, store, copy))) return;
             }
             catch (Exception error) when (!Token.IsCancellationRequested && PartyClient.ConnectionError(error)) { }
 

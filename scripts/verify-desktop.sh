@@ -34,3 +34,10 @@ file "$work/gates.png" | grep -F 'PNG image data, 1440 x 810'
 timeout 90 env -u DOTNET_ROOT PATH=/nonexistent "./$name" --mod "$root/examples/two-doors.json" \
     --seed 37 --still --mute --capture "$work/workshop.png"
 file "$work/workshop.png" | grep -F 'PNG image data, 1440 x 810'
+timeout 90 env -u DOTNET_ROOT PATH=/nonexistent "./$name" --edit "$root/examples/bear.json" \
+    --seed 37 --still --mute --capture "$work/editor.png"
+file "$work/editor.png" | grep -F 'PNG image data, 1440 x 810'
+if cmp -s "$work/workshop.png" "$work/editor.png"; then
+    echo "Expected the editor to open its inspector." >&2
+    exit 1
+fi

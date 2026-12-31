@@ -4,29 +4,30 @@ namespace BossOfTheDungeons.Presentation.Workshop;
 
 public static class WorkshopScreen
 {
-    public static void Open(WorkshopSession session, bool plain, bool ascii, bool still)
+    public static void Open(WorkshopSession session, bool plain, bool ascii, bool still, bool edit = false)
     {
         using var terminal = new Terminal(plain, ascii, still);
-        Open(session, new Menu(terminal));
+        Open(session, new Menu(terminal), edit);
     }
 
-    internal static void Open(WorkshopSession session, Menu menu)
+    internal static void Open(WorkshopSession session, Menu menu, bool edit = false)
     {
+        if (edit) new WorkshopInspector(session, menu).Open();
         bool reloaded = false;
+        int selected = 0;
         while (!menu.Exiting)
         {
-            int choice = menu.Choose(WorkshopMap.Home(session, reloaded));
+            var (choice, key) = menu.Select(() => WorkshopMap.Home(session, reloaded), selected, refresh: session.Poll);
+            if (key == Key.Refresh) { selected = choice; continue; }
+            selected = 0;
             reloaded = false;
             switch (choice)
             {
                 case 0:
-                    session.Start();
-                    while (TestRoute(session.Run!, menu)) session.Start();
-                    if (menu.Exiting) return;
-                    session.Reset();
+                    Trial(session, menu);
                     break;
                 case 1:
-                    WorkshopMap.Browse(menu, session.Pack);
+                    WorkshopMap.Browse(menu, session);
                     break;
                 case 2:
                     if (session.Reload() is { } error)
@@ -37,8 +38,27 @@ public static class WorkshopScreen
                         });
                     else reloaded = true;
                     break;
+                case 3 when session.Editor != null:
+                    new WorkshopInspector(session, menu).Open();
+                    break;
                 default: return;
             }
+        }
+    }
+
+    internal static void Trial(WorkshopSession session, Menu menu)
+    {
+        while (!menu.Exiting)
+        {
+            if (session.TryStart() is { } error)
+            {
+                menu.Show("Маршрут не готов", new Panel { { Terminal.SafeText(error), Tone.Red } });
+                return;
+            }
+            bool retry = TestRoute(session.Run!, menu);
+            if (menu.Exiting) return;
+            session.Reset();
+            if (!retry) return;
         }
     }
 

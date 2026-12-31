@@ -58,6 +58,7 @@ internal static class TitleScreen
             choices.Add(new("Создать игру", "2–4", Tone.Teal));
             choices.Add(new("Подключиться", Color: Tone.Teal));
         }
+        choices.Add(new("Мастерская залов", Color: Tone.Teal));
         choices.Add(new("Выйти"));
 
         Panel Intro(int index)
@@ -127,6 +128,12 @@ internal static class TitleScreen
                         panel.Title("Войти по приглашению хоста");
                         panel.Add("Введите HTTPS-адрес из приглашения. Сверьте с другом отпечаток хоста и код заявки.");
                         panel.Hint("Одиночный поход остаётся у вас.");
+                        break;
+                    case 7 when save:
+                    case 4 when !save:
+                        panel.Title("Собственный маршрут");
+                        panel.Add("Создайте залы, врагов и награды. Испытайте путь в одиночку или соберите отряд.");
+                        panel.Hint("Каждому понадобится своя копия набора. Пробная добыча остаётся в мастерской.");
                         break;
                     default:
                         panel.Add(save ? "Закрыть игру. При ошибке записи игра ещё раз попробует сохранить поход."

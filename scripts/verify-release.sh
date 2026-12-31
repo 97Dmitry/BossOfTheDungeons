@@ -100,6 +100,10 @@ grep -Fq 'Продолжить' "$work/resumed-game"
 (
     cd "$work"
     timeout 60 env PATH=/nonexistent "$game" --new-mod doors.json
+    printf '4\n1\nУ старой заставы\nm\nf\nq\n' | timeout 60 env PATH=/nonexistent \
+        "$game" --edit draft.json --plain > editor.log
+    timeout 60 env PATH=/nonexistent "$game" --check-mod draft.json > edited.log
+    grep -Fq 'У старой заставы' edited.log
     printf '1\n1\n1\n1\n1\n2\nq\n' | timeout 60 env PATH=/nonexistent \
         "$game" --mod doors.json --seed 37 --plain --record trial.botd > trial.log
     timeout 60 env PATH=/nonexistent "$game" --check-mod doors.json --replay trial.botd > replay.log

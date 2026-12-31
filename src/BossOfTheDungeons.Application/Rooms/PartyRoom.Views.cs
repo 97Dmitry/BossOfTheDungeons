@@ -23,7 +23,8 @@ public sealed partial class PartyRoom
             ? RoomBattle.Capture(ended, Present) : null;
         return new(Attempt, Generation, Revision, _seats[seat].Sequence, seat, lines, choices, _seats[seat].Ticket,
             last?.Id, last?.Revision, _offered?.To == seat ? _offered : null, Transferred,
-            run?.Battle is { } battle ? CombatFrame(run, battle) : null, final);
+            run?.Battle is { } battle ? CombatFrame(run, battle) : null, final, _workshop?.Mod,
+            run?.CurrentHall?.Name);
     }
 
     private RoomBattle CombatFrame(PartyCampaign run, PartyBattle battle)
@@ -48,14 +49,15 @@ public sealed partial class PartyRoom
         {
             bool full = !_stopped && Seats.All(Present);
             yield return new RoomSection.Lobby(_lobby.Roster, _lobby.Confirmed,
-                full && !_lobby.Confirmed[seat] ? $"ready-{_vote:N}" : null, full ? $"reset-{_vote:N}" : null);
+                full && !_lobby.Confirmed[seat] ? $"ready-{_vote:N}" : null, full ? $"reset-{_vote:N}" : null,
+                _workshop?.Mod, _workshop?.Name, _seed);
             yield break;
         }
 
         yield return new RoomSection.Host(run.Heroes[Owner].Name, Generation, Attempt);
         if (Revision > 0)
         {
-            var last = _journal!.Commits[^1];
+            var last = Commits[^1];
             yield return new RoomSection.Applied(run.Heroes[last.Seat].Name, Revision, last.Seat == seat ? last.ActionId : null);
             if (last.Decisions[0] is PartyDecision.Brace pair)
                 yield return new RoomSection.Braced(run.Heroes[pair.Seat].Name, run.Heroes[pair.Partner].Name, BracePlan.ManaCost);
@@ -93,7 +95,7 @@ public sealed partial class PartyRoom
         if (run.Battle != null && !_paused)
             yield return new RoomSection.Signals([.. Marks.Select(m => (run.Heroes[m.Seat].Name, m.Enemy, m.Ready))],
                 [.. SignalChoices(run, seat)]);
-        if (seat == Owner)
+        if (seat == Owner && _workshop == null)
             yield return new RoomSection.TransferTargets([.. Living.Where(i => i != Owner && Present(i))
                 .Select(i => ($"handoff:{i}", run.Heroes[i].Name))]);
     }

@@ -84,7 +84,7 @@ internal sealed class BattleReel
                 prior == null && field.Events.Any(e => e.Seat == h.Seat &&
                     e.Kind is EventKind.EnemyStrike or EventKind.WoundDamage or EventKind.Collapse or EventKind.Wave))],
             [.. field.Enemies.Select(e => e.Kind)], [.. field.Enemies.Select(e => e.Index)],
-            field.Depth, field.Atlas, field.Trial, field.Enemies is [{ Kind: EnemyKind.Tollkeeper }], now.FinalBattle != null);
+            field.Depth, field.Atlas, field.Trial, now.Mod == null && field.Enemies is [{ Kind: EnemyKind.Tollkeeper }], now.FinalBattle != null);
         if (prior == null) reel.Entrance();
         foreach (var e in field.Events)
             reel.Add(e.Kind, e.Seat, e.Subject, e.Amount, e.Skill, e.ExecutedMove);

@@ -23,7 +23,7 @@ public sealed partial class PartyRoom
 
     private bool BeginTransfer(int to)
     {
-        if (_journal!.Generation == int.MaxValue) return false;
+        if (_format == null || _journal == null || _journal.Generation == int.MaxValue) return false;
         var waiting = _journal.PrepareTransfer(to, Guid.NewGuid());
         byte[] copy = _format.Encode(waiting);
         if (copy.Length > JournalBlock.Limit) return false;

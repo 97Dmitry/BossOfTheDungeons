@@ -17,9 +17,26 @@ public static class ModFile
         MaxDepth = 8
     };
 
-    public static HallPack Read(string path)
+    public static WorkshopSession Open(string path, int seed, TimeProvider? clock = null) =>
+        new(new WorkshopFile(Path.GetFullPath(path)), seed, clock);
+
+    public static WorkshopSession Edit(string path, int seed)
     {
-        var source = Decode<WorkshopSource>(path, WorkshopCatalog.MaxBytes, Options);
+        if (!Path.Exists(path) && path.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+            CreateExample(path);
+        return Open(path, seed);
+    }
+
+    public static HallPack Read(string path) => new WorkshopFile(path).Read().Pack;
+
+    internal static WorkshopDocument Parse(ReadOnlySpan<byte> bytes, string version)
+    {
+        var source = Deserialize<WorkshopSource>(bytes, Options);
+        return new(source, Compile(source), version);
+    }
+
+    internal static HallPack Compile(WorkshopSource source)
+    {
         // Hash the typed document so indentation, key order, BOM and CRLF do not
         // change its identity. Array order matters for targets and menu choices.
         var content = JsonSerializer.SerializeToUtf8Bytes(source, Options);
@@ -35,14 +52,22 @@ public static class ModFile
         sample.CopyTo(file);
     }
 
-    internal static T Decode<T>(string path, int limit, JsonSerializerOptions options) where T : class
+    internal static T Decode<T>(string path, int limit, JsonSerializerOptions options) where T : class =>
+        Deserialize<T>(Bytes(path, limit), options);
+
+    internal static ReadOnlySpan<byte> Bytes(string path, int limit)
     {
-        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
         // A length check alone would miss a file growing during the read.
-        var bytes = new byte[limit + 1];
+        var bytes = new byte[(int)Math.Min(file.Length, limit) + 1];
         int count = file.ReadAtLeast(bytes, bytes.Length, throwOnEndOfStream: false);
         if (count > limit) throw new InvalidDataException($"Файл превышает предел {limit / 1024} КиБ.");
-        ReadOnlySpan<byte> json = bytes.AsSpan(0, count);
+        if (count == bytes.Length || count != file.Length) throw new IOException("Файл изменился во время чтения.");
+        return bytes.AsSpan(0, count);
+    }
+
+    private static T Deserialize<T>(ReadOnlySpan<byte> json, JsonSerializerOptions options) where T : class
+    {
         if (json.StartsWith("\uFEFF"u8)) json = json[3..];
         try
         {

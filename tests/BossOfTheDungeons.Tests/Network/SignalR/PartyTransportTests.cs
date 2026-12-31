@@ -35,6 +35,28 @@ public sealed class PartyTransportTests
         .WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
 
     [Fact]
+    public async Task GuestRejectsPushedStateForAnotherPackBeforeItCanOfferCommands()
+    {
+        var endpoint = new Endpoint();
+        await using var server = await PartyServer.StartAsync(endpoint, IPAddress.Loopback, 0);
+        var updates = Channel.CreateUnbounded<RoomView>();
+        await using var client = await PartyClient.ConnectAsync(server.Address, server.Fingerprint,
+            v => updates.Writer.TryWrite(v), () => { }, TestContext.Current.CancellationToken);
+        var local = new ModStamp("fork", 1, new string('a', 64));
+        var join = await client.JoinAsync(new("Лис", CharacterClassEnum.Warrior, Mod: local));
+        Assert.True(join.Accepted);
+        var key = Assert.Single(endpoint.Names).Key;
+        var remote = local with { Checksum = new string('b', 64) };
+        endpoint.Notify(key, new(Guid.NewGuid(), 1, 0, 1, 1, ["Сбор отряда"], [new("ready", "Начать")], Mod: remote));
+        var refused = await Read(updates);
+        Assert.Equal(-1, refused.Seat);
+        Assert.Empty(refused.Choices);
+        Assert.Contains(local.Checksum, Assert.Single(refused.Lines));
+        Assert.Contains(remote.Checksum, Assert.Single(refused.Lines));
+        Assert.False(endpoint.Requests.Reader.TryRead(out _));
+    }
+
+    [Fact]
     public async Task KestrelRoutesNotificationsAndRepliesOnlyToTheBoundWebSocket()
     {
         var endpoint = new Endpoint();

@@ -11,7 +11,8 @@ namespace BossOfTheDungeons.Desktop.Rendering;
 internal sealed class HallPainter(BattlePainter actors, Canvas c)
 {
     public const int Height = 492;
-    public static Rectangle Reload => new(917, 24, 268, 49);
+    public static Rectangle Edit => new(744, 24, 222, 49);
+    public static Rectangle Reload => new(977, 24, 216, 49);
     public static Rectangle Back => new(1204, 24, 199, 49);
     public static Rectangle Accept => new(855, 712, 537, 63);
     public static Rectangle Exit(int row) => new(85, 554 + 56 * row, 623, 49);
@@ -26,10 +27,11 @@ internal sealed class HallPainter(BattlePainter actors, Canvas c)
         c.Fill(0, 0, Stage.Width, 96, Ink * .95f);
         c.Fill(0, 95, Stage.Width, 1, Brass);
         c.Gem(40, 28, 6, Teal);
-        c.Label($"МАСТЕРСКАЯ   /   {pack.Id}   ·   {pack.Checksum[..10]}", 56, 14, 21, Teal, 574);
-        c.Label(pack.Name, 33, 39, 43, Paper, 580, title: true);
-        c.Label($"Сид {editor.Seed}", 760, 17, 26, Gold, 261, true);
-        c.Label(editor.Exporting ? "Запись при выходе" : "Без сохранения", 760, 52, 22, Muted, 261, true);
+        c.Label($"МАСТЕРСКАЯ   /   {pack.Id}   ·   {pack.Checksum[..10]}", 56, 14, 21, Teal, 427);
+        c.Label(pack.Name, 33, 39, 43, Paper, 461, title: true);
+        c.Label($"Сид {editor.Seed}", 609, 17, 26, Gold, 225, true);
+        c.Label(editor.Exporting ? "Запись при выходе" : "Без сохранения", 609, 52, 22, Muted, 225, true);
+        if (editor.CanEdit) c.Button(Edit, "F2   Редактор", false);
         if (run == null) c.Button(Reload, "F5   Перечитать", false);
         else c.Label(run.Finished ? "Проба завершена" : "Победа", Reload.Center.X, 29, 29, Teal, 265, true, true);
         c.Button(Back, run == null ? "Esc   Выйти" : "Esc   Сброс", false);

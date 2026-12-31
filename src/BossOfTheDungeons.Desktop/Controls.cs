@@ -31,7 +31,12 @@ internal sealed partial class Controls
         Playback result = Playback.None;
         if (active && !handled)
         {
-            if (client != null && (input.Key(Keys.F8) || input.Pad(Buttons.Start)))
+            if (client?.Browser is { ClosePending: true } open)
+            {
+                if (input.Back || input.Hit(DesignerLayout.Cancel)) open.AnswerClose(false);
+                else if (input.Submit || input.Hit(DesignerLayout.Accept)) open.AnswerClose(true);
+            }
+            else if (client != null && (input.Key(Keys.F8) || input.Pad(Buttons.Start)))
             {
                 client.ToggleMotion();
                 result = Playback.Skip;
@@ -43,6 +48,9 @@ internal sealed partial class Controls
             else if (client?.Browser is { } editor)
             {
                 if (editor.Orders != null) Fight(editor, input);
+                else if (editor.Designer is { } designer)
+                    Design(editor, designer, input, mouse.LeftButton == ButtonState.Released &&
+                        _mouse.LeftButton == ButtonState.Pressed);
                 else Browse(editor, input);
             }
             else if (game == null) Menu(client!, input);
@@ -121,6 +129,7 @@ internal sealed partial class Controls
     private static void Browse(HallBrowser editor, Input input)
     {
         if (input.Back || input.Hit(HallPainter.Back)) editor.Back();
+        else if (input.Key(Keys.F2) || input.Pad(Buttons.X) || input.Hit(HallPainter.Edit)) editor.Design();
         else if (input.Confirm || input.Hit(HallPainter.Accept)) editor.Confirm();
         else if (input.Move != 0) editor.Move(input.Move);
         else if (input.Left || input.Key(Keys.A) || input.Hit(HallPainter.Prev)) editor.Adjust(-1);

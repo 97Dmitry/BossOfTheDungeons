@@ -61,7 +61,7 @@ internal sealed class PartyMotion
             }
             var film = new PartyFilm(_previous.Battle, now);
             Entrance = !still && _previous.Battle == null && view.Battle != null
-                ? BossEntrance.From(now, film) : null;
+                ? BossEntrance.From(now, film, view.HallTitle) : null;
             feedback?.Play(film, still, opening: _previous.Battle == null);
             Film = still || film.Ended ? null : film;
         }

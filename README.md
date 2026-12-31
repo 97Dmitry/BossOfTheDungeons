@@ -12,18 +12,20 @@
 
 [Карта проектов](docs/development/architecture.md) · [Тесты](docs/development/README.md) · [Поставка](docs/development/publishing.md)
 
-## v22 · Мастерская залов · первая сборка
+## v22 · Мастерская залов
 
-![Развилка у Ржавых врат. У стража один ключ на два выхода.](docs/player/images/workshop.png)
+![Редактор в MonoGame. Слева страж и два выхода из зала, справа свойства развилки.](docs/player/images/workshop-editor.png)
 
-В [мастерской](docs/player/workshop.md) можно собрать свой маршрут, проверить
-все переходы и сыграть за воина в окне или терминале. В [примере](examples/two-doors.json)
-выберите между золотом Монетного двора и осколками Каменоломни.
-Тестовая добыча остаётся в мастерской.
+Откройте **Мастерскую залов** в главном меню окна или терминала. Соедините
+залы, подберите врагов и назначьте награду за каждый выход. Испытайте
+черновик до сохранения. Чтобы пройти маршрут вместе, передайте друзьям
+файл набора и соберите отряд из 2–4 игроков. Игра проверит версии при входе.
+
+[Руководство по редактору](docs/player/workshop.md) · [Пример с двумя выходами](examples/two-doors.json) · [Маршрут к медведю](examples/bear.json)
 
 ```sh
-dotnet run --project src/BossOfTheDungeons -c Release -- --check-mod examples/two-doors.json
-dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --mod examples/two-doors.json --seed 37
+dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --edit my-halls.json
+dotnet run --project src/BossOfTheDungeons -c Release -- --mod my-halls.json --seed 37
 ```
 
 ## v21 · Щит к щиту

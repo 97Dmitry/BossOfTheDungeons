@@ -48,7 +48,7 @@ internal sealed partial class GameClient : IDisposable
         private set { field = value; Notice = null; }
     } = null!;
     public Journey? Solo { get; private set; }
-    public HallBrowser? Browser { get; }
+    public HallBrowser? Browser { get; private set; }
     public NetworkSession? Network { get; private set; }
     public string? Notice { get; private set; }
     public bool Still { get; private set; }
@@ -57,11 +57,11 @@ internal sealed partial class GameClient : IDisposable
     {
         _launch = launch;
         Still = launch.Still;
-        if (launch.Mod is { } path)
+        if (launch.Mod is { } path && launch.Host == null && launch.Guest == null)
         {
             if (File.Exists(launch.Record) || Directory.Exists(launch.Record))
                 throw new IOException("Для записи попытки укажите новое имя файла.");
-            Browser = new(new(() => ModFile.Read(path), launch.Seed ?? 37), launch.Record != null);
+            Browse(path, launch.Edit);
             return;
         }
         _slot = launch.Save ? launch.Host == null && launch.Watch == null
@@ -72,7 +72,8 @@ internal sealed partial class GameClient : IDisposable
             if (launch.Demo) Demo();
             else if (launch.Review != null) Review(launch.Review);
             else if (launch.Host != null || launch.Guest != null)
-                Network = new(launch.Seed, launch.Host, launch.Guest, launch.Path, launch.Players, launch.Recovery);
+                Network = new(launch.Seed, launch.Host, launch.Guest, launch.Path, launch.Players, launch.Recovery,
+                    launch.Mod == null ? null : ModFile.Read(launch.Mod));
             else if (launch.Watch != null) ConnectWatch(launch.Watch, launch.KeyFile, launch.Day, launch.Path);
             else if (launch.Capture != null && launch.Path != null) Continue();
         });
@@ -118,6 +119,7 @@ internal sealed partial class GameClient : IDisposable
             () => Try(() => StartSolo().Archive()), _slot == null ? "Хроника доступна с сохранением." : null));
         options.Add(new("Разбор боя", "Просмотр решений одиночного героя или отряда без изменения файла.", ChooseReview));
         options.Add(new("Учебный бой", "Искра на втором этаже. Цели и прогноз видны до подтверждения. Сохранение не изменится.", Demo));
+        options.Add(new("Мастерская залов", "Создайте свои залы, проверьте маршрут или соберите отряд с тем же набором.", Workshop));
         options.Add(new("Выйти", "Закрыть игру.", Quit));
         Page = _home = new("Собор безымянных", [.. options], Quit, previous: _home);
     }
@@ -191,7 +193,12 @@ internal sealed partial class GameClient : IDisposable
     {
         if (Browser != null)
         {
-            if (Browser.Exiting) Quit();
+            Browser.Poll();
+            if (Browser.Exiting)
+            {
+                if (_launch.Mod != null || Browser.CloseRequested) Quit();
+                else { Browser = null; Workshop(); }
+            }
             return;
         }
         Network?.Poll();

@@ -5,6 +5,7 @@ namespace BossOfTheDungeons.Presentation.Campaigns;
 internal sealed class Game(Menu menu, ICampaignStore? store, int? seed)
 {
     public bool? NetworkHost { get; private set; }
+    public bool Workshop { get; private set; }
 
     public int Run()
     {
@@ -44,6 +45,10 @@ internal sealed class Game(Menu menu, ICampaignStore? store, int? seed)
                     break;
                 case 6 or 7 when store != null:
                     NetworkHost = choice == 6;
+                    return Finish(campaign);
+                case 8 when store != null:
+                case 5 when store == null:
+                    Workshop = true;
                     return Finish(campaign);
                 default: return Finish(campaign);
             }

@@ -1,6 +1,6 @@
 namespace BossOfTheDungeons.Presentation.Rendering;
 
-internal sealed class Menu(ITerminal terminal)
+internal sealed partial class Menu(ITerminal terminal)
 {
     public bool Exiting { get; private set; }
     public Discoveries Knowledge { get; set; } = Discoveries.Empty;
@@ -14,7 +14,7 @@ internal sealed class Menu(ITerminal terminal)
         Select(create, start, adjust).Index;
 
     public (int Index, Key Key) Select(Func<Page> create, int start, Action<int, int>? adjust = null,
-        bool playImpact = false)
+        bool playImpact = false, Func<bool>? refresh = null)
     {
         int selected = start, scroll = 0;
         var page = create();
@@ -22,12 +22,20 @@ internal sealed class Menu(ITerminal terminal)
         {
             int count = page.Options.Count;
             selected = Math.Clamp(selected, 0, count - 1);
-            var input = terminal.Read(page with
+            var screen = page with
             {
                 Notice = Warning ?? page.Notice,
                 PlayImpact = playImpact || Ending != null,
                 Reel = Ending ?? page.Reel
-            }, selected, scroll);
+            };
+            if (refresh?.Invoke() == true) return (selected, Key.Refresh);
+            bool changed = false;
+            var input = refresh == null
+                ? terminal.Read(screen, selected, scroll)
+                : terminal.ReadUntil(screen, selected, scroll, false, () => changed = refresh());
+            // A plain terminal may have been blocked on a line while the list changed.
+            if (changed || (input.Key is not (Key.Quit or Key.Back) && refresh?.Invoke() == true))
+                return (selected, Key.Refresh);
             Ending = null;
             playImpact = false;
             switch (input.Key)

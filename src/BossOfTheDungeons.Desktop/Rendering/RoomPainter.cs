@@ -78,7 +78,7 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
         _motion.Draw(actors, battle, time, still);
         c.Fill(0, 0, Stage.Width, 62, Ink * .95f);
         c.Fill(0, 61, Stage.Width, 1, Gold);
-        c.Label(Location(battle), 36, 11, 34, Gold, 430, title: true);
+        c.Label(net.Room?.HallTitle ?? Location(battle), 36, 11, 34, Gold, 430, title: true);
         string who = battle.Brace != null ? "Щит к щиту" :
             Ending != null ? "Завершение боя" : battle.ActiveSeat is not { } active ? "Отряд" :
             active == net.Room!.Seat ? "Ваш ход" : $"Ходит {battle.Heroes[active].Name}";

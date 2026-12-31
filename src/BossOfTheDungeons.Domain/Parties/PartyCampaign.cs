@@ -1,4 +1,5 @@
 using BossOfTheDungeons.Domain.Trading;
+using BossOfTheDungeons.Domain.Workshop;
 
 namespace BossOfTheDungeons.Domain.Parties;
 
@@ -33,10 +34,10 @@ public sealed partial class PartyCampaign
     public bool ResolvedCombat => _battleDecision == History.Count;
     public PartyProposal? Pending { get; private set; }
     public int Leader { get; private set; }
-    public CampaignState State => Battle != null ? CampaignState.Fighting : _camps[Leader].State;
-    public int Cleared => _camps[0].Cleared;
-    public int Depth => _camps[0].Depth;
-    public int DisplayDepth => _camps[0].DisplayDepth;
+    public CampaignState State => Battle != null ? CampaignState.Fighting : _workshopState ?? _camps[Leader].State;
+    public int Cleared => CurrentHall == null ? _camps[0].Cleared : _workshopCleared;
+    public int Depth => CurrentHall?.Encounter.Depth ?? _camps[0].Depth;
+    public int DisplayDepth => CurrentHall?.Encounter.Depth ?? _camps[0].DisplayDepth;
     public int RestPrice => _camps[0].RestPrice;
     public bool EnteredEcho => _camps[0].EnteredEcho;
     public CampCache? Cache => CacheResult == null && State == CampaignState.Camp
@@ -79,12 +80,15 @@ public sealed partial class PartyCampaign
         LastReturns = Array.AsReadOnly(_lastReturns);
     }
 
-    public static PartyCampaign Start(IReadOnlyList<PartyMember> roster, int seed, Guid? attemptId = null)
+    public static PartyCampaign Start(IReadOnlyList<PartyMember> roster, int seed, Guid? attemptId = null,
+        WorkshopStage? entry = null)
     {
         ArgumentNullException.ThrowIfNull(roster);
         if (roster.Count is < 2 or > 4)
             throw new ArgumentOutOfRangeException(nameof(roster), "В отряде от двух до четырёх героев.");
-        return new PartyCampaign(roster, seed, attemptId ?? Guid.NewGuid());
+        var party = new PartyCampaign(roster, seed, attemptId ?? Guid.NewGuid());
+        if (entry != null) party.EnterWorkshop(entry);
+        return party;
     }
 
     public bool Alive(int seat) => seat >= 0 && seat < Heroes.Count &&
@@ -103,6 +107,7 @@ public sealed partial class PartyCampaign
             PartyDecision.Revive or PartyDecision.Brace => Propose(decision),
             PartyDecision.Act act => Act(act),
             _ when Battle != null => false,
+            _ when CurrentHall != null => decision is PartyDecision.Passage && Propose(decision),
             PartyDecision.Personal personal => Personal(personal),
             PartyDecision.Propose or PartyDecision.PassLead or PartyDecision.OfferGift => Propose(decision),
             _ => false
@@ -168,7 +173,7 @@ public sealed partial class PartyCampaign
 
     private void Begin(Dungeon room, Prayer prayer, int? payer)
     {
-        Array.Clear(_lastRewards);
+        if (CurrentHall == null) Array.Clear(_lastRewards);
         LastBattle = null;
         _entrants = [.. Living];
         _contract = _contract?.Enter(room.Route);
@@ -202,7 +207,8 @@ public sealed partial class PartyCampaign
                 var member = battle.Members[seat];
                 Heroes[seat].EndFight(member.Life, member.Flasks, member.KillsToCharge);
             }
-            if (Atlas != null) FinishAtlas(battle);
+            if (CurrentHall != null) FinishWorkshop(battle);
+            else if (Atlas != null) FinishAtlas(battle);
             else if (battle.Won) AwardFloor(battle.Room);
             if (_contract is { Active: false }) _contract = null;
         }

@@ -68,10 +68,10 @@ internal sealed class BossEntrance
             [.. battle.Enemies.Select((e, i) => (e.Kind, BattlePainter.EnemySpot(e, i, battle.Enemies.Count)))
                 .Where(e => Bestiary.Get(e.Kind).Boss)], battle.Room.TwinGate);
 
-    public static BossEntrance? From(RoomBattle battle, PartyFilm opening)
+    public static BossEntrance? From(RoomBattle battle, PartyFilm opening, string? hallTitle = null)
     {
         if (!battle.Enemies.Any(e => Bestiary.Get(e.Kind).Boss)) return null;
-        return new(RoomPainter.Location(battle), RoomPainter.Height,
+        return new(hallTitle ?? RoomPainter.Location(battle), RoomPainter.Height,
             // A blow in the opening revision may have killed a hero. Their
             // seat stays occupied until the blow actually lands on screen.
             [.. battle.Heroes.Select(h => opening.Actor(~h.Seat)).Where(h => !h.Hidden).Select(h => (h.Class, h.Home))],

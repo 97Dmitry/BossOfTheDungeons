@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.NetworkInformation;
 using BossOfTheDungeons.Application.Chronicle;
 using BossOfTheDungeons.Application.Rooms;
+using BossOfTheDungeons.Application.Workshop;
 using BossOfTheDungeons.Domain.Heroes;
 using BossOfTheDungeons.Domain.Parties;
 using BossOfTheDungeons.Presentation.Parties;
@@ -18,6 +19,20 @@ internal static partial class NetworkGame
     private const string Privacy = "Вы подключаетесь через ретранслятор. Оператор видит адреса и объём трафика. Гости и хост обмениваются зашифрованными данными.";
     private const string Trust = "Поход хранится у хоста. Если потерять файл, продолжить поход не удастся. При передаче хоста другой игрок получит имена, сид и всю историю решений, включая покупки и награды.";
     private const string PartyPath = "party.sqlite";
+
+    public static Task<int> Workshop(bool create, HallPack pack, int? seed, bool ascii, bool plain, bool still)
+    {
+        if (!create)
+        {
+            string? invitation = Ask("Вставьте HTTPS-адрес из приглашения.");
+            return string.IsNullOrEmpty(invitation) ? Task.FromResult(0) :
+                RunAsync(null, invitation, null, null, null, ascii, plain, still: still, pack: pack);
+        }
+        if (SelectHost() is not { } address) return Task.FromResult(0);
+        if (!int.TryParse(Ask("Сколько героев в отряде? Введите число от 2 до 4."), out int size) || size is < 2 or > 4)
+            return Task.FromResult(Error("В отряде может быть от 2 до 4 героев."));
+        return RunAsync(address, null, null, seed, size, ascii, plain, still: still, pack: pack);
+    }
 
     private static string? Ask(string label, CancellationToken token = default)
     {
@@ -72,7 +87,7 @@ internal static partial class NetworkGame
     }
 
     public static async Task<int> RunAsync(string? host, string? guest, string? path, int? seed, int? players, bool ascii,
-        bool plain = false, string? recovery = null, bool still = false)
+        bool plain = false, string? recovery = null, bool still = false, HallPack? pack = null)
     {
         using var stop = new CancellationTokenSource();
         void Cancel(object? sender, ConsoleCancelEventArgs args)
@@ -84,6 +99,21 @@ internal static partial class NetworkGame
         try
         {
             var terminal = new PartyTerminal(ascii, plain, stop.Token, still);
+            if (pack != null)
+            {
+                Console.WriteLine($"Мастерская · {pack.Name} · {pack.Id} · схема {pack.Schema} · {pack.Checksum}");
+                Console.WriteLine("Набор нужен каждому игроку. Комната и добыча действуют до закрытия хоста.");
+                if (host != null)
+                {
+                    var leader = Choose(stop.Token);
+                    if (leader == null) return Error("Проверьте имя и номер класса.");
+                    await using var live = await Open(host, stop.Token);
+                    if (live == null) return 0;
+                    var room = new PartyRoom(leader, players, seed, pack, new PartyBoard());
+                    return await PlayRoom(terminal, live, room, null, stop.Token)
+                        ? Error("Связь с ретранслятором потеряна. Для новой попытки снова соберите отряд.") : 0;
+                }
+            }
             if (host != null)
             {
                 var store = new SaveStore(path!);
@@ -106,12 +136,13 @@ internal static partial class NetworkGame
             }
             if (!Uri.TryCreate(guest, UriKind.Absolute, out var uri) || !PartyClient.IsValidAddress(uri))
                 return Error("Вставьте полный HTTPS-адрес из приглашения без лишних параметров.");
-            return await Guest(terminal, uri, recovery, stop.Token);
+            return await Guest(terminal, uri, recovery, stop.Token, pack);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { return 0; }
         catch (Exception error) when (error is InvalidDataException or UnauthorizedAccessException or ArgumentException)
         {
-            return Error("Проверьте адрес и путь к файлу отряда. Для сетевой игры нужен отдельный файл SQLite.");
+            return Error(pack != null ? "Проверьте адрес и отпечаток комнаты мастерской." :
+                "Проверьте адрес и путь к файлу отряда. Для сетевой игры нужен отдельный файл SQLite.");
         }
         catch (Exception error) when (PartyClient.ConnectionError(error))
         {
@@ -290,10 +321,16 @@ internal static partial class NetworkGame
     {
         var archive = new RunArchive(store);
         var room = new PartyRoom(member, players, seed, store, NetworkJournalJson.Instance, new PartyBoard(), archive);
+        return await PlayRoom(terminal, server, room, archive, token);
+    }
+
+    private static async Task<bool> PlayRoom(PartyTerminal terminal, PartyHost server, PartyRoom room,
+        RunArchive? archive, CancellationToken token)
+    {
         room.Updated += (connection, view) =>
         {
             if (connection != PartyRoom.Local) return;
-            terminal.Update(archive.Error == null ? view : view with { Lines = [ArchiveWarning, .. view.Lines] });
+            terminal.Update(archive?.Error == null ? view : view with { Lines = [ArchiveWarning, .. view.Lines] });
         };
         server.Start(room);
         string program = Path.GetFileName(Environment.ProcessPath) is "dotnet" or "dotnet.exe"
@@ -301,7 +338,8 @@ internal static partial class NetworkGame
             : OperatingSystem.IsWindows() ? @".\BossOfTheDungeons.exe" : "./BossOfTheDungeons";
         if (File.Exists(Path.Combine("src", "BossOfTheDungeons", "BossOfTheDungeons.csproj")))
             program = "dotnet run --project src/BossOfTheDungeons -c Release --no-build --";
-        terminal.Invitation = $"{program} --adr {server.Address}";
+        string option = room.HostView().Mod == null ? "" : " --mod ФАЙЛ";
+        terminal.Invitation = $"{program}{option} --adr {server.Address}";
         Console.WriteLine($"Приглашение для гостя\n{terminal.Invitation}");
         if (server.Fingerprint.Length > 0)
             Console.WriteLine($"Передайте отпечаток другу отдельно\nSHA-256 {server.Fingerprint}");

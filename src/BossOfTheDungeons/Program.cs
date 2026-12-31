@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text;
 using BossOfTheDungeons.Cli.Multiplayer;
+using BossOfTheDungeons.Infrastructure.Workshop;
 using BossOfTheDungeons.Presentation.Campaigns;
 using BossOfTheDungeons.Relay;
 
@@ -19,6 +20,9 @@ internal static class Program
           --mod-catalog  вывести доступные регионы, условия и противников
           --check-mod ФАЙЛ [--replay ЖУРНАЛ]  проверить набор и повторить решения
           --mod ФАЙЛ [--seed N] [--record ЖУРНАЛ]  открыть мастерскую залов
+          --edit ФАЙЛ    редактировать набор или создать новый файл .json из примера
+          --host IP:ПОРТ|internet --mod ФАЙЛ [--players 2..4]   создать отряд в мастерской
+          --adr АДРЕС --mod ФАЙЛ   присоединиться со своей копией набора
           --no-save      играть без сохранения и загрузки похода
           --plain        вводить команды по одной строке
           --ascii        простые символы вместо псевдографики, без анимации
@@ -43,7 +47,8 @@ internal static class Program
     {
         Console.OutputEncoding = new UTF8Encoding(false);
         Console.InputEncoding = new UTF8Encoding(false);
-        if (args is ["--new-mod" or "--mod-catalog" or "--check-mod" or "--mod", ..])
+        if (args is ["--new-mod" or "--mod-catalog" or "--check-mod" or "--edit", ..] ||
+            args is ["--mod", ..] && !args.Contains("--host") && !args.Contains("--adr"))
             return WorkshopCommand.Run(args);
         if (args is ["--expedition" or "--standings", ..]) return WatchCommand.RunAsync(args).GetAwaiter().GetResult();
         if (args is ["--relay", ..]) return RelayCommand.RunAsync(args).GetAwaiter().GetResult();
@@ -62,7 +67,7 @@ internal static class Program
         string? recovery = null;
         int? seed = null;
         bool inspect = args is ["--check-save", _];
-        string? path = null, host = null, guest = null;
+        string? path = null, host = null, guest = null, mod = null;
         int? players = null;
         bool plain = false, save = true, ascii = false, still = false, review = false;
         for (int i = 0; i < args.Length; i++)
@@ -74,6 +79,10 @@ internal static class Program
                     return 0;
                 case "--host" when host == null && i + 1 < args.Length:
                     host = args[++i];
+                    break;
+                case "--mod" when mod == null && i + 1 < args.Length && !string.IsNullOrWhiteSpace(args[i + 1])
+                    && !args[i + 1].StartsWith("--", StringComparison.Ordinal):
+                    mod = args[++i];
                     break;
                 case "--recover" when recovery == null && i + 1 < args.Length &&
                     !string.IsNullOrWhiteSpace(args[i + 1]) && !args[i + 1].StartsWith("--", StringComparison.Ordinal):
@@ -113,7 +122,12 @@ internal static class Program
             }
         }
 
-        if (recovery != null && guest == null || host != null && (guest != null || !save || path == null || review) ||
+        if (mod != null && (host == null && guest == null || path != null || recovery != null || !save))
+        {
+            Console.Error.WriteLine("Для комнаты мастерской укажите --mod и --host либо --adr. Уберите параметры сохранения.");
+            return 2;
+        }
+        if (recovery != null && guest == null || host != null && (guest != null || !save || path == null && mod == null || review) ||
             guest != null && (seed != null || path != null || !save) || players != null && host == null)
         {
             Console.Error.WriteLine("Хосту нужен отдельный файл --save. Гостю достаточно --adr. Уберите --no-save и --review для игры по сети.");
@@ -122,7 +136,8 @@ internal static class Program
         try
         {
             if (host != null || guest != null)
-                return NetworkGame.RunAsync(host, guest, path, seed, players, ascii, plain, recovery, still).GetAwaiter().GetResult();
+                return NetworkGame.RunAsync(host, guest, path, seed, players, ascii, plain, recovery, still,
+                    mod == null ? null : ModFile.Read(mod)).GetAwaiter().GetResult();
             var store = save ? new SaveStore(path ?? SaveStore.DefaultPath) : null;
             if (inspect)
             {
@@ -138,6 +153,8 @@ internal static class Program
                 return 0;
             }
             var result = ConsoleGame.Play(store, seed, plain, ascii, still);
+            if (result.ExitCode == 0 && result.Workshop)
+                return WorkshopCommand.FromMenu(seed, ascii, plain, still);
             if (result.ExitCode == 0 && result.CreateNetworkGame is { } create)
                 return NetworkGame.FromMenu(create, seed, ascii, plain, still).GetAwaiter().GetResult();
             return result.ExitCode;

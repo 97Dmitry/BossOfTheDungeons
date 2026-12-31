@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using BossOfTheDungeons.Application.Workshop;
 
 namespace BossOfTheDungeons.Application.Rooms;
 
@@ -8,9 +9,10 @@ public sealed partial class PartyRoom : IPartyEndpoint, IHandoffEndpoint
 {
     public const string Local = "local-host";
     private readonly Lock _gate = new();
-    private readonly JournalWriter _writer;
+    private readonly JournalWriter? _writer;
     private readonly RequestLedger _requests = new();
-    private readonly IJournalFormat _format;
+    private readonly IJournalFormat? _format;
+    private readonly WorkshopPartyJournal? _workshop;
     private readonly IPartyBoard _board;
     private readonly RunArchive? _archive;
     private readonly int _seed;
@@ -28,8 +30,9 @@ public sealed partial class PartyRoom : IPartyEndpoint, IHandoffEndpoint
     private NetworkJournal? _journal;
     private PartyCampaign? Shown => _discussion ?? _run;
     private int Size => _seats.Length;
-    private Guid Attempt => _journal?.AttemptId ?? _lobbyId;
-    private int Revision => _journal?.Revision ?? 0;
+    private Guid Attempt => _run?.AttemptId ?? _lobbyId;
+    private IReadOnlyList<NetworkCommit> Commits => _journal?.Commits ?? _workshop?.Commits ?? [];
+    private int Revision => Commits.Count;
     private int Generation => _journal?.Generation ?? 1;
     private IEnumerable<int> Seats => Enumerable.Range(0, Size);
     private IEnumerable<int> Living => Seats.Where(i => _run?.Alive(i) ?? true);
@@ -47,12 +50,20 @@ public sealed partial class PartyRoom : IPartyEndpoint, IHandoffEndpoint
     // The owner holds the save lock from before reading the file until server shutdown.
     public PartyRoom(PartyMember? host, int? size, int? seed, INetworkJournalStore store,
         IJournalFormat format, IPartyBoard board, RunArchive? archive = null)
+        : this(host, size, seed, board, store, format, archive, null) { }
+
+    public PartyRoom(PartyMember host, int? size, int? seed, HallPack pack, IPartyBoard board)
+        : this(host, size, seed ?? 37, board, null, null, null, new WorkshopPartyJournal(pack)) { }
+
+    private PartyRoom(PartyMember? host, int? size, int? seed, IPartyBoard board,
+        INetworkJournalStore? store, IJournalFormat? format, RunArchive? archive, WorkshopPartyJournal? workshop)
     {
-        _writer = new(store);
+        _workshop = workshop;
+        _writer = store == null ? null : new(store);
         _format = format;
         _board = board;
         _archive = archive;
-        _journal = store.ReadNetwork();
+        _journal = store?.ReadNetwork();
         if (_journal != null)
         {
             if (seed != null || size != null || host != null)
@@ -60,15 +71,15 @@ public sealed partial class PartyRoom : IPartyEndpoint, IHandoffEndpoint
             if (_journal.Status == HostStatus.Waiting)
                 throw new InvalidDataException("Сначала получите разрешение прежнего хоста.");
             _run = _journal.Restore();
-            _requests.Observe(_journal);
+            _requests.Observe(Commits);
             _lobby = new PartyLobby(_run);
         }
         else
         {
-            _lobby = new PartyLobby(size ?? 2, seed ?? RandomNumberGenerator.GetInt32(int.MaxValue));
+            _lobby = new PartyLobby(size ?? 2, seed ?? RandomNumberGenerator.GetInt32(int.MaxValue), workshop?.Entry);
             if (host == null || !_lobby.Choose(0, host))
                 throw new InvalidDataException("Нужен герой хоста.");
-            store.PrepareNetwork();
+            store?.PrepareNetwork();
         }
         _seed = _lobby.Seed;
         _seats = [.. _lobby.Roster.Select(_ => new RoomSeat())];

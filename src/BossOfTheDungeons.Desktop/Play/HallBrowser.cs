@@ -5,11 +5,15 @@ namespace BossOfTheDungeons.Desktop.Play;
 
 // Browsing never moves the hero. A test always starts at the declared entrance
 // and keeps its pack until the player returns to the graph.
-internal sealed class HallBrowser(WorkshopSession session, bool recording = false) : IBattleInput
+internal sealed class HallBrowser(WorkshopSession session, bool recording = false, bool edit = false) : IBattleInput
 {
     private Hall _preview = session.Pack.Start;
     private ActionKind _mode;
-    public HallPack Pack => session.Pack;
+    private readonly HallDesigner? _designer = session.Editor is { } editor ? new(session, editor) : null;
+    private bool _designing = edit;
+    public bool CanEdit => _designer != null && Run == null;
+    public HallDesigner? Designer => _designing && Run == null ? _designer : null;
+    public HallPack Pack => Run?.Pack ?? session.Pack;
     public bool Exporting => recording;
     public WorkshopJournal? Recording => session.Recording;
     public int Seed => session.Seed;
@@ -18,12 +22,72 @@ internal sealed class HallBrowser(WorkshopSession session, bool recording = fals
     public BattleOrders? Orders { get; private set; }
     public int Selected { get; private set; }
     public bool Exiting { get; private set; }
+    public bool CloseRequested { get; private set; }
+    public bool ClosePending { get; private set; }
     public string? Message { get; private set; }
     public bool LoadFailed { get; private set; }
+
+    public void Design()
+    {
+        if (!CanEdit) return;
+        _designing = true;
+        _designer!.Show(_preview.Id, Selected);
+    }
+
+    public void Poll()
+    {
+        if (Run != null || ClosePending || Designer is { Modal: true } and not { Graph: true, Linking: false }) return;
+        if (session.Poll())
+        {
+            Refresh(session.Notice);
+            Designer?.Refresh(session.Notice);
+        }
+    }
+
+    private void Refresh(string? notice)
+    {
+        Message = notice;
+        _preview = Pack.Halls.FirstOrDefault(h => h.Id == _preview.Id) ?? Pack.Start;
+        Selected = Math.Min(Selected, Current.Exits.Length - 1);
+        LoadFailed = session.ReadFailed || session.Editor?.Conflict == true;
+    }
+
+    public bool ConfirmClose()
+    {
+        if (Exiting || _designer?.Dirty != true && Designer?.Prompt == null) return true;
+        ClosePending = true;
+        return false;
+    }
+
+    public void AnswerClose(bool discard)
+    {
+        ClosePending = false;
+        if (discard) CloseRequested = Exiting = true;
+    }
+
+    public void LeaveDesigner()
+    {
+        if (Designer is not { } designer) return;
+        if (designer.Dirty)
+        {
+            designer.Ask("Отбросить правки и вернуться к просмотру?", () =>
+            {
+                designer.Discard();
+                LeaveDesigner();
+            });
+            return;
+        }
+        _designing = false;
+        _preview = Pack.Halls.FirstOrDefault(h => h.Id == designer.Hall.Id) ?? Pack.Start;
+        Selected = Math.Min(designer.ExitIndex, _preview.Exits.Length - 1);
+        LoadFailed = session.ReadFailed;
+        Message = LoadFailed ? session.Notice : null;
+    }
 
     public void Reload()
     {
         if (Run != null) return;
+        if (Designer is { } designer) { designer.Reload(); return; }
         var error = session.Reload();
         LoadFailed = error != null;
         Message = error == null ? "Набор обновлён." : $"Осталась предыдущая версия. {error}";
@@ -34,6 +98,7 @@ internal sealed class HallBrowser(WorkshopSession session, bool recording = fals
 
     public void Back()
     {
+        if (Designer != null) { LeaveDesigner(); return; }
         if (Run == null) { Exiting = true; return; }
         session.Reset();
         _preview = Pack.Start;
@@ -94,7 +159,12 @@ internal sealed class HallBrowser(WorkshopSession session, bool recording = fals
         if (Run == null)
         {
             Message = null;
-            session.Start();
+            if (session.TryStart() is { } error)
+            {
+                if (Designer is { } designer) designer.Report(error);
+                else { Message = error; LoadFailed = true; }
+                return;
+            }
         }
         else if (Run.Finished) { Back(); return; }
         else if (Orders is { } board)

@@ -1,5 +1,6 @@
 using BossOfTheDungeons.Application.Rooms.Contracts;
 using BossOfTheDungeons.Application.Sessions;
+using BossOfTheDungeons.Application.Workshop;
 using BossOfTheDungeons.Presentation.Campaigns;
 using BossOfTheDungeons.Presentation.Parties;
 using BossOfTheDungeons.Infrastructure.Persistence.Serialization;
@@ -8,14 +9,14 @@ namespace BossOfTheDungeons.Cli.Multiplayer;
 
 internal static partial class NetworkGame
 {
-    private static async Task<int> Guest(PartyTerminal terminal, Uri address, string? recovery, CancellationToken token)
+    private static async Task<int> Guest(PartyTerminal terminal, Uri address, string? recovery, CancellationToken token, HallPack? pack)
     {
         if (RelayAddress.TryParse(address, true, out var relay))
             Console.WriteLine($"{Privacy} Адрес оператора {relay.Origin}");
         string pin = Ask("Сверьте отпечаток игрового хоста с другом по отдельному каналу. Введите 64 знака после SHA-256.", token) ?? "";
         if (pin.Length != 64 || !pin.All(Uri.IsHexDigit)) return Error("Введите ровно 64 знака отпечатка без подписи SHA-256.");
 
-        Console.WriteLine(Trust);
+        if (pack == null) Console.WriteLine(Trust);
         var existing = recovery == null ? null : new SaveStore(recovery);
         using var session = existing?.OpenSession();
         var copy = existing?.ReadNetwork();
@@ -32,7 +33,7 @@ internal static partial class NetworkGame
                 using var shutdown = token.Register(terminal.Closed);
                 await using var client = await PartyClient.ConnectAsync(address, pin, terminal.Update, terminal.Closed, token);
                 var result = await client.JoinAsync(new(hero.Name, hero.Class, Ticket: terminal.Current?.Ticket,
-                    Seen: terminal.Current?.Revision ?? 0, Recovery: copy?.Transfer));
+                    Seen: terminal.Current?.Revision ?? 0, Recovery: copy?.Transfer, Mod: pack == null ? null : ModStamp.From(pack)));
                 if (!result.Accepted) return Error(ConsoleGame.SafeText(result.Message));
                 Console.WriteLine(ConsoleGame.SafeText(result.Message));
                 if (result.State != null) terminal.Update(result.State);
@@ -40,6 +41,7 @@ internal static partial class NetworkGame
                 while (await terminal.Play(client.SendAsync))
                 {
                     if (!terminal.Receiving) return 0;
+                    if (pack != null) return Error("Передача хоста в мастерской недоступна.");
                     var view = terminal.Current!;
                     int? code = await Receive(terminal, client, view, existing, copy, token);
                     if (code != null) return code.Value;

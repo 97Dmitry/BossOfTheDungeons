@@ -19,7 +19,7 @@ internal static class PartyScene
         }
     }
 
-    internal static void Draw(Layout view, RoomBattle battle, int seat)
+    internal static void Draw(Layout view, RoomBattle battle, int seat, bool workshop = false)
     {
         view.Heading($"Такт {battle.Round}/{Battle.RoundLimit}");
         int top = view.Header(1);
@@ -61,7 +61,7 @@ internal static class PartyScene
         int middle = view.Width * battle.Heroes.Length / count;
         if (illustrate && canvas.HalfColors)
             BattleBackdrop.Draw(canvas, battle.Depth, battle.Atlas, battle.Trial, top + 5, floor, middle, view.Page.PlayImpact ? 0 : view.Phase,
-                flooded: battle.Enemies is [{ Kind: EnemyKind.Tollkeeper }]);
+                flooded: !workshop && battle.Enemies is [{ Kind: EnemyKind.Tollkeeper }]);
 
         void Fighter(int n, string label, int hp, int max, float speed, int ready, RoomEffect[] effects,
             string note, Sprite sprite, Tone accent, Tone ink, bool active, bool highlighted)

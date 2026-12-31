@@ -21,9 +21,23 @@ public sealed class RunModeScreenTests
     }
 
     [Fact]
+    public void WorkshopCanOpenWithoutAnExistingCampaignOrSaveStore()
+    {
+        foreach (bool save in new[] { false, true })
+        {
+            var terminal = new ScriptedTerminal(save ? "8" : "5") { Width = 42, Height = 16 };
+            var game = new Game(new Menu(terminal), save ? Store : null, 37);
+            Assert.Equal(0, game.Run());
+            Assert.True(game.Workshop);
+            Assert.Null(game.NetworkHost);
+            Assert.Null(Store.Read());
+        }
+    }
+
+    [Fact]
     public void MainMenuOffersTheThreeStartsWithoutChangingTheUsualPath()
     {
-        Assert.Equal(["Новый поход", "Полевой справочник", "Испытания", "Одна жизнь", "Хроника", "Создать игру", "Подключиться", "Выйти"],
+        Assert.Equal(["Новый поход", "Полевой справочник", "Испытания", "Одна жизнь", "Хроника", "Создать игру", "Подключиться", "Мастерская залов", "Выйти"],
             TitleScreen.Start(null, 37, true).Options.Select(o => o.Label));
         Assert.DoesNotContain(TitleScreen.Start(null, 37, false).Options, o => o.Label == "Хроника");
         Play(42, 16, "3", "0", "4", "0", "q");

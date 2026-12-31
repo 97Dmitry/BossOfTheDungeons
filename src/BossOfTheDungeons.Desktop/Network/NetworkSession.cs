@@ -1,4 +1,5 @@
 using BossOfTheDungeons.Application.Rooms.Contracts;
+using BossOfTheDungeons.Application.Workshop;
 using BossOfTheDungeons.Desktop.Play;
 using BossOfTheDungeons.Infrastructure.Multiplayer.Client;
 
@@ -20,15 +21,17 @@ internal sealed partial class NetworkSession : IDisposable
     private sealed class CancelPage : Exception;
     private readonly CancellationTokenSource _stop = new();
     private readonly Task _worker;
+    private readonly HallPack? _pack;
     private CancellationToken Token => _stop.Token;
     private volatile Page _latest = Working("Подготовка отряда");
     private Page _visible;
 
     public NetworkSession(int? seed = null, string? host = null, string? guest = null,
-        string? path = null, int? players = null, string? recovery = null)
+        string? path = null, int? players = null, string? recovery = null, HallPack? pack = null, bool create = false)
     {
         _visible = _latest;
-        _worker = Task.Run(() => Run(seed, host, guest, path, players, recovery));
+        _pack = pack;
+        _worker = Task.Run(() => Run(seed, host, guest, path, players, recovery, create));
     }
 
     public string Title => _visible.Title;
@@ -127,19 +130,23 @@ internal sealed partial class NetworkSession : IDisposable
     private static bool ConnectionError(Exception error) => PartyClient.ConnectionError(error) ||
         error is UnauthorizedAccessException or ArgumentException or InvalidDataException or NotSupportedException;
 
-    private async Task Run(int? seed, string? host, string? guest, string? path, int? players, string? recovery)
+    private async Task Run(int? seed, string? host, string? guest, string? path, int? players, string? recovery, bool create)
     {
         try
         {
             try
             {
-                if (host != null) await Host(host, path, players, seed);
+                if (_pack != null && (host != null || create))
+                    await HostWorkshop(host ?? await SelectAddress(), players, seed, _pack);
+                else if (_pack != null) await Guest(guest ?? await Invitation(), null);
+                else if (host != null) await Host(host, path, players, seed);
                 else if (guest != null) await Guest(guest, recovery);
                 else await StartMenu(seed);
             }
             catch (Exception error) when (!Token.IsCancellationRequested && ConnectionError(error))
             {
-                await Inform("Проверьте адрес, отпечаток и путь к отдельному файлу отряда. Закройте другие программы, открывшие этот поход.",
+                await Inform(_pack != null ? "Проверьте адрес, отпечаток хоста и доступность комнаты." :
+                    "Проверьте адрес, отпечаток и путь к отдельному файлу отряда. Закройте другие программы, открывшие этот поход.",
                     "Не удалось открыть комнату");
             }
         }

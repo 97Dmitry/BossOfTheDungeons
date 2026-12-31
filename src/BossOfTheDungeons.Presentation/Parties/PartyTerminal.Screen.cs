@@ -55,8 +55,8 @@ public sealed partial class PartyTerminal
         return new($"Отряд · место {view.Seat + 1} · ревизия {view.Revision}", options, Describe)
         {
             Header = header,
-            Tag = $"ПОКОЛЕНИЕ {view.Generation}",
-            Draw = battle == null ? null : stage => PartyScene.Draw(stage, battle, view.Seat),
+            Tag = view.Mod == null ? $"ПОКОЛЕНИЕ {view.Generation}" : Terminal.SafeText(view.HallTitle ?? "МАСТЕРСКАЯ"),
+            Draw = battle == null ? null : stage => PartyScene.Draw(stage, battle, view.Seat, view.Mod != null),
             Animated = view.Battle != null,
             Notice = notice == null ? null : Terminal.SafeText(notice),
             Footer = view.Choices.Any(choice => CanPreview(view, choice))

@@ -6,7 +6,13 @@ namespace BossOfTheDungeons.Application.Workshop;
 
 public static class WorkshopCompiler
 {
-    public static HallPack Compile(WorkshopSource source, string checksum)
+    public static HallPack Compile(WorkshopSource source, string checksum) => Compile(source, checksum, true);
+
+    // Connecting a new node or moving the entrance may temporarily break reachability.
+    // Such drafts are valid in the inspector but cannot be played or saved.
+    internal static void CheckFields(WorkshopSource source) => Compile(source, "", false);
+
+    private static HallPack Compile(WorkshopSource source, string checksum, bool requirePaths)
     {
         if (source.Schema != Schema)
             throw new InvalidDataException($"Неизвестная схема {source.Schema}. Нужна схема {Schema}.");
@@ -53,7 +59,7 @@ public static class WorkshopCompiler
             compiled.Add(new(hall.Id, hall.Name, hall.Description, hall.Symbol,
                 depth, conditions, roster, exits.MoveToImmutable()));
         }
-        CheckPaths(halls, source.Start);
+        if (requirePaths) CheckPaths(halls, source.Start);
         return new HallPack(source.Id, source.Name, checksum, source.Start, compiled.MoveToImmutable());
     }
 

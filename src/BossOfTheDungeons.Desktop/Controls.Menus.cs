@@ -9,16 +9,29 @@ internal sealed partial class Controls
     private bool _replace;
     private int _caret;
     public string Text { get; private set; } = "";
+    public bool SelectedAll => _replace && Text.Length > 0;
+    public string DraftText
+    {
+        get
+        {
+            const int limit = 121;
+            string value = DisplayText(false);
+            if (value.Length <= limit) return value;
+            int start = Math.Clamp(_caret - limit / 2, 0, value.Length - limit);
+            return (start > 0 ? "…" : "") + value.Substring(start, limit) + (start + limit < value.Length ? "…" : "");
+        }
+    }
     public string DisplayText(bool secret) => (secret ? new string('•', Text.Length) : Text).Insert(_caret, "│");
 
     public void BeginInput(GameClient client)
     {
-        object? page = client.Solo != null || client.Browser != null ? null : client.Network is { } net
+        var field = client.Browser?.Designer?.Prompt;
+        object? page = client.Browser != null ? field : client.Solo != null ? null : client.Network is { } net
             ? net.Prompt == null ? null : net.Choices
             : client.Page.Prompt == null ? null : client.Page;
         if (ReferenceEquals(page, _editPage)) return;
         _editPage = page;
-        Text = page == null ? "" : client.Network?.DefaultValue ?? client.Page.Initial;
+        Text = page == null ? "" : field?.Initial ?? client.Network?.DefaultValue ?? client.Page.Initial;
         _caret = Text.Length;
         _replace = true;
     }

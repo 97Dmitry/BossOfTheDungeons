@@ -1,0 +1,191 @@
+using BossOfTheDungeons.Application.Workshop;
+using BossOfTheDungeons.Domain.Campaigns;
+using BossOfTheDungeons.Domain.Enemies;
+
+namespace BossOfTheDungeons.Desktop.Play;
+
+internal sealed partial class HallDesigner
+{
+    private const string IdRule = "До 32 знаков. Начните со строчной латинской буквы. Затем буквы, цифры и дефис.";
+    private const string SymbolRule = "Один видимый знак ASCII, например #, @, * или Y.";
+
+    public string Guidance => Tab switch
+    {
+        Inspector.Enemies => $"Встреча «{Hall.Encounter}» · залов с ней {Source.Halls.Count(h => h.Encounter == Hall.Encounter)}. Создайте копию для отдельной правки.",
+        Inspector.Reward => $"Награда «{Exit.Reward}» · выходов с ней {Source.Halls.Sum(h => h.Exits.Count(e => e.Reward == Exit.Reward))}. Копия меняет только этот выход.",
+        Inspector.Exit => Exit.Description,
+        Inspector.Hall => Hall.Description,
+        _ => "Удалить можно только свободные встречи и награды. У назначенных сначала замените связь."
+    };
+
+    private InspectorRow Text(string label, string value, Func<string, string?> submit, string hint = "До 36 знаков.") =>
+        new(label, value, () => { Error = null; Prompt = new(label, value, hint, submit); });
+
+    private InspectorRow Number(string label, int value, int min, int max, Func<int, string?> submit) =>
+        Text(label, value.ToString(), s => int.TryParse(s, out int n) && n >= min && n <= max
+            ? submit(n) : $"Укажите целое число от {min} до {max}.", $"От {min} до {max}.") with
+        {
+            Adjust = d => Apply(submit((int)Math.Clamp((long)value + d, min, max)))
+        };
+
+    private InspectorRow Choice(string label, DraftOption[] values, int index, Action<int> select)
+    {
+        void Pick()
+        {
+            Error = null;
+            Picker = new(label, values, select);
+            Highlight = index;
+        }
+        return new(label, values[index].Label, Pick, d => select(Wrap(index + d, values.Length)));
+    }
+
+    private InspectorRow[] Fields() => Tab switch
+    {
+        Inspector.Hall => HallFields(),
+        Inspector.Exit => ExitFields(),
+        Inspector.Enemies => EnemyFields(),
+        Inspector.Reward => RewardFields(),
+        _ => PackFields()
+    };
+
+    private string? Set(HallSource value) => _editor.SetHall(HallIndex, value);
+    private string? Set(ExitSource value) => _editor.SetExit(HallIndex, ExitIndex, value);
+    private string? Set(RewardSource value) => _editor.SetReward(Prize, value);
+    private string? Set(EnemySource value) => _editor.SetEnemy(Roster, EnemyIndex, value);
+
+    private InspectorRow[] HallFields()
+    {
+        var regions = WorkshopCatalog.Regions.OrderBy(p => p.Value).ToArray();
+        return [
+            Text("Название", Hall.Name, s => Set(Hall with { Name = s })),
+            Text("Описание", Hall.Description, s => Set(Hall with { Description = s }), "До 120 знаков."),
+            Text("Знак", Hall.Symbol, s => Set(Hall with { Symbol = s }), SymbolRule),
+            Text("Код зала", Hall.Id, s => Set(Hall with { Id = s }), IdRule),
+            Choice("Регион", [.. regions.Select(p => new DraftOption(Dungeon.Region(p.Value), p.Key))],
+                Array.FindIndex(regions, p => p.Key == Hall.Region), i => Apply(Set(Hall with { Region = regions[i].Key }))),
+            new("Условия", Hall.Hazards.Length == 0 ? "Без условий" :
+                string.Join(", ", Hall.Hazards.Select(id => Dungeon.Describe(WorkshopCatalog.Hazards[id]).Name)), Conditions),
+            new("Вход", Source.Start == Hall.Id ? "Здесь начинается путь" : "Сделать входом", () =>
+                Apply(_editor.SetPack(Source.Id, Source.Name, Hall.Id))),
+            new("Добавить зал", "За выходом «" + Exit.Name + "»", AddHall),
+            new("Удалить зал", Hall.Name, RemoveHall)
+        ];
+    }
+
+    private void Conditions()
+    {
+        var all = WorkshopCatalog.Hazards.OrderBy(p => p.Value).ToArray();
+        Highlight = 0;
+        Error = null;
+        Picker = new("Условия · включить или снять", [.. all.Select(p =>
+        {
+            var rule = Dungeon.Describe(p.Value);
+            return new DraftOption((Hall.Hazards.Contains(p.Key) ? "✓  " : "") + rule.Name, rule.Effect);
+        })], i =>
+        {
+            var key = all[i].Key;
+            string[] next = Hall.Hazards.Contains(key) ? [.. Hall.Hazards.Where(h => h != key)] : [.. Hall.Hazards, key];
+            Apply(Set(Hall with { Hazards = next }));
+        });
+    }
+
+    private InspectorRow[] EnemyFields()
+    {
+        var enemy = Encounter.Enemies[EnemyIndex];
+        var kinds = WorkshopCatalog.Enemies.OrderBy(p => p.Value).ToArray();
+        static DraftOption Foe(EnemySource enemy)
+        {
+            var kind = WorkshopCatalog.Enemies[enemy.Kind];
+            return new(Bestiary.Get(kind).Name, $"Жизнь {enemy.Life}   ·   Сила {enemy.Strength}", kind);
+        }
+        return [
+            Choice("Встреча", [.. Source.Encounters.Select(r => new DraftOption(r.Id,
+                string.Join(" · ", r.Enemies.Select(e => Foe(e).Label))))], Roster,
+                i => Apply(Set(Hall with { Encounter = Source.Encounters[i].Id }))),
+            Text("Код встречи", Hall.Encounter, s => _editor.RenameEncounter(Roster, s), IdRule),
+            new("Создать копию", "Только для этого зала", () => Apply(_editor.AddEncounter(HallIndex))),
+            Choice($"Враг {EnemyIndex + 1}/{Encounter.Enemies.Length}", [.. Encounter.Enemies.Select(Foe)],
+                EnemyIndex, i => { EnemyIndex = i; Refresh(); }),
+            Choice("Вид", [.. kinds.Select(p => new DraftOption(Bestiary.Get(p.Value).Name, p.Key, p.Value))],
+                Array.FindIndex(kinds, p => p.Key == enemy.Kind), i => Apply(Set(enemy with { Kind = kinds[i].Key }))),
+            Number("Жизнь", enemy.Life, 1, 5000, n => Set(enemy with { Life = n })),
+            Number("Сила", enemy.Strength, 1, 200, n => Set(enemy with { Strength = n })),
+            new("Добавить врага", "В конец отряда", () =>
+            {
+                if (Apply(_editor.AddEnemy(Roster))) SelectEnemy(Encounter.Enemies.Length - 1);
+            }),
+            new("Удалить врага", Foe(enemy).Label, () => Ask($"Убрать «{Foe(enemy).Label}» из встречи?",
+                () => Apply(_editor.RemoveEnemy(Roster, EnemyIndex))))
+        ];
+    }
+
+    private InspectorRow Door() => Choice($"Выход {ExitIndex + 1}/{Hall.Exits.Length}",
+        [.. Hall.Exits.Select(e => new DraftOption(e.Name, e.Description))], ExitIndex,
+        i => { ExitIndex = i; Refresh(); });
+
+    private InspectorRow Payout() => Choice("Награда", [.. Source.Rewards.Select(r => new DraftOption(r.Id, PrizeText(r)))],
+        Prize, i => Apply(Set(Exit with { Reward = Source.Rewards[i].Id })));
+
+    private static string PrizeText(RewardSource r) =>
+        WorkshopText.Prize(new(r.Gold, r.Experience, r.Shards, r.HealPercent, []));
+
+    public string PrizeAt(ExitSource exit) => PrizeText(Source.Rewards.Single(r => r.Id == exit.Reward));
+    public HallSource? Destination(ExitSource exit) => Source.Halls.FirstOrDefault(h => h.Id == exit.Target);
+
+    private InspectorRow[] ExitFields() =>
+    [
+        Door(),
+        Text("Название", Exit.Name, s => Set(Exit with { Name = s })),
+        Text("Описание", Exit.Description, s => Set(Exit with { Description = s }), "До 120 знаков."),
+        Text("Знак", Exit.Symbol, s => Set(Exit with { Symbol = s }), SymbolRule),
+        Text("Код выхода", Exit.Id, s => Set(Exit with { Id = s }), IdRule),
+        new("Цель", Destination(Exit)?.Name ?? "Конец пути", () => OpenGraph(true)),
+        Payout(),
+        new("Добавить выход", "Новый путь", AddExit),
+        new("Удалить выход", Exit.Name, () => Ask($"Удалить выход «{Exit.Name}»?",
+            () => Apply(_editor.RemoveExit(HallIndex, ExitIndex))))
+    ];
+
+    private InspectorRow[] RewardFields()
+    {
+        var prize = Source.Rewards[Prize];
+        return [
+            Door(),
+            Payout(),
+            Text("Код награды", Exit.Reward, s => Set(prize with { Id = s }), IdRule),
+            new("Создать копию", "Только для этого выхода", () => Apply(_editor.AddReward(HallIndex, ExitIndex))),
+            Number("Золото", prize.Gold, 0, 500, n => Set(prize with { Gold = n })),
+            Number("Опыт", prize.Experience, 0, 500, n => Set(prize with { Experience = n })),
+            Number("Осколки", prize.Shards, 0, 50, n => Set(prize with { Shards = n })),
+            Number("Лечение, %", prize.HealPercent, 0, 100, n => Set(prize with { HealPercent = n }))
+        ];
+    }
+
+    private InspectorRow[] PackFields() =>
+    [
+        Text("Название", Source.Name, s => _editor.SetPack(Source.Id, s, Source.Start)),
+        Text("Код набора", Source.Id, s => _editor.SetPack(s, Source.Name, Source.Start), IdRule),
+        Choice("Вход", [.. Source.Halls.Select(h => new DraftOption(h.Name, h.Id))],
+            Array.FindIndex(Source.Halls, h => h.Id == Source.Start),
+            i => Apply(_editor.SetPack(Source.Id, Source.Name, Source.Halls[i].Id))),
+        Number("Сид пробы", Seed, int.MinValue, int.MaxValue, n => { _session.Seed = n; return null; }),
+        new("Удалить встречу", "Выбрать свободную", () => Unused(true)),
+        new("Удалить награду", "Выбрать свободную", () => Unused(false)),
+        new("Прочитать файл", "F5", Reload),
+        new("Записать копию", "Ctrl+Shift+S", () => Save(true))
+    ];
+
+    private void Unused(bool encounters)
+    {
+        var free = encounters
+            ? Source.Encounters.Where(e => !Source.Halls.Any(h => h.Encounter == e.Id)).Select(e => e.Id).ToArray()
+            : Source.Rewards.Where(r => !Source.Halls.Any(h => h.Exits.Any(e => e.Reward == r.Id))).Select(r => r.Id).ToArray();
+        if (free.Length == 0) { Report("Нет свободных объектов."); return; }
+        Error = null;
+        Highlight = 0;
+        Picker = new("Удалить свободный объект", [.. free.Select(id => new DraftOption(id))], i =>
+            Ask($"Удалить «{free[i]}»?", () => Apply(encounters
+                ? _editor.RemoveEncounter(Array.FindIndex(Source.Encounters, e => e.Id == free[i]))
+                : _editor.RemoveReward(Array.FindIndex(Source.Rewards, r => r.Id == free[i])))));
+    }
+}

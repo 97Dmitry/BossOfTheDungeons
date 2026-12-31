@@ -1,5 +1,6 @@
 using System.Globalization;
 using BossOfTheDungeons.Application.Workshop;
+using BossOfTheDungeons.Cli.Multiplayer;
 using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Enemies;
 using BossOfTheDungeons.Infrastructure.Workshop;
@@ -36,8 +37,8 @@ internal static class WorkshopCommand
                         run.Battle.Won ? "Маршрут пройден." : "Герой пал.");
                     if (run.LastReward != null) Console.WriteLine("Последняя награда · " + WorkshopText.Prize(run.LastReward));
                     return 0;
-                case ["--mod", var path, ..]:
-                    return Open(path, args[2..]);
+                case ["--mod" or "--edit", var path, ..]:
+                    return Open(path, args[2..], args[0] == "--edit");
                 default: return Usage();
             }
         }
@@ -48,7 +49,22 @@ internal static class WorkshopCommand
         }
     }
 
-    private static int Open(string path, string[] args)
+    public static int FromMenu(int? seed, bool ascii, bool plain, bool still)
+    {
+        Console.WriteLine("Мастерская залов\n1. Создать или изменить\n2. Испытать маршрут\n3. Собрать отряд\n4. Войти по приглашению\n0. Выйти");
+        var choice = Console.ReadLine()?.Trim();
+        if (choice is not ("1" or "2" or "3" or "4")) return 0;
+        Console.WriteLine(choice == "1" ? "Путь к набору. Для нового файла укажите имя с расширением .json." : "Путь к вашему файлу набора");
+        var path = Console.ReadLine()?.Trim();
+        if (string.IsNullOrEmpty(path)) return 0;
+        if (choice is "3" or "4")
+            return NetworkGame.Workshop(choice == "3", ModFile.Read(path), seed, ascii, plain, still).GetAwaiter().GetResult();
+        var session = choice == "1" ? ModFile.Edit(path, seed ?? 37) : ModFile.Open(path, seed ?? 37);
+        WorkshopScreen.Open(session, plain, ascii, still, choice == "1");
+        return 0;
+    }
+
+    private static int Open(string path, string[] args, bool edit)
     {
         int? seed = null;
         string? output = null;
@@ -73,8 +89,8 @@ internal static class WorkshopCommand
         }
         if (File.Exists(output) || Directory.Exists(output))
             throw new IOException("Для записи попытки укажите новое имя файла.");
-        var session = new WorkshopSession(() => ModFile.Read(path), seed ?? 37);
-        WorkshopScreen.Open(session, plain, ascii, still);
+        var session = edit ? ModFile.Edit(path, seed ?? 37) : ModFile.Open(path, seed ?? 37);
+        WorkshopScreen.Open(session, plain, ascii, still, edit);
         if (output != null)
         {
             if (session.Recording is { } journal)
@@ -82,7 +98,7 @@ internal static class WorkshopCommand
                 WorkshopRecording.Write(output, journal);
                 Console.WriteLine("Журнал завершённой попытки записан.");
             }
-            else Console.WriteLine("Нет завершённой попытки для записи.");
+            else Console.WriteLine("Нет завершённой попытки для сохранённой версии набора.");
         }
         return 0;
     }

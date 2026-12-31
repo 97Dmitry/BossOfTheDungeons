@@ -88,6 +88,39 @@ public sealed class GateStoryReplayTests : IDisposable
     }
 
     [Fact]
+    public void EveryCombinationOfAnswersReachesTheAtlasWithTheSameHeroAndKeepsItsOwnEnding()
+    {
+        var source = AtlasCheckpoint.Completed();
+        var answers = new[] { StoryChoice.Give, StoryChoice.Keep, StoryChoice.Pass };
+        var combinations = from gates in answers
+                           from bridges in answers
+                           from mines in answers
+                           from cathedral in answers
+                           select new GateNames(gates, bridges, mines, cathedral);
+        HashSet<string> endings = [];
+        foreach (var names in combinations)
+        {
+            var run = Campaign.Start("Глеб", source.Hero.Class, source.Seed);
+            foreach (var action in source.History)
+            {
+                if (action is Decision.Enter && run.Story[^1] is { Options.Length: > 0 } page)
+                    Assert.True(run.Play(new Decision.Testimony(page.Chapter, names.Answer(page.Chapter))));
+                Assert.True(run.Play(action));
+            }
+            Assert.Equal(source.ElapsedTicks, run.ElapsedTicks);
+            Assert.Equal(source.Hero.Stats(), run.Hero.Stats());
+            Assert.Equal((source.Hero.Gold, source.Hero.Shards), (run.Hero.Gold, run.Hero.Shards));
+            Assert.True(run.Play(new Decision.OpenAtlas()));
+            var restored = SaveFile.Reload(run);
+            Assert.NotNull(restored.Atlas);
+            Assert.Equal(names, restored.Names);
+            Assert.Equal(run.Story, restored.Story);
+            Assert.True(endings.Add(string.Join('|', restored.Story.Select(p => p.Ending))));
+        }
+        Assert.Equal(81, endings.Count);
+    }
+
+    [Fact]
     public void DyingInTheAtlasWithOneLifeKeepsAllFourEndingsInTheChronicle()
     {
         var source = AtlasCheckpoint.Open();

@@ -1,4 +1,6 @@
 using System.Text;
+using BossOfTheDungeons.Tests.Persistence;
+using BossOfTheDungeons.Tests.Progression;
 
 namespace BossOfTheDungeons.Tests.Network;
 
@@ -246,6 +248,40 @@ public sealed class PartyRoomHandoffTests
         Assert.True(_room.Acknowledge(Guest, stamp));
         Assert.Same(closed, _views[Owner]);
         Assert.Equal(1, writes);
+    }
+
+    [Fact]
+    public void AWarriorCanReadAnnasWordsWhileDeadAndInheritTheChronicleAfterRevival()
+    {
+        var run = PartyCampaignTests.LostWarriorInTheEcho(StoryChoice.Keep);
+        var endings = run.Story;
+        Assert.Equal(StoryChoice.Keep, endings[0].Choice);
+        _disk = PartyHistory.Journal(run);
+        Open();
+        Admit(Guest, new(run.Roster[1].Name, run.Roster[1].Class));
+        var bookPage = _room.Send(Guest, Pick(Guest, "section-names"));
+        Assert.True(bookPage.Accepted);
+        Assert.Equal(endings[^1].Ending, bookPage.State!.Story!.Ending);
+        var anna = _room.Send(Guest, bookPage.State.Request("section-story.Gates.Ending"));
+        Assert.True(anna.Accepted);
+        Assert.Equal(endings[0].Dialogue, anna.State!.Story!.Dialogue);
+        Take(Owner, "revive:1");
+        Take(Owner, "yes-");
+        Take(Guest, "yes-");
+        Assert.True(Disk.Restore().Alive(1));
+        var stamp = Offer();
+        var waiting = Download(stamp);
+        var grant = Assert.IsType<TransferStamp>(_room.Ready(Guest, stamp));
+        _disk = waiting.Activate(grant);
+        Assert.True(_room.Acknowledge(Guest, stamp));
+        Assert.Equal(1, Disk.HostSeat);
+        var restored = Disk.Restore();
+        Assert.Equal(endings, restored.Story);
+        var book = SaveFile.Reload(RunBook.Empty.Record(restored, Disk));
+        var attempt = Assert.Single(book.Attempts);
+        Assert.Equal(run.Names, attempt.Names);
+        Assert.Equal(endings, attempt.Story);
+        Assert.All(attempt.Story.SelectMany(p => p.Conversation()), p => Assert.Empty(p.Options));
     }
 
     [Fact]

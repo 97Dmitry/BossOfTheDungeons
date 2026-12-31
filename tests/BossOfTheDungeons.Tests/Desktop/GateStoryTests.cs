@@ -3,6 +3,7 @@ using BossOfTheDungeons.Desktop.Play;
 using BossOfTheDungeons.Desktop.Rendering;
 using BossOfTheDungeons.Tests.Interface;
 using BossOfTheDungeons.Tests.Simulation;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 
 namespace BossOfTheDungeons.Tests.Desktop;
@@ -106,6 +107,53 @@ public sealed class GateStoryTests
     }
 
     [Fact]
+    public void RewindingAConversationInCampAndTheArchiveNeverReopensTheChoice()
+    {
+        var store = new MemoryCampaignStore();
+        using var session = CampaignSession.Open(store);
+        Assert.True(session.Start("Искра", CharacterClassEnum.Mage, 37));
+        var run = session.Current!;
+        string question = run.Story[0].Dialogue;
+        var answer = new Decision.Testimony(StoryChapter.Gates, StoryChoice.Give);
+        Assert.Equal(DecisionStatus.Accepted, session.Play(answer).Status);
+        string reply = run.Story[0].Dialogue;
+        Assert.Equal(DecisionStatus.Accepted, session.Play(new Decision.Enter(Route.Treasury)).Status);
+        while (run.Battle is { } battle)
+            Assert.Equal(DecisionStatus.Accepted,
+                session.Play(new Decision.Act(Expedition.Move(run.Hero, battle, run.Seed, Strategy.Tactical))).Status);
+        string latest = run.Story[0].Dialogue;
+        Assert.Distinct(new[] { question, reply, latest });
+        var game = new Journey(session, 37);
+        int writes = store.CheckpointAttempts;
+        game.ReadNames();
+        ReadBack();
+        game.Back();
+        game.Archive();
+        game.Select(game.Choices.ToList().FindIndex(c => c.Name == StoryBook.Title));
+        game.Confirm();
+        game.Confirm();
+        ReadBack();
+        Assert.Equal(writes, store.CheckpointAttempts);
+        Assert.Equal(answer, Assert.Single(run.History.OfType<Decision.Testimony>()));
+
+        void ReadBack()
+        {
+            var input = new Controls();
+            string Dialogue() => game.Choices[game.Selected].Story!.Dialogue;
+            Assert.Equal(latest, Dialogue());
+            input.Read(game, Stage.Fit(1280, 720), new KeyboardState(Keys.Left), default, true);
+            Assert.Equal(reply, Dialogue());
+            input.Read(game, Stage.Fit(1920, 1080), new KeyboardState(Keys.Home), default, true);
+            Assert.Equal(question, Dialogue());
+            Assert.Null(game.Choices[game.Selected].Order);
+            Assert.Empty(game.Choices[game.Selected].Story!.Options);
+            input.Read(game, Stage.Fit(1920, 1080), new KeyboardState(Keys.End), default, true);
+            Assert.Equal(latest, Dialogue());
+            Assert.Equal(Screen.Story, game.Screen);
+        }
+    }
+
+    [Fact]
     public void EarlierMeetingsDoNotSpendTheChoiceAtTheFerryOrCloseTheTravellersShop()
     {
         var run = CryptCheckpoint.Before(5);
@@ -117,8 +165,21 @@ public sealed class GateStoryTests
         game.Select(game.Choices.Count - 1);
         game.Confirm();
         Assert.Equal(StoryChapter.Gates, Assert.Single(game.Choices).Story!.Chapter);
+        var input = new Controls();
+        var size = Stage.Fit(1280, 720);
+        GamePadState Pad(Buttons key = 0) => new(Vector2.Zero, Vector2.Zero, 0, 0, key);
+        input.Read(game, size, default, default, true, Pad());
+        input.Read(game, size, default, default, true, Pad(Buttons.Y));
+        Assert.Equal(StoryMoment.Meeting, game.Choices[0].Story!.Moment);
+        input.Read(game, size, default, default, true, Pad(Buttons.X));
+        Assert.Equal(StoryMoment.Return, game.Choices[0].Story!.Moment);
         game.Confirm();
         Assert.Equal(StoryChapter.Bridges, game.Choices[0].Story!.Chapter);
+        game.Select(1);
+        input.Read(game, size, new KeyboardState(Keys.End), default, true);
+        Assert.Equal(Screen.Story, game.Screen);
+        Assert.Equal(1, game.Selected);
+        Assert.Equal(run.Story[^1].Options[1].Consequence, game.Choices[1].Detail);
         game.Back();
         game.Visit(CampSite.Well);
         Assert.Equal(Screen.Bargain, game.Screen);
@@ -153,6 +214,26 @@ public sealed class GateStoryTests
             Assert.NotNull(c.Story!.Ending);
             Assert.Null(c.Order);
         });
+        var input = new Controls();
+        int decisions = run.History.Count;
+        for (int i = 0; i < game.Choices.Count; i++)
+        {
+            game.Select(i);
+            var ending = game.Choices[i].Story!;
+            game.Adjust(-1);
+            Assert.Equal(StoryMoment.Return, game.Choices[i].Story!.Moment);
+            Assert.Null(game.Choices[i].Story!.Ending);
+            Click(StoryPainter.First, 1280, 720);
+            Assert.Equal(StoryMoment.Meeting, game.Choices[i].Story!.Moment);
+            Click(StoryPainter.Next, 1920, 1080);
+            Assert.Equal(StoryMoment.Answer, game.Choices[i].Story!.Moment);
+            Click(StoryPainter.Previous, 1280, 720);
+            Assert.Equal(StoryMoment.Meeting, game.Choices[i].Story!.Moment);
+            Click(StoryPainter.Latest, 1920, 1080);
+            Assert.Equal(i, game.Selected);
+            Assert.Same(ending, game.Choices[i].Story);
+        }
+        Assert.Equal(decisions, run.History.Count);
         game.Back();
         game.Select(0);
         game.Confirm();
@@ -160,5 +241,15 @@ public sealed class GateStoryTests
         Assert.True(run.EnteredEcho);
         game.ReadNames();
         Assert.Equal(run.Story[0].Ending, game.Choices[0].Story!.Ending);
+
+        void Click(Rectangle target, int width, int height)
+        {
+            var point = target.Center;
+            var mouse = new MouseState(point.X * width / Stage.Width, point.Y * height / Stage.Height,
+                0, ButtonState.Pressed, 0, 0, 0, 0);
+            var bounds = Stage.Fit(width, height);
+            input.Read(game, bounds, default, mouse, true);
+            input.Read(game, bounds, default, default, true);
+        }
     }
 }

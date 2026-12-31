@@ -6,7 +6,7 @@ public sealed partial class PartyTerminal
 
     internal static Page PageFor(RoomView view, string? notice, string[]? preview)
     {
-        var story = view.Story is { } scene && scene.Valid() && view.Battle == null ? scene : null;
+        var story = VisibleStory(view);
         // Keep the offer and its consequences above the host and receipt on a narrow screen.
         int first = story == null ? -1 : Array.FindIndex(view.Lines,
             line => line.StartsWith(story.Title + " · ", StringComparison.Ordinal));
@@ -28,7 +28,10 @@ public sealed partial class PartyTerminal
             if (view.Choices.Length > 0)
             {
                 panel.Title(options[selected].Label);
-                if (view.Choices[selected].Id.StartsWith("handoff:", StringComparison.Ordinal))
+                var item = view.Choices[selected];
+                if (preview == null && story?.Consequence(item.Id) is { } effect)
+                    panel.Add(Terminal.SafeText(effect), Tone.Teal);
+                if (item.Id.StartsWith("handoff:", StringComparison.Ordinal))
                     panel.Add(HandoffWarning, Tone.Ember);
             }
             foreach (string line in lines)

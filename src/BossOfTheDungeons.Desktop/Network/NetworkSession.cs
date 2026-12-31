@@ -52,8 +52,8 @@ internal sealed partial class NetworkSession : IDisposable
             !id.StartsWith("handoff:", StringComparison.Ordinal) &&
             !id.StartsWith("allow-", StringComparison.Ordinal) &&
             !id.StartsWith("deny-", StringComparison.Ordinal)) ? page : null;
-    public bool CanPreview => ActionId is { } id && Room?.Battle?.Brace == null &&
-        !id.StartsWith("signal:", StringComparison.Ordinal);
+    public bool CanPreview => ActionId is { } id && Room?.Battle?.Brace == null && Story?.Voting != true &&
+        !id.StartsWith("signal:", StringComparison.Ordinal) && !id.StartsWith("section-", StringComparison.Ordinal);
     public string[] Lines => _visible.Lines ?? Room?.Lines ?? [];
     public bool Exiting => _worker.IsCompleted;
     public bool Busy => _visible.Waiting || _visible.Answer.Task.IsCompleted;

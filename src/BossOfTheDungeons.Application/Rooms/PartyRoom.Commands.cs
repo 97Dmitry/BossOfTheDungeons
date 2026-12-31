@@ -121,10 +121,11 @@ public sealed partial class PartyRoom
         else if (action.StartsWith("section-", StringComparison.Ordinal))
         {
             bool back = action == "section-back";
-            if (back ? _seats[seat].Section == null : !_board.Sections(_run, seat, _seats[seat].BagPage).Any(c => c.Id == action))
+            var viewer = _seats[seat];
+            if (back ? viewer.Section == null : !_board.Sections(_run, seat, viewer.BagPage, viewer.Section).Any(c => c.Id == action))
                 return Refuse("Раздел недоступен.");
-            _seats[seat].OpenSection(back ? null : action[8..], ++_sequence);
-            return new(true, "Раздел лагеря", View(seat), request.Id);
+            viewer.OpenSection(back ? null : action[8..], ++_sequence);
+            return new(true, "Раздел отряда", View(seat), request.Id);
         }
         else if (RequestedPage(_run, seat, action) is int page)
         {

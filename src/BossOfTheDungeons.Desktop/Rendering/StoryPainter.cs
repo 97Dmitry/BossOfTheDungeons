@@ -8,6 +8,11 @@ namespace BossOfTheDungeons.Desktop.Rendering;
 
 internal sealed class StoryPainter(Canvas c)
 {
+    public static Rectangle First => new(700, 9, 224, 48);
+    public static Rectangle Previous => new(700, 727, 66, 48);
+    public static Rectangle Next => new(778, 727, 66, 48);
+    public static Rectangle Latest => new(856, 727, 304, 48);
+
     public static void Plaque(Canvas c, StoryPage page, bool map)
     {
         var box = map ? CampLayout.MapNames : CampLayout.Names;
@@ -38,11 +43,20 @@ internal sealed class StoryPainter(Canvas c)
         var place = $"{Dungeon.Region(page.Floor)} · Этаж {page.Floor}";
         Paint(page.Chapter, page.Mood, place, page.Speaker, page.Inscription,
             page.Summary, page.Dialogue, page.Ending ?? extra, accept, page.Ending == null ? null : extra);
+        if (chosen.Conversation is { } line)
+        {
+            c.Fill(936, 9, 468, 48, Ink * .95f);
+            c.Label($"{page.Caption}   ·   {line.Index + 1} / {line.Count}", 1170, 17, 26, Gold, 445, true, true);
+            c.Button(First, "Home   К началу", false);
+            c.Button(Previous, "←", false);
+            c.Button(Next, "→", false);
+            c.Button(Latest, "End   К последней реплике", false);
+        }
     }
 
     public void Draw(RoomStory page, Choice chosen, string accept)
     {
-        string action = page.Voting ? chosen.Detail : "Все записи доступны в разделе «Сведения об отряде».";
+        string? action = page.Voting || chosen.ProposesAnswer ? chosen.Detail : null;
         Paint(page.Chapter, page.Mood, page.Title, page.Speaker, page.Inscription,
             page.Summary, page.Dialogue, page.Ending ?? action, accept, null);
     }

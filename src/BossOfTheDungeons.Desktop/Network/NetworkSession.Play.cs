@@ -146,14 +146,7 @@ internal sealed partial class NetworkSession
                 (view.Seat == brace.Partner ? "При отказе мана и ход сохранятся. Согласны?" : $"Ждём ответа · {partner.Name}.");
         }
         string? receipt = PartyBoard.CoordinationNotice(view.Battle);
-        foreach (var item in view.Choices)
-        {
-            string note = item.Id.StartsWith("handoff:", StringComparison.Ordinal) ? HandoffWarning
-                : item.Id.StartsWith("signal:", StringComparison.Ordinal) ? "Отряд увидит сигнал. Вы сохраните ход и цель атаки."
-                : item.PreviewOnly() ? "Примерка без оплаты." : status;
-            string detail = $"{item.Label.TrimEnd('.')}. {note}";
-            rows.Add(new(item.Label, receipt == null ? detail : $"{receipt} {detail}"));
-        }
+        foreach (var item in view.Choices) rows.Add(RoomAction(item, view.Story, status, receipt));
         rows.Add(new("Сведения об отряде", status));
         rows.Add(new("Проверить запрос", view.LastRequest is { } id
             ? $"Ваш запрос {id:N} принят · ревизия {view.LastAppliedAt}." : "Узнать, записано ли действие в журнал."));
@@ -168,6 +161,17 @@ internal sealed partial class NetworkSession
         }
         string title = view.Battle == null ? $"Отряд · место {view.Seat + 1}" : $"Бой · место {view.Seat + 1}";
         return new(title, [.. rows], Notice: notice, Initial: Math.Clamp(selection, 0, rows.Count - 1), Room: view, Copy: copy);
+    }
+
+    internal static Choice RoomAction(MenuChoice item, RoomStory? story, string status, string? receipt)
+    {
+        if (story?.Consequence(item.Id) is { } consequence)
+            return new(item.Label, consequence) { ProposesAnswer = true };
+        string note = item.Id.StartsWith("handoff:", StringComparison.Ordinal) ? HandoffWarning
+            : item.Id.StartsWith("signal:", StringComparison.Ordinal) ? "Отряд увидит сигнал. Вы сохраните ход и цель атаки."
+            : item.PreviewOnly() ? "Примерка без оплаты." : status;
+        string detail = $"{item.Label.TrimEnd('.')}. {note}";
+        return new(item.Label, receipt == null ? detail : $"{receipt} {detail}");
     }
 
     private async Task Details(RoomView view, string title, string[] lines, Task changed, string? copy = null)

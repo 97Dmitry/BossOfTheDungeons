@@ -88,6 +88,31 @@ public sealed class GateStoryReplayTests : IDisposable
     }
 
     [Fact]
+    public void DyingInTheAtlasWithOneLifeKeepsAllFourEndingsInTheChronicle()
+    {
+        var source = AtlasCheckpoint.Open();
+        var run = Campaign.Start("Глеб", source.Hero.Class, source.Seed, new RunRules(RunMode.OneLife));
+        Assert.True(run.Play(new Decision.Testimony(StoryChapter.Gates, StoryChoice.Give)));
+        foreach (var order in source.History) Assert.True(run.Play(order));
+        var endings = run.Story;
+        Assert.Equal(4, endings.Length);
+        Assert.Contains("Дай я тебя поцелую", endings[0].Dialogue);
+
+        // On this route the second fight in the Foundry costs the warrior his only life.
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.True(run.Play(new Decision.Venture(District.Foundry, true)));
+            AtlasCheckpoint.Finish(run);
+        }
+        Assert.Equal(CampaignState.Fallen, run.State);
+        Store.WriteChronicle(RunBook.Empty.Record(run));
+        var attempt = Assert.Single(Store.ReadChronicle().Attempts);
+        Assert.True(attempt.Start.Rules.OneLife);
+        Assert.Equal(CampaignState.Fallen, attempt.State);
+        Assert.Equal(endings, attempt.Story);
+    }
+
+    [Fact]
     public void TheJournalAndChronicleStoreChoicesAndNeverDialogue()
     {
         var order = new Decision.Testimony(StoryChapter.Gates, StoryChoice.Give);

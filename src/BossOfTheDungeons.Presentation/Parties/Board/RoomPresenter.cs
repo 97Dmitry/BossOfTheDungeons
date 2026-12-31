@@ -104,7 +104,7 @@ public sealed partial class PartyBoard
                     Option(vote.Decline, "Отменить предложение");
                     break;
                 case RoomSection.Actions actions:
-                    Option(actions.Back, "Назад в лагерь");
+                    Option(actions.Back, "К отряду");
                     choices.AddRange(actions.Sections);
                     Option(actions.PreviousPage, "Сумка · новее");
                     Option(actions.NextPage, "Сумка · старее");

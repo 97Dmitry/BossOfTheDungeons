@@ -27,6 +27,8 @@ internal sealed record Choice(string Name, string Detail, string? Blocked = null
     public bool SharedSlot { get; init; }
     public CampSite? Site { get; init; }
     public StoryPage? Story { get; init; }
+    public (int Index, int Count)? Conversation { get; init; }
+    public bool ProposesAnswer { get; init; }
     public Crossing? Crossing => Hall?.Visit;
     public Dungeon? Hall { get; init; }
 

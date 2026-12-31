@@ -31,6 +31,20 @@ internal static class StoryBook
 
     // Archives deliberately reuse the same art and prose, never the live orders.
     public static Sheet Pages(StoryPage[] stories) => new(Screen.Story, Title,
-        stories.Select(page => new Choice(page.Title, page.Summary)
-        { Story = page }).ToArray(), stories[0].Ending != null ? 0 : stories.Length - 1);
+        stories.Select(Read).ToArray(), stories[0].Ending != null ? 0 : stories.Length - 1);
+
+    private static Choice Read(StoryPage page)
+    {
+        var lines = page.Conversation();
+        Choice At(int index)
+        {
+            var line = lines[index];
+            return new(line.Title, line.Summary, Adjust: delta => At(Math.Clamp(index + delta, 0, lines.Length - 1)))
+            {
+                Story = line,
+                Conversation = (index, lines.Length)
+            };
+        }
+        return lines.Length > 1 ? At(lines.Length - 1) : new(page.Title, page.Summary) { Story = page };
+    }
 }

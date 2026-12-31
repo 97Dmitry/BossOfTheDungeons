@@ -242,6 +242,7 @@ public sealed partial class PartyProcessTests
                 await desktop.Act("section-names");
                 await desktop.Until(s => s.Room?.Story is { Voting: false });
                 Assert.Equal(StoryChapter.Gates, desktop.Room.Story!.Chapter);
+                Assert.Contains("Анна прибьёт её к воротам", desktop.Room.Story.Consequence("name:Gates:Give"));
                 await desktop.Act("name:Gates:Give", preview: true);
                 await desktop.Until(s => s.Room?.Story is { Voting: true });
                 long ballot = desktop.Room.Sequence;

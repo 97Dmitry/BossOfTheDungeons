@@ -15,7 +15,7 @@ public interface IPartyBoard
 {
     (string[] Lines, MenuChoice[] Choices) Present(IEnumerable<RoomSection> sections);
     string[] Describe(PartyCampaign run, int seat, int bagPage, string? section);
-    IReadOnlyList<MenuChoice> Sections(PartyCampaign run, int seat, int bagPage);
+    IReadOnlyList<MenuChoice> Sections(PartyCampaign run, int seat, int bagPage, string? section);
     int LastBagPage(Character hero);
     IReadOnlyList<BoardChoice> Choices(PartyCampaign run, int seat, int bagPage, string? section);
     string[]? Preview(PartyCampaign run, int seat, BoardChoice choice, int bagPage, string? section);

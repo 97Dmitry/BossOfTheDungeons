@@ -7,18 +7,22 @@ public sealed partial class PartyBoard
 
     // These are view switches, not decisions. In particular a map key identifies
     // a route on the host. A client cannot supply its own hazards or stakes.
-    public IReadOnlyList<MenuChoice> Sections(PartyCampaign run, int seat, int bagPage = 0)
+    public IReadOnlyList<MenuChoice> Sections(PartyCampaign run, int seat, int bagPage = 0, string? section = null)
     {
-        if (!CanBrowse(run, seat)) return CanReadNames(run, seat) ? [NamesMenu] : [];
+        if ((uint)seat >= run.Heroes.Count) return [];
+        if (section != null)
+            return RoomStory.IsSection(section) && RoomStory.CanRead(run) ? [.. StoryLinks(run.Story, section)] : [];
+        // A fallen member can still read the story, but does not vote.
+        if (!CanBrowse(run, seat)) return RoomStory.CanRead(run) ? [NamesMenu] : [];
         var hero = run.Heroes[seat];
         var sections = new List<MenuChoice>
         {
             new("section-hero", "Герой · развитие и отдых"),
             new("section-skills", "Умения · наборы и связи"),
             new("section-bag", "Сумка · снаряжение и подарки"),
-            new("section-shop", "Лавка · товары и цены"),
-            NamesMenu
+            new("section-shop", "Лавка · товары и цены")
         };
+        if (RoomStory.CanRead(run)) sections.Add(NamesMenu);
         if (seat == run.Leader && run.OffersContracts)
             sections.Add(new("section-contracts", "Контракты Эха · выбрать награду"));
         foreach (var map in Maps(run, seat))
@@ -38,9 +42,10 @@ public sealed partial class PartyBoard
             {
                 var order = option.Order;
                 if (run.CanProposeTestimony(order))
-                    yield return new($"name:{order.Chapter}:{order.Choice}", option.Label, new PartyDecision.Propose(seat, order));
+                    yield return new(RoomStory.AnswerKey(order), option.Label, new PartyDecision.Propose(seat, order));
             }
         }
+        else if (RoomStory.IsSection(section)) yield break;
         else if (section is "shop" or "hero" or "bag" or "skills")
         {
             foreach (var choice in Preparation(run, seat, page))

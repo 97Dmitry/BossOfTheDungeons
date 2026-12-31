@@ -10,6 +10,76 @@ public sealed class NameScreenTests
     [InlineData(75, 24, false)]
     [InlineData(76, 16, true)]
     [InlineData(120, 36, false)]
+    public void JumpingFromAnEarlierNameStopsAtTheOpenQuestionWithoutPickingAnAnswer(int width, int height, bool ascii)
+    {
+        var run = EchoCheckpoint.Before(5);
+        var before = run.History.ToArray();
+        var terminal = new ScriptedTerminal("a", "т", "", "0", "0") { Width = width, Height = height, Ascii = ascii };
+
+        NameScreen.Open(new Session(run, new Menu(terminal), () => Assert.Fail("Просмотр не меняет поход.")));
+
+        Assert.Equal(0, terminal.Remaining);
+        Assert.Contains("Два гвоздя", terminal.Frames[1], StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("N к вопросу", terminal.Frames[1]);
+        Assert.Equal(terminal.Frames[0], terminal.Frames[2]);
+        Assert.Contains("Enter к ответам", terminal.Frames[2]);
+        Assert.Contains(run.Story[^1].Options[0].Label, terminal.Frames[3]);
+        Assert.Equal(before, run.History);
+        Assert.Equal(StoryChoice.None, run.Names.Bridges);
+    }
+
+    [Fact]
+    public void PickingAReplyByNumberKeepsTheConversationOpenUntilTheReaderGoesBack()
+    {
+        var run = Start();
+        Assert.True(run.Play(new Decision.Testimony(StoryChapter.Gates, StoryChoice.Give)));
+        var terminal = new ScriptedTerminal("1", "2", "1", "", "0", "0") { Width = 42, Height = 16 };
+
+        NameScreen.Open(new Session(run, new Menu(terminal), () => Assert.Fail("Просмотр не меняет поход.")));
+
+        Assert.Equal(0, terminal.Remaining);
+        Assert.Contains("Федина. Вот две дырки рядом.", terminal.Frames[1]);
+        Assert.Contains("Два гвоздя · Анна", terminal.Frames[2]);
+        Assert.Contains("Гвозди я из доски вынула", terminal.Frames[2]);
+        Assert.Equal(terminal.Frames[1], terminal.Frames[3]);
+        Assert.Equal(terminal.Frames[1], terminal.Frames[4]);
+        Assert.Equal(terminal.Frames[0], terminal.Frames[5]);
+        Assert.Single(run.History);
+    }
+
+    [Fact]
+    public void AnnasFirstWordsAndBothRepliesRemainInTheChronicleAfterTheBell()
+    {
+        var run = EchoCheckpoint.Before(1);
+        int prefix = run.History.Count;
+        Assert.True(run.Play(new Decision.Testimony(StoryChapter.Gates, StoryChoice.Give)));
+        foreach (var decision in EchoCheckpoint.Through(17).Skip(prefix).TakeWhile(d => d is not Decision.EnterEcho))
+            Assert.True(run.Play(decision));
+        var store = new MemoryCampaignStore();
+        store.WriteChronicle(RunBook.Empty.Record(run));
+        var original = store.Chronicle;
+        var terminal = new ScriptedTerminal("1", "n", "1", "s", "s", "n", "0", "0", "q")
+        { Width = 120, Height = 36 };
+
+        ArchiveScreen.Open(new Menu(terminal), Reopen(store), () => Assert.Fail());
+
+        Assert.Equal(0, terminal.Remaining);
+        Assert.Contains("Первая встреча", terminal.Frames[3]);
+        Assert.Contains("Федина. Вот две дырки рядом.", terminal.Frames[3]);
+        Assert.Contains("Гвозди я из доски вынула", terminal.Frames[4]);
+        Assert.Contains("С пристани народ идёт", terminal.Frames[5]);
+        Assert.Contains("N к последней", terminal.Frames[5]);
+        Assert.Contains("Федя, да нагнись ты.", terminal.Frames[6]);
+        Assert.DoesNotContain(terminal.Frames, frame => frame.Contains("Вернуть табличку матери", StringComparison.Ordinal));
+        Assert.Same(original, store.Chronicle);
+    }
+
+    [Theory]
+    [InlineData(42, 16, true)]
+    [InlineData(42, 16, false)]
+    [InlineData(75, 24, false)]
+    [InlineData(76, 16, true)]
+    [InlineData(120, 36, false)]
     public void TheMapAndTheScoutLeadToTheSameConversationWithoutTakingTheDefaultAnswer(int width, int height, bool ascii)
     {
         var run = Start();

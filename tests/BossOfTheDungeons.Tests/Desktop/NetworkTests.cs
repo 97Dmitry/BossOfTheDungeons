@@ -5,6 +5,28 @@ namespace BossOfTheDungeons.Tests.Desktop;
 public sealed class NetworkTests
 {
     [Fact]
+    public void TheLeaderCanCompareEveryReplyBeforeProposingOneToTheParty()
+    {
+        var stage = Campaign.Start("Антон", CharacterClassEnum.Mage, 37).Story[0];
+        var scene = new RoomStory(stage.Chapter, stage.Mood, stage.Title, stage.Speaker,
+            stage.Inscription, stage.Dialogue, stage.Summary, stage.Ending, false);
+        foreach (var reply in stage.Options)
+        {
+            var item = new MenuChoice(RoomStory.AnswerKey(reply.Order), reply.Label);
+            var row = NetworkSession.RoomAction(item, scene, "Лагерь", null);
+            Assert.True(row.ProposesAnswer);
+            Assert.Equal(reply.Consequence, row.Detail);
+            Assert.Null(row.Order);
+        }
+        var back = NetworkSession.RoomAction(new("section-back", "Назад"), scene, "Лагерь", null);
+        Assert.False(back.ProposesAnswer);
+        var vote = NetworkSession.RoomAction(new("yes", "Согласиться"), scene with { Voting = true },
+            "Анна получит табличку сына.", null);
+        Assert.Contains("Анна получит табличку сына.", vote.Detail);
+        Assert.False(vote.ProposesAnswer);
+    }
+
+    [Fact]
     public void ADelayedReplyNeverReplacesANewerPushAndClosingWakesTheConsumer()
     {
         var feed = new RoomFeed();

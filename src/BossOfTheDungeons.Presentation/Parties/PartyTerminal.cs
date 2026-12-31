@@ -66,6 +66,9 @@ public sealed partial class PartyTerminal(bool ascii, bool plain = false, Cancel
     private int[] Options() => Current!.Choices.Select((c, i) => (c, i))
         .Where(p => p.c.Label.Contains(_filter, StringComparison.OrdinalIgnoreCase)).Select(p => p.i).ToArray();
 
+    private static RoomStory? VisibleStory(RoomView view) =>
+        view.Battle == null && view.Story is { } story && story.Valid() ? story : null;
+
     private void Draw()
     {
         if (Current is not { } view) return;
@@ -77,8 +80,13 @@ public sealed partial class PartyTerminal(bool ascii, bool plain = false, Cancel
         int last = Math.Max(0, (options.Length - 1) / PageSize);
         _page = Math.Clamp(_page, 0, last);
         if (_filter.Length > 0) Print($"Поиск · {_filter} · / сбросить");
+        var story = VisibleStory(view);
         foreach (int i in options.Skip(PageSize * _page).Take(PageSize))
-            Print($"{view.Sequence}.{i + 1}  {view.Choices[i].Label}");
+        {
+            var item = view.Choices[i];
+            Print($"{view.Sequence}.{i + 1}  {item.Label}");
+            if (story?.Consequence(item.Id) is { } effect) Print("    " + effect);
+        }
         if (last > 0) Print($"[ ] Страница {_page + 1}/{last + 1} · /текст поиск");
         if (options.Length != 0)
         {

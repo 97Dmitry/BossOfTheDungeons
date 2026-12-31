@@ -56,6 +56,11 @@ internal sealed partial class GameClient : IDisposable
     {
         _launch = launch;
         Still = launch.Still;
+        if (launch.WatchBattle is { } recording)
+        {
+            Solo = Journey.WatchBattle(BattleRecordingFile.Read(recording), closeWindow: true);
+            return;
+        }
         if (launch.Mod is { } path && launch.Host == null && launch.Guest == null)
         {
             if (File.Exists(launch.Record) || Directory.Exists(launch.Record))
@@ -116,7 +121,7 @@ internal sealed partial class GameClient : IDisposable
         options.Add(new("Дозор", "Пройдите четыре этажа и нанесите урон общему хранителю. Задание меняется в полночь по UTC.", WatchMenu));
         options.Add(new("Хроника", "Попытки, рекорды и открытия в текущем файле.",
             () => OpenOrShowError(() => StartSolo().Archive()), _savePath == null ? "Чтобы открыть Хронику, уберите --no-save при запуске." : null));
-        options.Add(new("Разбор боя", "Разберите ходы героя или отряда. Сохранение останется прежним.", ChooseReview));
+        options.Add(new("Разбор боя", "Изучите поход или запишите один бой, чтобы показать его друзьям.", ChooseReview));
         options.Add(new("Учебный бой", "Сыграйте за мага Искру на втором этаже. Сравните прогнозы перед ходом. Сохранение не изменится.", Demo));
         options.Add(new("Мастерская залов", "Создайте свои залы, проверьте маршрут или соберите отряд с тем же набором.", Workshop));
         options.Add(new("Выйти", "Закрыть игру.", Quit));
@@ -169,25 +174,6 @@ internal sealed partial class GameClient : IDisposable
         Solo = (_launch with { Demo = true, Save = false }).Begin(_session);
     }
 
-    private void ChooseReview()
-    {
-        Page = new("Разбор боя", [new("Файл похода", "Откройте сохранение героя или отряда в формате SQLite.", () => { })],
-            Home, "Путь к файлу", path => OpenOrShowError(() => Review(path)), _savePath ?? "");
-    }
-
-    private void Review(string path)
-    {
-        var saved = new SaveStore(path).ReadForReview() ?? throw new InvalidDataException("Сохранённый поход не найден.");
-        if (saved.Party is { } party) Solo = Journey.PartyReview(party);
-        else
-        {
-            var run = saved.Solo!;
-            _session = CampaignSession.InMemory(run);
-            Solo = new(_session, run.Seed);
-            Solo.Review(true);
-        }
-    }
-
     public void Poll()
     {
         if (Browser != null)
@@ -201,6 +187,16 @@ internal sealed partial class GameClient : IDisposable
             return;
         }
         Network?.Poll();
+        if (Solo is { Exiting: true, RecordedRoom: not null })
+        {
+            if (_launch.WatchBattle != null) Quit();
+            else
+            {
+                Solo = null;
+                ChooseReview();
+            }
+            return;
+        }
         if (Network?.Exiting == true || Solo?.Exiting == true)
         {
             Home();

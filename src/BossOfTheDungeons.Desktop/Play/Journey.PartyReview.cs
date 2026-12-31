@@ -1,6 +1,7 @@
 using BossOfTheDungeons.Application.Chronicle;
-using BossOfTheDungeons.Application.Sessions;
+using BossOfTheDungeons.Application.Journals;
 using BossOfTheDungeons.Desktop.Audio;
+using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Expeditions;
@@ -15,8 +16,8 @@ internal sealed partial class Journey
 {
     public static Journey PartyReview(PartyCampaign party)
     {
-        // Replay into a separate session so reviewing a turn cannot overwrite the party save.
-        var view = new Journey(CampaignSession.Open(), party.Seed) { _readOnly = true };
+        var view = new Journey(party.Seed);
+        var cursor = new PartyReviewCursor(party);
         // Once the party can vote on the Echo, the campaign gates are behind them.
         int firstEchoProposal = party.History.TakeWhile(d => d is not PartyDecision.Propose { Action: Decision.EnterEcho }).Count();
         var orders = party.History.Select((order, i) =>
@@ -25,39 +26,98 @@ internal sealed partial class Journey
             string label = $"{i + 1} · {party.Heroes[order.Seat].Name}";
             string action = OrderName(order, i > firstEchoProposal);
             return new Choice($"{label} · {action}", $"{action}.{note} Посмотрите, что изменилось в отряде.",
-                Open: () => PartyAt(party, i + 1));
+                Open: () => PartyResult(cursor, i + 1, $"Решение {i + 1}").Page);
         }).Reverse();
         view.Show(Screen.Review, "Разбор отряда", [.. orders, new("Состав", $"Сид {party.Seed}. Начало похода.",
-            Open: () => PartyAt(party, 0)), FieldGuide.Link(() => Discoveries.Empty.Include(party))]);
+            Open: () => PartyResult(cursor, 0, "Состав отряда").Page), FieldGuide.Link(() => Discoveries.Empty.Include(party))]);
         return view;
     }
 
-    private static Sheet PartyAt(PartyCampaign source, int count)
+    private static Choice[] PartyTurns(PartyCampaign source, IReadOnlyList<int> positions)
     {
-        var copy = PartyCampaign.Start(source.Roster, source.Seed, source.AttemptId);
-        var rows = new List<Choice>();
-        foreach (var order in source.History.Take(count))
+        var cursor = new PartyReviewCursor(source);
+        var turns = new List<Choice>();
+        foreach (int position in positions)
         {
-            if (copy.History.Count == count - 1 && order is PartyDecision.Act act && copy.Battle is { } before &&
-                before.Preview(new PartyCommand(act.Seat, act.Action)) is { } preview)
-                rows.Add(new("Прогноз", Changes(before.Members[act.Seat], preview.Next.Members[act.Seat])));
-            if (!copy.Play(order.Seat, order)) throw new InvalidDataException("Не удалось воспроизвести решение отряда.");
+            var order = cursor.OrderAt(position);
+            bool entrance = turns.Count == 0;
+            string title = entrance ? "До первого хода" : $"Ход {turns.Count}";
+            var (page, detail) = PartyResult(cursor, position + 1, title);
+            var actor = source.Heroes[order.Seat];
+            string label = entrance ? title : $"{actor.Name} · {OrderName(order, source.EnteredEcho)}";
+            turns.Add(new(label, detail, Open: () => page, ReplayHero: actor));
         }
+        return [.. turns];
+    }
+
+    private static (Sheet Page, string Summary) PartyResult(PartyReviewCursor cursor, int count, string title)
+    {
+        var rows = new List<Choice>();
+        var previous = cursor.Through(Math.Max(0, count - 1));
+        var levels = previous.Heroes.Select(hero => hero.Level).ToArray();
+        if (count > 0 && previous.Battle is { } before)
+        {
+            string? forecast = cursor.OrderAt(count - 1) switch
+            {
+                PartyDecision.Act act when before.Preview(new PartyCommand(act.Seat, act.Action)) is { } preview =>
+                    PartyForecastText(before, preview.Next, act),
+                PartyDecision.Brace brace when previous.Preview(brace) is { } plan =>
+                    $"Каждый потратит {plan.Cost} маны. Барьер · {previous.Heroes[brace.Seat].Name} +{plan.ActorBarrier}, " +
+                    $"{previous.Heroes[brace.Partner].Name} +{plan.PartnerBarrier}.",
+                PartyDecision.Revive revive when previous.Preview(revive) is { } raised =>
+                    $"{previous.Heroes[revive.To].Name} вернётся в бой с {raised.Life} ед. здоровья.",
+                _ => null
+            };
+            if (forecast != null) rows.Add(new("Прогноз", forecast));
+        }
+        var copy = cursor.Through(count);
         var state = copy.Battle is { } battle ? $"Такт {battle.Round} · Ход героя {battle.ActiveSeat + 1}" :
+            copy.ResolvedCombat && copy.LastReturned ? "Сработала молитва о возврате" :
+            copy.ResolvedCombat && copy.LastBattle is { } last ? last.Won ? "Победа отряда" : "Поражение отряда" :
             $"{StateName(copy.State)} · Побед {copy.Cleared}";
         if (copy.Pending is { } pending) state += $" · Ждём {string.Join(", ", pending.Waiting.Select(i => i + 1))}";
-        string events = copy.ResolvedCombat && (copy.Battle ?? copy.LastBattle) is { } result
-            ? CombatCue.Summary(result.Events, result.Enemies, seat => copy.Heroes[seat].Name) : "";
-        rows.Add(new("Итог", $"{state}. Лидер · {copy.Heroes[copy.Leader].Name}.{events}"));
+        // The camp may have already healed or revived the heroes after the final turn.
+        var fight = copy.Battle ?? (copy.ResolvedCombat ? copy.LastBattle : null);
+        string summary = $"{state}. Лидер · {copy.Heroes[copy.Leader].Name}.";
+        if (copy.ResolvedCombat && fight != null)
+        {
+            summary += CombatCue.Summary(fight.Events, fight.Enemies, seat => copy.Heroes[seat].Name);
+            summary += EnemyHealth(fight.Room);
+            if (cursor.OrderAt(count - 1) is PartyDecision.Propose { Action: Decision.Encounter })
+                summary += OpeningMoves(fight.Room, fight.Events.Select(entry => entry.Event));
+        }
+        rows.Add(new("Итог", summary));
         rows.AddRange(copy.Heroes.Select((hero, seat) =>
         {
-            var member = copy.Battle?.Members[seat];
-            string resources = !copy.Alive(seat) ? "Герой пал." :
+            var member = fight?.Members[seat];
+            bool alive = member != null ? member.Life > 0 : copy.Alive(seat);
+            string resources = !alive ? "Герой пал." :
                 member != null ? $"Здоровье {member.Life} · Барьер {member.Barrier} · Мана {member.Mana}." :
                 $"Здоровье {hero.Health} · Золото {hero.Gold} · Осколки {hero.Shards}.";
-            return new Choice($"{seat + 1} · {hero.Name}", $"{Archetypes.For(hero.Class).Name} · Ур. {hero.Level}. {resources}");
+            int level = member == null ? hero.Level : levels[seat];
+            string name = RecordedHeroLabel(seat, hero);
+            return new Choice(name, $"{Archetypes.For(hero.Class).Name} · Ур. {level}. {resources}");
         }));
-        return new(Screen.Review, $"Решение {count}", rows);
+        return (new(Screen.Review, title, rows), summary);
+    }
+
+    private static string RecordedHeroLabel(int seat, Character hero) =>
+        hero.Name == $"Герой {seat + 1}" ? hero.Name : $"{seat + 1} · {hero.Name}";
+
+    private static string PartyForecastText(PartyBattle before, PartyBattle after, PartyDecision.Act act)
+    {
+        string changes = Changes(before.Members[act.Seat], after.Members[act.Seat]);
+        int target = act.Action.Target;
+        if (act.Action.Skill is SkillId.Cover or SkillId.Bandage)
+        {
+            var ally = before.Members[target];
+            var result = after.Members[target];
+            string aid = act.Action.Skill == SkillId.Cover
+                ? $"Барьер {ally.Barrier} → {result.Barrier}"
+                : $"Здоровье {ally.Life} → {result.Life}";
+            return $"{before.Heroes[act.Seat].Name} · {changes}. {before.Heroes[target].Name} · {aid}.";
+        }
+        return act.Action.TargetsEnemy() ? $"{before.Enemies[target].Name} · {changes}." : changes;
     }
 
     private static string OrderName(PartyDecision decision, bool echo) => decision switch

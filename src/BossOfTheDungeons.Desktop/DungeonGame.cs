@@ -117,8 +117,8 @@ internal sealed partial class DungeonGame : Game
                 _room.Skip();
                 _feedback.Skip();
             }
-            else if (playback == Playback.Replay && _client.Solo is { } review)
-                _battle.Play(review.Choices[review.Selected].Replay!, (review.ReviewHero ?? review.Run!.Hero).Class, _feedback);
+            else if (playback == Playback.Replay && _client.Solo is { ReviewHero: { } actor } review)
+                _battle.Play(review.Choices[review.Selected].Replay!, actor.Class, _feedback);
             if (run != null && ReferenceEquals(run, _client.Solo?.Run))
             {
                 if (before != null && run.LastAction is { } turn && !ReferenceEquals(last, turn))

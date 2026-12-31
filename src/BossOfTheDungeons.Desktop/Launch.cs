@@ -10,7 +10,7 @@ namespace BossOfTheDungeons.Desktop;
 internal sealed record Launch(bool Save, string? Path, int? Seed, bool Still, string? Capture, bool Demo,
     string? Review = null, string? Host = null, string? Guest = null, int? Players = null,
     string? Recovery = null, string? Watch = null, string? KeyFile = null, DateOnly? Day = null, bool Mute = false,
-    string? Mod = null, string? Record = null, bool Edit = false)
+    string? Mod = null, string? Record = null, bool Edit = false, string? WatchBattle = null)
 {
     public const string Help = """
         Собор безымянных · MonoGame
@@ -18,6 +18,7 @@ internal sealed record Launch(bool Save, string? Path, int? Seed, bool Still, st
         --save ФАЙЛ     открыть сохранение SQLite или начать новый поход
         --no-save       одиночный поход в памяти
         --review ФАЙЛ   разбор похода без изменения сохранения
+        --watch-battle ФАЙЛ   открыть запись одного боя из .botd
         --host IP:ПОРТ|internet --save ФАЙЛ [--players 2..4]   создать или продолжить отряд
         --adr АДРЕС [--recover ФАЙЛ]   присоединиться или завершить передачу хоста
         --expedition АДРЕС --key-file ФАЙЛ [--save ФАЙЛ]   начать или продолжить Дозор
@@ -40,7 +41,7 @@ internal sealed record Launch(bool Save, string? Path, int? Seed, bool Still, st
         string? review = null, host = null, guest = null, recovery = null, watch = null, key = null;
         bool standings = false, edit = false;
         DateOnly? day = null;
-        string? path = null, capture = null, mod = null, record = null;
+        string? path = null, capture = null, mod = null, record = null, battle = null;
         for (int i = 0; i < args.Length; i++)
         {
             bool value = i + 1 < args.Length && !string.IsNullOrWhiteSpace(args[i + 1]) &&
@@ -54,6 +55,7 @@ internal sealed record Launch(bool Save, string? Path, int? Seed, bool Still, st
                 case "--edit" when value && mod == null: mod = args[++i]; edit = true; break;
                 case "--record" when value && record == null: record = args[++i]; break;
                 case "--review" when value && review == null: review = args[++i]; break;
+                case "--watch-battle" when value && battle == null: battle = args[++i]; break;
                 case "--host" when value && host == null: host = args[++i]; break;
                 case "--adr" when value && guest == null: guest = args[++i]; break;
                 case "--recover" when value && recovery == null: recovery = args[++i]; break;
@@ -80,17 +82,17 @@ internal sealed record Launch(bool Save, string? Path, int? Seed, bool Still, st
                 default: return null;
             }
         }
-        int modes = new[] { review, host, guest, watch }.Count(s => s != null);
+        int modes = new[] { review, host, guest, watch, battle }.Count(s => s != null);
         if (record != null && (mod == null || capture != null || modes > 0) ||
-            mod != null && (review != null || watch != null || recovery != null || path != null || demo || edit && modes > 0) ||
+            mod != null && (review != null || battle != null || watch != null || recovery != null || path != null || demo || edit && modes > 0) ||
             modes > 1 || modes > 0 && !save || players != null && host == null ||
             capture != null && (host != null || guest != null || watch != null) ||
             host != null && path == null && mod == null || recovery != null && guest == null ||
-            (guest != null || review != null || standings) && path != null ||
+            (guest != null || review != null || battle != null || standings) && path != null ||
             modes > 0 && host == null && seed != null ||
             (key != null) != (watch != null && !standings)) return null;
-        return new Launch(save && mod == null, path, seed, still, capture, demo, review, host, guest, players,
-            recovery, watch, key, day, mute, mod, record, edit);
+        return new Launch(save && mod == null && battle == null, path, seed, still, capture, demo, review, host, guest, players,
+            recovery, watch, key, day, mute, mod, record, edit, battle);
     }
 
     public Journey Begin(CampaignSession session)

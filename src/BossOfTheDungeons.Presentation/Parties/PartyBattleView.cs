@@ -4,7 +4,7 @@ namespace BossOfTheDungeons.Presentation.Parties;
 // resolved events, but no other seat gets that choice or the result of its private preview.
 internal static class PartyBattleView
 {
-    public static Page Build(PartyBattle battle, int viewer, PartyCommand? selection = null)
+    public static Page Build(PartyBattle battle, int viewer, PartyCommand? selection = null, bool recording = false)
     {
         var member = battle.Members[viewer];
         var options = new List<Option>();
@@ -38,11 +38,10 @@ internal static class PartyBattleView
         for (int i = 0; i < battle.Heroes.Count; i++)
         {
             var ally = battle.Members[i];
-            var hero = battle.Heroes[i];
             string life = ally.Life == 0 ? "пал" : $"Ж {ally.Life} Б {ally.Barrier} М {ally.Mana}";
             field.Add($"Герой {i + 1} · {life}", Tone.Teal);
             if (ally.Provoker is int foe) field.Add($"  Провокатор · Враг {foe + 1}", Tone.Red);
-            Inspect($"Герой {i + 1} {hero.Name}", ally.Life == 0 ? "пал" : $"Ж {ally.Life}", Hero(battle, i));
+            Inspect(Labels.PartyHero(i, battle.Heroes[i]), ally.Life == 0 ? "пал" : $"Ж {ally.Life}", Hero(battle, i));
         }
         for (int i = 0; i < battle.Enemies.Count; i++)
         {
@@ -61,12 +60,15 @@ internal static class PartyBattleView
         }
         string title = battle is { Prayer: Prayer.Return, PrayerTriggered: true } ? "Возврат отряда"
             : battle.Over ? battle.Won ? "Победа отряда" : "Поражение отряда"
-            : battle.ActiveSeat is int seat ? $"Ход · Герой {seat + 1} {battle.Heroes[seat].Name}" : "Бой отряда";
+            : battle.ActiveSeat is int seat ? $"Ход · {Labels.PartyHero(seat, battle.Heroes[seat])}" : "Бой отряда";
+        string perspective = !recording ? "Вы" : selection == null ? "Запись" : "Прогноз";
+        string actor = $"{perspective} · Герой {viewer + 1}";
+        string clock = $"{TacticalInfo.Time(battle.Time)} · Такт {battle.Round}";
         return new Page(title, options, i => pages[i])
         {
             Header = new Panel
             {
-                { $"Вы · Герой {viewer + 1}   Время {TacticalInfo.Time(battle.Time)} · Такт {battle.Round}", Tone.Paper },
+                { $"{actor}   Время {clock}", Tone.Paper, $"{actor} · {clock}" },
                 { $"Общий срыв · {(member.InterruptSpent ? "потрачен" : "доступен")}", Tone.Copper }
             },
             Footer = ownTurn ? null : "↑↓ просмотр   [ ] текст   Esc назад"
@@ -80,7 +82,7 @@ internal static class PartyBattleView
         var stats = battle.StatsFor(seat);
         var panel = new Panel
         {
-            { $"Герой {seat + 1} {hero.Name} · {Labels.Class(hero.Class)}", Tone.Teal },
+            { $"{Labels.PartyHero(seat, hero)} · {Labels.Class(hero.Class)}", Tone.Teal },
             $"Жизнь {member.Life}/{stats.Life} · Барьер {member.Barrier}",
             $"Мана {member.Mana}/{stats.Mana} · Фляга {member.Flasks}",
             $"Набор {hero.ActiveSet.Number} · {Auras.Describe(stats.Aura).Name}",
@@ -117,7 +119,7 @@ internal static class PartyBattleView
         int i = action.Target;
         bool aid = action.Skill is SkillId.Bandage or SkillId.Cover;
         if (aid && (uint)i < battle.Heroes.Count)
-            panel.Title($"Цель · Герой {i + 1} {battle.Heroes[i].Name}");
+            panel.Title($"Цель · {Labels.PartyHero(i, battle.Heroes[i])}");
         else if (action.TargetsEnemy() && (uint)i < battle.Enemies.Count)
             panel.Title($"Цель · Враг {i + 1} {battle.Enemies[i].Name}");
         if (turn == null) return panel;

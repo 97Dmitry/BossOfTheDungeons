@@ -18,17 +18,19 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
     public static Rectangle Replay => new(1020, 10, 376, 48);
     public static Rectangle Extra => Stage.Adjust;
 
-    private void List(string title, IReadOnlyList<Choice> choices, int selected, bool home = false)
+    private void List(string title, IReadOnlyList<Choice> choices, int selected, bool home = false,
+        Journey? recording = null, bool still = false)
     {
         c.Fill(0, 0, Stage.Width, Stage.Height, Ink * .24f);
         c.Fill(0, 0, 665, Stage.Height, Ink * .89f);
         c.Fill(664, 0, 1, Stage.Height, Brass);
-        c.Label(home ? Brand : "СОБОР БЕЗЫМЯННЫХ", 78, 42, 25, Gold, 536, title: true);
+        c.Label(recording?.RecordingLabel ?? (home ? Brand : "СОБОР БЕЗЫМЯННЫХ"), 78, 42, 25, Gold, 536, title: true);
         c.Label(title, 75, 83, 48, Paper, 538, title: true);
         c.Fill(78, 154, 532, 1, Brass);
         c.Gem(78, 154, 5, Gold);
         c.Gem(610, 154, 5, Gold);
         int first = Stage.First(selected, choices.Count);
+        bool turns = recording?.IsTurnList == true;
         for (int row = 0; row < 8 && first + row < choices.Count; row++)
         {
             var rect = Stage.Option(row);
@@ -42,7 +44,7 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
                 c.Frame(rect, Brass);
                 c.Gem(rect.X, rect.Center.Y, 7, Gold);
             }
-            c.Label($"{i + 1:D2}", 111, rect.Y + 15, 24, current ? Gold : Muted, 41, true);
+            c.Label($"{(turns ? i : i + 1):D2}", 111, rect.Y + 15, 24, current ? Gold : Muted, 41, true);
             if (option.Fitting is { } fitting)
             {
                 actors.Equipment(fitting.Item, new(169, rect.Center.Y), 44);
@@ -50,8 +52,10 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
             }
             else c.Label(option.Name, 150, rect.Y + 11, 30, tone, 445, title: current);
         }
-        c.Label(c.Hints($"{selected + 1} / {choices.Count}     ↑ ↓  Выбор     Enter  Подтвердить"),
-            78, 712, 23, Muted, 532);
+        string position = turns ? selected == 0 ? "Начало" : $"Ход {selected} / {choices.Count - 1}" :
+            $"{selected + 1} / {choices.Count}";
+        string action = recording?.RecordingAction(still) ?? "Подтвердить";
+        c.Label(c.Hints($"{position}     ↑ ↓  Выбор     Enter  {action}"), 78, 712, 23, Muted, 532);
     }
 
     private void Card(Choice choice, string heading, string label, int top, bool services = false)
@@ -80,7 +84,8 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
         var chosen = game.Choices[game.Selected];
         var hero = classes ? (CharacterClassEnum)game.Selected : game.ReviewHero?.Class ?? run?.Hero.Class;
         bool map = game.Screen == Screen.Camp;
-        List(map ? $"Карта · {game.Title}" : game.Title, game.Choices, game.Selected);
+        List(map ? $"Карта · {game.Title}" : game.Title, game.Choices, game.Selected,
+            recording: game.RecordedRoom == null ? null : game, still: still);
         if (map && game.AtGate is { } page) StoryPainter.Plaque(c, page, map: true);
         if (game.Choices.Count > 8 && game.Notice == null)
             c.Label(c.Hints("PgUp / PgDn   Листать список"), 78, 745, 21, Muted, 532);
@@ -122,6 +127,7 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
                 bool crypt = confirmed is Decision.Enter { Route: Route.Secret };
                 var traveller = game.Screen == Screen.Bargain || confirmed is Decision.Bargain ? run?.Trade : null;
                 string caption = crypt ? Bestiary.Get(EnemyKind.Tollkeeper).Name : traveller != null ? traveller.Name :
+                    game.RecordedRoom != null && game.ReviewHero is { } actor ? $"{actor.Name}   ·   {profile.Name}" :
                     classes || run == null ? profile.Style : $"{run.Hero.Name}   ·   Ур. {run.Hero.Level}";
                 c.Label(caption, 1052, 69, 32, Gold, 675, true, true);
                 if (!classes && run != null)
@@ -137,9 +143,10 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
             }
         }
         string heading = map && run!.Atlas == null ? $"Этаж {run.DisplayDepth}   ·   {chosen.Name}" : chosen.Name;
-        Card(chosen, heading, game.AcceptLabel, top, map);
-        c.Button(Stage.Back, map ? "Esc   Во двор" : game.CanGoBack ? "Esc   Назад" : "Esc   В меню", false);
+        Card(chosen, heading, game.RecordingAction(still), top, map);
+        c.Button(Stage.Back, map ? "Esc   Во двор" : game.CanGoBack ? "Esc   Назад" : $"Esc   {game.ExitLabel}", false);
         if (!still && chosen.Replay != null) c.Button(Replay, "R   Повторить ход", false);
+        else if (still && game.CanReplayTurn) c.Button(Replay, "F8   Включить движение", false);
         if (game.AdjustHint.Length > 0) c.Button(Stage.Adjust, $"← →   {game.AdjustHint}", false);
         else if (classes) Bottom(game.Rules.Name);
         else if (run != null) Bottom($"Здоровье {run.Battle?.Life ?? run.Hero.Health}/{run.Hero.Stats().Life}   ·   Сид {run.Seed}");

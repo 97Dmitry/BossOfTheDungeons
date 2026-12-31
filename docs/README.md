@@ -30,7 +30,7 @@
 ## Команде
 
 - [Как писать тексты и выбирать имена в игре, коде и тестах](development/writing.md)
-- [План v23 · Имена на воротах](design/roadmap.md) · [Интерфейс и бой в MonoGame](design/specs/interface/desktop.md)
+- [Проверка v23 · Имена на воротах](design/roadmap.md) · [Интерфейс и бой в MonoGame](design/specs/interface/desktop.md)
 - [Игровой цикл и экономика](design/game-loop.md) · [Спецификации механик](design/README.md)
 - [Методика проверки баланса](balance/README.md)
 - [Сборка и тестирование](development/README.md) · [Работа по спецификации](development/workflow.md)

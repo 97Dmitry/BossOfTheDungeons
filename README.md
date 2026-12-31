@@ -15,7 +15,7 @@
 
 ## Запуск на Windows и Linux
 
-В репозитории — **предварительная сборка v23**. Для запуска из исходников
+Версия игры **23.0.0**. Для запуска из исходников
 установите .NET SDK 11 и проверьте [версию SDK](global.json). Для окна
 нужен драйвер OpenGL. Из корня репозитория запустите учебный бой за мага.
 Этот бой не изменит ваш поход.
@@ -374,5 +374,5 @@ flowchart LR
 
 ## Проект
 
-[Редакционные правила](docs/development/writing.md) · [План v23](docs/design/roadmap.md) · [Спецификации](docs/design/README.md) ·
+[Редакционные правила](docs/development/writing.md) · [Проверка v23](docs/design/roadmap.md) · [Спецификации](docs/design/README.md) ·
 [Сборка и тесты](docs/development/README.md) · [Баланс](docs/balance/README.md)

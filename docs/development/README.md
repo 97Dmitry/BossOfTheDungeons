@@ -123,10 +123,11 @@ dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-namespac
 
 Отдельно проверьте реальную загрузку текстур, шрифтов и инициализацию MonoGame.
 На Linux с Mesa и программным OpenGL можно получить кадр без рабочего стола.
+На Ubuntu для этого нужны пакеты `libegl1`, `libegl-mesa0`, `libgl1` и `libgl1-mesa-dri`.
 Выберите свободное имя PNG. Для сравнения см. [снимок этого хода](../player/combat/images/desktop-gates.png).
 
 ```sh
-SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null \
+SDL_VIDEODRIVER=offscreen EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null \
   dotnet run --project src/BossOfTheDungeons.Desktop -c Release --no-build -- \
   --demo --still --capture gates.png
 ```

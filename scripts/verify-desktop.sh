@@ -28,6 +28,6 @@ for platform in win linux; do
     done
     test -z "$(find . \( -name '*.sqlite*' -o -name '*.key' -o -name '*.pfx' -o -name '*.pdb' \) -print -quit)"
 done
-export SDL_VIDEODRIVER=offscreen LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null
+export SDL_VIDEODRIVER=offscreen EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null
 timeout 90 env -u DOTNET_ROOT PATH=/nonexistent "./$name" --demo --still --capture "$work/gates.png"
 file "$work/gates.png" | grep -F 'PNG image data, 1440 x 810'

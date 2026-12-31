@@ -73,11 +73,18 @@ jobs:
         if: matrix.suite == 'Tests'
         run: dotnet test --project tests/BossOfTheDungeons.Tests -c Release --no-build
 
+      - name: Install Mesa for headless MonoGame and packaged game checks
+        if: runner.os == 'Linux' && matrix.suite == 'Tests'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri
+
       - name: Render a MonoGame turn with software OpenGL
         if: runner.os == 'Linux' && matrix.suite == 'Tests'
         timeout-minutes: 2
         env:
           SDL_VIDEODRIVER: offscreen
+          EGL_PLATFORM: surfaceless
           LIBGL_ALWAYS_SOFTWARE: '1'
           ALSOFT_DRIVERS: 'null'
         run: |

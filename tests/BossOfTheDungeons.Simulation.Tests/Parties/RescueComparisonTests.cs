@@ -46,7 +46,7 @@ public sealed class RescueComparisonTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void SealCostsAtTheSameLevelAndEquipmentForEveryClass()
+    public void FourSealsHalveFullyEquippedAttributesForEveryClass()
     {
         foreach (var kind in Enum.GetValues<CharacterClassEnum>())
         {
@@ -64,11 +64,19 @@ public sealed class RescueComparisonTests(ITestOutputHelper output)
             Wear(ItemTypeEnum.Boots, ItemPropertyType.Dexterity);
             Wear(ItemTypeEnum.Ring, ItemPropertyType.Intelligence);
             Wear(ItemTypeEnum.Amulet, ItemPropertyType.Intelligence);
+            var original = hero.Stats();
             List<string> measurements = [];
             for (int count = 0; count <= 4; count++)
             {
                 var stats = hero.Stats();
                 Assert.Equal(count, hero.Resurrections);
+                if (count == 4)
+                {
+                    // The penalty stops at half of each equipped attribute, rounded up.
+                    Assert.Equal((original.Strength + 1) / 2, stats.Strength);
+                    Assert.Equal((original.Dexterity + 1) / 2, stats.Dexterity);
+                    Assert.Equal((original.Intelligence + 1) / 2, stats.Intelligence);
+                }
                 var plan = SkillPlan.Build(hero, stats, SkillId.Basic);
                 if (count != 3) measurements.Add($"{plan.Hit}/{stats.Life + stats.Barrier}/{stats.Mana}");
                 hero.EndFight(0, 0, 0);

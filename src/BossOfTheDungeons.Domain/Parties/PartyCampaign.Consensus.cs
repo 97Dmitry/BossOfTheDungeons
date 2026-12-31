@@ -2,7 +2,7 @@ namespace BossOfTheDungeons.Domain.Parties;
 
 public sealed partial class PartyCampaign
 {
-    private bool Valid(PartyDecision decision) => Alive(decision.Seat) && decision switch
+    private bool CanPropose(PartyDecision decision) => Alive(decision.Seat) && decision switch
     {
         PartyDecision.Passage passage => passage.Seat == Leader && State == CampaignState.Crossroads &&
             CurrentHall is { } hall && hall.Id == passage.HallId && hall.Exits.Any(e => e.Id == passage.ExitId),
@@ -58,7 +58,7 @@ public sealed partial class PartyCampaign
     private bool CanProposeVisit(Decision action)
     {
         var proposal = new PartyDecision.Propose(Leader, action);
-        return Pending?.Decision is not PartyDecision.Revive && Valid(proposal) &&
+        return Pending?.Decision is not PartyDecision.Revive && CanPropose(proposal) &&
             DecisionsLeft >= ProposalBudget(proposal, Living.Count());
     }
 
@@ -78,7 +78,7 @@ public sealed partial class PartyCampaign
 
     private bool Propose(PartyDecision decision)
     {
-        if (!Valid(decision)) return false;
+        if (!CanPropose(decision)) return false;
         // An offer already expresses the consent of the giver. For a common
         // transition even the leader explicitly confirms the final terms.
         ImmutableArray<int> required = decision switch
@@ -97,7 +97,7 @@ public sealed partial class PartyCampaign
     private bool Confirm(PartyDecision.Confirm reply)
     {
         if (Pending is not { } proposal || proposal.Number != reply.Proposal ||
-            !proposal.Waiting.Contains(reply.Seat) || !Valid(proposal.Decision) ||
+            !proposal.Waiting.Contains(reply.Seat) || !CanPropose(proposal.Decision) ||
             proposal.Decision is PartyDecision.Propose or PartyDecision.Passage && !proposal.Required.SequenceEqual(Living)) return false;
         if (proposal.Confirmed.Length + 1 < proposal.Required.Length)
         {

@@ -65,7 +65,7 @@ public sealed class GateNamesTests
     }
 
     [Fact]
-    public void EveryCombinationHasAnEndingAndNoLaterDeathCanUndoIt()
+    public void AllEightyOneEndingCombinationsSurviveDeathInTheEcho()
     {
         var answers = new[] { StoryChoice.Give, StoryChoice.Keep, StoryChoice.Pass };
         HashSet<string> endings = [];

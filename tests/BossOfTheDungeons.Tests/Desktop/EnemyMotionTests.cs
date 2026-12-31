@@ -11,7 +11,7 @@ public sealed class EnemyMotionTests
     private static readonly Spot Den = new(1112, 544, 289);
 
     [Fact]
-    public void EveryPhaseAndEveryExhaustedBasicAttackHasAContact()
+    public void EachEnemyAttackHasMeleeContactOrAProjectile()
     {
         foreach (var kind in Enum.GetValues<EnemyKind>())
         {

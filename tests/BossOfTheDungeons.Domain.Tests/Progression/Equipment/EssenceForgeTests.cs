@@ -24,20 +24,20 @@ public sealed class EssenceForgeTests
                 var plan = EssencePlan.Create(basis, index, material.Type)!;
                 Assert.Equal(flat ? material.Prefix : material.Suffix, plan.Stat);
                 Assert.Equal((1, 4), (plan.Units, plan.Shards));
-                ForgeBand t2 = flat ? new(75, 2, 7, 9) : new(75, 2, 36, 40);
-                ForgeBand t1 = flat ? new(25, 1, 9, 11) : new(25, 1, 46, 50);
-                Assert.Equal(new[] { t2, t1 }, plan.Bands);
-                for (int i = 0; i < 100; i++) Assert.Equal(i < 75 ? t2 : t1, plan.BandAt(i));
+                ForgeBand tierTwoBand = flat ? new(75, 2, 7, 9) : new(75, 2, 36, 40);
+                ForgeBand tierOneBand = flat ? new(25, 1, 9, 11) : new(25, 1, 46, 50);
+                Assert.Equal(new[] { tierTwoBand, tierOneBand }, plan.Bands);
+                for (int i = 0; i < 100; i++) Assert.Equal(i < 75 ? tierTwoBand : tierOneBand, plan.BandAt(i));
                 Assert.Null(EssencePlan.Create(plan.Preview(0, true), index, null));
                 var first = plan.Preview(1, false);
                 Assert.False(first.Sealed);
-                Assert.Equal(new Modifier(plan.Stat, t1.Minimum, 1), first.Affixes[index]);
+                Assert.Equal(new Modifier(plan.Stat, tierOneBand.Minimum, 1), first.Affixes[index]);
                 Assert.Equal(plan.Stat, plan.Preview(0, false).Affixes[index].Stat);
                 var temper = EssencePlan.Create(first, index, null)!;
                 Assert.Equal(material, temper.Material);
                 Assert.Equal((2, 12), (temper.Units, temper.Shards));
                 int best = flat ? 15 : 70, worst = flat ? 3 : 16;
-                ForgeBand[] outcomes = [new(40, Modifier.ExceptionalTier, best, best), new(40, 1, t1.Minimum, t1.Minimum),
+                ForgeBand[] outcomes = [new(40, Modifier.ExceptionalTier, best, best), new(40, 1, tierOneBand.Minimum, tierOneBand.Minimum),
                 new(20, 4, worst, worst)];
                 Assert.Equal(outcomes, temper.Bands);
                 for (int i = 0; i < 100; i++) Assert.Equal(outcomes[i / 40], temper.BandAt(i));
@@ -59,7 +59,7 @@ public sealed class EssenceForgeTests
     }
 
     [Fact]
-    public void TheSoleAllowedPropertyIsFreeFitsTheFamilyAndCannotBeDuplicated()
+    public void EssencePlansRejectBoundAffixesDuplicatesAndIncompatibleBases()
     {
         foreach (var item in new[]
         {
@@ -81,13 +81,13 @@ public sealed class EssenceForgeTests
         var bound = Ring with { Affixes = Ring.Affixes.SetItem(1, Ring.Affixes[1] with { Bound = true }) };
         Assert.Null(EssencePlan.Create(bound, 1, null));
         Assert.Null(EssencePlan.Create(bound, 1, HolyDamage));
-        var t2 = Blade with { Affixes = Blade.Affixes.SetItem(0, new(ItemPropertyType.AddedFire, 9, 2)) };
-        Assert.Null(EssencePlan.Create(t2, 0, null));
+        var tierTwoBlade = Blade with { Affixes = Blade.Affixes.SetItem(0, new(ItemPropertyType.AddedFire, 9, 2)) };
+        Assert.Null(EssencePlan.Create(tierTwoBlade, 0, null));
         Assert.NotNull(EssencePlan.Create(Blade, 0, null));
     }
 
     [Fact]
-    public void BothOperationsCheckCurrentResourcesAndIndicesBeforeRecordingOrCharging()
+    public void InvalidRefineAndTemperRequestsSpendNothingAndLeaveTheJournalEmpty()
     {
         var run = Campaign.Start("Огонь", CharacterClassEnum.Warrior, 4);
         var hero = run.Hero;

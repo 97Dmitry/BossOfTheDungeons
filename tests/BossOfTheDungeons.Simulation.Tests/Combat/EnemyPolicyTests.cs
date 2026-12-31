@@ -9,7 +9,7 @@ public sealed class EnemyPolicyTests(ITestOutputHelper output)
     // Only the real game provides the opening snapshots. Alternative battles
     // can never change loot, the next room or the bot's view of an action.
     [Fact]
-    public void CompareWholeFightsOnIdenticalFieldsBeforeTheFirstInput()
+    public void EnemyTacticsChangeWinCountsWithoutOpeningDeathsInTheCrypt()
     {
         var totals = Enum.GetValues<Policy>().ToDictionary(p => p, _ => new Results());
         var crypt = Enum.GetValues<Policy>().ToDictionary(p => p, _ => new Results());

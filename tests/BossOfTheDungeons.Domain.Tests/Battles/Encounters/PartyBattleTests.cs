@@ -297,7 +297,7 @@ public sealed class PartyBattleTests
     }
 
     [Fact]
-    public void TheClockCollapsesTheRoomOnceForEverySurvivor()
+    public void ReachingTheTimeLimitKillsEachSurvivorOnce()
     {
         var party = Begin([Member(Warrior), Member(Warrior)], Foe(EnemyKind.Bear, life: 50000, strength: 1));
         while (party.ActiveSeat is int seat)

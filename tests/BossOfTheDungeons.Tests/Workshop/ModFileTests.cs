@@ -61,7 +61,7 @@ public sealed class ModFileTests : IDisposable
     [InlineData("missing-field", "JSON")]
     [InlineData("script", "JSON")]
     [InlineData("format", "управляющих")]
-    public void InvalidObjectsFailBeforeAnyBattle(string scenario, string detail)
+    public void InvalidWorkshopPacksReportTheCauseWithoutPrintingControlCharacters(string scenario, string detail)
     {
         var source = Source();
         var halls = source["halls"]!.AsArray();

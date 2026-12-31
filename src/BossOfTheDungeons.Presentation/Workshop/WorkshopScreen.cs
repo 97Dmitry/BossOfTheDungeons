@@ -34,7 +34,7 @@ public static class WorkshopScreen
                         menu.Show("Файл не принят", new Panel
                         {
                             { Terminal.SafeText(error), Tone.Red },
-                            "Прежнюю схему можно использовать. Исправьте файл и перечитайте его снова."
+                            "По прежней схеме можно играть. Исправьте ошибки и выберите «Перечитать файл»."
                         });
                     else reloaded = true;
                     break;

@@ -36,7 +36,7 @@ public sealed class GuardianScreenTests
     [InlineData(76, 16)]
     [InlineData(80, 24)]
     [InlineData(120, 36)]
-    public void CompareSetsFromCampAndSkillsWithoutChangingTheOriginal(int width, int height)
+    public void InspectingBothSetsInCampAndSkillsPreservesTheActiveSet(int width, int height)
     {
         var run = EchoCheckpoint.Before();
         var hero = run.Hero;

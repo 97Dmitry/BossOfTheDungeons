@@ -15,7 +15,7 @@ public sealed class CacheEconomyTests(ITestOutputHelper output)
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void CompareIncomeAtTheFourthFloorAndKeeperWinsOnMatchedStarts(bool tactical)
+    public void BuyingTheCacheChangesGearSpendingButPreservesFloorLoot(bool tactical)
     {
         var strategy = tactical ? Strategy.Tactical : Strategy.Equipped;
         output.WriteLine($"Strategy {strategy}, seeds {First} through {First + Count - 1}");

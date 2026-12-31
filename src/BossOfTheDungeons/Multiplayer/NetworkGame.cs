@@ -16,9 +16,9 @@ internal static partial class NetworkGame
 {
     private const string Internet = "internet";
     private const string ArchiveWarning = "Не удалось обновить Хронику. Откройте этот файл и выберите «Хроника → Обновить из сохранения».";
-    private const string Privacy = "Вы подключаетесь через ретранслятор. Оператор видит адреса и объём трафика. Гости и хост обмениваются зашифрованными данными.";
-    private const string Trust = "Поход хранится у хоста. Если потерять файл, продолжить поход не удастся. При передаче хоста другой игрок получит имена, сид и всю историю решений, включая покупки и награды.";
-    private const string PartyPath = "party.sqlite";
+    private const string RelayPrivacyNotice = "Оператор ретранслятора видит адреса игроков и объём трафика. Игра шифрует данные между хостом и гостями.";
+    private const string HostSaveNotice = "Файл похода хранится у хоста. Без него продолжить игру нельзя. Новый хост получит имена героев, сид и историю решений отряда, включая покупки и награды.";
+    private const string DefaultPartyFile = "party.sqlite";
 
     public static Task<int> Workshop(bool create, HallPack pack, int? seed, bool ascii, bool plain, bool still)
     {
@@ -50,7 +50,7 @@ internal static partial class NetworkGame
         string? kind = Ask("1. Локальная сеть\n2. Через интернет · ретранслятор\n0. Отмена", token);
         if (kind == "2") return Internet;
         if (kind != "1") return null;
-        Console.WriteLine("Выберите адрес из списка или укажите IP:порт. Введите 0 вместо номера порта, чтобы игра выбрала свободный порт.");
+        Console.WriteLine("Выберите адрес из списка или укажите IP:порт. Для автоматического выбора порта укажите 0.");
         var choices = NetworkInterface.GetAllNetworkInterfaces()
             .Where(net => net.OperationalStatus == OperationalStatus.Up)
             .SelectMany(net => net.GetIPProperties().UnicastAddresses)
@@ -58,7 +58,7 @@ internal static partial class NetworkGame
             .Append(IPAddress.Loopback).Distinct().OrderBy(IPAddress.IsLoopback).ToArray();
         for (int i = 0; i < choices.Length; i++)
             Console.WriteLine($"{i + 1}. {choices[i]}" + (IPAddress.IsLoopback(choices[i]) ? " · только на этом компьютере" : ""));
-        string? input = Ask("Номер в списке или IP:порт", token);
+        string? input = Ask("Номер из списка или IP:порт", token);
         return int.TryParse(input, out int n) ? n >= 1 && n <= choices.Length ? new IPEndPoint(choices[n - 1], 0).ToString() : null : input;
     }
 
@@ -72,9 +72,9 @@ internal static partial class NetworkGame
             return RunAsync(null, url, null, null, null, ascii, plain, string.IsNullOrEmpty(recovery) ? null : recovery, still);
         }
         if (SelectHost() is not { } address) return Task.FromResult(0);
-        string? path = Ask($"Укажите файл похода отряда. Enter · {PartyPath}");
+        string? path = Ask($"Укажите файл похода отряда. Enter · {DefaultPartyFile}");
         if (path == null) return Task.FromResult(0);
-        if (path.Length == 0) path = PartyPath;
+        if (path.Length == 0) path = DefaultPartyFile;
         int? players = null;
         if (!Path.Exists(path))
         {
@@ -102,16 +102,16 @@ internal static partial class NetworkGame
             if (pack != null)
             {
                 Console.WriteLine($"Мастерская · {pack.Name} · {pack.Id} · схема {pack.Schema} · {pack.Checksum}");
-                Console.WriteLine("Набор нужен каждому игроку. Комната и добыча действуют до закрытия хоста.");
+                Console.WriteLine("Каждому игроку нужна копия набора. Когда хост выйдет, комната закроется и добыча пропадёт.");
                 if (host != null)
                 {
-                    var leader = Choose(stop.Token);
+                    var leader = ChooseHero(stop.Token);
                     if (leader == null) return Error("Проверьте имя и номер класса.");
-                    await using var live = await Open(host, stop.Token);
+                    await using var live = await OpenHostAsync(host, stop.Token);
                     if (live == null) return 0;
                     var room = new PartyRoom(leader, players, seed, pack, new PartyBoard());
-                    return await PlayRoom(terminal, live, room, null, stop.Token)
-                        ? Error("Связь с ретранслятором потеряна. Для новой попытки снова соберите отряд.") : 0;
+                    return await RunRoomAsync(terminal, live, room, null, stop.Token)
+                        ? Error("Связь с ретранслятором потеряна. Соберите отряд заново.") : 0;
                 }
             }
             if (host != null)
@@ -120,23 +120,23 @@ internal static partial class NetworkGame
                 using var session = store.OpenSession();
                 var saved = store.ReadNetwork();
                 if (saved?.Status == HostStatus.Waiting)
-                    return Error("Копия ждёт разрешения. Подключитесь к прежнему хосту с --adr АДРЕС --recover ФАЙЛ.");
+                    return Error("Копия пока не даёт права вести поход. Запросите разрешение у прежнего хоста с --adr АДРЕС --recover ФАЙЛ.");
                 if (saved != null && (seed != null || players != null))
                     return Error("Поход уже начат. Чтобы продолжить, уберите --players и --seed.");
                 if (saved?.Status == HostStatus.Transferred)
                     Console.WriteLine("Хост уже передан. Здесь можно только повторно отправить разрешение тому же игроку.");
-                else CheckPath(store);
-                Console.WriteLine(Trust);
-                var member = saved == null ? Choose(stop.Token) : null;
+                else CheckPartySavePath(store);
+                Console.WriteLine(HostSaveNotice);
+                var member = saved == null ? ChooseHero(stop.Token) : null;
                 if (saved == null && member == null) return Error("Проверьте имя и номер класса.");
-                await using var server = await Open(host, stop.Token);
+                await using var server = await OpenHostAsync(host, stop.Token);
                 if (server == null) return 0;
-                if (saved == null) Console.WriteLine("Первое сохранение — когда все подтвердят состав.");
-                return await Serve(terminal, server, store, member, seed, players, stop.Token);
+                if (saved == null) Console.WriteLine("Игра сохранит поход, когда все подтвердят состав.");
+                return await HostCampaignAsync(terminal, server, store, member, seed, players, stop.Token);
             }
             if (!Uri.TryCreate(guest, UriKind.Absolute, out var uri) || !PartyClient.IsValidAddress(uri))
                 return Error("Вставьте полный HTTPS-адрес из приглашения без лишних параметров.");
-            return await Guest(terminal, uri, recovery, stop.Token, pack);
+            return await PlayAsGuestAsync(terminal, uri, recovery, stop.Token, pack);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { return 0; }
         catch (Exception error) when (error is InvalidDataException or UnauthorizedAccessException or ArgumentException)
@@ -147,7 +147,7 @@ internal static partial class NetworkGame
         catch (Exception error) when (PartyClient.ConnectionError(error))
         {
             return Error(host != null
-                ? "Не удалось запустить хост. Проверьте адрес, свободен ли порт и не открыт ли файл похода в другой программе."
+                ? "Не удалось открыть комнату. Сверьте адрес и убедитесь, что порт свободен, а файл похода закрыт в других программах."
                 : "Не удалось подключиться. Сверьте адрес и отпечаток с хостом. Если вы принимаете хост, проверьте файл похода.");
         }
         finally { Console.CancelKeyPress -= Cancel; }
@@ -159,7 +159,7 @@ internal static partial class NetworkGame
         return 2;
     }
 
-    private static PartyMember? Choose(CancellationToken token)
+    private static PartyMember? ChooseHero(CancellationToken token)
     {
         var name = Ask("Имя героя", token);
         if (name == null || !Character.ValidName(name)) return null;
@@ -170,14 +170,14 @@ internal static partial class NetworkGame
             ? new(name, classes[choice - 1]) : null;
     }
 
-    private static void CheckPath(SaveStore store)
+    private static void CheckPartySavePath(SaveStore store)
     {
         string path = store.Location;
         if (string.Equals(path, Path.GetFullPath(SaveStore.DefaultPath), StringComparison.OrdinalIgnoreCase) ||
             Directory.Exists(path))
             throw new InvalidDataException("Выберите отдельный файл SQLite для отряда.");
-        // Existing databases have already been opened and validated by ReadNetwork.
-        // Probe only the parent of a new slot so a cancelled lobby leaves no database.
+        // ReadNetwork already checked existing saves. For a new party, probe the directory
+        // without leaving an empty save if the host cancels before the first vote.
         if (File.Exists(path)) return;
         string directory = Path.GetDirectoryName(path)
             ?? throw new InvalidDataException("Неверный путь к файлу отряда.");
@@ -186,7 +186,7 @@ internal static partial class NetworkGame
             FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
     }
 
-    private static async Task<PartyHost?> Open(string address, CancellationToken token)
+    private static async Task<PartyHost?> OpenHostAsync(string address, CancellationToken token)
     {
         while (true)
         {
@@ -206,9 +206,9 @@ internal static partial class NetworkGame
 
             try
             {
-                return await OpenInternet(token);
+                return await OpenRelayHostAsync(token);
             }
-            catch (Exception error) when (!token.IsCancellationRequested && RelayError(error))
+            catch (Exception error) when (!token.IsCancellationRequested && IsRelayFailure(error))
             {
                 Console.WriteLine(RelayErrorMessage(error));
             }
@@ -222,23 +222,23 @@ internal static partial class NetworkGame
     private static string RelayErrorMessage(Exception error) => error switch
     {
         InvalidDataException or UnauthorizedAccessException or ArgumentException =>
-            "Проверьте адрес ретранслятора и доступ к host.key. В Linux файлу нужны права 600 или 400.",
+            "Проверьте адрес ретранслятора и доступ к host.key. В Linux задайте файлу права 600 или 400.",
         _ => "Не удалось проверить связь. Сверьте адрес ретранслятора, его отпечаток и ключ. Проверьте, доступны ли порт и WebSocket."
     };
 
-    private static bool RelayError(Exception error) => PartyClient.ConnectionError(error) ||
+    private static bool IsRelayFailure(Exception error) => PartyClient.ConnectionError(error) ||
         error is InvalidDataException or UnauthorizedAccessException or ArgumentException;
 
     private static RelayAddress OperatorAddress(string value) =>
         Uri.TryCreate(value, UriKind.Absolute, out var uri) && RelayAddress.TryParse(uri, false, out var relay)
             ? relay : throw new InvalidDataException("Проверьте адрес ретранслятора.");
 
-    private static Task<PartyHost> ConnectRelay(RelayAddress relay, string keyPath, CancellationToken token)
+    private static Task<PartyHost> ConnectRelayAsync(RelayAddress relay, string keyPath, CancellationToken token)
     {
         string hostKey;
         try { hostKey = RelayIdentity.ReadToken(keyPath); }
-        catch (IOException error) { throw new InvalidDataException("Ошибка чтения ключа.", error); }
-        Console.WriteLine("Проверяем защищённое соединение с игровым хостом через ретранслятор…");
+        catch (IOException error) { throw new InvalidDataException("Не удалось прочитать host.key. Проверьте путь и права доступа.", error); }
+        Console.WriteLine("Проверяем связь с хостом через ретранслятор…");
         return PartyHost.OpenInternet(relay, hostKey, token);
     }
 
@@ -248,14 +248,14 @@ internal static partial class NetworkGame
             return Error("Запуск: --check-relay АДРЕС_РЕТРАНСЛЯТОРА --key-file ПУТЬ");
         try
         {
-            await using var probe = await ConnectRelay(OperatorAddress(address), path, CancellationToken.None);
+            await using var probe = await ConnectRelayAsync(OperatorAddress(address), path, CancellationToken.None);
             Console.WriteLine("Комната создана. Обмен с игровым хостом работает в обе стороны.");
             return 0;
         }
-        catch (Exception error) when (RelayError(error)) { return Error(RelayErrorMessage(error)); }
+        catch (Exception error) when (IsRelayFailure(error)) { return Error(RelayErrorMessage(error)); }
     }
 
-    private static async Task<PartyHost?> OpenInternet(CancellationToken token)
+    private static async Task<PartyHost?> OpenRelayHostAsync(CancellationToken token)
     {
         // Never pair a preset key with a manually entered address or use an
         // invitation as operator configuration. Validate before echoing.
@@ -272,7 +272,7 @@ internal static partial class NetworkGame
             relay = OperatorAddress(address);
             Console.WriteLine($"Ретранслятор {relay.Address}");
         }
-        if (!Confirm(Privacy + " Создать комнату?", token)) return null;
+        if (!Confirm(RelayPrivacyNotice + " Создать комнату?", token)) return null;
         if (relay == null)
         {
             address = Ask("Вставьте адрес ретранслятора от доверенного оператора. Enter · отмена", token);
@@ -281,16 +281,16 @@ internal static partial class NetworkGame
             keyPath = Ask("Путь к файлу host.key для этого ретранслятора. Enter · отмена", token);
         }
         if (string.IsNullOrEmpty(keyPath)) return null;
-        return await ConnectRelay(relay, keyPath, token);
+        return await ConnectRelayAsync(relay, keyPath, token);
     }
 
-    private static async Task<int> Serve(PartyTerminal terminal, PartyHost server, SaveStore store,
+    private static async Task<int> HostCampaignAsync(PartyTerminal terminal, PartyHost server, SaveStore store,
         PartyMember? member, int? seed, int? players, CancellationToken token)
     {
         PartyHost? retry = null;
         try
         {
-            while (await PlayHost(terminal, retry ?? server, store, member, seed, players, token))
+            while (await ResumeOrStartPartyAsync(terminal, retry ?? server, store, member, seed, players, token))
             {
                 await (retry ?? server).DisposeAsync();
                 Console.WriteLine("Связь с ретранслятором потеряна. После подключения отправьте друзьям новое приглашение и новый отпечаток.");
@@ -303,7 +303,7 @@ internal static partial class NetworkGame
                     member = null;
                     seed = players = null;
                 }
-                retry = await Open(address, token);
+                retry = await OpenHostAsync(address, token);
                 if (retry == null) break;
                 terminal = terminal.ForHost();
             }
@@ -316,15 +316,15 @@ internal static partial class NetworkGame
     }
 
     // True means that the relay connection ended before the host closed the game.
-    private static async Task<bool> PlayHost(PartyTerminal terminal, PartyHost server, SaveStore store,
+    private static async Task<bool> ResumeOrStartPartyAsync(PartyTerminal terminal, PartyHost server, SaveStore store,
         PartyMember? member, int? seed, int? players, CancellationToken token)
     {
         var archive = new RunArchive(store);
         var room = new PartyRoom(member, players, seed, store, NetworkJournalJson.Instance, new PartyBoard(), archive);
-        return await PlayRoom(terminal, server, room, archive, token);
+        return await RunRoomAsync(terminal, server, room, archive, token);
     }
 
-    private static async Task<bool> PlayRoom(PartyTerminal terminal, PartyHost server, PartyRoom room,
+    private static async Task<bool> RunRoomAsync(PartyTerminal terminal, PartyHost server, PartyRoom room,
         RunArchive? archive, CancellationToken token)
     {
         room.Updated += (connection, view) =>

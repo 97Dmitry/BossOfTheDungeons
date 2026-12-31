@@ -5,9 +5,8 @@ using BossOfTheDungeons.Infrastructure.Multiplayer.Client;
 
 namespace BossOfTheDungeons.Desktop.Network;
 
-// Only the game thread reads the displayed page and changes its selection.
-// The worker owns all sockets and leases. Every input belongs to exactly one
-// page, even if a vote or a reconnect replaced its actions between two frames.
+// A vote or reconnect can replace actions between frames. The game thread
+// submits input only if the worker still expects an answer for this page.
 internal sealed partial class NetworkSession : IDisposable
 {
     private sealed record Input(int Index, string? Text = null, bool Preview = false);
@@ -43,12 +42,11 @@ internal sealed partial class NetworkSession : IDisposable
     public string? Notice => _visible.Notice;
     public string? ClipboardText => _visible.Copy?[Selected];
     public RoomView? Room => _visible.Room;
-    // A forecast obscures the controls but keeps the authoritative scene alive.
+    // Opening a forecast must not interrupt the last confirmed turn.
     public RoomView? FeedbackRoom => Room ?? _visible.Background;
     public bool InRoom => Room != null;
     public string? ActionId => Room is { } view && Selected < view.Choices.Length ? view.Choices[Selected].Id : null;
-    // A fallen player can still see the ending via the first local row
-    // ("Сведения об отряде"), even when there are no host actions left.
+    // The first local row keeps the ending accessible after a hero dies and loses all host actions.
     public RoomStory? Story => Room is { Story: { } page } view &&
         (Selected == view.Choices.Length || ActionId is { } id &&
             !id.StartsWith("handoff:", StringComparison.Ordinal) &&
@@ -152,8 +150,8 @@ internal sealed partial class NetworkSession : IDisposable
             }
             catch (Exception error) when (!Token.IsCancellationRequested && ConnectionError(error))
             {
-                await Inform(_pack != null ? "Проверьте адрес, отпечаток хоста и доступность комнаты." :
-                    "Проверьте адрес, отпечаток и путь к отдельному файлу отряда. Закройте другие программы, открывшие этот поход.",
+                await Inform(_pack != null ? "Сверьте адрес и отпечаток. Уточните у хоста, открыта ли комната." :
+                    "Сверьте адрес и отпечаток хоста. Если открываете файл отряда, проверьте путь и закройте другие копии игры с этим походом.",
                     "Не удалось открыть комнату");
             }
         }

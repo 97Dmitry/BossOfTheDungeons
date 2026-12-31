@@ -86,7 +86,7 @@ public sealed class InterruptTests
     }
 
     [Fact]
-    public void CrossingHalfHealthDoesNotCancelTheNextPhase()
+    public void InterruptingAtHalfHealthStillAdvancesTheGuardianPhase()
     {
         var hero = Hero();
         var battle = Fight(hero, Foe(EnemyKind.Keeper) with { Health = 251 });

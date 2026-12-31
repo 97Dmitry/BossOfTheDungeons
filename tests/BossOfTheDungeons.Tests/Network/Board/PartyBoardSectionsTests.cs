@@ -119,11 +119,12 @@ public sealed class PartyBoardSectionsTests
     }
 
     [Fact]
-    public void PreparationAndResetsRequireTheCorrectOwnerAndDoNotDiscloseBalances()
+    public void AtlasRefundShowsTheRemainingGoldOnlyToThePayer()
     {
         var run = PartyCampaignTests.AtlasStart();
         var owner = run.Heroes[1];
-        owner.Gold = 827316;
+        // Make an accidental balance disclosure distinguishable from ordinary prices in the menu.
+        owner.Gold = 827_316;
         var path = owner.Path;
         Apply(run, new PartyDecision.Propose(0, new Decision.LearnAtlas(AtlasTalent.Guides)));
         Confirm(run);
@@ -151,7 +152,7 @@ public sealed class PartyBoardSectionsTests
     }
 
     [Fact]
-    public void WorkshopShowsAllOutcomesWithoutRollingAndSealingClosesTheMenu()
+    public void ForgePreviewDoesNotRollAndTemperingClosesTheItemMenu()
     {
         var run = PartyCampaignTests.AtlasStart();
         var hero = run.Heroes[0];

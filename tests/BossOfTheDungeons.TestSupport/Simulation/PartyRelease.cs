@@ -2,8 +2,7 @@ using static BossOfTheDungeons.Tests.Simulation.PartyTactics;
 
 namespace BossOfTheDungeons.Tests.Simulation;
 
-// Reuse the four rosters and the same attack policy as the first-crown pilot.
-// Every action, including consent from a fallen player, goes through the game.
+// All variants use the same four rosters and combat decisions to isolate the cost of gifts and rescue.
 internal sealed class PartyRelease(PartyCampaign run, PartyRelease.Arm arm)
 {
     internal enum Arm { Complete, NoGifts, NoRescue, Sparks, Frozen }
@@ -43,8 +42,7 @@ internal sealed class PartyRelease(PartyCampaign run, PartyRelease.Arm arm)
         foreach (int i in vote.Required) Play(new PartyDecision.Confirm(i, vote.Number));
     }
 
-    // Score both slots, not just the first blade or ring. No rare page or unique
-    // item is needed in any arm. The same score determines whether a gift helps.
+    // Gifts compare both ring slots and both hands with the same score used for the owner's equipment.
     private static int Value(Character hero, HeroStats stats) => stats.Life + stats.Barrier + stats.Defense.Armor / 2 +
         stats.Defense.Chaos + stats.Defense.Magic + stats.BaseDamage(hero.Profile.BasicType) * 5 +
         2 * stats.HitBonus + stats.CriticalChance * 2 + stats.DotBonus / 2 + (int)(stats.Initiative * 20);
@@ -53,8 +51,8 @@ internal sealed class PartyRelease(PartyCampaign run, PartyRelease.Arm arm)
     {
         int now = Value(hero, hero.Stats());
         return Inventory.Slots(item).Select(slot =>
-            (Value(hero, HeroStats.Calculate(hero, hero.Inventory.Preview(item, slot))) - now, slot))
-            .MaxBy(option => option.Item1);
+            (Gain: Value(hero, HeroStats.Calculate(hero, hero.Inventory.Preview(item, slot))) - now, Slot: slot))
+            .MaxBy(option => option.Gain);
     }
 
     private void Gifts()

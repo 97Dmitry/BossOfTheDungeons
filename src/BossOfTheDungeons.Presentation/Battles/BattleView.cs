@@ -167,7 +167,7 @@ internal sealed class BattleView
             foreach (var e in turn.Events)
             {
                 if (e.Kind == EventKind.Purge) panel.Add($"Чистильщик снимет раны у врагов. Всего — {e.Amount}.", Tone.Red);
-                if (e.Kind == EventKind.Antidote) panel.Add($"Противоядие · потребуется доз яда — {e.Amount}.", Tone.Teal);
+                if (e.Kind == EventKind.Antidote) panel.Add($"Противоядие · расход доз яда — {e.Amount}.", Tone.Teal);
                 if (e.Kind is EventKind.WoundSpent or EventKind.CopiedPoison || e is { Kind: EventKind.Extend, Status: Status.Burn })
                     panel.Add(BattleLog.Exchange(e, after.Enemies[e.Subject].Name), Tone.Teal);
                 if (e.Kind == EventKind.Reaction) panel.Add($"↳ {Skill.Get(e.Skill).Name} · −{e.Amount} м.", Tone.Teal);

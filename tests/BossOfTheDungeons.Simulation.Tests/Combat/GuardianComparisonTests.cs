@@ -6,7 +6,7 @@ public sealed class GuardianComparisonTests(ITestOutputHelper output)
     [InlineData(CharacterClassEnum.Warrior)]
     [InlineData(CharacterClassEnum.Shadow)]
     [InlineData(CharacterClassEnum.Mage)]
-    public void CompareInterruptsFromIdenticalOpenings(CharacterClassEnum heroClass)
+    public void UnusedInterruptsLeaveRecordedGuardianOutcomesUnchanged(CharacterClassEnum heroClass)
     {
         // Keep loot, flasks, build and health fixed at the entrance to each fight.
         // An additional victory does not give the second strategy another test case.
@@ -41,7 +41,7 @@ public sealed class GuardianComparisonTests(ITestOutputHelper output)
     [Theory]
     [InlineData(200)]
     [InlineData(400)]
-    public void CompareAssassinTargetsAtTheSameGates(int start)
+    public void DefaultTargetingReproducesTheAssassinsRecordedTwinGuardianFight(int start)
     {
         var build = Build.For(Ascendancy.Assassin);
         var plan = new EchoPlan(Links: EchoPlan.For(build.Path).Links);
@@ -60,14 +60,14 @@ public sealed class GuardianComparisonTests(ITestOutputHelper output)
                     var result = fight.Turns.LastOrDefault()?.Result.Next ?? fight.Opening;
                     var control = Fight(fight, null);
                     Assert.Equal((result.Life, result.Round, result.Won), (control.Life, control.Round, control.Won));
-                    bool a = Fight(fight, 0).Won, b = Fight(fight, 1).Won;
+                    bool wonLeftFirst = Fight(fight, 0).Won, wonRightFirst = Fight(fight, 1).Won;
                     var interrupt = Fight(fight, null, true);
                     if (interrupt.InterruptSpent) spent++;
                     if (interrupt.Won && !control.Won) saved++;
                     if (!interrupt.Won && control.Won) lost++;
-                    if (a) left++;
-                    if (b) right++;
-                    if (a != b) changed++;
+                    if (wonLeftFirst) left++;
+                    if (wonRightFirst) right++;
+                    if (wonLeftFirst != wonRightFirst) changed++;
                     if (result.Won) won++;
                     if (!result.Won && result.Enemies.All(e => e.Alive)) both++;
                     foreach (var turn in fight.Turns)
@@ -75,8 +75,7 @@ public sealed class GuardianComparisonTests(ITestOutputHelper output)
                         if (turn.Result.Events.Any(e => e.Kind == EventKind.ReactionMissed)) missed++;
                         if (turn.Result.Events.Any(e => e.Kind == EventKind.Reaction)) triggered++;
                     }
-                    // BattleReview reconstructs a private hero; replay the very same opening
-                    // with Harvest on demand, then on guard instead of on critical hits.
+                    // Each review owns a hero, so moving Harvest cannot affect later comparisons.
                     Assert.True(fight.Hero.Unlink(Support.OnCritical));
                     if (Fight(fight, null).Won) manual++;
                     Assert.True(fight.Hero.Link(Support.OnGuard, SkillId.Harvest));
@@ -104,7 +103,7 @@ public sealed class GuardianComparisonTests(ITestOutputHelper output)
     [InlineData(CharacterClassEnum.Warrior, Ascendancy.Berserker)]
     [InlineData(CharacterClassEnum.Shadow, Ascendancy.Trickster)]
     [InlineData(CharacterClassEnum.Mage, Ascendancy.Elementalist)]
-    public void ComparePaceBeforeTheBell(CharacterClassEnum heroClass, Ascendancy path)
+    public void HastePaysOnlyForEchoRoutesWithinTheDeadline(CharacterClassEnum heroClass, Ascendancy path)
     {
         var build = Build.For(path);
         var normal = new EchoPlan(Links: path == Ascendancy.Berserker ? null : EchoPlan.For(path).Links,

@@ -9,7 +9,7 @@ public sealed class LootRouteTests(ITestOutputHelper output)
     private readonly Dictionary<(int Rate, int Size), (int Rolls, int Items)> _frequencies = [];
 
     [Fact]
-    public void CompareVisibleSourcesBeforeRollingAndMeasureActualDrops()
+    public void TargetingVisibleSourcesRaisesTheExpectedDropCountForEveryPath()
     {
         // Conditional on winning every selected fight. All paths see exactly the same rooms.
         // Pools on one floor never overlap: one monster per kind, disjoint guardian pools.

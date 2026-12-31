@@ -11,7 +11,7 @@ public sealed class PathComparisonTests(ITestOutputHelper output)
     [InlineData(CharacterClassEnum.Thief)]
     [InlineData(CharacterClassEnum.Paladin)]
     [InlineData(CharacterClassEnum.Ranger)]
-    public void EveryLegalSplitMeetsTheSameLateGuardians(CharacterClassEnum heroClass)
+    public void ChangingTheDisciplineSplitAffectsLateGuardianFightsOnEveryPath(CharacterClassEnum heroClass)
     {
         foreach (var path in Talents.Paths(heroClass))
         {

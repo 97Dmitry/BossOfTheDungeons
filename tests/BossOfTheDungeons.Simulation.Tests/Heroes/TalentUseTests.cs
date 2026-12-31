@@ -11,7 +11,7 @@ public sealed class TalentUseTests(ITestOutputHelper output)
     [InlineData(CharacterClassEnum.Thief)]
     [InlineData(CharacterClassEnum.Paladin)]
     [InlineData(CharacterClassEnum.Ranger)]
-    public void MeasureInvestmentsOnRecordedTurns(CharacterClassEnum kind)
+    public void EveryPurchasedTalentContributesToARecordedFight(CharacterClassEnum kind)
     {
         var observed = new HashSet<Talent>();
         foreach (var path in Talents.Paths(kind))

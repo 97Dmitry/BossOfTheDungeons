@@ -182,7 +182,7 @@ public sealed class WorkshopRoomTests
         var battle = View(1).Battle!;
         Assert.Equal(EnemyKind.Bear, Assert.Single(battle.Enemies).Kind);
         Assert.Equal(9, battle.Depth);
-        Assert.Equal("Логово пепельного зверя", View(0).HallTitle);
+        Assert.Equal("Медвежья штольня", View(0).HallTitle);
         Assert.True(_room.Send(Connection(1), approved).Accepted);
         Win();
         Assert.Equal("exit:mint", Assert.Single(View(0).Choices).Id);

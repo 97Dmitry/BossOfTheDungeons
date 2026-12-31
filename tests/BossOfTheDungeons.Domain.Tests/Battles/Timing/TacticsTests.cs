@@ -247,7 +247,7 @@ public sealed class TacticsTests
     }
 
     [Fact]
-    public void ARealResonanceEnablesTheThirdPhaseSiphonBoost()
+    public void ThirdPhaseSiphonSpendsResonanceOnATwoTickBoost()
     {
         var hero = Hero();
         var state = Ready(hero, Foe(EnemyKind.Ringer, life: 2000));
@@ -295,7 +295,7 @@ public sealed class TacticsTests
     }
 
     [Fact]
-    public void SupportNeedsTheCorrectRosterAndTwoPersonalActionsToRecharge()
+    public void AidRequiresEligibleAlliesAndTwoOfTheCastersOwnActionsToRecharge()
     {
         var hero = Hero();
         var state = Ready(hero, Foe(EnemyKind.Oracle), Foe(EnemyKind.Guard));
@@ -316,7 +316,7 @@ public sealed class TacticsTests
     }
 
     [Fact]
-    public void ProjectionWeightsRejectAWeakerOptionEvenWhenItIsLegal()
+    public void WeakerLegalMovesLoseToHigherScoringProjections()
     {
         EnemyOption[] options = [new(new(Move.Slam), 30), new(new(Move.Block), 30), new(new(Move.Strike), 19)];
         var chosen = Enumerable.Range(0, 100).Select(i => EnemyOption.Select(options, new Dice((ulong)i)).Kind).ToHashSet();

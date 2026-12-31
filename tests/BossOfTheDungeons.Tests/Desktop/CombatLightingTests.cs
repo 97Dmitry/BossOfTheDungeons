@@ -125,7 +125,7 @@ public sealed class CombatLightingTests
     }
 
     [Fact]
-    public void AStrikeLightsTheWoundOnceAndReducedFlashesDiscardsEverySource()
+    public void EachStrikeLightsOneWoundAndReducedFlashesDisableAllLightSources()
     {
         var before = Fight(Hero(), Foe(EnemyKind.Guard));
         var film = new TurnFilm(new(before, Command.Attack(SkillId.SteelStrike),

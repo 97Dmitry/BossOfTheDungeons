@@ -59,7 +59,7 @@ internal sealed class FittingPainter(BattlePainter actors, Canvas c)
                 var item = fit.Preview(slot);
                 if (item != null) actors.Equipment(item, new(box.Left + 26, box.Center.Y), 42);
                 else c.Gem(box.Left + 25, box.Center.Y, 4, Brass);
-                c.Label(Workshop.Position(slot), box.X + 52, box.Y + 4, 18, selected ? Teal : Gold, 143);
+                c.Label(EquipmentMenu.SlotName(slot), box.X + 52, box.Y + 4, 18, selected ? Teal : Gold, 143);
                 c.Label(removed ? "− " + old!.Name : item?.Name ?? "Свободно",
                     box.X + 52, box.Y + 26, 17, removed ? Coral : item == null ? Muted : Paper, 145);
             }

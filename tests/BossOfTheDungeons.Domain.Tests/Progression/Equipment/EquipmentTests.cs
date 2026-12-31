@@ -170,12 +170,13 @@ public sealed class EquipmentTests
     }
 
     [Fact]
-    public void InsufficientFundsAreAtomicAndExactChangeIsAccepted()
+    public void MissingOneGoldKeepsTheItemForSaleAndExactPaymentBuysIt()
     {
         var run = Campaign.Start("Ртуть", CharacterClassEnum.Warrior, -1);
         var item = run.Shop.Products[0];
         run.Hero.Gold = item.Price - 1;
         Assert.False(run.Play(new Decision.Buy(0)));
+        Assert.Equal(item.Price - 1, run.Hero.Gold);
         Assert.Same(item, run.Shop.Products[0]);
         Assert.Empty(run.History);
         run.Hero.Gold++;

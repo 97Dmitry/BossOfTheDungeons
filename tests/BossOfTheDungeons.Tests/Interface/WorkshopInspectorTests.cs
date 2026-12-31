@@ -112,7 +112,7 @@ public sealed class WorkshopInspectorTests : IDisposable
     }
 
     [Fact]
-    public void CancelQuitSaveACopyAndDiscardTheDraftWithoutOverwriting()
+    public void CancellingQuitKeepsTheDraftAndSavingACopyPreservesTheOriginal()
     {
         var session = ModFile.Edit(FileName, 37);
         string original = session.Pack.Checksum;

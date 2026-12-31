@@ -53,7 +53,7 @@ public sealed class GrowthTests
         Assert.True(target >= 0);
         game.Select(target);
         var locked = game.Choices[target];
-        Assert.Contains("Закалка → Клёпаная сталь → Убежище → Ответный выпад", locked.Detail);
+        Assert.Contains("Выносливость → Клёпаная сталь → Убежище → Ответный выпад", locked.Detail);
         Assert.Contains("Крепостная стена", locked.Detail);
         Assert.NotNull(locked.Blocked);
         game.Confirm();

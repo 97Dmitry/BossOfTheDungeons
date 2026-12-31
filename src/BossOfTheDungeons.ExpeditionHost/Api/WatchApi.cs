@@ -17,10 +17,10 @@ internal sealed class EntryValidator : AbstractValidator<EntryRequest>
 {
     public EntryValidator()
     {
-        RuleFor(e => e.Day).NotEmpty();
-        RuleFor(e => e.Attempt).NotEmpty();
+        RuleFor(e => e.Day).NotEmpty().WithMessage("Укажите дату Дозора.");
+        RuleFor(e => e.Attempt).NotEmpty().WithMessage("Укажите идентификатор попытки.");
         RuleFor(e => e.Decisions).Must(bytes => bytes is { Length: > 0 and <= WatchProtocol.MaxPayload })
-            .WithMessage("Ожидается журнал размером до 128 КиБ.");
+            .WithMessage("Пришлите непустой журнал решений размером до 128 КиБ.");
     }
 }
 
@@ -84,7 +84,7 @@ public static class WatchApi
     private static async Task<IResult> Leaders(DateOnly? day, int? limit, WatchService service, CancellationToken token)
     {
         if (limit is < 1 or > WatchProtocol.MaxRows || day > service.Today)
-            return Results.Problem(statusCode: 400, title: "Неверная дата или размер таблицы.");
+            return Results.Problem(statusCode: 400, title: $"Выберите дату не позднее сегодняшней по UTC и запросите от 1 до {WatchProtocol.MaxRows} строк.");
         var board = await service.LeadersAsync(day, limit ?? 10, token);
         return Results.Ok(new Leaderboard(board.Day, board.Participants, board.Damage, DailyWatch.BossLife,
             board.Leaders.Select(e => new Standing(e.Player, e.Points, e.Floors, e.Seals, e.Ticks, e.Damage)).ToArray()));
@@ -103,7 +103,7 @@ public static class WatchApi
             Admission.Created => Results.Accepted($"{WatchProtocol.Entries}/{request.Attempt:D}", Map(result.Receipt!)),
             Admission.Duplicate => Results.Ok(Map(result.Receipt!)),
             Admission.Expired => Results.Problem(statusCode: 409, title: "Дозор уже завершён."),
-            Admission.Full => Results.Problem(statusCode: 429, title: "Лимит заявок исчерпан."),
+            Admission.Full => Results.Problem(statusCode: 429, title: "Лимит заявок исчерпан. Повторите отправку позже."),
             _ => Results.Problem(statusCode: 409, title: "Эта попытка уже отправлена с другими решениями.")
         };
     }

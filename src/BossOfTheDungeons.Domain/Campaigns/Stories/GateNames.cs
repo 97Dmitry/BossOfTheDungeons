@@ -1,6 +1,6 @@
 namespace BossOfTheDungeons.Domain.Campaigns;
 
-// These identifiers cross the journal boundary. Names, dialogue and inscriptions never do.
+// Replays store chapter and choice IDs so a wording change cannot invalidate a saved run.
 public enum StoryChapter { Gates, Bridges, Mines, Cathedral }
 public enum StoryChoice { None, Give, Keep, Pass }
 
@@ -37,8 +37,8 @@ public readonly record struct GateNames(StoryChoice Gates, StoryChoice Bridges, 
         _ => throw new ArgumentOutOfRangeException(nameof(order))
     };
 
-    // Also called for a fight that ends before the first turn. A return prayer
-    // rolls back combat, not the departure from camp.
+    // Entering a hall closes the conversation even if the opening blow ends the fight
+    // and a return prayer sends the party straight back to camp.
     internal GateNames Depart(int cleared)
     {
         foreach (var chapter in GateStory.Chapters)
@@ -69,7 +69,7 @@ public sealed partial class Campaign
     public GateNames Names { get; private set; }
     public StoryPage[] Story => OnWatch || Hero.InParty ? [] : Names.Read(Cleared, State);
 
-    private bool Tell(Decision.Testimony order)
+    private bool AnswerAtGate(Decision.Testimony order)
     {
         if (OnWatch || Hero.InParty || !Names.CanChoose(Cleared, order)) return false;
         Names = Names.Choose(order);

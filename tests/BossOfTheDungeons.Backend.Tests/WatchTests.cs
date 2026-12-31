@@ -45,7 +45,7 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
         return host;
     }
 
-    private static Campaign Play(DailyWatch day, bool follow)
+    private static Campaign Play(DailyWatch day, bool followRecommendedRoute)
     {
         var run = Campaign.Start("Дозор", day.HeroClass, day.Seed);
         while (!DailyWatch.Finished(run))
@@ -53,7 +53,7 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
             if (run.Battle is not { } battle)
             {
                 var route = run.Depth == DailyWatch.Target ? Route.Boss :
-                    follow ? day.Order[run.Cleared] : Route.Shelter;
+                    followRecommendedRoute ? day.Order[run.Cleared] : Route.Shelter;
                 Assert.True(run.Play(new Decision.Enter(route)));
                 continue;
             }
@@ -81,10 +81,10 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
     }
 
     [Fact]
-    public async Task RealHttpReplayIsPrivateIdempotentAndDurableAcrossServerRestarts()
+    public async Task RestartPreservesPrivateReceiptsAndRetriesCountThePlayerOnce()
     {
         string database = await fixture.NewDatabase();
-        var run = Play(new DailyWatch(Day), false);
+        var run = Play(new DailyWatch(Day), followRecommendedRoute: false);
         var request = new EntryRequest(Day, run.AttemptId, DecisionCodec.Encode(run.History));
         await using var operatorPool = NpgsqlDataSource.Create(database);
         var accounts = new WatchAccounts(operatorPool);
@@ -132,11 +132,11 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
             await app.StopAsync(Token);
         }
         await using var restarted = await Start(database);
-        using var next = new WatchClient(new Uri(restarted.Urls.Single()), key);
-        Assert.Equal("Verified", (await next.SubmitAsync(request, Token)).State);
-        Assert.Equal(1, (await next.LeadersAsync(Day, Token)).Participants);
+        using var reconnected = new WatchClient(new Uri(restarted.Urls.Single()), key);
+        Assert.Equal("Verified", (await reconnected.SubmitAsync(request, Token)).State);
+        Assert.Equal(1, (await reconnected.LeadersAsync(Day, Token)).Participants);
         Assert.True(await accounts.RevokeAsync("Сокол", Token));
-        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => next.ProfileAsync(Token));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => reconnected.ProfileAsync(Token));
         await restarted.StopAsync(Token);
     }
 
@@ -169,7 +169,7 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
     }
 
     [Fact]
-    public async Task ConcurrentAdmissionDeduplicatesBeforeTheDailyCutoffAndRollbackLeavesJobRecoverable()
+    public async Task ConcurrentRetriesCreateOneJobAndCancellationLeavesItPending()
     {
         await using var pool = NpgsqlDataSource.Create(await fixture.NewDatabase());
         var db = new WatchDatabase(pool);
@@ -194,7 +194,7 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
     }
 
     [Fact]
-    public async Task WorkersCompeteForDifferentJobsAndTheWholePartyContributesEvenOutsideTopOne()
+    public async Task ConcurrentWorkersCountEachAttemptOnceAndIncludeDamageBeyondTheLeaderboardLimit()
     {
         var connection = await fixture.NewDatabase();
         await using var pool = NpgsqlDataSource.Create(connection);
@@ -212,22 +212,22 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
             Assert.Equal(Admission.Full,
                 (await db.AdmitAsync(new(name, Guid.NewGuid(), Day, [4]), Day, Token)).Outcome);
         }
-        var seen = new System.Collections.Concurrent.ConcurrentDictionary<Guid, bool>();
-        async Task Drain()
+        var processedAttempts = new System.Collections.Concurrent.ConcurrentDictionary<Guid, bool>();
+        async Task ProcessPendingEntries()
         {
             while (await db.ProcessOneAsync(job =>
             {
-                Assert.True(seen.TryAdd(job.Attempt, true));
+                Assert.True(processedAttempts.TryAdd(job.Attempt, true), $"Workers processed attempt {job.Attempt} twice.");
                 int seals = job.Payload[0];
                 return new WatchScore(4, seals, 30, 40_969 + seals * 1_000, 4 + seals);
             }, Token) == VerificationStep.Verified) { }
         }
-        await Task.WhenAll(Drain(), Drain(), Drain(), Drain());
-        Assert.Equal(12, seen.Count);
-        var first = await db.LeadersAsync(Day, 1, Token);
-        Assert.Equal(4, first.Participants);
-        Assert.Equal(28, first.Damage);
-        Assert.Equal(43_969, Assert.Single(first.Leaders).Points);
+        await Task.WhenAll(Enumerable.Range(0, 4).Select(_ => ProcessPendingEntries()));
+        Assert.Equal(12, processedAttempts.Count);
+        var topOne = await db.LeadersAsync(Day, 1, Token);
+        Assert.Equal(4, topOne.Participants);
+        Assert.Equal(28, topOne.Damage);
+        Assert.Equal(43_969, Assert.Single(topOne.Leaders).Points);
         Assert.Equal(0, (await db.LeadersAsync(Day.AddDays(1), 5, Token)).Damage);
         await using var sql = new NpgsqlConnection(connection);
         await sql.OpenAsync(Token);
@@ -238,7 +238,7 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task APersonalRecordCannotHealTheBossRegardlessOfFinishOrder(bool damageFirst)
+    public async Task HighestDamageSurvivesAHigherScoreInEitherSubmissionOrder(bool damageFirst)
     {
         await using var pool = NpgsqlDataSource.Create(await fixture.NewDatabase());
         var db = new WatchDatabase(pool);
@@ -262,7 +262,7 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
     }
 
     [Fact]
-    public async Task AnUnexpectedVerifierFaultIsIsolatedAndEventuallyTerminatesWithoutReward()
+    public async Task ThirdVerifierFaultFailsOnlyThatAttemptWithoutAwardingDamage()
     {
         string connection = await fixture.NewDatabase();
         await using var pool = NpgsqlDataSource.Create(connection);
@@ -270,38 +270,38 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
         var accounts = new WatchAccounts(pool);
         await WatchDatabase.InitializeAsync(pool, Token);
         await Register(accounts, "Лис");
-        var bad = new Submission("Лис", Guid.NewGuid(), Day, [1]);
-        await db.AdmitAsync(bad, Day, Token);
+        var faultingEntry = new Submission("Лис", Guid.NewGuid(), Day, [1]);
+        await db.AdmitAsync(faultingEntry, Day, Token);
         static WatchScore? Fault(Submission _) => throw new ArithmeticException();
         Assert.Equal(VerificationStep.Deferred, await db.ProcessOneAsync(Fault, Token));
-        Assert.Equal(ReceiptState.Pending, (await db.LookupAsync(bad.Player, bad.Attempt, Token))!.State);
+        Assert.Equal(ReceiptState.Pending, (await db.LookupAsync(faultingEntry.Player, faultingEntry.Attempt, Token))!.State);
 
         await using var sql = new NpgsqlConnection(connection);
         await sql.OpenAsync(Token);
-        // Control the durable retry clock without sleeping in the test.
-        async Task Schedule(string offset)
+        // Move the persisted deadline so the retry is due regardless of how long the preceding query took.
+        async Task RescheduleFaultingEntry(string offset)
         {
             await using var cmd = new NpgsqlCommand(
                 "UPDATE watch.entries SET available=clock_timestamp()+$1::interval WHERE attempt=$2", sql);
             cmd.Parameters.Add(new NpgsqlParameter { Value = offset });
-            cmd.Parameters.Add(new NpgsqlParameter { Value = bad.Attempt });
+            cmd.Parameters.Add(new NpgsqlParameter { Value = faultingEntry.Attempt });
             await cmd.ExecuteNonQueryAsync(Token);
         }
-        await Schedule("1 hour");
-        await db.AdmitAsync(bad with { Attempt = Guid.NewGuid() }, Day, Token);
+        await RescheduleFaultingEntry("1 hour");
+        await db.AdmitAsync(faultingEntry with { Attempt = Guid.NewGuid() }, Day, Token);
         Assert.Equal(VerificationStep.Verified, await db.ProcessOneAsync(job =>
-            job.Attempt == bad.Attempt ? Fault(job) : new WatchScore(1, 0, 20, 10_979, 1), Token));
-        await Schedule("-1 hour");
+            job.Attempt == faultingEntry.Attempt ? Fault(job) : new WatchScore(1, 0, 20, 10_979, 1), Token));
+        await RescheduleFaultingEntry("-1 hour");
         Assert.Equal(VerificationStep.Deferred, await db.ProcessOneAsync(Fault, Token));
-        await Schedule("-1 hour");
+        await RescheduleFaultingEntry("-1 hour");
         Assert.Equal(VerificationStep.Failed, await db.ProcessOneAsync(Fault, Token));
         Assert.Equal(VerificationStep.Empty, await db.ProcessOneAsync(Fault, Token));
-        Assert.Equal(ReceiptState.Failed, (await db.LookupAsync(bad.Player, bad.Attempt, Token))!.State);
+        Assert.Equal(ReceiptState.Failed, (await db.LookupAsync(faultingEntry.Player, faultingEntry.Attempt, Token))!.State);
         Assert.Equal(1, (await db.LeadersAsync(Day, 1, Token)).Damage);
     }
 
     [Fact]
-    public async Task InvalidOrTruncatedRunsCannotWinAndDoNotPoisonFollowingJobs()
+    public async Task RejectedRunsLeaveTheNextValidSubmissionEligible()
     {
         await using var pool = NpgsqlDataSource.Create(await fixture.NewDatabase());
         var db = new WatchDatabase(pool);
@@ -309,7 +309,7 @@ public sealed class WatchTests(DatabaseFixture fixture) : IClassFixture<Database
         await WatchDatabase.InitializeAsync(pool, Token);
         await Register(accounts, "Ива");
         var service = new WatchService(db, new Clock(), DecisionCodec.Decode);
-        var run = Play(new DailyWatch(Day), true);
+        var run = Play(new DailyWatch(Day), followRecommendedRoute: true);
         byte[][] malformed =
         [
             "{"u8.ToArray(),

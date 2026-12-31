@@ -5,16 +5,15 @@ namespace BossOfTheDungeons.Tests.Simulation;
 internal enum Strategy { Basic, Equipped, Tactical }
 internal enum Training { Standard, Path, Trophies }
 
-// A reproducible playtest using only player-visible information and legal decisions.
-// Basic: no camp decisions. Equipped: same build as Tactical, but just swings the weapon.
+// Basic skips camp preparation. Equipped uses the tactical build but attacks only with the basic skill.
 internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strategy strategy, Build? build = null,
     RunRules rules = default)
 {
     private readonly Campaign _run = Campaign.Start("Дозор", heroClass, seed, rules);
     private Character Hero => _run.Hero;
     private Inventory Inventory => Hero.Inventory;
-    private readonly List<int> _times = [];
-    public IReadOnlyList<int> BattleTimes => _times;
+    private readonly List<int> _battleTimes = [];
+    public IReadOnlyList<int> BattleTimes => _battleTimes;
     public int Reactions { get; private set; }
     public int RewardsEarned { get; private set; }
     public int RewardsEquipped { get; private set; }
@@ -90,7 +89,7 @@ internal sealed class Expedition(CharacterClassEnum heroClass, int seed, Strateg
                     empower: training != Training.Standard)));
                 foreach (var effect in _run.LastTurn!.Events)
                     if (effect.Kind == EventKind.Reaction) Reactions++;
-                if (_run.Battle == null) _times.Add(_run.LastTurn.Next.Time);
+                if (_run.Battle == null) _battleTimes.Add(_run.LastTurn.Next.Time);
             }
         }
         return _run;

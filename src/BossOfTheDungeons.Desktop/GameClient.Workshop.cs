@@ -15,12 +15,12 @@ internal sealed partial class GameClient
 
     private void Workshop()
     {
-        const string play = "Откройте готовый набор. Добыча останется в мастерской.";
-        const string edit = "Укажите новый файл .json для создания примера или откройте существующий набор.";
-        const string team = "Каждому понадобится своя копия набора. Прогресс хранится только до закрытия комнаты.";
+        const string play = "Пройдите залы за воина. Добыча останется в мастерской.";
+        const string edit = "Чтобы начать с примера, укажите имя нового файла .json. Можно открыть и свой набор.";
+        const string team = "У всех игроков набор должен совпадать. После закрытия комнаты продолжить поход нельзя.";
         Destination Open(string label, string hint, Action<string> action) =>
             new(label, hint, () => Page = new(label, [new("Набор залов", hint, () => { })], Workshop,
-                "Путь к файлу JSON", path => Try(() =>
+                "Путь к файлу JSON", path => OpenOrShowError(() =>
                 {
                     if (string.IsNullOrWhiteSpace(path)) throw new InvalidDataException("Укажите файл набора.");
                     action(path);

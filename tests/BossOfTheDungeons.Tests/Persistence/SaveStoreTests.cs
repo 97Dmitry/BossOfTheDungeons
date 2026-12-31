@@ -31,7 +31,7 @@ public sealed class SaveStoreTests : IDisposable
     }
 
     [Fact]
-    public void MissingFolderAndReplacementOfAnExistingSaveAreSupported()
+    public void SavingTwiceInANewDirectoryCreatesOneSqliteFileAndOneDecision()
     {
         var store = new SaveStore(Path.Combine(_directory.FullName, "мои походы", "run.sqlite"));
         Assert.Null(store.Read());

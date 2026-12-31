@@ -47,7 +47,7 @@ public class RangedTests
     }
 
     [Fact]
-    public void RegularAttacksAndSilencedActionsRespectTheActor()
+    public void BasicProjectilesMatchTheAttackerAndGuardFiresNone()
     {
         ActionClip Basic(CharacterClassEnum hero) =>
             ActionClip.Player(-1, 0, hero, SkillId.Basic, ActionKind.Attack, 0, Left, Right);

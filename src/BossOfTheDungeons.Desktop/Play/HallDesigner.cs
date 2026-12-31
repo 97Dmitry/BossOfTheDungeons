@@ -152,7 +152,7 @@ internal sealed partial class HallDesigner
         {
             if (Linking)
             {
-                if (index == HallIndex) { Report("Зал не может вести в себя. Выберите другой зал."); return; }
+                if (index == HallIndex) { Report("Выход не может вести в тот же зал. Выберите другой."); return; }
                 var target = index < 0 ? null : Source.Halls[index];
                 Apply(_editor.Link(HallIndex, ExitIndex, target?.Id),
                     $"{Exit.Name} → {target?.Name ?? "Конец пути"}");
@@ -175,7 +175,7 @@ internal sealed partial class HallDesigner
     }
 
     public void History(bool redo) => Apply(redo ? _editor.Redo() : _editor.Undo(),
-        redo ? "Правка возвращена." : "Правка отменена.");
+        redo ? "Изменение восстановлено." : "Изменение отменено.");
 
     public void Save(bool copy)
     {

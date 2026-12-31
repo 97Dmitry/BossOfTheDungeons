@@ -20,7 +20,7 @@ public sealed class EssenceRouteTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void SeekingTheFirstEssenceReachesMoreHeroesIncludingDeathsAndMissingBases()
+    public void TargetedRoutesYieldABetterChanceOfFindingTheFirstEssence()
     {
         foreach (var (type, kind, path) in Builds)
         {

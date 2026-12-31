@@ -2,8 +2,7 @@ using BossOfTheDungeons.Application.Workshop;
 
 namespace BossOfTheDungeons.Presentation.Workshop;
 
-// The editor keeps navigation only. Validity, references, revisions and writes
-// belong to the same WorkshopSession as in the graphical client.
+// Both clients must see the same validation errors and conflicts from WorkshopSession.
 internal sealed partial class WorkshopInspector(WorkshopSession session, Menu menu)
 {
     private WorkshopEditor Editor => session.Editor!;
@@ -34,18 +33,18 @@ internal sealed partial class WorkshopInspector(WorkshopSession session, Menu me
                 new("К мастерской")
             ];
             string[] hints = [
-                "Откройте зал, чтобы менять условия и связывать выходы.",
-                "Правка встречи меняет её во всех залах. Для отдельной версии сделайте копию в нужном зале.",
+                "Выберите зал, задайте условия боя и укажите, куда ведут выходы.",
+                "Если измените встречу, она изменится во всех залах. Для одного зала создайте в нём копию.",
                 "Чтобы задать особую награду, откройте нужный выход и создайте копию.",
                 "Измените название набора, идентификатор или первый зал.",
                 "Введите целое число. Сид используется только в пробных боях.",
-                "Проверьте черновик с начала маршрута без записи файла.",
-                "Проверить и записать набор. При ошибке исходный файл останется целым.",
+                "Бой начнётся в первом зале черновика. Файл останется без изменений.",
+                "Проверить маршрут и сохранить набор. Если проверка не пройдёт, файл останется прежним.",
                 "Вернуться к предыдущей версии черновика.",
                 "Повторить отменённую правку.",
                 "Сохранить черновик в соседний файл и продолжить правку оригинала.",
-                "Загрузить с диска и очистить историю правок.",
-                "Вернуться к схеме и обычной проверке маршрута."
+                "Снова открыть файл с диска. Несохранённые изменения и история правок пропадут.",
+                "Закрыть редактор и вернуться к схеме залов."
             ];
             int choice = Pick($"Редактор · {pack.Name}", actions, i => new Panel
             {
@@ -64,22 +63,22 @@ internal sealed partial class WorkshopInspector(WorkshopSession session, Menu me
             selected = choice;
             switch (choice)
             {
-                case 0: Halls(); break;
-                case 1: Encounters(); break;
-                case 2: Rewards(); break;
-                case 3: Pack(); break;
+                case 0: BrowseHalls(); break;
+                case 1: BrowseEncounters(); break;
+                case 2: BrowseRewards(); break;
+                case 3: EditPack(); break;
                 case 4:
-                    Number("Сид", session.Seed, int.MinValue, int.MaxValue, value =>
+                    EditNumber("Сид", session.Seed, int.MinValue, int.MaxValue, value =>
                     {
                         session.Seed = value;
                         return null;
                     });
                     break;
-                case 5: Trial(); break;
+                case 5: TestRoute(); break;
                 case 6: Save(); break;
                 case 7: Apply(Editor.Undo()); break;
                 case 8: Apply(Editor.Redo()); break;
-                case 9: Copy(); break;
+                case 9: SaveCopy(); break;
                 case 10:
                     if (!Editor.Dirty || menu.Confirm("Перечитать набор?", "Несохранённые правки будут потеряны.", "Перечитать"))
                         Apply(session.Reload(), "Файл перечитан");
@@ -102,13 +101,13 @@ internal sealed partial class WorkshopInspector(WorkshopSession session, Menu me
 
     private bool Save() => Apply(session.Save(), "Набор сохранён");
 
-    private void Trial()
+    private void TestRoute()
     {
         WorkshopScreen.Trial(session, menu);
         if (session.Run != null) session.Reset();
     }
 
-    private void Copy()
+    private void SaveCopy()
     {
         if (Apply(session.SaveCopy(), "Копия сохранена"))
             menu.Show("Копия сохранена", new Panel
@@ -154,7 +153,7 @@ internal sealed partial class WorkshopInspector(WorkshopSession session, Menu me
             selected = index;
             switch (key)
             {
-                case Key.E: Trial(); break;
+                case Key.E: TestRoute(); break;
                 case Key.F: Save(); break;
                 // After a history change or external reload, any nested index may
                 // have disappeared. Return to the root before reading it again.
@@ -168,7 +167,7 @@ internal sealed partial class WorkshopInspector(WorkshopSession session, Menu me
         return -1;
     }
 
-    private void Text(string title, string current, int limit, Func<string, string?> change)
+    private void EditText(string title, string current, int limit, Func<string, string?> change)
     {
         string hint = limit switch
         {
@@ -179,7 +178,7 @@ internal sealed partial class WorkshopInspector(WorkshopSession session, Menu me
         if (menu.Edit(title, current, limit, hint) is { } value && current != value) Apply(change(value));
     }
 
-    private void Number(string title, int current, int min, int max, Func<int, string?> change)
+    private void EditNumber(string title, int current, int min, int max, Func<int, string?> change)
     {
         string hint = $"Целое число от {min} до {max}.";
         if (menu.Edit(title, current.ToString(), Math.Max(min.ToString().Length, max.ToString().Length), hint) is not { } text) return;
@@ -187,7 +186,7 @@ internal sealed partial class WorkshopInspector(WorkshopSession session, Menu me
         else if (current != value) Apply(change(value));
     }
 
-    private void Pack()
+    private void EditPack()
     {
         int selected = 0;
         while (Active)
@@ -198,8 +197,8 @@ internal sealed partial class WorkshopInspector(WorkshopSession session, Menu me
                 i => new Panel { { fields[i], Tone.Gold }, $"Схема {pack.Schema}" }, selected);
             switch (selected)
             {
-                case 0: Text("Название набора", pack.Name, 36, x => Editor.SetPack(pack.Id, x, pack.Start)); break;
-                case 1: Text("Идентификатор набора", pack.Id, 32, x => Editor.SetPack(x, pack.Name, pack.Start)); break;
+                case 0: EditText("Название набора", pack.Name, 36, x => Editor.SetPack(pack.Id, x, pack.Start)); break;
+                case 1: EditText("Идентификатор набора", pack.Id, 32, x => Editor.SetPack(x, pack.Name, pack.Start)); break;
                 case 2:
                     int hall = ChooseHall("Первый зал", pack.Start);
                     if (hall >= 0) Apply(Editor.SetPack(pack.Id, pack.Name, pack.Halls[hall].Id));

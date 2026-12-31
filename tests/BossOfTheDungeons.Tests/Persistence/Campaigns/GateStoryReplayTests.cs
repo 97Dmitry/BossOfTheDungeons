@@ -19,7 +19,8 @@ public sealed class GateStoryReplayTests : IDisposable
         "— Постойте, я ему напишу. Он теперь даже колокола не слышит.")]
     [InlineData(StoryChoice.Pass, "Два пустых отверстия", "Табличка осталась под воротами.",
         "— Звать бесполезно. У нас в каждом дворе по Феде. А свист у нас с ним свой.")]
-    public void FromTheTerminalToTheLastBellInTheWindowAndBack(StoryChoice choice, string inscription, string summary, string line)
+    public void TheGateAnswerAndEpilogueSurviveSwitchingClientsBeforeTheLastBell(
+        StoryChoice choice, string inscription, string summary, string line)
     {
         // The same warrior, equipment, combat orders and loot in all three playthroughs.
         var reference = AtlasCheckpoint.Completed();

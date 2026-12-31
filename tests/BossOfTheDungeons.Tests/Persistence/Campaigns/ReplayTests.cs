@@ -601,7 +601,7 @@ public sealed class ReplayTests
     }
 
     [Fact]
-    public void FixedRecordingKeepsItsFightAndLoot()
+    public void ReplayingTheRecordedMageFightRestoresTheTreasuryLoot()
     {
         // A recorded playthrough, independent of the current writer and simulation strategy.
         var run = Load("""

@@ -129,7 +129,7 @@ grep -Fq 'Героев 1, решений 1, попыток 1' "$work/after-story
     printf '1\n1\n1\n1\n1\n2\n1\n1\n1\nq\n' | timeout 60 env PATH=/nonexistent \
         "$game" --mod "$bear" --seed 37 --plain --record bear.botd > bear.log
     timeout 60 env PATH=/nonexistent "$game" --check-mod "$bear" --replay bear.botd > second.log
-    grep -Fq 'Логово пепельного зверя' second.log
+    grep -Fq 'Медвежья штольня' second.log
     grep -Fq 'Маршрут пройден' second.log
     test ! -e run.sqlite
 )

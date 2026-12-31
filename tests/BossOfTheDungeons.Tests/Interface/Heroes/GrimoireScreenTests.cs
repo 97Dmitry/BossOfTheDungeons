@@ -9,7 +9,7 @@ public sealed class GrimoireScreenTests
     [InlineData(75, 16)]
     [InlineData(76, 16)]
     [InlineData(120, 36)]
-    public void LearnTrophyAndChangeFacetInOneSet(int width, int height)
+    public void ChangingATrophyFacetLeavesTheReserveSetUntouched(int width, int height)
     {
         var run = EchoCheckpoint.Before(17);
         var hero = run.Hero;

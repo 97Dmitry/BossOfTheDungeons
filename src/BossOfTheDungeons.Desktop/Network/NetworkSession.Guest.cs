@@ -10,7 +10,7 @@ namespace BossOfTheDungeons.Desktop.Network;
 
 internal sealed partial class NetworkSession
 {
-    private Guid? _unanswered;
+    private Guid? _unconfirmedRequestId;
 
     private async Task Guest(string invitation, string? recovery)
     {
@@ -20,16 +20,16 @@ internal sealed partial class NetworkSession
             return;
         }
         string operatorNote = RelayAddress.TryParse(address, true, out var relay)
-            ? $"{Privacy} Оператор {relay.Origin}." : _pack != null ? $"Мастерская · {_pack.Name}." : Trust;
-        string pin = await Ask("Отпечаток SHA-256", "Получите у друга 64 знака по отдельному каналу. " + operatorNote,
+            ? $"{RelayPrivacy} Оператор {relay.Origin}." : _pack != null ? $"Мастерская · {_pack.Name}." : HandoffPrivacy;
+        string pin = await Ask("Отпечаток SHA-256", "Попросите хоста передать 64 знака отпечатка по другому каналу. " + operatorNote,
             valid: s => s.Length == 64 && s.All(char.IsAsciiHexDigit),
-            warning: "Вставьте ровно 64 знака без подписи SHA-256.");
+            warning: "Вставьте 64 шестнадцатеричных знака без подписи SHA-256.");
         var store = recovery == null ? null : PartyStore(recovery);
         using var session = store?.OpenSession();
         var copy = store?.ReadNetwork();
         if (store != null && (copy?.Transfer == null || copy.Status == HostStatus.Transferred))
         {
-            await Inform(Recovery);
+            await Inform(RecoveryInstructions);
             return;
         }
         var hero = copy == null ? await Member() : copy.Roster[copy.Transfer!.To];
@@ -60,12 +60,12 @@ internal sealed partial class NetworkSession
             previous = feed.Current.View ?? previous;
             if (previous?.Transferred == true)
             {
-                await Inform("Хост сменился. Получите у него новое приглашение и отпечаток.");
+                await Inform("Хост сменился. Запросите у нового хоста приглашение, отдельно сверьте отпечаток.");
                 return;
             }
             if (previous?.Ticket == null || attempt >= 4)
             {
-                string receipt = _unanswered is { } id ? $" Проверьте номер запроса {id:N} после нового входа." : "";
+                string receipt = _unconfirmedRequestId is { } id ? $" После подключения проверьте запрос {id:N}." : "";
                 await Inform("Связь прервалась. Проверьте приглашение и отпечаток хоста." + receipt);
                 return;
             }
@@ -82,11 +82,11 @@ internal sealed partial class NetworkSession
         {
             string note = $"Вы станете хостом и будете хранить историю отряда. Место {stamp.To + 1} · поколение {stamp.Generation}.";
             if (await Pick("Принять хост?", new("Отмена", note), new("Принять", note)) == 0) return false;
-            var store = existing ?? PartyStore(await Ask("Новый файл отряда", "Нужен свободный путь к файлу SQLite.", "received.sqlite"));
+            var store = existing ?? PartyStore(await Ask("Новый файл отряда", "Укажите имя нового файла SQLite. Существующий файл заменить нельзя.", "received.sqlite"));
             using var session = existing == null ? store.OpenSession() : null;
             if (existing == null && Path.Exists(store.Location))
             {
-                await Inform("Путь занят. Для передачи выберите новое имя файла.");
+                await Inform("Такой путь уже существует. Выберите другое имя для копии похода.");
                 return false;
             }
             await using var next = await Open(await SelectAddress());
@@ -103,7 +103,7 @@ internal sealed partial class NetworkSession
             try { await handoff.AcknowledgeAsync(); }
             catch (Exception error) when (PartyClient.ConnectionError(error)) { }
             await client.DisposeAsync();
-            if (handoff.ArchiveFailed) await Inform(ArchiveWarning);
+            if (handoff.ArchiveFailed) await Inform(ArchiveWriteWarning);
             await Serve(next, store);
             return true;
         }
@@ -111,7 +111,7 @@ internal sealed partial class NetworkSession
         catch (Exception error) when (!Token.IsCancellationRequested && ConnectionError(error))
         {
             if (handoff?.Activated == true)
-                await Inform("Вы уже стали хостом. Откройте комнату с новой копией.");
+                await Inform("Передача завершена. Вы стали хостом. Откройте комнату с полученной копией.");
             else if (handoff?.PermissionRequested == true)
                 await Inform("Откройте копию как хост. Если она ждёт разрешения, выберите «Восстановить передачу».");
             else await Inform("Передача прервалась до запроса разрешения. Проверьте имя файла и подключение.");

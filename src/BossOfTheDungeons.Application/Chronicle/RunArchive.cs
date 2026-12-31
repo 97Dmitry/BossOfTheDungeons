@@ -1,20 +1,20 @@
 namespace BossOfTheDungeons.Application.Chronicle;
 
-// The game holds the save's session lock. Opening a journal never adds it to the archive.
+// Opening a save must not restore a chronicle entry the player cleared.
 public sealed class RunArchive(IChronicleStore store)
 {
     public RunBook Book { get; private set; } = RunBook.Empty;
     public string? Error { get; private set; }
     public string Path => store.Location;
 
-    public void Load() => Try(() => Book = store.ReadChronicle());
+    public void Load() => CaptureStorageError(() => Book = store.ReadChronicle());
 
-    public void Update(Campaign saved) => Try(() => Record(book => book.Record(saved)));
-    public void Update(PartyCampaign saved) => Try(() => Record(book => book.Record(saved)));
+    public void Update(Campaign saved) => CaptureStorageError(() => Record(book => book.Record(saved)));
+    public void Update(PartyCampaign saved) => CaptureStorageError(() => Record(book => book.Record(saved)));
 
-    public void Update(PartyCampaign saved, NetworkJournal journal) => Try(() => Record(book => book.Record(saved, journal)));
+    public void Update(PartyCampaign saved, NetworkJournal journal) => CaptureStorageError(() => Record(book => book.Record(saved, journal)));
 
-    public void Retry() => Try(() =>
+    public void Retry() => CaptureStorageError(() =>
     {
         var saved = store.ReadForReview() ?? throw new InvalidDataException("Нет сохранённого похода.");
         Record(book => saved.Party is { } party ? book.Record(party, saved.Network) : book.Record(saved.Solo!));
@@ -28,13 +28,13 @@ public sealed class RunArchive(IChronicleStore store)
         Book = next;
     }
 
-    public void Clear() => Try(() =>
+    public void Clear() => CaptureStorageError(() =>
     {
         store.WriteChronicle(RunBook.Empty);
         Book = RunBook.Empty;
     });
 
-    private void Try(Action action)
+    private void CaptureStorageError(Action action)
     {
         Error = null;
         try { action(); }

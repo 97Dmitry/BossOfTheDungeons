@@ -9,7 +9,7 @@ public sealed class PartyNamesTests
     [InlineData(2, StoryChoice.Give)]
     [InlineData(3, StoryChoice.Keep)]
     [InlineData(4, StoryChoice.Pass)]
-    public void TheLastLivingVoteSettlesOneAnswerForTheParty(int size, StoryChoice choice)
+    public void OnlyTheLastRequiredVoteCommitsThePartyAnswer(int size, StoryChoice choice)
     {
         var run = Camp(size);
         var order = new Decision.Testimony(StoryChapter.Gates, choice);

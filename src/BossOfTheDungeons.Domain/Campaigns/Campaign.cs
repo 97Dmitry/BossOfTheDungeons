@@ -103,7 +103,7 @@ public sealed partial class Campaign
         Decision.Enter d when Atlas == null => Enter(d.Route, d.Prayer),
         Decision.Cache d => ResolveCache(d.Open),
         Decision.Bargain d => Bargain(d.Accept),
-        Decision.Testimony d => Tell(d),
+        Decision.Testimony d => AnswerAtGate(d),
         Decision.LearnAtlas d when Atlas != null => Atlas.Learn(d.Talent),
         Decision.RefundAtlas when Atlas != null => Atlas.Refund(Hero),
         Decision.Sign d => Sign(d),

@@ -176,17 +176,17 @@ public sealed class PrayerComparisonTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void SoloPrayerBudget() => Compare(1);
+    public void SoloHeroesCanAffordEachPrayerAndWinThreeCrownsWithoutPrayer() => Compare(1);
 
     [Theory]
     [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
-    public void SameBudgetForPrayerEquipmentAndSavings(int size) => Compare(size);
+    public void PartiesCanAffordEachPrayerAndWinThreeCrownsWithoutPrayer(int size) => Compare(size);
 
     private void Compare(int size)
     {
-        int unassisted = 0;
+        int thirdCrownsWithoutPrayer = 0;
         foreach (Prayer prayer in Prayers.All)
         {
             var cases = from team in Enumerable.Range(0, Teams.Length)
@@ -209,9 +209,9 @@ public sealed class PrayerComparisonTests(ITestOutputHelper output)
                 if (spend == Spend.Prayer)
                     Assert.True(rows.Sum(r => r.Bought) > 0);
                 else
-                    unassisted += rows.Count(r => r.Crowns == Atlas.LastRank);
+                    thirdCrownsWithoutPrayer += rows.Count(r => r.Crowns == Atlas.LastRank);
             }
         }
-        Assert.True(unassisted > 0);
+        Assert.True(thirdCrownsWithoutPrayer > 0, $"No team of size {size} won three crowns without a prayer.");
     }
 }

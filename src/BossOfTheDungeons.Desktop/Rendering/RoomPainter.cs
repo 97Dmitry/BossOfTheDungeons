@@ -108,7 +108,7 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
         {
             string targets = string.Join(" ", battle.Signals.Where(s => s.Enemy == e.Index).Select(s => $"Г{s.Seat + 1}"));
             Panel(Card(e.Index, foes), $"В{e.Index + 1}  {e.Name}", e.Health, e.MaxHealth, e.Initiative,
-                e.Readiness, e.Blocking ? "Блок" : e.Health <= 0 ? "Пал" : $"Стадия {e.Phase}", e.Effects,
+                e.Readiness, e.Blocking ? "Блок" : e.Health <= 0 ? "Пал" : $"Фаза {e.Phase}", e.Effects,
                 targets.Length > 0, targets.Length > 0 ? $"Цель · {targets}" : "");
         }
         c.Fill(0, Height, Stage.Width, Stage.Height - Height, Ink);
@@ -146,7 +146,7 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
         else if (net.ActionId?.StartsWith("signal:", StringComparison.Ordinal) == true)
             c.Label("Сигнал без траты хода", Preview.Center.X, Preview.Y + 14, 24, Teal, Preview.Width, true);
         if (battle.Brace == null)
-            c.Label("Клик по карточке · выбрать действие", 670, 766, 22, Muted, 488);
+            c.Label("Щёлкните по карточке, чтобы выбрать действие", 670, 766, 22, Muted, 488);
         c.Button(Accept, net.Busy ? "Подождите…" : "Подтвердить", true);
         c.Button(Back, "Esc   Назад", false);
     }

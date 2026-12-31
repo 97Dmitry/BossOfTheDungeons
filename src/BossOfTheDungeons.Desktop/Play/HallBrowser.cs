@@ -90,7 +90,7 @@ internal sealed class HallBrowser(WorkshopSession session, bool recording = fals
         if (Designer is { } designer) { designer.Reload(); return; }
         var error = session.Reload();
         LoadFailed = error != null;
-        Message = error == null ? "Набор обновлён." : $"Осталась предыдущая версия. {error}";
+        Message = error == null ? "Набор обновлён." : $"Игра сохранила прежний набор в памяти. {error}";
         if (LoadFailed) return;
         _preview = Pack.Start;
         Selected = 0;

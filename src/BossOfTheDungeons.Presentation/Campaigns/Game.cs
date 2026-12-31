@@ -15,7 +15,7 @@ internal sealed class Game(Menu menu, ICampaignStore? store, int? seed)
             menu.Show("Не удалось открыть поход", new Panel
             {
                 { Terminal.SafeText(error), Tone.Red },
-                "Если файл доступен, выйдите из игры и сделайте резервную копию перед новым походом.",
+                "Перед новым походом выйдите из игры и по возможности скопируйте файл сохранения.",
                 { Terminal.SafeText(store!.Location), Tone.Dim }
             });
         }
@@ -71,7 +71,7 @@ internal sealed class Game(Menu menu, ICampaignStore? store, int? seed)
             {
                 0 => "Журнал заполнен · только просмотр",
                 <= 128 and int left => $"Журнал · Осталось решений: {left}",
-                _ => campaign.Archive?.Error == null ? null : "Ошибка хроники · откройте «Хронику»"
+                _ => campaign.Archive?.Error == null ? null : "Ошибка Хроники · проверьте запись"
             };
     }
 
@@ -170,7 +170,7 @@ internal sealed class Session(CampaignSession campaign, Menu menu, Action refres
         {
             DecisionStatus.JournalFull => "Доступен только просмотр похода.",
             DecisionStatus.ExitReserved => "Последняя запись нужна, чтобы выйти с добычей.",
-            _ => $"Для боя не хватает места в журнале. Нужно свободных записей — {result.RequiredEntries}."
+            _ => $"В журнале мало места. Для боя нужно записей — {result.RequiredEntries}."
         };
         var panel = new Panel { message };
         if (Run.State == CampaignState.Crossroads) panel.Add("Заберите добычу в убежище.", Tone.Gold);

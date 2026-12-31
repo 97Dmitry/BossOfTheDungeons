@@ -14,9 +14,9 @@ public sealed class RelayIdentity : IDisposable
     private const UnixFileMode Secret = UnixFileMode.UserRead | UnixFileMode.UserWrite;
     private const UnixFileMode DirectoryMode = Secret | UnixFileMode.UserExecute;
     private const string ServerAuth = "1.3.6.1.5.5.7.3.1";
-    private const string Permissions = "Ограничьте доступ к каталогу и файлам ретранслятора владельцем.";
-    private const string InvalidKey = "Нужен файл ключа из 64 заглавных шестнадцатеричных знаков.";
-    private const string InvalidCertificate = "Проверьте сертификат, ключ, имя и срок действия. Для смены выберите новый каталог.";
+    private const string Permissions = "Оставьте доступ к каталогу и файлам ретранслятора только владельцу.";
+    private const string InvalidKey = "В host.key должно быть 64 знака. Допустимы цифры от 0 до 9 и заглавные буквы от A до F.";
+    private const string InvalidCertificate = "Проверьте имя хоста и срок действия сертификата. Убедитесь, что host.key и relay.pfx взяты из одного каталога.";
 
     internal X509Certificate2 Certificate { get; }
     internal string Fingerprint { get; }
@@ -41,8 +41,8 @@ public sealed class RelayIdentity : IDisposable
         string host = advertised.IdnHost;
         var key = new FileInfo(Path.Combine(folder.FullName, "host.key"));
         var pfx = new FileInfo(Path.Combine(folder.FullName, "relay.pfx"));
-        // CreateNew reserves the pair for one operator. A partial write or a
-        // missing member on restart requires explicit operator intervention.
+        // A missing file may belong to a live installation. Only an empty directory
+        // authorizes issuing a new pair. CreateNew prevents concurrent replacement.
         if (!folder.EnumerateFileSystemInfos().Any())
         {
             string secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
@@ -51,7 +51,7 @@ public sealed class RelayIdentity : IDisposable
             Create(pfx, data);
         }
         else if (!key.Exists || !pfx.Exists)
-            throw new InvalidDataException("Нужны оба файла ретранслятора. Для первого запуска выберите пустой каталог.");
+            throw new InvalidDataException("Не хватает host.key или relay.pfx. Восстановите пару из резервной копии. Для первого запуска выберите пустой каталог.");
 
         CheckAccess(key);
         CheckAccess(pfx);

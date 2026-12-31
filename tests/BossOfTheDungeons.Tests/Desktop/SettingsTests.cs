@@ -100,7 +100,7 @@ public sealed class SettingsTests
     }
 
     [Fact]
-    public void TheFullSliderThumbAndWheelWorkAtBothEndsOfTheRail()
+    public void TheVolumeThumbReachesBothLimitsAndTheWheelMovesFivePointsBack()
     {
         var panel = new SettingsPanel(new());
         panel.Read(Size, new KeyboardState(Keys.F9), default, default, true);

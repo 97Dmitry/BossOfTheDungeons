@@ -69,7 +69,7 @@ public sealed class NameScreenTests
     [InlineData(5)]
     [InlineData(9)]
     [InlineData(13)]
-    public void NewMeetingsOpenAtTodaysQuestionEvenWithOlderEntries(int floor)
+    public void TheCurrentMeetingOpensFirstEvenWhenEarlierAnswersAreArchived(int floor)
     {
         var run = EchoCheckpoint.Before(floor);
         var meeting = run.Story[^1];
@@ -89,7 +89,7 @@ public sealed class NameScreenTests
     [InlineData(StoryChoice.Give)]
     [InlineData(StoryChoice.Keep)]
     [InlineData(StoryChoice.Pass)]
-    public void TheFinalConversationMatchesTheArchiveEvenIfYouWalkedPastThePlate(StoryChoice choice)
+    public void TheArchivePreservesTheGateEpilogueEvenWhenThePlaqueWasSkipped(StoryChoice choice)
     {
         var run = EchoCheckpoint.Before(1);
         int prefix = run.History.Count;

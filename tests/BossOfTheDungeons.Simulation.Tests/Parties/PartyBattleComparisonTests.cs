@@ -121,7 +121,7 @@ public sealed class PartyBattleComparisonTests(ITestOutputHelper output)
     ];
 
     [Fact]
-    public void CompareScalingChallengeAndBandagesAgainstTheSameRooms()
+    public void ScalingLengthensBattlesAndChallengeDrawsHitsToTheFirstHero()
     {
         var sources = Sources();
         var samples = Depths.SelectMany(d => Enumerable.Range(First, Count).Select(seed => (Room: Room(d, seed), Seed: seed))).ToArray();
@@ -153,7 +153,7 @@ public sealed class PartyBattleComparisonTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void CompareOpeningLossesAtOneTenthHealth()
+    public void HeroesAtOneTenthHealthCanFallBeforeAnyPlayerActs()
     {
         var sources = Sources();
         // Artificial carry-over damage isolates risk before the first legal action.

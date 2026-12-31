@@ -15,7 +15,7 @@ internal sealed partial class WorkshopInspector
     private static string Opponent(EnemySource enemy) =>
         $"{TypeOf(enemy.Kind).Name} · жизнь {enemy.Life}, сила {enemy.Strength}";
 
-    private Panel Roster(EncounterSource encounter)
+    private Panel EncounterDetails(EncounterSource encounter)
     {
         var panel = new Panel { { encounter.Id, Tone.Gold } };
         foreach (var foe in encounter.Enemies) panel.Add(Opponent(foe), Tone.Red);
@@ -25,17 +25,17 @@ internal sealed partial class WorkshopInspector
         return panel;
     }
 
-    private void Encounters(int hall = -1)
+    private void BrowseEncounters(int hall = -1)
     {
         int selected = hall < 0 ? 0 : Array.FindIndex(Source.Encounters, x => x.Id == Source.Halls[hall].Encounter);
         while (Active)
         {
             var list = Source.Encounters;
             var options = list.Select(e => new Option(e.Id, $"{e.Enemies.Length}/3")).ToArray();
-            selected = Pick(hall < 0 ? "Встречи" : "Назначить встречу", options, i => Roster(list[i]),
+            selected = Pick(hall < 0 ? "Встречи" : "Назначить встречу", options, i => EncounterDetails(list[i]),
                 selected, i => PortraitOf(list[i].Enemies[0].Kind));
             if (selected < 0) return;
-            if (hall < 0) Encounter(selected);
+            if (hall < 0) EditEncounter(selected);
             else
             {
                 var origin = Source.Halls[hall];
@@ -46,7 +46,7 @@ internal sealed partial class WorkshopInspector
         }
     }
 
-    private void Encounter(int encounter)
+    private void EditEncounter(int encounter)
     {
         int selected = 0;
         while (Active)
@@ -57,21 +57,21 @@ internal sealed partial class WorkshopInspector
             options.Add(new("+ Противник", Color: Tone.Teal, Blocked: count == 3 ? "В группе до трёх врагов." : null));
             options.Add(new("Идентификатор"));
             options.Add(new("Удалить встречу", Color: Tone.Ember));
-            selected = Pick($"Встреча · {battle.Id}", options, _ => Roster(battle), selected,
+            selected = Pick($"Встреча · {battle.Id}", options, _ => EncounterDetails(battle), selected,
                 i => i < count ? PortraitOf(battle.Enemies[i].Kind) : null);
             if (selected < 0) return;
-            if (selected < count) Enemy(encounter, selected);
+            if (selected < count) EditEnemy(encounter, selected);
             else if (selected == count)
             {
-                if (Apply(Editor.AddEnemy(encounter))) Enemy(encounter, count);
+                if (Apply(Editor.AddEnemy(encounter))) EditEnemy(encounter, count);
             }
             else if (selected == count + 1)
-                Text("Идентификатор встречи", battle.Id, 32, x => Editor.RenameEncounter(encounter, x));
+                EditText("Идентификатор встречи", battle.Id, 32, x => Editor.RenameEncounter(encounter, x));
             else if (menu.Confirm("Удалить встречу?", battle.Id, "Удалить") && Apply(Editor.RemoveEncounter(encounter))) return;
         }
     }
 
-    private static Panel Creature(EnemySource enemy)
+    private static Panel EnemyDetails(EnemySource enemy)
     {
         var type = TypeOf(enemy.Kind);
         var panel = new Panel
@@ -85,7 +85,7 @@ internal sealed partial class WorkshopInspector
         return panel;
     }
 
-    private void Enemy(int encounter, int index)
+    private void EditEnemy(int encounter, int index)
     {
         int selected = 0;
         while (Active)
@@ -96,18 +96,18 @@ internal sealed partial class WorkshopInspector
                 new("Удалить противника", Color: Tone.Ember, Blocked: Source.Encounters[encounter].Enemies.Length == 1
                     ? "Оставьте хотя бы одного противника." : null)
             ];
-            selected = Pick($"Противник · {TypeOf(foe.Kind).Name}", options, _ => Creature(foe), selected, _ => PortraitOf(foe.Kind));
+            selected = Pick($"Противник · {TypeOf(foe.Kind).Name}", options, _ => EnemyDetails(foe), selected, _ => PortraitOf(foe.Kind));
             switch (selected)
             {
                 case 0:
                     var kinds = WorkshopCatalog.Enemies.Keys.Order(StringComparer.Ordinal).ToArray();
                     int choice = Pick("Вид противника", kinds.Select(id => new Option(TypeOf(id).Name, id)).ToArray(),
-                        i => Creature(foe with { Kind = kinds[i] }), Array.IndexOf(kinds, foe.Kind), i => PortraitOf(kinds[i]));
+                        i => EnemyDetails(foe with { Kind = kinds[i] }), Array.IndexOf(kinds, foe.Kind), i => PortraitOf(kinds[i]));
                     if (choice >= 0 && foe.Kind != kinds[choice])
                         Apply(Editor.SetEnemy(encounter, index, foe with { Kind = kinds[choice] }));
                     break;
-                case 1: Number("Жизнь", foe.Life, 1, 5000, x => Editor.SetEnemy(encounter, index, foe with { Life = x })); break;
-                case 2: Number("Сила", foe.Strength, 1, 200, x => Editor.SetEnemy(encounter, index, foe with { Strength = x })); break;
+                case 1: EditNumber("Жизнь", foe.Life, 1, 5000, x => Editor.SetEnemy(encounter, index, foe with { Life = x })); break;
+                case 2: EditNumber("Сила", foe.Strength, 1, 200, x => Editor.SetEnemy(encounter, index, foe with { Strength = x })); break;
                 case 3:
                     if (menu.Confirm("Убрать противника?", Opponent(foe), "Убрать") && Apply(Editor.RemoveEnemy(encounter, index))) return;
                     break;
@@ -119,27 +119,27 @@ internal sealed partial class WorkshopInspector
     private static string Prize(RewardSource reward) =>
         WorkshopText.Prize(new(reward.Gold, reward.Experience, reward.Shards, reward.HealPercent, []));
 
-    private Panel Value(RewardSource reward)
+    private Panel RewardDetails(RewardSource reward)
     {
         var panel = new Panel { { reward.Id, Tone.Teal }, { Prize(reward), Tone.Gold } };
         foreach (var hall in Source.Halls)
             foreach (var exit in hall.Exits.Where(e => e.Reward == reward.Id))
                 panel.Add($"{hall.Name} → {exit.Name}");
         if (panel.Count == 2) panel.Add("Не назначена");
-        panel.Hint("Отдельную копию можно создать в меню выхода. Хотя бы одно значение должно быть положительным.");
+        panel.Hint("Укажите хотя бы одно число больше нуля. Чтобы изменить награду одного выхода, создайте копию в его меню.");
         return panel;
     }
 
-    private void Rewards(int hall = -1, int exit = -1)
+    private void BrowseRewards(int hall = -1, int exit = -1)
     {
         int selected = hall < 0 ? 0 : Array.FindIndex(Source.Rewards, x => x.Id == Source.Halls[hall].Exits[exit].Reward);
         while (Active)
         {
             var list = Source.Rewards;
             selected = Pick(hall < 0 ? "Награды" : "Назначить награду",
-                list.Select(r => new Option(r.Id, Color: Tone.Gold)).ToArray(), i => Value(list[i]), selected);
+                list.Select(r => new Option(r.Id, Color: Tone.Gold)).ToArray(), i => RewardDetails(list[i]), selected);
             if (selected < 0) return;
-            if (hall < 0) Reward(selected);
+            if (hall < 0) EditReward(selected);
             else
             {
                 var door = Source.Halls[hall].Exits[exit];
@@ -150,7 +150,7 @@ internal sealed partial class WorkshopInspector
         }
     }
 
-    private void Reward(int index)
+    private void EditReward(int index)
     {
         int selected = 0;
         while (Active)
@@ -161,14 +161,14 @@ internal sealed partial class WorkshopInspector
                 new("Осколки", reward.Shards.ToString()), new("Лечение", $"{reward.HealPercent}%"),
                 new("Идентификатор"), new("Удалить награду", Color: Tone.Ember)
             ];
-            selected = Pick($"Награда · {reward.Id}", options, _ => Value(reward), selected);
+            selected = Pick($"Награда · {reward.Id}", options, _ => RewardDetails(reward), selected);
             switch (selected)
             {
-                case 0: Number("Золото", reward.Gold, 0, 500, x => Editor.SetReward(index, reward with { Gold = x })); break;
-                case 1: Number("Опыт", reward.Experience, 0, 500, x => Editor.SetReward(index, reward with { Experience = x })); break;
-                case 2: Number("Осколки", reward.Shards, 0, 50, x => Editor.SetReward(index, reward with { Shards = x })); break;
-                case 3: Number("Лечение в процентах", reward.HealPercent, 0, 100, x => Editor.SetReward(index, reward with { HealPercent = x })); break;
-                case 4: Text("Идентификатор награды", reward.Id, 32, x => Editor.SetReward(index, reward with { Id = x })); break;
+                case 0: EditNumber("Золото", reward.Gold, 0, 500, x => Editor.SetReward(index, reward with { Gold = x })); break;
+                case 1: EditNumber("Опыт", reward.Experience, 0, 500, x => Editor.SetReward(index, reward with { Experience = x })); break;
+                case 2: EditNumber("Осколки", reward.Shards, 0, 50, x => Editor.SetReward(index, reward with { Shards = x })); break;
+                case 3: EditNumber("Лечение в процентах", reward.HealPercent, 0, 100, x => Editor.SetReward(index, reward with { HealPercent = x })); break;
+                case 4: EditText("Идентификатор награды", reward.Id, 32, x => Editor.SetReward(index, reward with { Id = x })); break;
                 case 5:
                     if (menu.Confirm("Удалить награду?", reward.Id, "Удалить") && Apply(Editor.RemoveReward(index))) return;
                     break;

@@ -138,7 +138,7 @@ public sealed class DesignerTests : IDisposable
     }
 
     [Fact]
-    public void InvalidInputAndReloadAndClosePromptsCannotLoseUnsavedChanges()
+    public void CancellingReloadOrClosePreservesUnsavedHallEdits()
     {
         Fill(3, "Нельзя");
         Assert.NotNull(Designer.Error);

@@ -10,7 +10,7 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
     public void Draw(Layout view, Forecast? turn, Panel written, int commands)
     {
         var after = turn?.Next;
-        view.Heading(view.Wide ? Result(view.ResultWidth) : null);
+        view.Heading(view.Wide ? LatestOutcome(view.ResultWidth) : null);
         if (view.Page.Options[view.Choice].Blocked is { } reason)
             written.Insert(0, new Line($"× {reason}", Tone.Red));
         var cue = view.Choice <= commands ? _note : null;
@@ -72,7 +72,7 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         }
     }
 
-    private string? Result(int width)
+    private string? LatestOutcome(int width)
     {
         if (previous != null) return Outcome(previous, width);
         if (battle.HeroActions != 0 || battle.Drank || battle.OpeningEvents.Count == 0) return null;
@@ -82,7 +82,7 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
             : Layout.Clip("До хода · откройте журнал боя", width);
     }
 
-    // Compare settled states: damage events also include hits absorbed by the barrier.
+    // Damage events include absorbed hits. The final health change excludes them.
     private static string Outcome(PlayedTurn turn, int width)
     {
         static string Signed(int value) => $"{value:+0;−0;0}";
@@ -294,7 +294,7 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
         if (battle.Wounds.Active.Count > 0)
             c.Text(1, y++, c.Width - 2, $"Раны: {Labels.ShortEffects(battle.Wounds.Active.Select(e => e.Kind), c.Width - 8)}", Tone.Red);
         // Keep the outcome, two choices, forecast heading and two forecast rows visible.
-        var result = Result(c.Width - 2);
+        var result = LatestOutcome(c.Width - 2);
         int statusRows = view.Bottom - y - alive.Length - 5 - (gate ? 1 : 0) -
             (result != null ? 1 : 0) - (_note != null && inline == null ? 1 : 0);
         foreach (int slot in alive)

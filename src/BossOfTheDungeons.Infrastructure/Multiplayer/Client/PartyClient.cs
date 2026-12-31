@@ -81,7 +81,7 @@ public sealed class PartyClient : IAsyncDisposable, IHandoffSource
             .WithServerTimeout(TimeSpan.FromSeconds(15))
             .Build();
         var client = new PartyClient(connection, transport, outer);
-        connection.On<RoomView>("Update", view => update(client.Checked(view)));
+        connection.On<RoomView>("Update", view => update(client.CheckModCompatibility(view)));
         connection.Closed += _ =>
         {
             onClosed();
@@ -152,9 +152,9 @@ public sealed class PartyClient : IAsyncDisposable, IHandoffSource
         return Invoke("Join", request);
     }
 
-    // Admission also produces pushed snapshots, sometimes before Join returns.
-    // Refuse to display or execute commands for a different local ruleset.
-    private RoomView Checked(RoomView view)
+    // A push may arrive before Join returns. Check the pack in both paths
+    // before showing choices the local rules cannot resolve.
+    private RoomView CheckModCompatibility(RoomView view)
     {
         if (view.Seat < 0 || ModStamp.Difference(view.Mod, _mod) is not { } error) return view;
         return new(view.Attempt, view.Generation, view.Revision, long.MaxValue, -1, [error], []);
@@ -168,7 +168,7 @@ public sealed class PartyClient : IAsyncDisposable, IHandoffSource
         var reply = await _connection.InvokeAsync<Reply>(method, request, timeout.Token);
         if (reply.State is { } view)
         {
-            var safe = Checked(view);
+            var safe = CheckModCompatibility(view);
             if (!ReferenceEquals(view, safe)) return new(false, safe.Lines[0], safe, reply.Id);
         }
         return reply;

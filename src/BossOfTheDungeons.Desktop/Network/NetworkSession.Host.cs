@@ -13,13 +13,13 @@ namespace BossOfTheDungeons.Desktop.Network;
 
 internal sealed partial class NetworkSession
 {
-    private const string ArchiveWarning = "Не удалось обновить хронику. Попробуйте обновить её из сохранения.";
+    private const string ArchiveWriteWarning = "Не удалось записать итог в Хронику. В Хронике выберите «Обновить из сохранения».";
 
     private async Task HostWorkshop(string address, int? players, int? seed, HallPack pack)
     {
         players ??= 2 + await Pick("Размер отряда", [.. Enumerable.Range(2, 3)
             .Select(i => new Choice($"{i} героя", $"«{pack.Name}» · {pack.Id} · сид {seed ?? 37}. " +
-                "Поделитесь набором заранее. Комната не сохраняется."))]);
+                "Отправьте набор всем игрокам заранее. После закрытия комнаты продолжить поход нельзя."))]);
         var member = await Member();
         await using var server = await Open(address);
         await PlayRoom(server, new PartyRoom(member, players, seed, pack, new PartyBoard()), null);
@@ -28,14 +28,14 @@ internal sealed partial class NetworkSession
     private async Task Host(string address, string? path, int? players, int? seed)
     {
         bool interactive = path == null;
-        path ??= await Ask("Файл отряда", Trust + " Укажите существующий поход для продолжения или новое имя файла.", "party.sqlite");
+        path ??= await Ask("Файл отряда", HandoffPrivacy + " Чтобы продолжить, выберите сохранение отряда. Для нового похода укажите новое имя файла.", "party.sqlite");
         Wait("Проверяем поход");
         var store = PartyStore(path);
         using var session = store.OpenSession();
         var saved = store.ReadNetwork();
         if (saved?.Status == HostStatus.Waiting)
         {
-            await Inform("Копия ждёт разрешения. Выберите «Восстановить передачу» с приглашением прежнего хоста.");
+            await Inform("Нет разрешения от прежнего хоста. Выберите «Восстановить передачу» и введите его приглашение.");
             return;
         }
         PartyMember? member = null;
@@ -43,7 +43,7 @@ internal sealed partial class NetworkSession
         {
             if (Path.Exists(store.Location)) throw new InvalidDataException();
             players ??= 2 + await Pick("Размер отряда", [.. Enumerable.Range(2, 3)
-                .Select(i => new Choice($"{i} героя", "Состав сохранится после подтверждения всех участников."))]);
+                .Select(i => new Choice($"{i} героя", "Подтвердите состав, когда все войдут в комнату."))]);
             member = await Member();
         }
         else if (interactive) seed = null;
@@ -70,7 +70,7 @@ internal sealed partial class NetworkSession
         room.Updated += (client, view) =>
         {
             if (client == PartyRoom.Local)
-                feed.Publish(archive?.Error == null ? view : view with { Lines = [ArchiveWarning, .. view.Lines] });
+                feed.Publish(archive?.Error == null ? view : view with { Lines = [ArchiveWriteWarning, .. view.Lines] });
         };
         server.Start(room);
         feed.Publish(room.HostView());
@@ -78,6 +78,6 @@ internal sealed partial class NetworkSession
             server: server);
         if (disconnected)
             await Inform(_pack != null ? "Связь с ретранслятором потеряна. Для новой попытки снова соберите отряд." :
-                "Связь с ретранслятором потеряна. Откройте комнату заново с тем же файлом и отправьте игрокам новое приглашение и отпечаток.");
+                "Связь с ретранслятором потеряна. Откройте комнату с тем же файлом. Отправьте новое приглашение и отдельно передайте отпечаток.");
     }
 }

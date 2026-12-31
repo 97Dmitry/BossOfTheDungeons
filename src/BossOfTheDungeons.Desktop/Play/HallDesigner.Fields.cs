@@ -6,16 +6,16 @@ namespace BossOfTheDungeons.Desktop.Play;
 
 internal sealed partial class HallDesigner
 {
-    private const string IdRule = "До 32 знаков. Начните со строчной латинской буквы. Затем буквы, цифры и дефис.";
+    private const string IdRule = "До 32 знаков. Начните со строчной латинской буквы. Далее — строчные латинские буквы, цифры и дефис.";
     private const string SymbolRule = "Один видимый знак ASCII, например #, @, * или Y.";
 
     public string Guidance => Tab switch
     {
-        Inspector.Enemies => $"Встреча «{Hall.Encounter}» · залов с ней {Source.Halls.Count(h => h.Encounter == Hall.Encounter)}. Создайте копию для отдельной правки.",
-        Inspector.Reward => $"Награда «{Exit.Reward}» · выходов с ней {Source.Halls.Sum(h => h.Exits.Count(e => e.Reward == Exit.Reward))}. Копия меняет только этот выход.",
+        Inspector.Enemies => $"Встреча «{Hall.Encounter}» · залов с ней {Source.Halls.Count(h => h.Encounter == Hall.Encounter)}. Для правки только в этом зале создайте копию.",
+        Inspector.Reward => $"Награда «{Exit.Reward}» · выходов с ней {Source.Halls.Sum(h => h.Exits.Count(e => e.Reward == Exit.Reward))}. Для правки только на этом выходе создайте копию.",
         Inspector.Exit => Exit.Description,
         Inspector.Hall => Hall.Description,
-        _ => "Удалить можно только свободные встречи и награды. У назначенных сначала замените связь."
+        _ => "Чтобы удалить встречу или награду, сначала замените её во всех залах."
     };
 
     private InspectorRow Text(string label, string value, Func<string, string?> submit, string hint = "До 36 знаков.") =>
@@ -171,7 +171,7 @@ internal sealed partial class HallDesigner
         Number("Сид пробы", Seed, int.MinValue, int.MaxValue, n => { _session.Seed = n; return null; }),
         new("Удалить встречу", "Выбрать свободную", () => Unused(true)),
         new("Удалить награду", "Выбрать свободную", () => Unused(false)),
-        new("Прочитать файл", "F5", Reload),
+        new("Перечитать файл", "F5", Reload),
         new("Записать копию", "Ctrl+Shift+S", () => Save(true))
     ];
 
@@ -180,10 +180,10 @@ internal sealed partial class HallDesigner
         var free = encounters
             ? Source.Encounters.Where(e => !Source.Halls.Any(h => h.Encounter == e.Id)).Select(e => e.Id).ToArray()
             : Source.Rewards.Where(r => !Source.Halls.Any(h => h.Exits.Any(e => e.Reward == r.Id))).Select(r => r.Id).ToArray();
-        if (free.Length == 0) { Report("Нет свободных объектов."); return; }
+        if (free.Length == 0) { Report(encounters ? "Все встречи назначены залам." : "Все награды назначены выходам."); return; }
         Error = null;
         Highlight = 0;
-        Picker = new("Удалить свободный объект", [.. free.Select(id => new DraftOption(id))], i =>
+        Picker = new(encounters ? "Удалить встречу" : "Удалить награду", [.. free.Select(id => new DraftOption(id))], i =>
             Ask($"Удалить «{free[i]}»?", () => Apply(encounters
                 ? _editor.RemoveEncounter(Array.FindIndex(Source.Encounters, e => e.Id == free[i]))
                 : _editor.RemoveReward(Array.FindIndex(Source.Rewards, r => r.Id == free[i])))));

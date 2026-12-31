@@ -152,7 +152,7 @@ public sealed class CourtyardTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void TwoClientsCanRestartOnEitherSideOfTheChoiceWithoutChangingTheRoute(bool open)
+    public void DesktopReloadsTheTerminalWellChoiceWithoutChangingTheRoute(bool open)
     {
         var original = BeforeWell();
         var directory = Directory.CreateTempSubdirectory("botd-well-");

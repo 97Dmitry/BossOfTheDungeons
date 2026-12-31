@@ -44,7 +44,7 @@ public sealed partial class Character
     public int Experience { get; private set; }
     public int ResistancePenalty { get; internal set; }
 
-    // Keep an exact fraction across loadout changes; equipping gear never heals by rounding.
+    // Rounding after each change would let the hero heal by swapping gear.
     public decimal LifeFraction { get; private set; } = 1;
     public int Health => LifeAt(Stats().Life);
     public bool Alive => LifeFraction > 0;

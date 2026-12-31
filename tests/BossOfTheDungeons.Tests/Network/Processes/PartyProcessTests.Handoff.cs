@@ -103,7 +103,7 @@ public sealed partial class PartyProcessTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task ReopenAfterReleaseEvenIfActivationOrAcknowledgementWasLost(bool activated)
+    public async Task RestartRecoversTheReleasedHostAfterLostActivationOrAcknowledgement(bool activated)
     {
         var folder = Directory.CreateTempSubdirectory("botd-redeliver-");
         try

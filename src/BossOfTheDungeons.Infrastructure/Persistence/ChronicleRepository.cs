@@ -65,12 +65,12 @@ internal sealed class ChronicleRepository(SaveDbContext db)
             header.Discoveries != count || discoveries.Sum(group => group.Count()) != count) throw Corrupt();
 
         var book = new RunBook(header.Version, attempts.ToImmutable(), records.ToImmutable(), achievements, knowledge);
-        return Checked(book);
+        return ValidateChronicle(book);
     }
 
     private static string Encode<T>(T value) => JsonSerializer.Serialize(value, RunBookJson.Options);
 
-    private static RunBook Checked(RunBook book)
+    private static RunBook ValidateChronicle(RunBook book)
     {
         RunBookJson.Validate(book);
         Projection.CheckSize(JsonSerializer.SerializeToUtf8Bytes(book, RunBookJson.Options).Length);
@@ -79,7 +79,7 @@ internal sealed class ChronicleRepository(SaveDbContext db)
 
     internal void Write(RunBook book)
     {
-        Checked(book);
+        ValidateChronicle(book);
         // The archive has a separate lifetime and can be explicitly cleared
         // even when a damaged header prevents it from being read.
         db.Attempts.ExecuteDelete();

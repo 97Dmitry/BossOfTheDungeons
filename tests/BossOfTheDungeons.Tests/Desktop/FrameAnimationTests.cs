@@ -92,7 +92,7 @@ public sealed class FrameAnimationTests
     }
 
     [Fact]
-    public void WalkUsesDistanceAndPortraitUsesTimeBothFreezeWhenStill()
+    public void StillModeFreezesDistanceBasedStepsAndTimedPortraitFrames()
     {
         Assert.Equal([0, 1, 2, 3, 4, 0], Enumerable.Range(0, 6).Select(i => Frames.Walk(24 * i, true, false)));
         Assert.Equal(Frames.Ready, Frames.Walk(177, false, false));

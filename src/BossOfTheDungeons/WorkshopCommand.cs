@@ -17,20 +17,20 @@ internal static class WorkshopCommand
         {
             if (args is ["--mod-catalog"])
             {
-                Catalog();
+                PrintCatalog();
                 return 0;
             }
-            if (args.Length < 2 || !PathArgument(args[1])) return Usage();
+            if (args.Length < 2 || !IsFileArgument(args[1])) return Usage();
             switch (args)
             {
                 case ["--new-mod", var path]:
                     ModFile.CreateExample(path);
-                    Console.WriteLine("Набор создан. Измените файл и откройте его с --mod.");
+                    Console.WriteLine("Набор создан. Откройте его с --edit для правки или с --mod для игры.");
                     return 0;
                 case ["--check-mod", var path]:
-                    Describe(ModFile.Read(path));
+                    PrintRoute(ModFile.Read(path));
                     return 0;
-                case ["--check-mod", var path, "--replay", var journal] when PathArgument(journal):
+                case ["--check-mod", var path, "--replay", var journal] when IsFileArgument(journal):
                     var run = WorkshopRecording.Replay(journal, ModFile.Read(path));
                     Console.WriteLine($"Повтор выполнен. Сид {run.Seed} · зал «{run.Current.Name}» · решений {run.Journal.Steps.Length}.");
                     Console.WriteLine(!run.Finished ? "Попытка продолжается." :
@@ -54,7 +54,7 @@ internal static class WorkshopCommand
         Console.WriteLine("Мастерская залов\n1. Создать или изменить\n2. Испытать маршрут\n3. Собрать отряд\n4. Войти по приглашению\n0. Выйти");
         var choice = Console.ReadLine()?.Trim();
         if (choice is not ("1" or "2" or "3" or "4")) return 0;
-        Console.WriteLine(choice == "1" ? "Путь к набору. Для нового файла укажите имя с расширением .json." : "Путь к вашему файлу набора");
+        Console.WriteLine(choice == "1" ? "Укажите путь к набору или имя нового файла с расширением .json." : "Укажите путь к файлу набора.");
         var path = Console.ReadLine()?.Trim();
         if (string.IsNullOrEmpty(path)) return 0;
         if (choice is "3" or "4")
@@ -78,7 +78,7 @@ internal static class WorkshopCommand
                     seed = number;
                     i++;
                     break;
-                case "--record" when output == null && i + 1 < args.Length && PathArgument(args[i + 1]):
+                case "--record" when output == null && i + 1 < args.Length && IsFileArgument(args[i + 1]):
                     output = args[++i];
                     break;
                 case "--plain": plain = true; break;
@@ -88,7 +88,7 @@ internal static class WorkshopCommand
             }
         }
         if (File.Exists(output) || Directory.Exists(output))
-            throw new IOException("Для записи попытки укажите новое имя файла.");
+            throw new IOException("Этот путь уже занят. Для записи попытки укажите новое имя файла.");
         var session = edit ? ModFile.Edit(path, seed ?? 37) : ModFile.Open(path, seed ?? 37);
         WorkshopScreen.Open(session, plain, ascii, still, edit);
         if (output != null)
@@ -98,12 +98,12 @@ internal static class WorkshopCommand
                 WorkshopRecording.Write(output, journal);
                 Console.WriteLine("Журнал завершённой попытки записан.");
             }
-            else Console.WriteLine("Нет завершённой попытки для сохранённой версии набора.");
+            else Console.WriteLine("Чтобы записать решения, завершите попытку на сохранённой версии набора.");
         }
         return 0;
     }
 
-    private static void Catalog()
+    private static void PrintCatalog()
     {
         Console.WriteLine($"Регионы · схема {WorkshopCatalog.Schema}");
         foreach (var (id, depth) in WorkshopCatalog.Regions.OrderBy(p => p.Value))
@@ -119,7 +119,7 @@ internal static class WorkshopCommand
             Console.WriteLine($"  {id,-12} {Bestiary.Get(kind).Name}");
     }
 
-    private static void Describe(HallPack pack)
+    private static void PrintRoute(HallPack pack)
     {
         Console.WriteLine($"Набор «{pack.Name}» ({pack.Id}) проверен. Схема {pack.Schema} · залов {pack.Halls.Length} · вход {pack.Start.Id}.");
         Console.WriteLine($"SHA-256 {pack.Checksum}");
@@ -132,7 +132,7 @@ internal static class WorkshopCommand
         }
     }
 
-    private static bool PathArgument(string path) => !string.IsNullOrWhiteSpace(path) && !path.StartsWith("--", StringComparison.Ordinal);
+    private static bool IsFileArgument(string path) => !string.IsNullOrWhiteSpace(path) && !path.StartsWith("--", StringComparison.Ordinal);
 
     private static int Usage()
     {

@@ -101,7 +101,7 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
             _fitting.Draw(game, fitting, time, still, drag);
             c.Button(Stage.Back, "Esc   Назад", false);
             if (game.AdjustHint.Length > 0) c.Button(Stage.Adjust, $"← →   {game.AdjustHint}", false);
-            else Bottom(Workshop.Position(fitting.Slot));
+            else Bottom(EquipmentMenu.SlotName(fitting.Slot));
             return;
         }
         bool inspect = game.Screen == Screen.Inspect;

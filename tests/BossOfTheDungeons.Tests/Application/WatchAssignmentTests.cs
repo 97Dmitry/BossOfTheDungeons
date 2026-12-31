@@ -17,7 +17,7 @@ public sealed class WatchAssignmentTests
     [InlineData("")]
     [InlineData(" Ива")]
     [InlineData("Ива\nЛис")]
-    public void TheProfileMustMatchTheNameThatWillBeSaved(string player) =>
+    public void AssignmentRejectsBlankPaddedOrMultilinePlayerNames(string player) =>
         Assert.Throws<InvalidDataException>(() => Assignment(player));
 
     [Fact]

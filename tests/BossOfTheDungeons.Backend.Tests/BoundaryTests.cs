@@ -25,7 +25,7 @@ public sealed class BoundaryTests
     }
 
     [Fact]
-    public void TheDeployedApiHasNoDependencyOnTheGameExecutablePresentationOrLocalStorage()
+    public void ApiExcludesGameExecutablesPresentationAndLocalStorage()
     {
         var host = typeof(ServerProgram).Assembly;
         Assert.Same(host, typeof(WatchDatabase).Assembly);
@@ -61,7 +61,7 @@ public sealed class BoundaryTests
         Assert.Throws<ArgumentException>(() => new WatchClient(new Uri(address), new string('A', 64)));
 
     [Fact]
-    public async Task ClientRetriesTheExactSameSubmissionAndNeverFollowsRedirectsOrRetriesConflicts()
+    public async Task ClientRetriesIdenticalSubmissionsButStopsOnRedirectOrConflict()
     {
         var token = TestContext.Current.CancellationToken;
         var builder = WebApplication.CreateBuilder(["--urls", "http://127.0.0.1:0"]);

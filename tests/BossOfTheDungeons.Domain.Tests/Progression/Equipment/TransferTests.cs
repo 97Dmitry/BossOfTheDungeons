@@ -50,7 +50,7 @@ public sealed class TransferTests
     [Theory]
     [InlineData(0, 1)]
     [InlineData(1, 0)]
-    public void OnlyConfirmedValidTransfersRemoveTheCorrectDonorAndBindPermanently(int index, int donor)
+    public void AValidTransferConsumesTheDonorAndBindsItsAffixInEitherBagOrder(int index, int donor)
     {
         var run = Campaign.Start("Медь", CharacterClassEnum.Warrior, 31);
         var hero = run.Hero;

@@ -165,7 +165,7 @@ public sealed partial class PartyCampaignTests
     }
 
     [Fact]
-    public void OneMapOnePayerAndOneSealForAnEntireParty()
+    public void TheAtlasRefundChargesOnlyTheChosenPayerAndThePartyEarnsOneSeal()
     {
         var run = AtlasStart();
         Agree(run, new Decision.LearnAtlas(AtlasTalent.Guides));

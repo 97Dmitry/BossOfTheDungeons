@@ -24,10 +24,10 @@ internal sealed class MemoryCampaignStore(string path = "run.sqlite") : ICampaig
         public void Dispose() => owner._inUse = false;
     }
 
-    private static T? Decode<T>(byte[]? data, Func<Stream, T> read) where T : class
+    private static T? Decode<T>(byte[]? payload, Func<Stream, T> read) where T : class
     {
-        if (data == null) return null;
-        using var buffer = new MemoryStream(data, writable: false);
+        if (payload == null) return null;
+        using var buffer = new MemoryStream(payload, writable: false);
         return read(buffer);
     }
 

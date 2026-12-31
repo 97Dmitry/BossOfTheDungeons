@@ -94,7 +94,7 @@ public sealed class TrophyTests
     [Theory]
     [InlineData(SkillId.Crucible, Status.Burn)]
     [InlineData(SkillId.Sparks, Status.Bleed)]
-    public void KilnTechniquesRewardPreparingTheTarget(SkillId id, Status condition)
+    public void TheRequiredAilmentRaisesTheFirstKilnHitByOverHalf(SkillId id, Status condition)
     {
         var hero = Equipped(id);
         var state = Fight(hero, Foe());

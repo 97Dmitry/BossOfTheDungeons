@@ -29,7 +29,7 @@ public sealed partial class PartyRoom
         {
             case WriteOutcome.Indeterminate:
                 _stopped = true;
-                _writeError = "Неясно, сохранилось ли действие.";
+                _writeError = "Неясно, сохранилось ли действие. Игра остановлена. Хосту нужно заново открыть файл отряда и сверить последний ход.";
                 return false;
             case WriteOutcome.Unchanged:
                 _writeError = "Запись не удалась. Действие отменено. Проверьте доступ к файлу и место на диске.";

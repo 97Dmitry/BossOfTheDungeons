@@ -6,7 +6,7 @@ public sealed class RhythmComparisonTests(ITestOutputHelper output)
     [InlineData(CharacterClassEnum.Warrior, Ascendancy.Berserker)]
     [InlineData(CharacterClassEnum.Shadow, Ascendancy.Trickster)]
     [InlineData(CharacterClassEnum.Mage, Ascendancy.Elementalist)]
-    public void CompareAurasAndEmpowermentAtIdenticalGates(CharacterClassEnum heroClass, Ascendancy path)
+    public void EmpoweredCastsKeepManaAndChargeWithinLimitsForEachAura(CharacterClassEnum heroClass, Ascendancy path)
     {
         var build = Build.For(path);
         var openings = Enumerable.Range(700, 16).Select(seed =>

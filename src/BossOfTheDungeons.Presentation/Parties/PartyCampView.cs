@@ -186,7 +186,7 @@ internal sealed class PartyCampView
                         "Вход закроет обмен и тайный проход.", Tone.Ember);
                 if (room.Route == Route.Secret)
                 {
-                    panel.Add("В склепе вас ждёт босс с двумя фазами. Врата восьмого этажа останутся впереди.", Tone.Ember);
+                    panel.Add("У Сборщика долгов две фазы боя. Победа откроет седьмой этаж. На восьмом вас по-прежнему ждёт Вдова моста.", Tone.Ember);
                     if (room.Enemies[0].Type.Warning is { } warning) panel.Add(warning, Tone.Copper);
                 }
                 else if (room.Depth == Dungeon.SecretDepth && run.SecretUnlocked)
@@ -268,7 +268,7 @@ internal sealed class PartyCampView
             default:
                 panel.Title(Labels.Floor(run.DisplayDepth));
                 if (run.State == CampaignState.Camp && run.Atlas == null) Map(panel, run);
-                panel.Hint("За пройденный этаж все получают опыт. Добычу получают все, кто вступил в бой, даже если они пали.");
+                panel.Hint("За пройденный этаж опыт получат все. Добыча положена каждому участнику боя, даже павшему.");
                 panel.Hint("Павший голосует только за своё воскрешение. Если погибнут все, отряд спасёт лишь выбранная до боя молитва «О возврате».");
                 break;
         }

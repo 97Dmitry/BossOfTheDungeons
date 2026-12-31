@@ -44,8 +44,8 @@ public sealed partial class PartyBoard
                     {
                         lines.Add($"Сбор отряда. Мастерская · {lobby.PackName} · сид {lobby.Seed}");
                         lines.Add($"Набор «{mod.Id}» · схема {mod.Schema} · SHA-256 {mod.Checksum}");
-                        lines.Add("Подключённые игроки сверили набор. Бой начнётся после подтверждения состава.");
-                        lines.Add("Пробная добыча только у выживших. Без сохранения, передачи хоста и рейтинга.");
+                        lines.Add("У подключённых игроков один и тот же набор. Чтобы начать бой, подтвердите состав отряда.");
+                        lines.Add("Пробную добычу получат выжившие. В мастерской нет сохранений, передачи хоста и рейтинга.");
                     }
                     else
                     {
@@ -95,7 +95,7 @@ public sealed partial class PartyBoard
                     foreach (string absent in field.Absent) lines.Add($"{absent} · нет связи");
                     break;
                 case RoomSection.Pause pause:
-                    lines.Add("Пауза. Ждём всех живых героев. Когда они будут на связи, каждому нужно выбрать «Продолжить поход».");
+                    lines.Add("Пауза. Когда все живые герои вернутся на связь, каждому нужно выбрать «Продолжить поход».");
                     foreach (string ready in pause.Ready) lines.Add($"{ready} · готов продолжить");
                     Option(pause.Resume, "Продолжить поход");
                     break;
@@ -122,7 +122,7 @@ public sealed partial class PartyBoard
                     Option(offer.Cancel, "Отменить передачу");
                     break;
                 case RoomSection.Transferred transferred:
-                    lines.Add($"Передано · {transferred.Name} · поколение {transferred.Generation}. С файла прежнего хоста продолжить поход нельзя.");
+                    lines.Add($"Передано · {transferred.Name} · поколение {transferred.Generation}. Из файла прежнего хоста продолжить поход нельзя.");
                     lines.Add("Если передача прервалась, повторите доставку разрешения с тем же файлом. Для игры попросите приглашение у нового хоста.");
                     Option(transferred.Recover, "Повторить доставку разрешения");
                     break;

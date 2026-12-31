@@ -106,7 +106,7 @@ public sealed class LayoutTests
     }
 
     [Fact]
-    public void FullActionBarAndHazardStillLeaveSpaceForBothSidesAtEightyByTwentyFour()
+    public void BothSidesFitBesideAFullActionBarAndHazardAt80By24()
     {
         var hero = Arena.Hero();
         hero.GainExperience(1000);

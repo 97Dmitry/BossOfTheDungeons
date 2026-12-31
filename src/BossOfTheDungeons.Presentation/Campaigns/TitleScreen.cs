@@ -23,7 +23,7 @@ internal static class TitleScreen
     {
         var panel = new Panel { { $"Цель · {rules.Goal}", Tone.Gold } };
         if (rules.NoFlask)
-            panel.Add("Нельзя пить из фляги. Отдых, другие способы лечения и снятия состояний доступны.");
+            panel.Add("Пить из фляги нельзя. Можно отдыхать, лечиться и снимать состояния другими способами.");
         else if (rules.SelfReliant)
             panel.Add("Реакции запрещены в обоих наборах. Остальные поддержки, ауры и свойства вещей работают.");
         else if (rules.OneLife)
@@ -39,7 +39,7 @@ internal static class TitleScreen
     private static void Storage(Panel panel, string? chroniclePath)
     {
         if (chroniclePath == null) return;
-        panel.Add("В хронике останутся имя и класс, сид, режим, итог, открытия и рекорды.", Tone.Violet);
+        panel.Add("В Хронике останутся имя и класс героя, сид, режим, итог, открытия и рекорды.", Tone.Violet);
         panel.Add(Terminal.SafeText(chroniclePath), Tone.Dim);
     }
 
@@ -96,17 +96,17 @@ internal static class TitleScreen
                 switch (index - (run == null ? 0 : 1))
                 {
                     case 0:
-                        panel.Add($"Четыре хранителя · {Dungeon.CampaignDepth} этажей. Отнимите корону у Звонаря и откройте Эхо.");
+                        panel.Add($"Четыре хранителя · {Dungeon.CampaignDepth} этажей. Отнимите корону у Звонаря, чтобы открыть Эхо.");
                         panel.Hint("В кампании и Эхе гибель без молитвы о возврате завершит поход.");
                         Storage(panel, chroniclePath);
                         if (seed is { } number) panel.Hint(Labels.Seed(number));
                         break;
                     case 1:
-                        panel.Add("Как выбрать зал, пережить удар, усилить умения поддержками и подобрать снаряжение.");
+                        panel.Add("Как выбрать зал, пережить удар, связать умения с поддержками и подобрать снаряжение.");
                         panel.Hint("Нажмите ? во время похода, чтобы открыть справочник.");
                         break;
                     case 2:
-                        panel.Add("Без фляги · победите хранителя 16-го этажа, не выпив из фляги.");
+                        panel.Add("Без фляги · победите Звонаря на 16-м этаже. Пить из фляги нельзя.");
                         panel.Add("Своими руками · пройдите 24-й этаж без реакций.");
                         panel.Hint("Выберите одно испытание. Поражение завершает поход.");
                         Storage(panel, chroniclePath);
@@ -136,7 +136,7 @@ internal static class TitleScreen
                         panel.Hint("Каждому понадобится своя копия набора. Пробная добыча остаётся в мастерской.");
                         break;
                     default:
-                        panel.Add(save ? "Закрыть игру. При ошибке записи игра ещё раз попробует сохранить поход."
+                        panel.Add(save ? "Если поход не удалось сохранить, перед выходом игра повторит запись."
                             : "Поход не сохраняется. После выхода вернуться в него нельзя.");
                         break;
                 }
@@ -177,7 +177,7 @@ internal static class TitleScreen
             panel.Add(rhythm.Builds, Tone.Copper);
             panel.Add(rhythm.Effect);
             panel.Add($"Сила {stats.Strength}   Ловкость {stats.Dexterity}   Интеллект {stats.Intelligence}");
-            panel.Hint("Умения можно сменить в лагере. Таланты класса и усиление зависят от вашего выбора здесь.");
+            panel.Hint("Умения можно сменить в лагере. Выбранный класс определяет усиление и доступные подклассы.");
             return panel;
         }
 
@@ -238,7 +238,7 @@ internal static class TitleScreen
         }
         if (crowned)
         {
-            panel.Hint(run.Rules.HasGoal ? "Чтобы достичь цели, войдите в Эхо. В случае гибели поход закончится."
+            panel.Hint(run.Rules.HasGoal ? "Чтобы достичь цели, войдите в Эхо. Если погибнете, поход закончится."
                 : "Кампания завершена. В Эхе ещё 8 этажей с дополнительной угрозой. Хранители вернутся парами. Если погибнете без молитвы о возврате, поход закончится.");
             panel.Add("Перед 17-м и 21-м этажами нажмите C в лагере, чтобы выбрать контракт и награду.", Tone.Violet);
         }

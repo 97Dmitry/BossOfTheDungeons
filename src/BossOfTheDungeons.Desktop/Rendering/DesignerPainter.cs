@@ -178,7 +178,7 @@ internal sealed partial class DesignerPainter(BattlePainter actors, Canvas c, Co
         var issue = desk.Error ?? desk.Invalid ?? (desk.ReadFailed ? desk.Message : null);
         var hint = Over(Undo) ? "Ctrl+Z   Отменить" : Over(Redo) ? "Ctrl+Y   Вернуть" :
             Over(NewHall) ? $"Вставить зал за выходом «{desk.Exit.Name}»" :
-            "Нажмите или потяните ромб выхода, чтобы связать залы.";
+            "Чтобы связать залы, нажмите на ромб выхода или перетащите его к другому залу.";
         c.Label(issue ?? desk.Message ?? hint, 31, 742, 23, issue == null ? Teal : Coral, 1374);
         string shortcuts = desk.Conflict
             ? "Файл изменён извне     ·     Ctrl+Shift+S   Записать копию     ·     F5   Перечитать файл"

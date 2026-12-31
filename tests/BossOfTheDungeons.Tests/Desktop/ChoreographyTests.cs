@@ -7,7 +7,7 @@ namespace BossOfTheDungeons.Tests.Desktop;
 public class ChoreographyTests
 {
     [Fact]
-    public void TheWarriorPassesTheOtherFoesPlantsAtSlotThreeThenWithdrawsBeforeTheCounter()
+    public void WarriorReachesTheThirdEnemyAndWithdrawsBeforeTheCounter()
     {
         var before = Fight(Hero(), Foe(EnemyKind.Guard), Foe(EnemyKind.Bear), Foe(EnemyKind.Hound));
         BattleEvent[] events = [

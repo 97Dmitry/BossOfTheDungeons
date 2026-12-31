@@ -30,7 +30,7 @@ public static partial class GateStory
         };
     }
 
-    private static Meeting At(StoryChapter chapter) => chapter switch
+    private static Meeting MeetingFor(StoryChapter chapter) => chapter switch
     {
         StoryChapter.Gates => Nails,
         StoryChapter.Bridges => Ferry,
@@ -39,7 +39,7 @@ public static partial class GateStory
         _ => throw new ArgumentOutOfRangeException(nameof(chapter))
     };
 
-    public static string Label(Decision.Testimony order) => At(order.Chapter).Branch(order.Choice).Label;
+    public static string Label(Decision.Testimony order) => MeetingFor(order.Chapter).Branch(order.Choice).Label;
 
     internal static StoryPage[] Read(GateNames answers, int cleared, CampaignState state)
     {
@@ -48,7 +48,7 @@ public static partial class GateStory
         {
             int floor = GateNames.Floor(chapter);
             if (cleared < floor - 1) break;
-            var meeting = At(chapter);
+            var meeting = MeetingFor(chapter);
             var choice = answers.Answer(chapter);
             if (choice == StoryChoice.None && state == CampaignState.Camp && cleared == floor - 1)
             {

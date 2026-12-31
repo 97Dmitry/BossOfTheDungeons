@@ -121,8 +121,8 @@ public sealed partial class WorkshopEditor
         var door = origin.Exits[from < 0 ? 0 : exit];
         if (from >= 0)
             halls = Put(halls, from, origin with { Exits = Put(origin.Exits, exit, door with { Target = id }) });
-        var next = new ExitSource("out", "Дальше", "За дверью ждёт награда.", ">", from < 0 ? null : door.Target, door.Reward);
-        HallSource hall = new(id, $"Зал {halls.Length + 1}", "Впереди слышны шаги.", "H", origin.Region, [],
+        var next = new ExitSource("out", "Дальше", "На пороге видны следы сапог.", ">", from < 0 ? null : door.Target, door.Reward);
+        HallSource hall = new(id, $"Зал {halls.Length + 1}", "Под ногами хрустит битый камень.", "H", origin.Region, [],
             origin.Encounter, [next]);
         return Change(Source with { Halls = [.. halls, hall] });
     }
@@ -145,7 +145,7 @@ public sealed partial class WorkshopEditor
     {
         var origin = Source.Halls[hall];
         string id = NextId("exit", origin.Exits.Select(e => e.Id));
-        ExitSource door = new(id, $"Выход {origin.Exits.Length + 1}", "Пройти через ворота.", ">", null, Source.Rewards[0].Id);
+        ExitSource door = new(id, $"Выход {origin.Exits.Length + 1}", "На пороге видны следы сапог.", ">", null, Source.Rewards[0].Id);
         return SetHall(hall, origin with { Exits = [.. origin.Exits, door] });
     }
 

@@ -20,7 +20,7 @@ public sealed partial class PartyRoom
             // A lobby vote, pause or seat change can replace the visible menu
             // without advancing the durable revision. A receipt still wins over a stale view.
             if (request.Revision != Revision || request.Sequence is long sequence && sequence != _seats[seat].Sequence)
-                return Refuse("Ситуация изменилась. Выберите заново.");
+                return Refuse("Состояние отряда изменилось. Выберите действие заново.");
 
             return request.Preview ? Preview(seat, request) : Execute(seat, request);
         }
@@ -112,7 +112,7 @@ public sealed partial class PartyRoom
                 if (_discussion.Pending == null)
                     return Commit(seat, request, _discussion);
             }
-            else return Refuse("Голосование закрыто или вы ответили.");
+            else return Refuse("Голосование завершено или вы уже ответили.");
         }
         else if (action.StartsWith("signal:", StringComparison.Ordinal))
         {

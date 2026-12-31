@@ -1,6 +1,6 @@
 namespace BossOfTheDungeons.Tests.Simulation;
 
-// Only legal, replayable choices. Stop before training or shopping on the target floor.
+// Leave the target camp untouched so the caller can still choose a trade, prayer or route.
 internal static class CryptCheckpoint
 {
     internal static Campaign Before(int depth, CharacterClassEnum kind = CharacterClassEnum.Warrior,
@@ -21,7 +21,7 @@ internal static class CryptCheckpoint
 
     internal static void Prepare(Campaign run)
     {
-        void Choose(Decision order) => Assert.True(run.Play(order), $"{run.Seed}/{run.Depth} {order}");
+        void Choose(Decision order) => Assert.True(run.Play(order), $"Seed {run.Seed}, floor {run.Depth} rejected {order}.");
         var hero = run.Hero;
         var build = PartyTactics.Plan(hero.Class);
         if (hero.Rules.SelfReliant)

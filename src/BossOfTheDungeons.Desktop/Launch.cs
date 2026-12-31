@@ -15,7 +15,7 @@ internal sealed record Launch(bool Save, string? Path, int? Seed, bool Still, st
     public const string Help = """
         Собор безымянных · MonoGame
         --seed N        сид нового похода
-        --save ФАЙЛ     открыть одиночный поход SQLite или начать новый
+        --save ФАЙЛ     открыть сохранение SQLite или начать новый поход
         --no-save       одиночный поход в памяти
         --review ФАЙЛ   разбор похода без изменения сохранения
         --host IP:ПОРТ|internet --save ФАЙЛ [--players 2..4]   создать или продолжить отряд
@@ -30,7 +30,7 @@ internal sealed record Launch(bool Save, string? Path, int? Seed, bool Still, st
         --record ФАЙЛ   с --mod записать завершённую попытку в новый файл при выходе
         --still         отключить движение и вспышки
         --mute          запустить без звука, настройки открываются клавишей F9
-        --capture PNG   снимок меню, одиночного похода или разбора в новый файл .png и выход
+        --capture PNG   сохранить кадр меню, похода или разбора в новый файл .png и выйти
         """;
 
     public static Launch? Parse(string[] args)
@@ -99,7 +99,7 @@ internal sealed record Launch(bool Save, string? Path, int? Seed, bool Still, st
 
         // Replay the handbook's decisions, never synthesize combat stats or drops.
         if (session.Archive != null || !session.Start("Искра", CharacterClassEnum.Mage, 37))
-            throw new InvalidOperationException("Для учебного боя нужна новая сессия без сохранения.");
+            throw new InvalidOperationException("Учебный бой можно начать только в новом походе без сохранения.");
         Decision[] steps = [
             new Decision.Learn(Talent.Vigor), new Decision.Equip(0, Slot.Gloves),
             new Decision.Enter(Route.Treasury), new Decision.Act(Command.Attack(SkillId.FireBall)),

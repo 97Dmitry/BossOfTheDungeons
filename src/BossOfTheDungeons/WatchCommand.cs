@@ -31,7 +31,7 @@ internal static class WatchCommand
                         DateTimeStyles.None, out var day) => day,
                     _ => throw new ArgumentException("Укажите дату в формате ГГГГ-ММ-ДД.")
                 };
-                Print(await guest.LeadersAsync(date, stop.Token));
+                PrintStandings(await guest.LeadersAsync(date, stop.Token));
                 return 0;
             }
 
@@ -67,14 +67,14 @@ internal static class WatchCommand
                 return 0;
             }
             Console.WriteLine($"Проверено · очки {receipt.Result.Points} · урон {receipt.Result.Damage}");
-            Print(await client.LeadersAsync(attempt.Day, stop.Token));
+            PrintStandings(await client.LeadersAsync(attempt.Day, stop.Token));
             return 0;
         }
         catch (HttpRequestException error)
         {
             Console.Error.WriteLine(error.StatusCode switch
             {
-                HttpStatusCode.Conflict => "Дозор уже завершён или под этим номером отправлены другие решения. Проверьте дату и выбранное сохранение.",
+                HttpStatusCode.Conflict => "Дозор завершён или сервер уже получил другой журнал с этим номером попытки. Сверьте дату и файл похода.",
                 HttpStatusCode.TooManyRequests => "Достигнут лимит заявок. Попробуйте позже.",
                 _ => "Нет подтверждения от сервера Дозора. Проверьте адрес и соединение. Если вы отправляли результат, повторите отправку той же попытки."
             });
@@ -93,11 +93,11 @@ internal static class WatchCommand
     internal static string DefaultSlot(Uri origin, string player, DateOnly day) =>
         SaveStore.WatchPath(origin, player, day);
 
-    private static void Print(Leaderboard board)
+    private static void PrintStandings(Leaderboard board)
     {
         if (board.Leaders == null || board.Leaders.Length > WatchProtocol.MaxRows ||
             board.Leaders.Any(row => row == null || !Character.ValidName(row.Player)))
-            throw new InvalidDataException("Сервер вернул некорректный рейтинг. Попробуйте запросить его позже.");
+            throw new InvalidDataException("Не удалось прочитать рейтинг. Запросите его позже.");
         int left = Math.Max(0, board.BossLife - board.Damage);
         Console.WriteLine($"Дозор · {board.Day:dd.MM.yyyy} UTC · участников {board.Participants}");
         Console.WriteLine(left == 0 ? "Хранитель повержен!" : $"Здоровье хранителя {left}/{board.BossLife}");

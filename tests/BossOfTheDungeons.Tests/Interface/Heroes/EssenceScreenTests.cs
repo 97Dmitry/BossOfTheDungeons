@@ -250,7 +250,7 @@ public sealed class EssenceScreenTests
     [InlineData(75, 24)]
     [InlineData(76, 16)]
     [InlineData(120, 36)]
-    public void TheTwoPaymentsAndTheIrreversibleWarningMatchTheActualAmulet(int width, int height)
+    public void AmuletPreviewShowsBothPricesAndWarnsThatTemperingIsPermanent(int width, int height)
     {
         var run = Campaign.Start("Дозор", CharacterClassEnum.Warrior, 47134);
         var hero = run.Hero;
@@ -289,7 +289,7 @@ public sealed class EssenceScreenTests
     }
 
     [Fact]
-    public void TheProjectedWeaponIsComparedToItselfAtEveryBoundaryWithEachSetsOwnLinksAndAura()
+    public void WeaponPreviewUsesEachSetsLinksAndAuraAtBothEndsOfEveryRollRange()
     {
         var hero = TrainingExamples.Veteran(CharacterClassEnum.Mage);
         foreach (var point in new[] { Talent.WeaponSparks, Talent.PotentWounds, Talent.FractureIgnition, Talent.MagicToFire })

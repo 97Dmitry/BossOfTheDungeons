@@ -129,7 +129,7 @@ public class MotionTests
     }
 
     [Fact]
-    public void PhaseAndHeroDeathAreRevealedOnTheRightFrame()
+    public void TheRingerEnragesBeforeCastingAndTheHeroFallsAfterTheCounter()
     {
         var before = Fight(Hero(), Foe(EnemyKind.Ringer));
         var events = new BattleEvent[]
@@ -152,7 +152,7 @@ public class MotionTests
     }
 
     [Fact]
-    public void ComboUsesReactionSkillAndHoldsTheCorpseUntilItsOwnDeath()
+    public void TheDefenderFallsOnlyAfterBothHitsOfTheDoubleStrikeReaction()
     {
         var before = Fight(Hero(), Foe(EnemyKind.Hound), Foe(EnemyKind.Oracle), Foe(EnemyKind.Bear));
         var events = new BattleEvent[]

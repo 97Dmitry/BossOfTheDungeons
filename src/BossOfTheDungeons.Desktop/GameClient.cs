@@ -17,7 +17,7 @@ internal sealed class Landing(string title, Destination[] rows, Action back,
     public string? Prompt => prompt;
     public string Initial => initial;
     public IReadOnlyList<Choice> Rows { get; } = [.. rows.Select(r => new Choice(r.Name, r.Detail, r.Blocked))];
-    // "Continue" may have appeared since the last visit. Remember the destination, not its index.
+    // Opening a save adds "Continue" at the top and shifts every other menu index.
     public int Selected { get; private set; } = previous == null ? 0 :
         Math.Max(0, Array.FindIndex(rows, row => row.Name == previous.Rows[previous.Selected].Name));
     public void Back() => back();
@@ -33,13 +33,12 @@ internal sealed class Landing(string title, Destination[] rows, Action back,
     }
 }
 
-// One window owns the current mode. Only a live campaign or Watch attempt holds a save lease.
 internal sealed partial class GameClient : IDisposable
 {
     private readonly Launch _launch;
-    private readonly string? _slot;
-    private CampaignSession? _active;
-    private CampaignSession? _practice;
+    private readonly string? _savePath;
+    private CampaignSession? _session;
+    private CampaignSession? _unsavedCampaign;
     private Landing? _home, _modes, _watchMenu;
     public bool Exiting { get; private set; }
     public Landing Page
@@ -64,10 +63,10 @@ internal sealed partial class GameClient : IDisposable
             Browse(path, launch.Edit);
             return;
         }
-        _slot = launch.Save ? launch.Host == null && launch.Watch == null
+        _savePath = launch.Save ? launch.Host == null && launch.Watch == null
             ? launch.Path ?? SaveStore.DefaultPath : SaveStore.DefaultPath : null;
         Home();
-        Try(() =>
+        OpenOrShowError(() =>
         {
             if (launch.Demo) Demo();
             else if (launch.Review != null) Review(launch.Review);
@@ -79,46 +78,46 @@ internal sealed partial class GameClient : IDisposable
         });
     }
 
-    private void Try(Action action)
+    private void OpenOrShowError(Action action)
     {
         Notice = null;
         try { action(); }
         catch (Exception ex) when (ex is IOException or InvalidDataException or UnauthorizedAccessException
             or ArgumentException or NotSupportedException)
         {
-            Notice = ex is InvalidDataException ? ex.Message : "Не удалось открыть данные. Проверьте путь, права и доступность файла.";
+            Notice = ex is InvalidDataException ? ex.Message : "Не удалось открыть файл. Проверьте путь и права доступа.";
         }
     }
 
     private void Home()
     {
-        if (_active is { } session && !session.Flush())
+        if (_session is { } session && !session.Flush())
         {
             Page = new("Ошибка сохранения", [
-                new("Повторить запись", "Не закрывайте окно, пока не удалось записать журнал.", Home),
-                new("Вернуться в поход", "Продолжить с последнего хода в памяти.", () => Solo = new(session, session.Current!.Seed))],
+                new("Повторить запись", "Последние решения ещё не записаны. Оставьте игру открытой и повторите запись.", Home),
+                new("Вернуться в поход", "Вернуться к последнему решению. Несохранённые ходы пока в памяти.", () => Solo = new(session, session.Current!.Seed))],
                 () => Solo = new(session, session.Current!.Seed));
             Solo = null;
             return;
         }
         Solo = null;
-        if (_active != _practice) _active?.Dispose();
-        _active = null;
+        if (_session != _unsavedCampaign) _session?.Dispose();
+        _session = null;
         Network?.Dispose();
         Network = null;
         CloseWatch();
         Notice = null;
         List<Destination> options = [];
-        bool saved = _practice?.Current != null || File.Exists(_slot);
-        if (saved) options.Add(new("Продолжить", "Вернуться к последнему решению одиночного похода.", () => Try(Continue)));
-        options.Add(new("Новый поход", "Выберите режим, назовите героя и пройдите четыре региона Собора.", Modes));
-        options.Add(new("Сетевой поход", "Соберите отряд из 2–4 игроков. К комнате могут присоединиться и игроки из терминала.",
-            () => Network = new(_launch.Seed), _slot == null ? "Для отряда запустите игру с сохранением." : null));
-        options.Add(new("Дозор", "Ежедневный поход, общая цель и таблица лучших результатов.", WatchMenu));
+        bool saved = _unsavedCampaign?.Current != null || File.Exists(_savePath);
+        if (saved) options.Add(new("Продолжить", "Продолжить одиночный поход с последнего решения.", () => OpenOrShowError(Continue)));
+        options.Add(new("Новый поход", "Выберите режим, имя и класс героя. Путь к собору начинается у Ржавых врат.", Modes));
+        options.Add(new("Сетевой поход", "Соберите отряд из 2–4 игроков. Друзья могут войти и из терминала.",
+            () => Network = new(_launch.Seed), _savePath == null ? "Чтобы играть в отряде, уберите --no-save при запуске." : null));
+        options.Add(new("Дозор", "Пройдите четыре этажа и нанесите урон общему хранителю. Задание меняется в полночь по UTC.", WatchMenu));
         options.Add(new("Хроника", "Попытки, рекорды и открытия в текущем файле.",
-            () => Try(() => StartSolo().Archive()), _slot == null ? "Хроника доступна с сохранением." : null));
-        options.Add(new("Разбор боя", "Просмотр решений одиночного героя или отряда без изменения файла.", ChooseReview));
-        options.Add(new("Учебный бой", "Искра на втором этаже. Цели и прогноз видны до подтверждения. Сохранение не изменится.", Demo));
+            () => OpenOrShowError(() => StartSolo().Archive()), _savePath == null ? "Чтобы открыть Хронику, уберите --no-save при запуске." : null));
+        options.Add(new("Разбор боя", "Разберите ходы героя или отряда. Сохранение останется прежним.", ChooseReview));
+        options.Add(new("Учебный бой", "Сыграйте за мага Искру на втором этаже. Сравните прогнозы перед ходом. Сохранение не изменится.", Demo));
         options.Add(new("Мастерская залов", "Создайте свои залы, проверьте маршрут или соберите отряд с тем же набором.", Workshop));
         options.Add(new("Выйти", "Закрыть игру.", Quit));
         Page = _home = new("Собор безымянных", [.. options], Quit, previous: _home);
@@ -133,13 +132,13 @@ internal sealed partial class GameClient : IDisposable
             { OneLife: true } => "После гибели попытка завершается.",
             { NoFlask: true } => "Лечитесь умениями и отдыхайте в лагере.",
             { SelfReliant: true } => "В этом походе нельзя использовать реакции.",
-            _ => "Пройдите Собор, затем откройте Эхо и Атлас Изнанки."
+            _ => "После победы над Звонарём вас ждёт Эхо, за ним — Атлас Изнанки."
         }), () => NameHero(r)))], Home, previous: _modes);
     }
 
     private void NameHero(RunRules rules)
     {
-        Page = new(rules.Name, [new("Имя героя", "До 18 знаков. Оставьте поле пустым для имени по умолчанию.", () => { })],
+        Page = new(rules.Name, [new("Имя героя", "Введите до 18 знаков или оставьте поле пустым. Тогда игра выберет имя за вас.", () => { })],
             Modes, "Имя героя", name =>
             {
                 if (name.Length > 0 && !Character.ValidName(name))
@@ -147,7 +146,7 @@ internal sealed partial class GameClient : IDisposable
                     Notice = "Имя до 18 знаков. Разрешены буквы, цифры, пробел, дефис, апостроф и подчёркивание.";
                     return;
                 }
-                Try(() =>
+                OpenOrShowError(() =>
                 {
                     var game = StartSolo();
                     game.HeroName = name;
@@ -158,22 +157,22 @@ internal sealed partial class GameClient : IDisposable
 
     private Journey StartSolo()
     {
-        _active = _slot == null ? _practice ??= CampaignSession.Open() : CampaignSession.Open(new SaveStore(_slot));
-        return Solo = new(_active, _launch.Seed ?? Random.Shared.Next());
+        _session = _savePath == null ? _unsavedCampaign ??= CampaignSession.Open() : CampaignSession.Open(new SaveStore(_savePath));
+        return Solo = new(_session, _launch.Seed ?? Random.Shared.Next());
     }
 
     private void Continue() => StartSolo();
 
     private void Demo()
     {
-        _active = CampaignSession.Open();
-        Solo = (_launch with { Demo = true, Save = false }).Begin(_active);
+        _session = CampaignSession.Open();
+        Solo = (_launch with { Demo = true, Save = false }).Begin(_session);
     }
 
     private void ChooseReview()
     {
-        Page = new("Разбор боя", [new("Файл похода", "Укажите путь к файлу SQLite одиночного героя или отряда.", () => { })],
-            Home, "Путь к файлу", path => Try(() => Review(path)), _slot ?? "");
+        Page = new("Разбор боя", [new("Файл похода", "Откройте сохранение героя или отряда в формате SQLite.", () => { })],
+            Home, "Путь к файлу", path => OpenOrShowError(() => Review(path)), _savePath ?? "");
     }
 
     private void Review(string path)
@@ -183,8 +182,8 @@ internal sealed partial class GameClient : IDisposable
         else
         {
             var run = saved.Solo!;
-            _active = CampaignSession.InMemory(run);
-            Solo = new(_active, run.Seed);
+            _session = CampaignSession.InMemory(run);
+            Solo = new(_session, run.Seed);
             Solo.Review(true);
         }
     }
@@ -215,7 +214,7 @@ internal sealed partial class GameClient : IDisposable
     {
         if (_launch.Record is { } path && Browser?.Recording is { } journal)
             WorkshopRecording.Write(path, journal);
-        return _active?.Flush() ?? true;
+        return _session?.Flush() ?? true;
     }
     private void Quit() => Exiting = true;
 
@@ -223,7 +222,7 @@ internal sealed partial class GameClient : IDisposable
     {
         Network?.Dispose();
         CloseWatch();
-        if (_active != _practice) _active?.Dispose();
-        _practice?.Dispose();
+        if (_session != _unsavedCampaign) _session?.Dispose();
+        _unsavedCampaign?.Dispose();
     }
 }

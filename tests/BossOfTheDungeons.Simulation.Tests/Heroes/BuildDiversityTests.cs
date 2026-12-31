@@ -36,7 +36,7 @@ public sealed class TacticalReleaseTests(ITestOutputHelper output)
 public sealed class TacticalForgeReleaseTests(ITestOutputHelper output)
 {
     [Fact]
-    public void EveryPlanCanFinishWithTheForgeAndPreparationStillMatters() =>
+    public void RefittingInTheAtlasEarnsMoreThirdCrownsThanFreezingGear() =>
         new BuildSeries(output).Compare(74000, forge: true);
 }
 

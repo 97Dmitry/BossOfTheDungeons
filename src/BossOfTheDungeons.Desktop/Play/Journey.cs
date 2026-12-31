@@ -17,7 +17,7 @@ internal sealed partial class Journey
     private CharacterClassEnum _replacement;
     private bool _readOnly;
     private int _nextSeed;
-    private WorkshopVisit? _workshop;
+    private EquipmentSnapshot? _equipmentSnapshot;
     public int FitPage { get; private set; }
 
     public void Compare(int delta)
@@ -75,8 +75,8 @@ internal sealed partial class Journey
     {
         FitPage = 0;
         if (screen is Screen.Gear or Screen.Shop or Screen.Forge)
-            _workshop ??= new WorkshopVisit(Run!);
-        else if (screen != Screen.Confirmation) _workshop = null;
+            _equipmentSnapshot ??= new EquipmentSnapshot(Run!);
+        else if (screen != Screen.Confirmation) _equipmentSnapshot = null;
         Screen = screen;
         Title = title;
         Choices = choices.Count > 0 ? choices : [new("Назад", "Здесь пока нет доступных действий.")];
@@ -105,7 +105,7 @@ internal sealed partial class Journey
         Target = 0;
         _mode = ActionKind.Attack;
         _beforeLog = default;
-        Show(Screen.Classes, "Выбор героя", Enum.GetValues<CharacterClassEnum>().Select(id =>
+        Show(Screen.Classes, "Кто спустится к собору?", Enum.GetValues<CharacterClassEnum>().Select(id =>
         {
             var profile = Archetypes.For(id);
             return new Choice(profile.Name, $"{profile.Opening} {rules.Name} · Сид {_nextSeed}");
@@ -120,8 +120,8 @@ internal sealed partial class Journey
             return;
         }
         _replacement = heroClass;
-        string warning = $"Новый герой ({Archetypes.For(heroClass).Name}) заменит поход героя «{Run.Hero.Name}». " +
-            "Вернуться к старому журналу будет нельзя.";
+        string warning = $"Вы начинаете новый поход. Класс — {Archetypes.For(heroClass).Name}. Поход героя «{Run.Hero.Name}» будет заменён. " +
+            "Вернуться к нему будет нельзя.";
         Show(Screen.Replace, "Заменить поход?", [new("Отмена", warning), new("Заменить поход", warning)]);
     }
 
@@ -145,15 +145,15 @@ internal sealed partial class Journey
         {
             var view = Overview(run);
             Show(view.Screen, view.Title, view.Rows);
-            _message = "Журнал заполнен. Доступен просмотр похода.";
+            _message = "Журнал заполнен. Поход можно только просмотреть.";
         }
         else if (run.Battle != null) BattleMenu();
         else if (reward && run.LastReturned && run.History[^1] is not Decision.Extract)
-            Show(Screen.Loot, "Молитва о возврате", [new("Продолжить", "Герой спасён. Потрачена только молитва. Выберите бой заново.")]);
+            Show(Screen.Loot, "Молитва о возврате", [new("Продолжить", "Герой выжил. Молитва израсходована. Выберите бой заново.")]);
         else if (reward && run.Atlas?.LastReturn is { } trip)
             Show(Screen.Loot, AtlasMenu.Outcome(trip), AtlasMenu.ReturnRows(trip));
         else if (reward && run.LastRewards is { } loot)
-            Show(Screen.Loot, run.Atlas == null ? "Добыча" : "Груз под угрозой", CampMenu.RewardsFor(run, loot));
+            Show(Screen.Loot, run.Atlas == null ? "Добыча" : "Добыча вылазки", CampMenu.RewardsFor(run, loot));
         else if (run.State == CampaignState.Crowned)
             End(Screen.Crowned, "Корона собора", new("Войти в Эхо", "Ещё восемь этажей, контракты и два хранителя у каждых врат.", Order: new Decision.EnterEcho()));
         else if (run.State == CampaignState.Completed)
@@ -187,7 +187,7 @@ internal sealed partial class Journey
         string detail = $"{run.Rules.Name} · Побед {run.Cleared} · Врагов убито {run.Kills} · Тактов {run.ElapsedTicks}.";
         if (run.Atlas != null) detail += $" Корон {run.Atlas.Crowns}.";
         Choice exit = new("В меню", detail);
-        Choice restart = new("Повторить поход", $"{detail} Те же режим и сид {run.Seed}.")
+        Choice restart = new("Повторить поход", $"{detail} Снова с первого этажа в том же режиме. Сид {run.Seed}.")
         {
             OnAccept = () => Repeat(run.Seed, run.Rules, run.Hero.Name, run.Hero.Class)
         };
@@ -200,8 +200,7 @@ internal sealed partial class Journey
         if (run.Story is { Length: > 0 } stories)
         {
             rows.Add(StoryBook.Link(stories));
-            // The first inscription changes the final conversation. Keep the
-            // existing primary action (Echo, Atlas or restart) under Enter.
+            // Show the ending on the first row so Enter still advances or restarts the run.
             rows[0] = rows[0] with { Story = stories[0] };
         }
         if (_session.Archive != null) rows.Add(ArchiveChoice());
@@ -263,10 +262,10 @@ internal sealed partial class Journey
         if (Exiting) return;
         var choice = Current;
         if (choice.Blocked != null) return;
-        if (_workshop != null && (choice.Order != null || choice.Open != null) && !_workshop.IsCurrent(Run!))
+        if (_equipmentSnapshot != null && (choice.Order != null || choice.Open != null) && !_equipmentSnapshot.IsCurrent(Run!))
         {
             Resume();
-            _message = "Состав сумки или условия изменились. Выберите вещь заново.";
+            _message = "Вещи в сумке или лавке изменились. Выберите вещь заново.";
             return;
         }
         if (choice.Open != null)
@@ -298,7 +297,7 @@ internal sealed partial class Journey
             {
                 DecisionStatus.Unavailable => "Сейчас это действие недоступно.",
                 DecisionStatus.ExitReserved => "Последняя запись нужна для возвращения с добычей.",
-                DecisionStatus.InsufficientSpace => $"Для боя нужно свободных записей в журнале — {result.RequiredEntries}.",
+                DecisionStatus.InsufficientSpace => $"В журнале мало места. Для боя нужно записей — {result.RequiredEntries}.",
                 _ => "В журнале похода нет места."
             };
             return;
@@ -317,7 +316,7 @@ internal sealed partial class Journey
         {
             int index = order is Decision.Temper temper ? temper.Index : ((Decision.Refine)order).Index;
             var resultItem = Run.Hero.Inventory.Bag[index];
-            Show(Screen.Loot, "Результат ковки", [new(resultItem.Name, Workshop.ItemInfo(resultItem))]);
+            Show(Screen.Loot, "Результат ковки", [new(resultItem.Name, EquipmentMenu.ItemInfo(resultItem))]);
         }
         else Resume(order is Decision.Act or Decision.Encounter or Decision.Extract);
     }

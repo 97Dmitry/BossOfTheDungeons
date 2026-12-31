@@ -152,7 +152,7 @@ internal sealed partial class DesignerPainter
             c.Label(field.Hint, 322, 304, 21, Muted, 785);
             Panel(new(321, 346, 798, 104), input.SelectedAll ? Pine : Slate, Teal);
             c.Paragraph(input.DraftText, 340, 359, 760, 25, Paper, 82);
-            string hint = input.SelectedAll ? "Текст выделен. Начните печатать для замены или нажмите ← →."
+            string hint = input.SelectedAll ? "Чтобы заменить выделенный текст, начните печатать. Стрелки ← → снимают выделение."
                 : "Ctrl+A   Выделить всё      ·      Ctrl+V   Вставить";
             c.Label(desk.Error ?? hint, 321, 463,
                 21, desk.Error == null ? Muted : Coral, 790);

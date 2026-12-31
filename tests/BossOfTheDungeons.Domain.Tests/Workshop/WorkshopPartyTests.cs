@@ -27,7 +27,7 @@ public sealed class WorkshopPartyTests
     }
 
     [Fact]
-    public void TheLastLivingVoteResolvesOnlyOneExitAndTheNextOpeningIsReplayable()
+    public void TheLastVoteCommitsOneExitAndReplayRestoresTheNextOpening()
     {
         var start = Entrance();
         var run = PartyCampaign.Start(Members, 37, entry: start);

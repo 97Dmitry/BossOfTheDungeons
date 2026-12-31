@@ -12,7 +12,7 @@ public sealed class AdmissionPolicyTests
     [InlineData(64, 0, Admission.Full)]
     [InlineData(3, 3, Admission.Full)]
     [InlineData(65, 4, Admission.Full)]
-    public void DailyAndOutstandingLimitsApplyIndependently(int total, int pending, Admission expected)
+    public void EitherDailyQuotaOrPendingLimitBlocksANewAttempt(int total, int pending, Admission expected)
     {
         var entry = Request();
         var result = AdmissionPolicy.Decide(entry, Today, null, new(total, pending));
@@ -29,11 +29,11 @@ public sealed class AdmissionPolicyTests
         var receipt = new WatchReceipt(entry.Attempt, Today, ReceiptState.Rejected, null);
         var tomorrow = Today.AddDays(1);
         var full = new SubmissionCounts(64, 3);
-        var same = new PriorSubmission(receipt, true);
+        var matchingRetry = new PriorSubmission(receipt, true);
         Assert.Equal(new AdmissionResult(Admission.Duplicate, receipt),
-            AdmissionPolicy.Decide(entry, tomorrow, same, full));
+            AdmissionPolicy.Decide(entry, tomorrow, matchingRetry, full));
         Assert.Equal(Admission.Conflict, AdmissionPolicy.Decide(entry, tomorrow, new(receipt, false), full).Outcome);
-        Assert.Equal(Admission.Conflict, AdmissionPolicy.Decide(entry with { Day = tomorrow }, tomorrow, same, full).Outcome);
+        Assert.Equal(Admission.Conflict, AdmissionPolicy.Decide(entry with { Day = tomorrow }, tomorrow, matchingRetry, full).Outcome);
         Assert.Equal(Admission.Expired, AdmissionPolicy.Decide(entry, tomorrow, null, full).Outcome);
     }
 }

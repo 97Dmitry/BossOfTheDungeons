@@ -82,7 +82,7 @@ public sealed class ChallengeTests
     [InlineData(Support.OnGuard)]
     [InlineData(Support.OnCritical)]
     [InlineData(Support.OnKill)]
-    public void NeitherSetAcceptsAReactionButOrdinarySupportsAndAurasWork(Support trigger)
+    public void SelfRelianceRejectsReactionsInBothSetsButAllowsOrdinarySupportsAndAuras(Support trigger)
     {
         var run = Campaign.Start("Иней", CharacterClassEnum.Warrior, 37, SelfReliant);
         var hero = run.Hero;

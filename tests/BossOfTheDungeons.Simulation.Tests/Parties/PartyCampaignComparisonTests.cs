@@ -121,35 +121,35 @@ public sealed class PartyCampaignComparisonTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void CompareUpgradesWithEquipmentFrozenOnFloorNine()
+    public void ReplacingEquipmentAfterFloorNineGainsMorePartyVictoriesThanItCosts()
     {
         for (int size = 2; size <= 4; size++)
         {
-            var fresh = new List<Result>();
-            var old = new List<Result>();
+            var upgradedRuns = new List<Result>();
+            var frozenRuns = new List<Result>();
             foreach (var team in Teams)
             {
                 var roster = team[..size];
                 foreach (int seed in Enumerable.Range(First, Count))
                 {
-                    var a = Measure(roster, seed, true);
-                    var b = Measure(roster, seed, false);
-                    Assert.Equal(a.Opening, b.Opening);
-                    Assert.Equal(0, b.Replacements);
-                    fresh.Add(a);
-                    old.Add(b);
+                    var upgraded = Measure(roster, seed, true);
+                    var frozen = Measure(roster, seed, false);
+                    Assert.Equal(upgraded.Opening, frozen.Opening);
+                    Assert.Equal(0, frozen.Replacements);
+                    upgradedRuns.Add(upgraded);
+                    frozenRuns.Add(frozen);
                 }
-                output.WriteLine($"{string.Join('/', roster)} updated {fresh.TakeLast(Count).Count(r => r.Won)} " +
-                    $"frozen {old.TakeLast(Count).Count(r => r.Won)}");
+                output.WriteLine($"{string.Join('/', roster)} updated {upgradedRuns.TakeLast(Count).Count(r => r.Won)} " +
+                    $"frozen {frozenRuns.TakeLast(Count).Count(r => r.Won)}");
             }
-            Assert.Equal(Teams.Length * Count, fresh.Count);
-            Assert.Contains(fresh, r => r.Replacements > 0);
-            Print(size, "updated", fresh);
-            Print(size, "frozen", old);
-            int gained = fresh.Zip(old).Count(p => p.First.Won && !p.Second.Won);
-            int lost = fresh.Zip(old).Count(p => !p.First.Won && p.Second.Won);
+            Assert.Equal(Teams.Length * Count, upgradedRuns.Count);
+            Assert.Contains(upgradedRuns, r => r.Replacements > 0);
+            Print(size, "updated", upgradedRuns);
+            Print(size, "frozen", frozenRuns);
+            int gained = upgradedRuns.Zip(frozenRuns).Count(p => p.First.Won && !p.Second.Won);
+            int lost = upgradedRuns.Zip(frozenRuns).Count(p => !p.First.Won && p.Second.Won);
             output.WriteLine($"{size} gained {gained} lost {lost}");
-            Assert.True(gained > lost, $"No advantage to updating equipment in parties of {size}.");
+            Assert.True(gained > lost, $"Parties of {size} gained {gained} wins and lost {lost} after changing gear.");
         }
     }
 

@@ -27,7 +27,7 @@ public sealed class InterruptComparisonTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void CompareThreePoliciesFromTheSameGuardianAndBreachOpenings()
+    public void InterruptPoliciesShareOpeningsAndAllowAtMostOneAttemptPerBattle()
     {
         var results = new SortedDictionary<string, Totals[]>();
         // The Keeper/Kiln and Widow/Ringer pairing occurs on just one of the

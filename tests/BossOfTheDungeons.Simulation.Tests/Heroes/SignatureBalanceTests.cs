@@ -85,7 +85,7 @@ public sealed class SignatureBalanceTests(ITestOutputHelper output)
     [Theory]
     [InlineData(CharacterClassEnum.Warrior, Ascendancy.Berserker)]
     [InlineData(CharacterClassEnum.Shadow, Ascendancy.Raider)]
-    public void RevisitManaAndBasicAttacksWhenTheOriginalBuildPaysWithLife(CharacterClassEnum kind, Ascendancy path)
+    public void PayingManaAndDrinkingLaterLetsTheSignatureItemChangeMoreOutcomes(CharacterClassEnum kind, Ascendancy path)
     {
         var build = ClassBuilds.For(kind, path);
         var item = Uniques.For(path);
@@ -125,7 +125,7 @@ public sealed class SignatureBalanceTests(ITestOutputHelper output)
     [InlineData(CharacterClassEnum.Thief)]
     [InlineData(CharacterClassEnum.Paladin)]
     [InlineData(CharacterClassEnum.Ranger)]
-    public void CompleteWithoutUniquesAndMeasureOnlyTheSignaturePowerOnCopies(CharacterClassEnum kind)
+    public void EachPathWinsBothAtlasStakesWithoutItsSignatureItem(CharacterClassEnum kind)
     {
         foreach (var path in Talents.Paths(kind))
         {

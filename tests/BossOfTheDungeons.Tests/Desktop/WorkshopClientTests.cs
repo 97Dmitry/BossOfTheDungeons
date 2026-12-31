@@ -50,7 +50,7 @@ public sealed class WorkshopClientTests
     }
 
     [Fact]
-    public void OnlyAnExplicitRecordingOfAFinishedTestIsWrittenAndCanBeReplayed()
+    public void ExportRequiresACompletedTrialAndProducesAReplayableRecording()
     {
         var root = Directory.CreateTempSubdirectory("botd-workshop-window-");
         try
@@ -99,7 +99,7 @@ public sealed class WorkshopClientTests
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
-    public void TestBothDoorsFromRealInputsAndReset(int exit)
+    public void ChoosingADoorPaysItsGoldAndRestartRestoresEnemyHealth(int exit)
     {
         using var client = new GameClient(Launch.Parse(["--mod", Example()])!);
         var browser = client.Browser!;

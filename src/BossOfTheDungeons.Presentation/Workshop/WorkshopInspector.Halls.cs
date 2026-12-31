@@ -7,7 +7,7 @@ internal sealed partial class WorkshopInspector
     private string HallName(string? target) =>
         target == null ? "Конец пути" : Source.Halls.Single(h => h.Id == target).Name;
 
-    private Panel Plan(HallSource hall)
+    private Panel HallDetails(HallSource hall)
     {
         var panel = new Panel
         {
@@ -40,25 +40,25 @@ internal sealed partial class WorkshopInspector
         var options = halls.Select(h => new Option(h.Name, h.Id == Source.Start ? "Вход" : "",
             h.Id == Source.Start ? Tone.Gold : Tone.Paper, Marker: h.Symbol)).ToList();
         if (extra != null) options.Add(new(extra, Color: Tone.Teal));
-        return Pick(title, options, i => i < halls.Length ? Plan(halls[i]) : new Panel { hint! },
+        return Pick(title, options, i => i < halls.Length ? HallDetails(halls[i]) : new Panel { hint! },
             focus == null ? halls.Length : Array.FindIndex(halls, h => h.Id == focus));
     }
 
-    private void Halls()
+    private void BrowseHalls()
     {
         string focus = Source.Start;
         while (Active)
         {
             int h = ChooseHall("Схема залов", focus, "+ Новый зал",
-                "Создать зал без связи. Затем назначьте его целью выхода или вставьте зал прямо из меню выхода.");
+                "Создать отдельный зал. В другом зале выберите выход и укажите, что он ведёт сюда.");
             if (h < 0) return;
             if (h == Source.Halls.Length && !Apply(Editor.AddHall(-1, 0))) continue;
-            Hall(h);
+            EditHall(h);
             focus = Source.Halls[Math.Min(h, Source.Halls.Length - 1)].Id;
         }
     }
 
-    private void Hall(int h)
+    private void EditHall(int h)
     {
         int selected = 0;
         while (Active)
@@ -79,27 +79,27 @@ internal sealed partial class WorkshopInspector
                 $"Изменения затронут все залы со встречей «{hall.Encounter}».",
                 $"Заменить встречу «{hall.Encounter}» на другую из списка.",
                 "Скопировать встречу и назначить копию только этому залу.",
-                $"Все ссылки на «{hall.Id}» обновятся.", "Первый зал любой новой попытки.",
-                "Если у зала один выход, ведущие сюда двери пройдут к его цели. Иначе они станут конечными."
+                $"Все ссылки на «{hall.Id}» обновятся.", "Каждая новая попытка начнётся здесь.",
+                "Если у зала один выход в соседний зал, все пути пойдут в обход прямо к соседу. В остальных случаях путь закончится перед удалённым залом."
             ];
             selected = Pick($"Зал · {hall.Name}", actions, i =>
             {
-                var panel = Plan(hall);
+                var panel = HallDetails(hall);
                 panel.Insert(0, new(hints[i]));
                 return panel;
             }, selected, _ => PortraitOf(Source.Encounters.Single(e => e.Id == hall.Encounter).Enemies[0].Kind));
             switch (selected)
             {
-                case 0: Text("Название зала", hall.Name, 36, x => Editor.SetHall(h, hall with { Name = x })); break;
-                case 1: Text("Описание зала", hall.Description, 120, x => Editor.SetHall(h, hall with { Description = x })); break;
-                case 2: Text("Знак зала", hall.Symbol, 1, x => Editor.SetHall(h, hall with { Symbol = x })); break;
-                case 3: Region(h); break;
-                case 4: Hazards(h); break;
-                case 5: Exits(h); break;
-                case 6: Encounter(Array.FindIndex(Source.Encounters, e => e.Id == hall.Encounter)); break;
-                case 7: Encounters(h); break;
-                case 8: if (Apply(Editor.AddEncounter(h))) Encounter(Source.Encounters.Length - 1); break;
-                case 9: Text("Идентификатор зала", hall.Id, 32, x => Editor.SetHall(h, hall with { Id = x })); break;
+                case 0: EditText("Название зала", hall.Name, 36, x => Editor.SetHall(h, hall with { Name = x })); break;
+                case 1: EditText("Описание зала", hall.Description, 120, x => Editor.SetHall(h, hall with { Description = x })); break;
+                case 2: EditText("Знак зала", hall.Symbol, 1, x => Editor.SetHall(h, hall with { Symbol = x })); break;
+                case 3: ChooseRegion(h); break;
+                case 4: ChooseHazards(h); break;
+                case 5: BrowseExits(h); break;
+                case 6: EditEncounter(Array.FindIndex(Source.Encounters, e => e.Id == hall.Encounter)); break;
+                case 7: BrowseEncounters(h); break;
+                case 8: if (Apply(Editor.AddEncounter(h))) EditEncounter(Source.Encounters.Length - 1); break;
+                case 9: EditText("Идентификатор зала", hall.Id, 32, x => Editor.SetHall(h, hall with { Id = x })); break;
                 case 10: Apply(Editor.SetPack(Source.Id, Source.Name, hall.Id)); break;
                 case 11:
                     if (menu.Confirm($"Удалить «{hall.Name}»?", hints[11], "Удалить") && Apply(Editor.RemoveHall(h))) return;
@@ -109,7 +109,7 @@ internal sealed partial class WorkshopInspector
         }
     }
 
-    private void Region(int h)
+    private void ChooseRegion(int h)
     {
         var hall = Source.Halls[h];
         var regions = WorkshopCatalog.Regions.OrderBy(x => x.Value).ToArray();
@@ -120,7 +120,7 @@ internal sealed partial class WorkshopInspector
             Apply(Editor.SetHall(h, hall with { Region = regions[index].Key }));
     }
 
-    private void Hazards(int h)
+    private void ChooseHazards(int h)
     {
         var rules = WorkshopCatalog.Hazards.OrderBy(x => x.Key, StringComparer.Ordinal).ToArray();
         int index = 0;
@@ -142,7 +142,7 @@ internal sealed partial class WorkshopInspector
         }
     }
 
-    private void Exits(int h)
+    private void BrowseExits(int h)
     {
         int selected = 0;
         while (Active)
@@ -151,14 +151,14 @@ internal sealed partial class WorkshopInspector
             var options = hall.Exits.Select(e => new Option(e.Name, Marker: e.Symbol)).ToList();
             options.Add(new("+ Добавить выход", Color: Tone.Teal));
             selected = Pick($"Выходы · {hall.Name}", options, i => i < hall.Exits.Length
-                ? Passage(hall.Exits[i]) : new Panel { "Создать конечный выход, затем назначить ему цель и награду." }, selected);
+                ? ExitDetails(hall.Exits[i]) : new Panel { "Новый выход завершает путь. Вы можете связать его с другим залом и выбрать награду." }, selected);
             if (selected < 0) return;
             if (selected == hall.Exits.Length && !Apply(Editor.AddExit(h))) continue;
-            Exit(h, selected);
+            EditExit(h, selected);
         }
     }
 
-    private Panel Passage(ExitSource door)
+    private Panel ExitDetails(ExitSource door)
     {
         var reward = Source.Rewards.Single(r => r.Id == door.Reward);
         return new Panel
@@ -169,7 +169,7 @@ internal sealed partial class WorkshopInspector
         };
     }
 
-    private void Exit(int h, int e)
+    private void EditExit(int h, int e)
     {
         int selected = 0;
         while (Active)
@@ -183,21 +183,21 @@ internal sealed partial class WorkshopInspector
             ];
             string[] hints = [
                 door.Name, door.Description, door.Symbol, "Выберите зал или завершите здесь маршрут.",
-                "Вставить новый зал перед прежней целью. Настроить его можно на схеме залов.",
+                "Добавить зал за этой дверью. Из него можно будет попасть туда, куда дверь ведёт сейчас.",
                 "Правка общей награды затронет все связанные выходы.", "Выбрать награду из списка.",
-                "Изменить приз только у этого выхода.", door.Id, "Связь с целью будет удалена."
+                "Изменить награду только за этот выход.", door.Id, "Дверь исчезнет со схемы. Сами залы останутся."
             ];
             selected = Pick($"Выход · {door.Name}", options, i =>
             {
-                var panel = Passage(door);
+                var panel = ExitDetails(door);
                 panel.Insert(0, new(hints[i]));
                 return panel;
             }, selected);
             switch (selected)
             {
-                case 0: Text("Название выхода", door.Name, 36, x => Editor.SetExit(h, e, door with { Name = x })); break;
-                case 1: Text("Описание выхода", door.Description, 120, x => Editor.SetExit(h, e, door with { Description = x })); break;
-                case 2: Text("Знак выхода", door.Symbol, 1, x => Editor.SetExit(h, e, door with { Symbol = x })); break;
+                case 0: EditText("Название выхода", door.Name, 36, x => Editor.SetExit(h, e, door with { Name = x })); break;
+                case 1: EditText("Описание выхода", door.Description, 120, x => Editor.SetExit(h, e, door with { Description = x })); break;
+                case 2: EditText("Знак выхода", door.Symbol, 1, x => Editor.SetExit(h, e, door with { Symbol = x })); break;
                 case 3:
                     int target = ChooseHall("Куда ведёт выход?", door.Target, "Конец пути", "Завершить проверку после выдачи награды.");
                     if (target < 0) break;
@@ -205,10 +205,10 @@ internal sealed partial class WorkshopInspector
                     if (id != door.Target) Apply(Editor.Link(h, e, id));
                     break;
                 case 4: Apply(Editor.AddHall(h, e), "Зал добавлен"); break;
-                case 5: Reward(Array.FindIndex(Source.Rewards, x => x.Id == door.Reward)); break;
-                case 6: Rewards(h, e); break;
-                case 7: if (Apply(Editor.AddReward(h, e))) Reward(Source.Rewards.Length - 1); break;
-                case 8: Text("Идентификатор выхода", door.Id, 32, x => Editor.SetExit(h, e, door with { Id = x })); break;
+                case 5: EditReward(Array.FindIndex(Source.Rewards, x => x.Id == door.Reward)); break;
+                case 6: BrowseRewards(h, e); break;
+                case 7: if (Apply(Editor.AddReward(h, e))) EditReward(Source.Rewards.Length - 1); break;
+                case 8: EditText("Идентификатор выхода", door.Id, 32, x => Editor.SetExit(h, e, door with { Id = x })); break;
                 case 9:
                     if (menu.Confirm("Удалить выход?", door.Name, "Удалить") && Apply(Editor.RemoveExit(h, e))) return;
                     break;

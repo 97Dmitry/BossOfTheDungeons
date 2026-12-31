@@ -10,7 +10,7 @@ public sealed class InfusionTests
     [InlineData(Infusion.Mirror, 8)]
     [InlineData(Infusion.Ash, 12)]
     [InlineData(Infusion.Chime, 16)]
-    public void DefeatingTheRightKeeperUnlocksAReversibleHealingTradeoff(Infusion id, int depth)
+    public void InfusionsUnlockAtGuardianFloorsAndReduceHealingUntilRemoved(Infusion id, int depth)
     {
         var hero = Hero();
         Assert.False(hero.Infuse(id, depth - 1));
@@ -42,7 +42,7 @@ public sealed class InfusionTests
     }
 
     [Fact]
-    public void MirrorRespectsExistingStrongerWoundsAndWorksWithPactAndInk()
+    public void MirrorPreservesTheStrongerBurnAndPactRestoresManaInsteadOfLife()
     {
         var hero = Hero();
         hero.GainExperience(10_000);

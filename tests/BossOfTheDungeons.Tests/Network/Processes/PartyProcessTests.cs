@@ -11,7 +11,7 @@ public sealed class GameProcessCollection;
 [Collection<GameProcessCollection>]
 public sealed partial class PartyProcessTests
 {
-    // Use the built application, not an in-memory server or a fake transport.
+    // Separate processes give each player an independent SQLite session and network lifetime.
     private sealed class Player : IDisposable
     {
         private readonly Process _process;

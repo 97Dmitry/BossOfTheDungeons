@@ -55,7 +55,7 @@ public sealed class WorkshopRunTests
     }
 
     [Fact]
-    public void PrefixRestoresTheCorrectHallWithItsOwnEnemyPositionsAndEarlierReward()
+    public void ReplayingAPrefixRestoresTheNextHallEnemySlotsAndPreviousPrize()
     {
         var run = new WorkshopRun(RoutePack(), -37);
         Assert.True(run.Play(Command.Attack(SkillId.Basic)));

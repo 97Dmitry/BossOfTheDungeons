@@ -120,7 +120,7 @@ public sealed class ShellTests
     }
 
     [Fact]
-    public void AnInspectionRestoresTheSameMoveAndNeverCommits()
+    public void ClosingInspectionRestoresTheSelectedMoveWithoutCommittingIt()
     {
         using var session = CampaignSession.Open();
         var game = Launch.Parse(["--demo"])!.Begin(session);

@@ -101,6 +101,8 @@ public sealed partial class Campaign
     private bool AtCamp(Decision decision) => decision switch
     {
         Decision.Enter d when Atlas == null => Enter(d.Route, d.Prayer),
+        Decision.Cache d => ResolveCache(d.Open),
+        Decision.Bargain d => Bargain(d.Accept),
         Decision.LearnAtlas d when Atlas != null => Atlas.Learn(d.Talent),
         Decision.RefundAtlas when Atlas != null => Atlas.Refund(Hero),
         Decision.Sign d => Sign(d),
@@ -140,7 +142,12 @@ public sealed partial class Campaign
         _ => false
     };
 
-    public Dungeon Scout(Route route) => Dungeon.Generate(Random, Depth, route);
+    public Dungeon Scout(Route route)
+    {
+        if (route == Route.Secret && !SecretUnlocked)
+            throw new ArgumentException("Сначала найдите схему прохода.", nameof(route));
+        return Dungeon.Generate(Random, Depth, route);
+    }
 
     public Dungeon? Scout(Decision.Venture order)
     {
@@ -213,9 +220,12 @@ public sealed partial class Campaign
 
     private bool Enter(Route route, Prayer prayer)
     {
-        if (!Dungeon.Routes(Depth).Contains(route)) return false;
+        if (!Routes.Contains(route)) return false;
         var room = Scout(route);
-        return PreparePrayer(room, prayer) && BeginFight(room);
+        if (!PreparePrayer(room, prayer)) return false;
+        if (Cache is { } cache) CacheResult = cache with { Opened = false };
+        if (Trade is { } trade) TradeResult = trade with { Accepted = false };
+        return BeginFight(room);
     }
 
     private bool BeginFight(Dungeon room)

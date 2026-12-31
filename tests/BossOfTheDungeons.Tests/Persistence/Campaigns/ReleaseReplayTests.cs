@@ -69,8 +69,8 @@ public sealed class ReleaseReplayTests : IDisposable
     }
 
     [Theory]
-    [InlineData(0)]
-    [InlineData(2)]
+    [InlineData(Replay.CurrentRevision - 1)]
+    [InlineData(Replay.CurrentRevision + 1)]
     public void WrongEditionIsRejectedBeforeInvalidActionsAndOnlyReplacedAfterConsent(int revision)
     {
         var run = Campaign.Start("Лис", CharacterClassEnum.Warrior, 9);

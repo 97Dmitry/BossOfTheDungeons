@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../BossOfTheDungeons.Application/BossOfTheDungeons.Application.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.Contracts/BossOfTheDungeons.Contracts.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.Domain/BossOfTheDungeons.Domain.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.Infrastructure/BossOfTheDungeons.Infrastructure.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.Presentation/BossOfTheDungeons.Presentation.csproj" />
+    <ProjectReference Include="../BossOfTheDungeons.Relay/BossOfTheDungeons.Relay.csproj" />
+    <PackageReference Include="MonoGame.Framework.DesktopGL" />
+    <PackageReference Include="FontStashSharp.MonoGame" />
+    <InternalsVisibleTo Include="BossOfTheDungeons.Tests" />
+    <EmbeddedResource Include="Assets/*.png" />
+    <EmbeddedResource Include="Assets/*.ttf" />
+    <None Update="Assets/*.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Licenses/**/*" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="../BossOfTheDungeons/ThirdPartyNotices.txt" Link="Licenses/ThirdPartyNotices.txt" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(NetCoreRoot)LICENSE.txt" Link="Licenses/dotnet-LICENSE.txt" CopyToPublishDirectory="PreserveNewest" />
+    <None Include="$(NetCoreRoot)ThirdPartyNotices.txt" Link="Licenses/dotnet-NOTICES.txt" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

@@ -1,6 +1,6 @@
 # Boss of the Dungeons · Собор безымянных
 
-Пошаговая RPG в терминале на C# и .NET 11. Играйте в одиночку или соберите
+Пошаговая RPG на C# и .NET 11. Играйте в одиночку или соберите
 отряд до четырёх героев. Подберите умения и снаряжение, пройдите кампанию
 и откройте Атлас Изнанки.
 
@@ -11,6 +11,86 @@
 [Пройдите два этажа за мага](docs/player/journey/playtest.md) и сравните свои действия в разборе боя.
 
 [Карта проектов](docs/development/architecture.md) · [Тесты](docs/development/README.md) · [Поставка](docs/development/publishing.md)
+
+## v21 · Щит к щиту
+
+![Ива и Лис поднимают барьеры перед ударом Огненной химеры.](docs/player/combat/images/joint-defense.png)
+
+Перед ударом хранителя предложите напарнику [общую защиту](docs/player/network-actions.md#щит-к-щиту).
+Проверьте прибавку барьера у обоих. Если напарник согласится, каждый заплатит
+по 1 мане, а свой ход потратите только вы. Если он откажется, можно сразу атаковать.
+Даже вне своего хода можно указать отряду цель и сообщить о готовности.
+
+Для [сетевого похода](docs/player/network.md) все участники должны обновить игру
+и начать новый поход отряда. Одиночные сохранения v20 по-прежнему работают.
+
+## v20.5 · анимация и свет
+
+![Звонарь пустоты перед боем в Соборе безымянных](docs/player/combat/images/ringer-entrance.png)
+
+У каждого из восьми героев свой [портрет и набор движений](docs/player/combat/desktop.md#движение-и-свет).
+Пройдите от кузницы к вратам, а в бою проследите за шагами воина,
+натяжением лука Следопыта и отражением огня на камне.
+При встрече с хранителем на экране появляется подсказка о его приёмах.
+В [терминале](docs/player/controls.md#настройка-вывода) у героев и врагов
+тоже есть свои позы удара, а у хранителей открываются врата.
+
+## v20 · звук и обратная связь
+
+![Горн без сна перешёл во вторую фазу. Даже без звука и движения видны подпись, урон и следующий ход.](docs/player/combat/images/kiln-phase.png)
+
+У Ржавых врат слышен лязг цепей, в Пепельных шахтах гудят печи.
+У каждой из девяти локаций свои темы лагеря, боя и встречи с хранителем.
+Смену фазы отмечают звук и подпись. Гибель героя сопровождает удар колокола.
+
+В MonoGame нажмите **F9** или правый стик, чтобы [настроить звук и экран](docs/player/combat/desktop.md#звук-и-доступность).
+Для тихой игры без движения запустите окно с `--mute --still`.
+В [терминале](docs/player/controls.md#итог-хода-и-состояния) фазы, срывы и раны
+можно различить даже без цвета.
+
+## v19 · тайный ход в Затопленный склеп
+
+![Лагерь у Ржавых врат на третьем этаже](docs/player/combat/images/camp.png)
+
+В [MonoGame](docs/player/combat/desktop.md#лагерь-и-карта) подойдите к кузнецу
+или откройте карту клавишей `M`. На ней можно сравнить награды трёх залов
+и сразу перейти в кузню. В [терминале](docs/player/controls.md#план-лагеря-и-тайник)
+эта же клавиша открывает план с номерами переходов. На сиде `37` после второй
+победы загляните в колодец. В отряде решение об осмотре принимают все живые герои.
+
+В свёртке спрятана схема прохода под Паучьими мостами. Пропустили колодец?
+После победы над Ключником найдите путника во дворе и заключите сделку.
+Перед шестым этажом на карте появится четвёртый зал. За победу в нём дают
+реликвию, но у Сборщика долгов есть способ обратить ваши раны против вас.
+
+![Сборщик долгов с весами перед затопленными вратами склепа](docs/player/combat/images/flooded.png)
+
+[Редакции журналов](docs/development/replays.md) изменились в v19.0.0.
+Для сохранений до этой версии, включая v19.0.0-rc.1, нужен новый поход.
+
+## v18 · как изменится герой
+
+В [оконной игре](docs/player/combat/desktop.md#примерка-и-развитие-героя) перетащите
+вещь на героя или в ячейку. Кузня показывает урон обоих наборов при каждом исходе,
+даже когда не хватает материалов. В [терминале](docs/player/controls.md) нажмите
+`C`, чтобы сравнить вещь с надетой. В энциклопедии можно перейти от знакомого
+противника к найденным у него вещам и приёмам.
+
+## Два клиента, один поход
+
+Начните в MonoGame, продолжите в терминале или соберите [смешанный отряд](docs/player/network.md).
+Оба клиента открывают кампанию, Эхо, Атлас, испытания и Дозор. У них общий
+формат сохранения и одни правила. В окне можно [повторить ход по событиям](docs/player/combat/desktop.md). Для знакомства
+с боем запустите второй этаж за мага без сохранения.
+
+```sh
+dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --demo
+```
+
+![Учебный бой в MonoGame на сиде 37. Искра выбирает «Огненный шар».](docs/player/combat/images/desktop-gates.png)
+
+[Тот же бой в терминале](docs/player/combat/images/terminal-gates.png) ·
+[План версий v17–v23](docs/design/roadmap.md) · [Устройство боевой сцены](docs/design/specs/interface/desktop.md)
 
 ## Дозор · ежедневная экспедиция
 
@@ -37,18 +117,25 @@
 проверяют зависимости в файлах проектов и собранных DLL. Правила игры можно
 запускать без терминала, ASP.NET Core и базы данных.
 
-## Запуск
+## Запуск на Windows и Linux
 
 Откройте [GitHub Releases](https://github.com/97Dmitry/BossOfTheDungeons/releases)
 и распакуйте архив для своей системы из раздела **Assets**.
 
 | Система | Архив | Как запустить |
 | --- | --- | --- |
-| Windows x64 | `BossOfTheDungeons-win-x64.zip` | Откройте `BossOfTheDungeons.exe` |
-| Linux x64 с glibc | `BossOfTheDungeons-linux-x64.tar.gz` | Выполните `./BossOfTheDungeons` |
+| Windows x64 · окно | `BossOfTheDungeons.Desktop-win-x64.zip` | В папке игры откройте `BossOfTheDungeons.Desktop.exe` |
+| Linux x64 с glibc · окно | `BossOfTheDungeons.Desktop-linux-x64.tar.gz` | В папке игры выполните `./BossOfTheDungeons.Desktop` |
+| Windows x64 · терминал | `BossOfTheDungeons-win-x64.zip` | Откройте `BossOfTheDungeons.exe` |
+| Linux x64 с glibc · терминал | `BossOfTheDungeons-linux-x64.tar.gz` | Выполните `./BossOfTheDungeons` |
 
-В [однофайловую игру](docs/development/publishing.md) уже входят .NET и SQLite.
+В [обе поставки](docs/development/publishing.md) входят .NET и SQLite.
+Для MonoGame нужен драйвер OpenGL. Сохраните все файлы распакованной папки.
+Терминал запускается одним файлом.
 Архивы `botd-relay` и `botd-expeditions` предназначены для операторов серверов.
+
+### Игра в терминале
+
 Чтобы запустить игру из исходников, установите **.NET SDK 11**.
 Выполните команду в корне репозитория.
 
@@ -159,8 +246,8 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --host 127.0.0.1:0 --sa
 
 ## Устройство решения
 
-В [решении](BossOfTheDungeons.sln) три программы. Игра запускает комнату
-на компьютере хоста, ретранслятор соединяет игроков, а сервер Дозора
+В [решении](BossOfTheDungeons.sln) четыре программы. Оба клиента могут
+запустить комнату на компьютере хоста. Ретранслятор соединяет игроков, сервер Дозора
 проверяет результаты и ведёт рейтинг. [Граф зависимостей](docs/development/architecture.md)
 показывает, какие библиотеки входят в каждую поставку. Игра, сервер Дозора
 и [симуляции баланса](tests/BossOfTheDungeons.Simulation.Tests) используют одни правила.
@@ -170,7 +257,8 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --host 127.0.0.1:0 --sa
 | Изменить правила боя или отряда | [Domain](src/BossOfTheDungeons.Domain) |
 | Разобрать повтор запроса, запись хода или передачу хоста | [Комната](src/BossOfTheDungeons.Application/Rooms) и [сетевой журнал](src/BossOfTheDungeons.Application/Journals) |
 | Проверить хранение похода и хроники | [SaveStore](src/BossOfTheDungeons.Infrastructure/Persistence/SaveStore.cs) и [модель EF Core](src/BossOfTheDungeons.Infrastructure/Persistence/SaveDbContext.cs) |
-| Изменить интерфейс и примерку | [Presentation](src/BossOfTheDungeons.Presentation) |
+| Изменить оконный интерфейс или клавиши | [Desktop](src/BossOfTheDungeons.Desktop) |
+| Изменить терминал и примерку | [Presentation](src/BossOfTheDungeons.Presentation) |
 | Проверить подключение | [Хост и клиент](src/BossOfTheDungeons.Infrastructure/Multiplayer) и [протокол ретранслятора](src/BossOfTheDungeons.Relay/Transport) |
 | Изменить проверку результатов | [WatchService](src/BossOfTheDungeons.Application/Watch/WatchService.cs) и [формат решений](src/BossOfTheDungeons.Contracts/Replays/DecisionCodec.cs) |
 | Поднять сервер Дозора | [ExpeditionHost](src/BossOfTheDungeons.ExpeditionHost), [схема рейтинга](src/BossOfTheDungeons.ExpeditionHost/Infrastructure/Postgres/schema.sql) и [Docker Compose](deploy/expeditions/compose.yaml) |
@@ -191,7 +279,7 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --host 127.0.0.1:0 --sa
 
 ```mermaid
 flowchart LR
-    solo["Игрок"] -->|Играет в терминале| game["Boss of the Dungeons<br/>Пошаговая RPG"]
+    solo["Игрок"] -->|Выбирает клиент| game["Boss of the Dungeons<br/>Пошаговая RPG"]
     group["Хост и 1–3 друга<br/>локальный хост"] -->|Играют отрядом| game
     game -.->|HTTPS · решения и рейтинг| host["Дозор · ASP.NET Core"]
     host -->|Проверка и зачёт| pg[("PostgreSQL")]
@@ -208,7 +296,10 @@ flowchart LR
 ```mermaid
 flowchart LR
     player["Игрок"] -->|Клавиатура| app
+    player -->|Мышь или клавиатура| desktop
     subgraph current ["Boss of the Dungeons"]
+        desktop["MonoGame · .NET 11<br/>Ввод, сцена и разбор"]
+        desktop <-->|EF Core| save
         app["Терминальная игра<br/>Процесс .NET 11<br/>Ввод, правила и разбор"]
         save[("Файл SQLite<br/>Журнал решений и хроника")]
         app <-->|EF Core| save
@@ -232,11 +323,11 @@ EF Core и SQLite в процессе игры. База не открывает
 
 ```mermaid
 flowchart LR
-    owner["Игрок-хост"] -->|Клавиатура| host
-    friends["1–3 друга"] -->|Клавиатура| guest
+    owner["Игрок-хост"] --> host
+    friends["1–3 друга"] --> guest
     subgraph hostmode ["Boss of the Dungeons · локальная сеть"]
-        guest["Клиент · .NET<br/>Терминал друга<br/>Ввод и показ игры"]
-        host["Хост · ASP.NET Core<br/>Терминал и Listen Server<br/>Проверка и расчёт хода"]
+        guest["Клиент · .NET<br/>Терминал или MonoGame<br/>Ввод и показ игры"]
+        host["Хост · ASP.NET Core<br/>Любой клиент и Listen Server<br/>Проверка и расчёт хода"]
         log[("Файл SQLite хоста<br/>Журнал отряда и хроника")]
         guest -->|SignalR| host
         host <-->|EF Core| log
@@ -246,9 +337,9 @@ flowchart LR
 Показан прямой путь по локальной сети. У каждого друга свой клиент.
 Клиент отправляет команды, хост рассылает обновления по тому же соединению.
 У каждого игрока один герой.
-Сервер запускает только хост, одновременно играющий в своём терминале.
-Игра поставляется одним файлом на платформу. Оператор может установить
-[самостоятельный ретранслятор](deploy/README.md) или запустить игру с `--relay`.
+Хост играет на том же компьютере, где работает комната.
+Оператор может установить
+[самостоятельный ретранслятор](deploy/README.md) или запустить терминал с `--relay`.
 Адрес даёт возможность связаться с игрой. Занятие места подтверждает хост.
 
 Если хост записал покупку и связь оборвалась до ответа,

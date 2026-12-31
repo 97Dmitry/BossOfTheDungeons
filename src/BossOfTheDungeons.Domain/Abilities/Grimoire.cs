@@ -21,6 +21,7 @@ public static class Grimoire
         EnemyKind.Bran => [Ram, Bulwark],
         EnemyKind.Iva => [Cauterize, Vespers],
         EnemyKind.Roy => [Web, Needles],
+        EnemyKind.Tollkeeper => [Bloodletting, Fetters, Vespers],
         EnemyKind.Cinderling => [Sparks, Crucible],
         EnemyKind.Briar => [Web, Bloodletting],
         EnemyKind.Wisp => [Overtone, Vespers],

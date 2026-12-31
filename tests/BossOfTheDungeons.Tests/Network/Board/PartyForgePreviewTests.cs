@@ -9,6 +9,41 @@ public sealed class PartyForgePreviewTests
     private static PartyCampaign Camp() => PartyCampaign.Start(
         [new("Лис", CharacterClassEnum.Warrior), new("Ива", CharacterClassEnum.Mage)], 37);
 
+    [Fact]
+    public void EquipAndForgeCompareBothSetsAndIdentifyTheDisplacedRingEvenWithoutMaterials()
+    {
+        var run = Camp();
+        var hero = run.Heroes[1];
+        hero.GainExperience(10000);
+        Assert.True(hero.SwitchSkills());
+        Assert.True(hero.ActiveSet.Attune(Aura.Miasma));
+        hero.Shards = 0;
+        var bag = hero.Inventory.Backpack;
+        var old = new Item(ItemTypeEnum.Ring, null, 3, ItemRate.Common,
+            [new(ItemPropertyType.Life, 5, 4)], Sigil: Sigil.Cistern);
+        bag.Add(old);
+        Assert.True(hero.Inventory.Equip(bag.Count - 1, Slot.Ring2));
+        int index = bag.Count;
+        bag.Add(ForgeItems.Ring);
+        var choice = Assert.Single(Board.Choices(run, 1, section: "bag"),
+            c => c.Decision == new PartyDecision.Personal(1, new Decision.Equip(index, Slot.Ring2)));
+        var equipment = Board.Preview(run, 1, choice, section: "bag")!;
+        Assert.Contains("Набор II · Миазмы", equipment);
+        Assert.Contains("Набор I · Без ауры", equipment);
+        Assert.Single(equipment, line => line == "Погаснет: Колодец");
+        string section = $"forge.{index}";
+        var left = Board.FittingPreview(run, 1, section, $"fit:{index}:1:temper:Ring1")!;
+        var right = Board.FittingPreview(run, 1, section, $"fit:{index}:1:temper:Ring2")!;
+        Assert.DoesNotContain(left, line => line.Contains(old.Name));
+        Assert.Contains(right, line => line.Contains(old.Name));
+        Assert.Contains(right, line => line.Contains("20%") && line.Contains("+16%"));
+        Assert.Same(old, hero.Inventory.Equipped[Slot.Ring2]);
+        Assert.Same(ForgeItems.Ring, bag[index]);
+        Assert.Equal(0, hero.Shards);
+        Assert.Equal(0, hero.EssenceCount(DamageType.FireDamage));
+        Assert.Empty(run.History);
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

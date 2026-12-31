@@ -73,6 +73,25 @@ jobs:
         if: matrix.suite == 'Tests'
         run: dotnet test --project tests/BossOfTheDungeons.Tests -c Release --no-build
 
+      - name: Install Mesa for headless MonoGame and packaged game checks
+        if: runner.os == 'Linux' && matrix.suite == 'Tests'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libegl1 libegl-mesa0 libgl1 libgl1-mesa-dri
+
+      - name: Render a MonoGame turn with software OpenGL
+        if: runner.os == 'Linux' && matrix.suite == 'Tests'
+        timeout-minutes: 2
+        env:
+          SDL_VIDEODRIVER: offscreen
+          EGL_PLATFORM: surfaceless
+          LIBGL_ALWAYS_SOFTWARE: '1'
+          ALSOFT_DRIVERS: 'null'
+        run: |
+          dotnet run --project src/BossOfTheDungeons.Desktop -c Release --no-build -- \
+            --demo --still --capture "$RUNNER_TEMP/gates.png"
+          file "$RUNNER_TEMP/gates.png" | grep -F 'PNG image data, 1440 x 810'
+
       - name: PostgreSQL integration and HTTP contract tests
         if: runner.os == 'Linux' && matrix.suite == 'Tests'
         run: dotnet test --project tests/BossOfTheDungeons.Backend.Tests -c Release --no-build
@@ -113,6 +132,23 @@ jobs:
           compression-level: 0
           retention-days: 7
           overwrite: true
+
+      - name: Start the self-contained Windows Desktop application
+        if: runner.os == 'Windows' && matrix.suite == 'Tests'
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'desktop'
+          dotnet publish src/BossOfTheDungeons.Desktop -c Release -r win-x64 --self-contained true `
+            -p:PublishSingleFile=false -p:DebugType=None -p:DebugSymbols=false `
+            --artifacts-path "$env:RUNNER_TEMP/desktop-build" -o $out
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($file in 'SDL2.dll', 'openal.dll', 'e_sqlite3.dll', 'MonoGame.Framework.dll', 'Licenses/MonoGame.txt') {
+            if (!(Test-Path (Join-Path $out $file))) { throw "Missing $file" }
+          }
+          $app = Join-Path $out 'BossOfTheDungeons.Desktop.exe'
+          $env:PATH = "$env:SystemRoot\System32"
+          $run = Start-Process -FilePath $app -ArgumentList '--help' -Wait -PassThru
+          if ($run.ExitCode -ne 0) { throw 'Desktop startup failed' }
 
       - name: Inspect and reopen a SQLite save in the standalone Windows game
         if: runner.os == 'Windows' && matrix.suite == 'Tests'

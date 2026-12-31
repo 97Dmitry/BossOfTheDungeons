@@ -17,6 +17,7 @@ public sealed partial class PartyRoom
 
     private bool Persist(NetworkJournal next, PartyCampaign candidate)
     {
+        ClearSignals();
         switch (_writer.Commit(_journal, next))
         {
             case WriteOutcome.Indeterminate:

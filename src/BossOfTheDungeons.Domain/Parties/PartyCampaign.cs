@@ -27,6 +27,10 @@ public sealed partial class PartyCampaign
     public int DecisionsLeft => Campaign.DecisionLimit - _history.Count;
     public PartyBattle? Battle { get; private set; }
     public PartyBattle? LastBattle { get; private set; }
+    // Votes can advance the journal without resolving an action. Conversely a
+    // final vote on a joint action or an entrance can itself include enemy moves.
+    private int _battleDecision = -1;
+    public bool ResolvedCombat => _battleDecision == History.Count;
     public PartyProposal? Pending { get; private set; }
     public int Leader { get; private set; }
     public CampaignState State => Battle != null ? CampaignState.Fighting : _camps[Leader].State;
@@ -35,6 +39,14 @@ public sealed partial class PartyCampaign
     public int DisplayDepth => _camps[0].DisplayDepth;
     public int RestPrice => _camps[0].RestPrice;
     public bool EnteredEcho => _camps[0].EnteredEcho;
+    public CampCache? Cache => CacheResult == null && State == CampaignState.Camp
+        ? CampCache.At(Seed, DisplayDepth) : null;
+    public CampCache? CacheResult { get; private set; }
+    public CampTrade? Trade => TradeResult == null && State == CampaignState.Camp
+        ? CampTrade.At(Seed, DisplayDepth) : null;
+    public CampTrade? TradeResult { get; private set; }
+    public bool SecretUnlocked => CacheResult?.Opened == true || TradeResult?.Accepted == true;
+    public Route[] Routes => Dungeon.Routes(DisplayDepth, SecretUnlocked);
     public bool OffersContracts => State == CampaignState.Camp && _camps[Leader].OffersContracts &&
         _contract == null;
 
@@ -87,8 +99,8 @@ public sealed partial class PartyCampaign
         {
             PartyDecision.Confirm confirm => Confirm(confirm),
             PartyDecision.Decline decline => Decline(decline),
-            _ when !Alive(decision.Seat) || Pending?.Decision is PartyDecision.Revive => false,
-            PartyDecision.Revive request => Propose(request),
+            _ when !Alive(decision.Seat) || Pending?.Decision is PartyDecision.Revive or PartyDecision.Brace => false,
+            PartyDecision.Revive or PartyDecision.Brace => Propose(decision),
             PartyDecision.Act act => Act(act),
             _ when Battle != null => false,
             PartyDecision.Personal personal => Personal(personal),
@@ -121,7 +133,29 @@ public sealed partial class PartyCampaign
 
     private Dungeon Floor(Route route) => Dungeon.Generate(new RunRandom(Seed), Depth, route);
 
-    public Dungeon Scout(Route route) => PartyBattle.Scale(Floor(route), Heroes.Count);
+    public Dungeon Scout(Route route)
+    {
+        if (route == Route.Secret && !SecretUnlocked)
+            throw new ArgumentException("Сначала найдите схему прохода.", nameof(route));
+        return PartyBattle.Scale(Floor(route), Heroes.Count);
+    }
+
+    private void ResolveCache(bool open)
+    {
+        var cache = Cache!;
+        // Confirm has rechecked all balances and the set of living voters.
+        if (open)
+            foreach (int seat in Living) cache.Grant(Heroes[seat]);
+        CacheResult = cache with { Opened = open };
+    }
+
+    private void ResolveTrade(bool accept)
+    {
+        var trade = Trade!;
+        if (accept)
+            foreach (int seat in Living) trade.Grant(Heroes[seat]);
+        TradeResult = trade with { Accepted = accept };
+    }
 
     public EchoContract? Offer(int seat, Decision.Sign order) =>
         OffersContracts && Alive(seat) ? _camps[seat].Offer(order) : null;
@@ -151,6 +185,7 @@ public sealed partial class PartyCampaign
 
     private void Resolve(PartyBattle battle, bool drank)
     {
+        _battleDecision = History.Count + 1;
         if (!Alive(Leader)) Leader = Living.FirstOrDefault(Leader);
         _contract = _contract?.Observe(battle, drank);
         if (battle.Over) Finish(battle);

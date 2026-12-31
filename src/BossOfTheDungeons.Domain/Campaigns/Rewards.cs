@@ -29,6 +29,7 @@ public sealed record Rewards(int Gold, int Experience, int Shards, int HealPerce
             Route.Shelter => (gold, xp, 0, 40),
             Route.Treasury => (gold * 3 / 2, xp * 5 / 4, 0, 15),
             Route.Altar => (gold, xp * 3 / 2, 3, 15),
+            Route.Secret => (gold * 2, xp * 3 / 2, 4, 20),
             Route.Boss => (gold * 2, xp * 2, 4, 100),
             _ => throw new ArgumentOutOfRangeException(nameof(room))
         };
@@ -44,6 +45,7 @@ public sealed record Rewards(int Gold, int Experience, int Shards, int HealPerce
             Route.Shelter => [Drop()],
             Route.Treasury => [Drop(), Drop()],
             Route.Altar => [Drop(random.Next(5) == 0 ? ItemRate.Legendary : ItemRate.Rare)],
+            Route.Secret => [Drop(ItemRate.Legendary)],
             Route.Boss => [Drop(ItemRate.Legendary), Drop(ItemRate.Rare)],
             _ => throw new ArgumentOutOfRangeException(nameof(room))
         };

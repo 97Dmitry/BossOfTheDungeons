@@ -29,6 +29,7 @@ public sealed partial class PartyRoom
         if (copy.Length > JournalBlock.Limit) return false;
         _copy = copy;
         _offered = waiting.Transfer;
+        ClearSignals();
         _discussion = null;
         _vote = Guid.NewGuid();
         foreach (var member in _seats) member.CloseSection();

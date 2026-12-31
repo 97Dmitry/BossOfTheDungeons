@@ -77,6 +77,22 @@ public sealed partial class PartyBoard
         }
     }
 
+    private static void Crossroads(Panel lines, PartyCampaign run, int seat)
+    {
+        var city = run.Atlas!;
+        var last = city.Visits[^1];
+        lines.Title($"{last.Name} · пройдено {last.Position} · тревога {city.Alarm}/{Atlas.MaxAlarm}");
+        if (!run.Alive(seat)) return;
+        var cargo = run.Cargo[seat];
+        lines.Add($"При выходе · {cargo.Gold} з. · {cargo.Shards} оск. · вещей {cargo.Drops.Length}");
+        foreach (var (_, label, action) in Entrances(run, null))
+        {
+            if (run.Scout(seat, action)?.Visit is not { } visit) continue;
+            var prize = visit.Prize;
+            lines.Add($"{label} · +{prize.Gold} з. · +{prize.Shards} оск. · вещей {prize.Drops.Length}");
+        }
+    }
+
     private static void Loot(Panel lines, string title, Rewards reward)
     {
         lines.Add($"{title} · {reward.Gold} з. · {reward.Shards} оск.");

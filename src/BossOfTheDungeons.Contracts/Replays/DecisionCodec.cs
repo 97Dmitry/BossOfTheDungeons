@@ -76,6 +76,8 @@ public static class DecisionCodec
                 new(typeof(Decision.Carry), "keepsake"),
                 new(typeof(Decision.Sign), "contract"),
                 new(typeof(Decision.Rest), "rest"),
+                new(typeof(Decision.Cache), "cache"),
+                new(typeof(Decision.Bargain), "bargain"),
                 new(typeof(Decision.Infuse), "infuse"),
                 new(typeof(Decision.Learn), "learn"),
                 new(typeof(Decision.Refund), "refund"),
@@ -119,7 +121,8 @@ public static class DecisionCodec
                 new(typeof(PartyDecision.Decline), "decline"),
                 new(typeof(PartyDecision.PassLead), "lead"),
                 new(typeof(PartyDecision.OfferGift), "gift"),
-                new(typeof(PartyDecision.Revive), "revive")
+                new(typeof(PartyDecision.Revive), "revive"),
+                new(typeof(PartyDecision.Brace), "brace")
             }
         };
     }

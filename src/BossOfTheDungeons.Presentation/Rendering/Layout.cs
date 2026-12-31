@@ -19,6 +19,8 @@ internal sealed class Layout
     public int Columns { get; set; } = 1;
     public int Bottom => Screen.Height - (Page.Notice == null ? 1 : 2);
     public int Phase { get; }
+    public BattleReel? Playing => Page.PlayImpact && Phase is >= 1 and <= BattleImpact.Frames &&
+        Page.Reel is { } reel && (uint)Page.Segment < reel.Count ? reel : null;
     public string? Controls { get; set; }
     private readonly int _scroll;
     private int _maxScroll;
@@ -41,8 +43,10 @@ internal sealed class Layout
             return new Frame(ascii ? new string(message.Select(Canvas.Plain).ToArray()) : message, 0);
         }
         var canvas = new Canvas(Math.Min(MaxWidth, width - 1), Math.Min(MaxHeight, height), color && !ascii);
-        var layout = new Layout(page, canvas, choice, scroll, phase);
-        if (page.Draw == null) layout.Standard();
+        var layout = new Layout(page, canvas, choice, scroll, ascii ? 0 : phase);
+        if (layout.Playing is { Ending: true } ending && layout.Wide && height >= 18)
+            ending.Finale(layout);
+        else if (page.Draw == null) layout.Standard();
         else page.Draw(layout);
         layout.Footer();
         return new Frame(canvas.Encode(color, trueColor, ascii), layout._maxScroll,
@@ -113,7 +117,11 @@ internal sealed class Layout
             if (free < height + 1) return;
             if (free < height + caption + 1) caption = 0;
             int baseline = Bottom - 1 - caption - (free - height - caption) / 2;
-            art.Image.Paint(Screen, left / 2, baseline, art.Accent, art.Light, scale);
+            var pose = art.Image;
+            if (Page.Animated && Screen.HalfColors && art.Motion?.Invoke(Phase) is { } frame &&
+                frame.Width * scale <= left - 4 && baseline - frame.Height * scale >= y + Page.Options.Count)
+                pose = frame;
+            pose.Paint(Screen, left / 2, baseline, art.Accent, art.Light, scale);
             if (caption > 0 && art.Caption != null) Lines(0, baseline + 2, left, art.Caption);
         }
     }

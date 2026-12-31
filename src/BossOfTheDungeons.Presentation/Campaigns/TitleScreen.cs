@@ -181,6 +181,7 @@ internal static class TitleScreen
             Header = new Panel { { $"Цель · {rules.Goal}", Tone.Teal } },
             Tag = Labels.Seed(seed, compact: true),
             Draw = layout => Sanctuary.Classes(layout, profiles),
+            Animated = true,
             Horizontal = true
         };
     }

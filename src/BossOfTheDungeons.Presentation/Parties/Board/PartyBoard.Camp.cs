@@ -23,8 +23,23 @@ public sealed partial class PartyBoard
                     yield return new($"atlas:reset:{i}", $"Сброс талантов Атласа · герой {i + 1} · {Atlas.RefundPrice} з.",
                         new PartyDecision.Propose(seat, new Decision.RefundAtlas(), i));
 
-        if (!PartyBattle.CanBegin(run.Heroes)) yield break;
-        foreach (var choice in Encounters(run, seat)) yield return choice;
+        if (PartyBattle.CanBegin(run.Heroes))
+            foreach (var choice in Encounters(run, seat)) yield return choice;
+
+        if (run.Cache is { } cache && run.CanProposeCache(false))
+        {
+            if (run.CanProposeCache(true))
+                yield return new("cache:open", $"Осмотреть тайник · {cache.Price} з. → {cache.Shards} оск. каждому",
+                    new PartyDecision.Propose(seat, new Decision.Cache(true)));
+            yield return new("cache:pass", "Пройти мимо тайника", new PartyDecision.Propose(seat, new Decision.Cache(false)));
+        }
+        if (run.Trade is { } trade && run.CanProposeTrade(false))
+        {
+            if (run.CanProposeTrade(true))
+                yield return new("bargain:accept", $"Обмен · {trade.Terms} каждому",
+                    new PartyDecision.Propose(seat, new Decision.Bargain(true)));
+            yield return new("bargain:pass", "Отказаться от обмена", new PartyDecision.Propose(seat, new Decision.Bargain(false)));
+        }
     }
 
     private static IEnumerable<BoardChoice> Encounters(PartyCampaign run, int seat, AtlasRoute? map = null)
@@ -46,7 +61,7 @@ public sealed partial class PartyBoard
     {
         if (run.Atlas is not { } city)
         {
-            foreach (var route in Dungeon.Routes(run.Depth))
+            foreach (var route in run.Routes)
                 yield return ($"enter:{route.ToString().ToLowerInvariant()}", Dungeon.Describe(route, run.Depth).Name,
                     new Decision.Enter(route));
             yield break;

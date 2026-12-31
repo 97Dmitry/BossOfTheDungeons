@@ -224,7 +224,7 @@ public sealed partial class PartyBattle
         int max = _stats[target].Life;
         return skill == SkillId.Bandage
             ? Math.Min(max * 12 / 100, Math.Min(max - member.Life, max * Battle.HealingPercentPerTurn / 100 - member.Healed))
-            : Math.Min(max * 18 / 100, Math.Min(max / 2 - member.Barrier, max * Battle.BarrierPercentPerTurn / 100 - member.BarrierGained));
+            : Math.Min(max * 18 / 100, member.BarrierCapacity(max));
     }
 
     private void Provoke(int seat, int enemy, SkillId skill)
@@ -246,19 +246,20 @@ public sealed partial class PartyBattle
             Provoke(seat, target, action.Skill);
             _shoutReady[seat] = member.HeroActions + 2;
         }
-        else
-        {
-            int amount = AidAmount(target, action.Skill);
-            var resolver = Resolver(target);
-            if (action.Skill == SkillId.Bandage) resolver.Recover(amount);
-            else resolver.GrantBarrier(amount);
-            var gain = resolver.Events.Single() with { Owner = seat, Skill = action.Skill };
-            _events.Add(new(Time, target, gain));
-            _threat.Add(new(Time, seat, null, gain.Amount));
-        }
+        else GrantAid(seat, target, action.Skill, AidAmount(target, action.Skill));
         member.Guarded = false;
         int previous = caster.Events.Count;
         caster.FinishAction(action, cost);
         if (caster.Events.Count > previous) Report(seat, caster.Events.Skip(previous).ToArray());
+    }
+
+    private void GrantAid(int seat, int target, SkillId skill, int amount)
+    {
+        var resolver = Resolver(target);
+        if (skill == SkillId.Bandage) resolver.Recover(amount);
+        else resolver.GrantBarrier(amount);
+        var gain = resolver.Events.Single() with { Owner = seat, Skill = skill };
+        _events.Add(new(Time, target, gain));
+        _threat.Add(new(Time, seat, null, gain.Amount));
     }
 }

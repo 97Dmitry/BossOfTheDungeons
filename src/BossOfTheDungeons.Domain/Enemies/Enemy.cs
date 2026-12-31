@@ -3,14 +3,14 @@ namespace BossOfTheDungeons.Domain.Enemies;
 public enum EnemyKind
 {
     Guard, Hound, Viper, Chimera, Revenant, Oracle, Leech, Bear, Keeper, Widow, Kiln, Ringer,
-    Cinderling, Briar, Wisp, Smelter, Gardener, Astronomer, Namesake, Bran, Iva, Roy
+    Cinderling, Briar, Wisp, Smelter, Gardener, Astronomer, Namesake, Bran, Iva, Roy, Tollkeeper
 }
 public enum Trait { None, Plated, Vampiric, Insulated, Savage }
 public enum Catalyst { None, Bulwark, Purifier, Veil }
 public enum Move
 {
     Strike, Slam, Bleed, Fracture, Burn, Shock, Poison, Siphon, Block, Crush, Feed, Flare, Toll,
-    Cast, Bloom, Eclipse, Oblivion, Sentence, Exile, GlassHail, Taunt, Aid, Restore, Cleanse, Slow
+    Cast, Bloom, Eclipse, Oblivion, Sentence, Exile, GlassHail, Taunt, Aid, Restore, Cleanse, Slow, Collect
 }
 
 public sealed record EnemyType(string Name, int LifePercent, Defense Defense, ImmutableArray<Move> Pattern,

@@ -237,6 +237,7 @@ internal sealed class TalentScreen(Session session)
         return new Page(tree.Name, choices, Details)
         {
             Adjust = "группа",
+            Shortcuts = [Key.E, Key.F, Key.X, Key.C],
             Tag = $"Очки: {Hero.Points}",
             Aside = _ => Illustrations.Hero(Hero.Class),
             Draw = view => DrawBranch(view, branch)
@@ -260,21 +261,53 @@ internal sealed class TalentScreen(Session session)
         string impact = other is { } pair
             ? $"{(Hero.Has(pair) ? "Уже выбран" : Hero.Has(id) ? "Исключён" : "Исключит")}: {Talents.Describe(pair).Name}"
             : "ЭФФЕКТ И ПУТЬ";
+        view.Controls = view.Width >= 74
+            ? "E/F по связям   X к началу связи   C вернуться   ←→ группа   [ ]   Esc"
+            : "E/F ветви  X вверх  C назад  ←→ [ ] Esc";
         view.ListAndDetails(view.Bottom >= 22 ? 3 : 2, "3 или 4  ·  5 или 6", impact);
+    }
+
+    private (int Branch, int Selected) Browse(int branch)
+    {
+        var page = Branch(branch);
+        int start = 0;
+        while (start < page.Options.Count && page.Options[start].Blocked != null) start++;
+        int selected = start < page.Options.Count ? start : 0;
+        var trail = new Stack<int>();
+        while (true)
+        {
+            var (index, key) = Menu.Select(() => page, selected, (_, delta) =>
+            {
+                branch = (branch + delta + _branches.Length) % _branches.Length;
+                page = Branch(branch);
+                trail.Clear();
+            });
+            if (index < 0) return (branch, -1);
+            selected = index;
+            if (key == Key.Pick) return (branch, selected);
+            if (key == Key.C)
+            {
+                if (trail.TryPop(out int previous)) selected = previous;
+                continue;
+            }
+            var group = _branches[branch].Nodes;
+            var current = group[selected];
+            var links = key == Key.X
+                ? Talents.Rule(current).Parents.OrderByDescending(Hero.Has)
+                : group.Where(node => Talents.Rule(node).Parents.Contains(current));
+            var next = key == Key.F ? links.LastOrDefault(current) : links.FirstOrDefault(current);
+            if (next == current) continue;
+            trail.Push(selected);
+            selected = group.IndexOf(next);
+        }
     }
 
     private int Learn(int branch)
     {
         while (!Menu.Exiting)
         {
-            var page = Branch(branch);
-            int start = 0;
-            while (start < page.Options.Count && page.Options[start].Blocked != null) start++;
-            int selected = Menu.Choose(() => page, start < page.Options.Count ? start : 0, (_, delta) =>
-            {
-                branch = (branch + delta + _branches.Length) % _branches.Length;
-                page = Branch(branch);
-            });
+            int selected;
+            (branch, selected) = Browse(branch);
             if (selected < 0) break;
             var nodes = _branches[branch].Nodes;
             var id = nodes[selected];

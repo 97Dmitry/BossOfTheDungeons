@@ -1,0 +1,105 @@
+using BossOfTheDungeons.Application.Chronicle;
+using BossOfTheDungeons.Desktop.Audio;
+using BossOfTheDungeons.Domain.Battles;
+using BossOfTheDungeons.Domain.Campaigns;
+using BossOfTheDungeons.Domain.Heroes;
+
+namespace BossOfTheDungeons.Desktop.Play;
+
+internal sealed partial class Journey
+{
+    public Character? ReviewHero => Current.ReplayHero;
+
+    public void Review(bool readOnly = false)
+    {
+        if (Run == null || Exiting) return;
+        var page = Overview(Run);
+        if (!readOnly) Navigate(page);
+        else
+        {
+            _readOnly = true;
+            _parents.Clear();
+            Show(page.Screen, page.Title, page.Rows);
+        }
+    }
+
+    private static Choice ReviewChoice(Campaign run) =>
+        new("Разбор боёв", $"Встреч {run.Encounters.Count}. Сравните прогноз с итогом хода. Решения не изменятся.",
+            Open: () => Overview(run));
+
+    private static Sheet Overview(Campaign run)
+    {
+        var entries = run.Encounters.Reverse().Select((log, index) =>
+        {
+            var room = log.Room;
+            var where = room.Visit is { } visit ? $"{visit.Name} · {visit.Position}" :
+                $"Этаж {room.Depth} · {Dungeon.Describe(room.Route, room.Depth).Name}";
+            string prayer = log.Returned ? "Молитва о возврате сработала." : Prayers.Name(log.Prayer);
+            return new Choice($"{run.Encounters.Count - index}. {where}", $"{CampMenu.Scout(room)}. {prayer}",
+                Open: () => new(Screen.Review, where, ReviewRows(new BattleReview(run, log))));
+        });
+        string progress = $"{run.Rules.Name} · Сид {run.Seed}. {run.Hero.Name} · {run.Hero.Profile.Name}. " +
+            $"Побед {run.Cleared} · Врагов убито {run.Kills} · Тактов {run.ElapsedTicks} · Возвратов {run.Returns}.";
+        return new(Screen.Review, "Разбор боёв", [
+            .. entries, new("Итоги похода", progress), FieldGuide.Link(() => Discoveries.Empty.Include(run))]);
+    }
+
+    private static Choice[] ReviewRows(BattleReview review)
+    {
+        var entries = review.Turns.Select((turn, i) =>
+        {
+            var before = turn.Before;
+            var combat = new Combat(review.Hero, before, review.Seed);
+            var forecast = combat.Preview(turn.Command);
+            string detail = $"Итог · {Changes(before, turn.Result.Next)}." +
+                CombatCue.Summary(turn.Result.Events, before.Enemies);
+            int periodic = turn.Result.Events.Where(e => e.Kind == EventKind.Ailment).Sum(e => e.Amount);
+            if (periodic > 0) detail += $" Урон состояниями {periodic}.";
+            if (forecast != null) detail += $" Прогноз · {Changes(before, forecast.Next)}.";
+            if (review.Defeat is { } defeat && defeat.Fatal == turn)
+            {
+                var cause = defeat.Cause;
+                string reason = cause.Kind switch
+                {
+                    EventKind.Collapse => "Обвал",
+                    EventKind.Wave => "Волна",
+                    EventKind.WoundDamage => cause.Status is { } status ? EffectName(status) : "Раны",
+                    _ when (uint)cause.Subject < before.Enemies.Count => before.Enemies[cause.Subject].Name,
+                    _ => "Удар врага"
+                };
+                detail += $" Последний удар · {reason} ({cause.Amount}).";
+            }
+            if (review.Returned && turn.Result.Next.Over) detail += " Сработал возврат.";
+            var recorded = new Choice($"{i + 1} · {Name(turn.Command)}", detail, Replay: turn, ReplayHero: review.Hero);
+            var alternatives = Alternatives(review.Hero, turn, combat).ToArray();
+            return Choice.Cycle(alternatives, 0, "Сравнить приём", command =>
+            {
+                if (command == turn.Command) return recorded;
+                string target = command.TargetsEnemy() ? $" → {before.Enemies[command.Target].Name}" : "";
+                string alternative = $"Вариант · {Name(command)}{target}. Прогноз своего действия · " +
+                    $"{Changes(before, combat.Preview(command)!.Next)}. Повтор покажет записанный ход.";
+                return recorded with { Detail = alternative };
+            });
+        }).Reverse();
+        var opening = review.Opening;
+        string start = $"Здоровье {opening.Life} · Барьер {opening.Barrier} · Мана {opening.Mana}. {Prayers.Name(opening.Prayer)}.";
+        start += CombatCue.Summary(opening.OpeningEvents, opening.Enemies);
+        if (opening.Over) start += review.Returned ? " Сработал возврат." : "Бой завершился до первого решения.";
+        return [.. entries, new("До первого хода", start)];
+    }
+
+    private static IEnumerable<Command> Alternatives(Character hero, PlayedTurn turn, Combat combat)
+    {
+        yield return turn.Command;
+        foreach (var command in new[] { Command.Guard, Command.Flask })
+            if (command != turn.Command && combat.Blocked(command) == null)
+                yield return command;
+        foreach (var id in hero.Skills.Prepend(Domain.Abilities.SkillId.Basic))
+            for (int target = 0; target < turn.Before.Enemies.Count; target++)
+                foreach (var kind in new[] { ActionKind.Attack, ActionKind.Interrupt, ActionKind.Empower })
+                {
+                    var command = new Command(kind, id, target);
+                    if (command != turn.Command && combat.Blocked(command) == null) yield return command;
+                }
+    }
+}

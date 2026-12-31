@@ -130,7 +130,7 @@ internal static class Sanctuary
                 c.Meter(start + 10, top + 1, bar, stats.Mana, maxMana, Tone.Blue);
             }
             if (portraits)
-                Sprites.Hero(kind).Paint(c, x + w / 2, label - 1, Sprites.Accent(kind), Tone.Gold);
+                BattlePoses.Portrait(c, kind, x + w / 2, label - 1, active ? view.Phase : 0);
             else if (height == 2)
                 c.Rule(x, top, w, active ? Tone.Copper : Tone.Edge);
             view.ChoiceRow(i, x, label, w, center: true);
@@ -142,7 +142,7 @@ internal static class Sanctuary
         {
             var kind = (CharacterClassEnum)view.Choice;
             margin = 17;
-            Sprites.Hero(kind).Paint(c, 9, y + 6, Sprites.Accent(kind), Tone.Gold);
+            BattlePoses.Portrait(c, kind, 9, y + 6, view.Phase);
         }
         int width = Math.Min(92, view.Width - margin);
         view.Details((view.Width + margin - width) / 2, y, width, view.Bottom - y,

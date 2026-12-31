@@ -1,6 +1,6 @@
 namespace BossOfTheDungeons.Domain.Battles;
 
-public enum ActionKind { Attack, Guard, Flask, Interrupt, Empower, Revive }
+public enum ActionKind { Attack, Guard, Flask, Interrupt, Empower, Revive, Brace }
 
 public readonly record struct Command(ActionKind Kind, SkillId Skill = SkillId.Basic, int Target = 0)
 {
@@ -22,7 +22,7 @@ public enum EventKind
     Reaction, ReactionMissed, Inherit, Cleanse, Mana, Extinguish, Extend, Interrupted, Empowered, Forget, DrainMana,
     Wave, WaveStopped, Purge, Antidote, WoundSpent, CopiedPoison,
     EnemyMove, Provoked, Marked, MissedInterrupt, ThirdPhase, Boost, Slowed, AidDrain, AidPower, AllyCleanse,
-    TrialBarrier, TrialFlask, TrialPower, Prayer, Revived
+    TrialBarrier, TrialFlask, TrialPower, Prayer, Revived, Braced
 }
 
 // The subject is the index in the encounter roster. Defeated enemies keep their indices.
@@ -101,6 +101,8 @@ public sealed record Battle
     internal int TicksFinished { get; set; }
     internal int Healed { get; set; }
     internal int BarrierGained { get; set; }
+    internal int BarrierCapacity(int maxLife) =>
+        Math.Min(maxLife / 2 - Barrier, maxLife * BarrierPercentPerTurn / 100 - BarrierGained);
     internal ImmutableArray<BattleEvent> SinceLastAction { get; set; } = [];
     public int Round { get; internal set; } = 1;
     public int? NextWave => Room.Visit?.NextWave(Round);

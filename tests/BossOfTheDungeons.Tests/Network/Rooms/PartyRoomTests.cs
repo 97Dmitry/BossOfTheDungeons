@@ -237,4 +237,173 @@ public sealed class PartyRoomTests
         Assert.True(_room.Send(actor, hit).Accepted);
         Assert.Equal(2, _disk.Revision);
     }
+
+    [Fact]
+    public void SameActionAndRevisionCannotRetargetAnOldScreenAfterAVote()
+    {
+        var request = Pick(Guest, "skill:Cover") with { Sequence = _guest.Sequence };
+        Take(Owner, "enter:shelter");
+        Take(Owner, "no-");
+        Assert.Equal(request.Revision, _guest.Revision);
+        Assert.NotEqual(request.Sequence, _guest.Sequence);
+        Assert.Contains(_guest.Choices, choice => choice.Id == request.Action);
+        Assert.False(_room.Send(Guest, request).Accepted);
+        Assert.Empty(_disk!.Commits);
+        var current = request with { Sequence = _guest.Sequence };
+        Assert.True(_room.Send(Guest, current).Accepted);
+        Assert.Equal(1, _room.Send(Guest, current).AppliedAt);
+        Assert.Single(_disk.Commits);
+    }
+
+    [Fact]
+    public void SharedBattleContainsPublicStateAndNeverAViewersPrivateChoicesOrPreview()
+    {
+        Assert.Null(_guest.Battle);
+        Take(Owner, "enter:shelter");
+        Take(Owner, "yes-");
+        Take(Guest, "yes-");
+        var room = Assert.IsType<RoomBattle>(_guest.Battle);
+        Assert.True(room.ValidFor(1));
+        Assert.False(room.ValidFor(2));
+        var host = Assert.IsType<RoomBattle>(_room.HostView().Battle);
+        Assert.Equal(host.Heroes.Select(h => h.Class), room.Heroes.Select(h => h.Class));
+        Assert.Equal(host.Enemies.Select(h => h.Health), room.Enemies.Select(h => h.Health));
+        Assert.All(room.Heroes, h => Assert.True(h.Online));
+        var bytes = System.Text.Json.JsonSerializer.Serialize(room);
+        foreach (var field in new[] { "Inventory", "Choices", "Ticket", "Seed", "Price", "Prize", "Gold" })
+            Assert.DoesNotContain(field, bytes);
+        string actor = room.ActiveSeat == 0 ? Owner : Guest;
+        var request = Request(actor, "hit:basic:0", true);
+        Assert.True(_room.Send(actor, request).Accepted);
+        Assert.Equal(bytes, System.Text.Json.JsonSerializer.Serialize(_guest.Battle));
+        Assert.True(_room.Send(actor, request with { Preview = false, Id = Guid.NewGuid() }).Accepted);
+        Assert.Equal(bytes, System.Text.Json.JsonSerializer.Serialize(room));
+        Assert.NotEmpty(_guest.Battle!.Events);
+        _room.Leave(Guest);
+        var paused = _room.HostView().Battle!;
+        Assert.False(paused.Heroes[1].Online);
+        Assert.True(paused.Heroes[0].Online);
+    }
+
+    [Fact]
+    public void TheLastVoteForTheCacheIsTheOnlyChargeEvenAfterAHostRestart()
+    {
+        for (int floor = 1; floor <= 2; floor++)
+        {
+            Take(Owner, "enter:shelter");
+            Take(Owner, "yes-");
+            Take(Guest, "yes-");
+            while (_guest.Battle is { } battle)
+            {
+                string actor = battle.ActiveSeat == 0 ? Owner : Guest;
+                var hits = (actor == Owner ? _room.HostView() : _guest).Choices.Where(c => c.Id.StartsWith("hit:"));
+                Take(actor, hits.First().Id);
+            }
+        }
+        var saved = _disk!;
+        var balances = saved.Restore().Heroes.Select(h => (h.Gold, h.Shards)).ToArray();
+        Take(Owner, "cache:open");
+        Assert.Contains(_guest.Lines, l => l.Contains("Тайник у колодца"));
+        Take(Guest, "yes-");
+        Assert.Same(saved, _disk);
+        Take(Owner, "no-");
+        Assert.Same(saved, _disk);
+        Take(Owner, "cache:open");
+        Take(Owner, "yes-");
+        var last = Take(Guest, "yes-");
+        Assert.Equal(saved.Revision + 1, _disk!.Revision);
+        Assert.Equal(3, _disk.Commits[^1].Decisions.Length);
+        _room = Create(resume: true);
+        Admit();
+        Assert.Equal(_disk.Revision, _room.Send(Guest, last).AppliedAt);
+        Assert.True(_disk.Restore().CacheResult!.Opened);
+        Assert.Equal(balances.Select(b => (b.Gold - 6, b.Shards + 2)),
+            _disk.Restore().Heroes.Select(h => (h.Gold, h.Shards)));
+    }
+
+    [Fact]
+    public void TheLastStrikeSurvivesTheTransitionToCampButNotTheNextDecision()
+    {
+        Take(Owner, "enter:shelter");
+        Take(Owner, "yes-");
+        Take(Guest, "yes-");
+        while (_guest.Battle is { } battle)
+        {
+            Assert.Null(_guest.FinalBattle);
+            Take(battle.ActiveSeat == 0 ? Owner : Guest, "hit:basic:0");
+        }
+        var final = Assert.IsType<RoomBattle>(_guest.FinalBattle);
+        Assert.True(final.ValidFor(1));
+        Assert.All(final.Enemies, e => Assert.Equal(0, e.Health));
+        Assert.Contains(final.Events, e => e.Kind == EventKind.Death);
+        Take(Owner, "enter:shelter");
+        Take(Owner, "yes-");
+        Take(Guest, "yes-");
+        Assert.Null(_guest.FinalBattle);
+        Assert.NotNull(_guest.Battle);
+    }
+
+    [Fact]
+    public void BattleAnimationIdentifiesTheSkillAndTheMoveThatDealtEachHit()
+    {
+        var run = PartyCampaign.Start([new("Ива", CharacterClassEnum.Mage), new("Лис", CharacterClassEnum.Mage)], 37);
+        var battle = PartyBattle.Begin(run.Heroes, run.Scout(Route.Shelter), run.Seed, scaleLife: false);
+        var actor = Assert.IsType<int>(battle.ActiveSeat);
+        var forecast = Assert.IsType<PartyForecast>(battle.Preview(new(actor, Command.Attack(SkillId.FireBall))));
+        var frame = RoomBattle.Capture(forecast.Next, _ => true);
+        var strike = Assert.Single(frame.Events, e => e.Kind == EventKind.Strike);
+        Assert.Equal(SkillId.FireBall, strike.Skill);
+        Assert.Null(strike.ExecutedMove);
+        Assert.False((frame with { Events = [strike with { ExecutedMove = (Move)999 }] }).ValidFor(actor));
+
+        Take(Owner, "enter:shelter");
+        Take(Owner, "yes-");
+        Take(Guest, "yes-");
+        for (int i = 0; i < 10; i++)
+        {
+            var scene = Assert.IsType<RoomBattle>(_guest.Battle);
+            int hit = Array.FindIndex(scene.Events, e => e.Kind == EventKind.EnemyStrike);
+            if (hit >= 0)
+            {
+                var cause = scene.Events.Take(hit).Last(e => e.Kind == EventKind.EnemyMove);
+                Assert.NotNull(cause.ExecutedMove);
+                Assert.Equal(cause.ExecutedMove, scene.Events[hit].ExecutedMove);
+                return;
+            }
+            Take(scene.ActiveSeat == 0 ? Owner : Guest, "guard");
+        }
+        Assert.Fail("Ожидался удар врага.");
+    }
+
+    [Theory]
+    [InlineData(42, 16)]
+    [InlineData(75, 24)]
+    [InlineData(76, 16)]
+    [InlineData(120, 36)]
+    public void MixedClientsKeepTheirPartyStatusAndPreviewVisible(int width, int height)
+    {
+        Take(Owner, "enter:shelter");
+        Take(Owner, "yes-");
+        Take(Guest, "yes-");
+        var page = PartyTerminal.PageFor(_guest, null, ["Самостоятельный прогноз"]);
+        Assert.NotNull(page.Draw);
+        Assert.True(page.Animated);
+        var frame = Layout.Render(page, 0, 0, width, height, false);
+        Assert.Contains("Ход", frame.Text);
+        Assert.Contains("Прогноз", frame.Text);
+        if (width >= 100)
+        {
+            Assert.Contains("Вы · Ива", frame.Text);
+            Assert.Contains("Лис", frame.Text);
+            Assert.Contains("100%", frame.Text);
+            Assert.Contains("█", frame.Text);
+            Assert.NotEqual(Layout.Render(page, 0, 0, width, height, true).Text,
+                Layout.Render(page, 0, 0, width, height, true, phase: 1).Text);
+        }
+        Assert.Equal(height, frame.Text.Split('\n').Length);
+        Assert.All(frame.Text.Split('\n'), line => Assert.True(line.Length < width));
+        Assert.DoesNotContain(_guest.Ticket!, frame.Text);
+        var plain = Layout.Render(page, 0, 0, width, height, false, ascii: true);
+        Assert.DoesNotContain("█", plain.Text);
+    }
 }

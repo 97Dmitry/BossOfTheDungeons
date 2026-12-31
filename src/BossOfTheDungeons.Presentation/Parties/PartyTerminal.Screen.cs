@@ -40,12 +40,27 @@ public sealed partial class PartyTerminal
             || line.StartsWith("Передано", StringComparison.Ordinal) || line.StartsWith("Пауза", StringComparison.Ordinal))
             ?? view.Lines.FirstOrDefault(line => line.StartsWith("Ход ·", StringComparison.Ordinal)
             || line.StartsWith("Предлагает", StringComparison.Ordinal));
+        var header = new Panel();
+        var battle = view.Battle is { } current && current.ValidFor(view.Seat) ? current : null;
+        if (battle?.Brace is { } pair)
+        {
+            header.Add($"Щит к щиту · ход Г{pair.Seat + 1} · по {pair.Cost} маны", Tone.Gold);
+            header.Add($"Г{pair.Seat + 1} +{pair.ActorBarrier} Б · {battle.Heroes[pair.Seat].Name}", Tone.Teal);
+            header.Add($"Г{pair.Partner + 1} +{pair.PartnerBarrier} Б · {battle.Heroes[pair.Partner].Name} · ждём", Tone.Teal);
+        }
+        else if (status != null) header.Add(Terminal.SafeText(status), Tone.Teal);
+        if (battle?.DeclinedBy != null)
+            header.Add("Отказ · мана и ход сохранены", Tone.Ember);
+        else if (SettledNote(view) is { } note) header.Add(note);
         return new($"Отряд · место {view.Seat + 1} · ревизия {view.Revision}", options, Describe)
         {
-            Header = status == null ? [] : new Panel { { Terminal.SafeText(status), Tone.Teal } },
+            Header = header,
             Tag = $"ПОКОЛЕНИЕ {view.Generation}",
+            Draw = battle == null ? null : stage => PartyScene.Draw(stage, battle, view.Seat),
+            Animated = view.Battle != null,
             Notice = notice == null ? null : Terminal.SafeText(notice),
-            Footer = "↑↓ Enter  ? прогноз  F поиск  [ ]  Q"
+            Footer = view.Choices.Any(choice => CanPreview(view, choice))
+                ? "↑↓ Enter  ? прогноз  F поиск  [ ]  Q" : "↑↓ Enter выбрать  F поиск  [ ]  Q"
         };
     }
 
@@ -59,6 +74,7 @@ public sealed partial class PartyTerminal
         int selected = 0, scroll = 0;
         string[]? preview = null;
         bool fresh = false;
+        RoomView? shown = null;
         Key editing = Key.Ignore;
         string text = "";
         string? confirmation = null;
@@ -92,7 +108,7 @@ public sealed partial class PartyTerminal
                     if (fresh) _notice = "Состояние изменилось. Проверьте выбор.";
                 }
                 if (Current == null) continue;
-                screen ??= new Terminal(false, ascii, true);
+                screen ??= new Terminal(false, ascii, still);
                 var filter = editing == Key.F ? text : _filter;
                 var view = filter.Length == 0 ? Current : Current with
                 {
@@ -105,6 +121,9 @@ public sealed partial class PartyTerminal
                     _ => _notice ?? (filter.Length > 0 ? $"Поиск · {filter} · Esc сбросить" : null)
                 };
                 var page = PageFor(view, notice, preview);
+                if (!ReferenceEquals(shown, Current) && BattleReel.Room(shown, Current) is { } reel)
+                    page = page with { Reel = reel, PlayImpact = true };
+                shown = Current;
                 if (editing != Key.Ignore) page = page with { Footer = "Enter подтвердить · Esc отменить" };
                 var input = screen.ReadUntil(page, selected, scroll, editing != Key.Ignore, () => reader.TryPeek(out _));
                 if (input.Key == Key.Quit) return true;
@@ -154,6 +173,11 @@ public sealed partial class PartyTerminal
                             : input.Index ?? selected;
                         if ((uint)index >= view.Choices.Length) continue;
                         selected = index;
+                        if (input.Key == Key.Help && !CanPreview(view, view.Choices[index]))
+                        {
+                            _notice = "Для этого действия нет прогноза.";
+                            continue;
+                        }
                         if (fresh && input.Key == Key.Pick)
                         {
                             fresh = false;
@@ -161,7 +185,8 @@ public sealed partial class PartyTerminal
                             continue;
                         }
                         var request = new GameRequest(view.Attempt, view.Generation, view.Revision,
-                            Guid.NewGuid(), view.Choices[index].Id, input.Key == Key.Help || view.Choices[index].PreviewOnly());
+                            Guid.NewGuid(), view.Choices[index].Id, input.Key == Key.Help || view.Choices[index].PreviewOnly(),
+                            view.Sequence);
                         if (TakeOver(request)) return true;
                         if (!request.Preview && request.Action.StartsWith("handoff:", StringComparison.Ordinal)
                             && confirmation != request.Action)

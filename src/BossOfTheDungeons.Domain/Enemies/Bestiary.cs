@@ -50,7 +50,10 @@ public static class Bestiary
         [EnemyKind.Iva] = new("Ива, белая жрица", 110, new(6, 12, 20),
             [Poison, Exile, Siphon, Strike], Warning: "Пока Ива под шоком, «Отлучение» вдвое слабее."),
         [EnemyKind.Roy] = new("Рой, стеклянный ловчий", 117, new(8, 20, 0),
-            [Bleed, GlassHail, Strike, Block], Warning: "Пока Рой истекает кровью, «Град стекла» вдвое слабее.")
+            [Bleed, GlassHail, Strike, Block], Warning: "Пока Рой истекает кровью, «Град стекла» вдвое слабее."),
+        [EnemyKind.Tollkeeper] = new("Сборщик долгов", 100, new(18, 12, 8),
+            [Bleed, Collect, Strike, Block], [Shock, Bleed, Collect, Strike],
+            "«Взыскание» отнимает до 2 маны и бьёт сильнее при кровотечении. Защититесь, чтобы сохранить ману и наложить шок на Сборщика на 3 такта.")
     };
 
     public static EnemyType Get(EnemyKind kind) => Types[kind];

@@ -18,6 +18,17 @@ internal sealed class Canvas(int width, int height, bool halfColors)
         cell = new Cell(glyph, ink, back ?? cell.Back);
     }
 
+    public void Light(int center, int y, int radius, Tone back)
+    {
+        if ((uint)y >= height) return;
+        int right = Math.Min(width - 1, center + radius);
+        for (int x = Math.Max(0, center - radius); x <= right; x++)
+        {
+            ref var cell = ref _cells[y * width + x];
+            cell = cell with { Back = back };
+        }
+    }
+
     public void Fill(int x, int y, int w, int h, Tone tone)
     {
         int left = Math.Max(0, x);
@@ -138,6 +149,10 @@ internal static class Palette
         Tone.Mist => (0x393443, 237),
         Tone.Steel => (0x786f82, 243),
         Tone.Coal => (0x09090e, 232),
+        Tone.Grotto => (0x12212c, 17),
+        Tone.Patina => (0x28505b, 23),
+        Tone.Indigo => (0x392547, 53),
+        Tone.Cobalt => (0x3e6ba2, 67),
         _ => throw new ArgumentOutOfRangeException(nameof(t))
     }).ToArray();
 

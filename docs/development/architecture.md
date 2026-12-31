@@ -4,16 +4,23 @@
 
 ## Как читать решение
 
-В решении три точки входа и шесть библиотек. Игрок запускает одну программу
-для одиночного похода, хоста и гостя. Две службы оператора развёртываются
+В решении четыре точки входа и шесть библиотек. Терминал и окно MonoGame
+поддерживают одиночную игру, Дозор и сетевой поход в роли хоста или гостя.
+Они используют общие правила и SQLite. Две службы оператора развёртываются
 независимо. Ретранслятор соединяет игроков через интернет, Дозор проверяет
 результаты ежедневной экспедиции. Для игры в локальной сети обе службы можно отключить.
 
 Стрелка показывает прямой `ProjectReference`. Префикс имён сборок
-`BossOfTheDungeons` опущен. Игровая программа обозначена как CLI.
+`BossOfTheDungeons` опущен. Терминал обозначен как CLI.
 
 ```mermaid
 flowchart TD
+    Desktop["Окно · MonoGame"] --> Application
+    Desktop --> Domain
+    Desktop --> Infrastructure
+    Desktop --> Presentation
+    Desktop --> Relay
+    Desktop --> Contracts
     Cli["Игра · CLI"] --> Presentation
     Cli --> Infrastructure
     Cli --> Contracts
@@ -39,7 +46,8 @@ flowchart TD
 | [Domain](../../src/BossOfTheDungeons.Domain) | Правила похода, боя, героев, торговли, кузни, Атласа и Дозора. Зависит только от стандартной библиотеки |
 | [Application](../../src/BossOfTheDungeons.Application) | Сеансы, допуск в комнату, подтверждение хода, права хоста, хроника, проверка попыток Дозора и [интерфейсы адаптеров](../../src/BossOfTheDungeons.Application/Ports) |
 | [Contracts](../../src/BossOfTheDungeons.Contracts) | Общий [формат решений](../../src/BossOfTheDungeons.Contracts/Replays/DecisionCodec.cs) и [сообщения HTTP](../../src/BossOfTheDungeons.Contracts/Watch) для игры и Дозора |
-| [Presentation](../../src/BossOfTheDungeons.Presentation) | Терминал, размеры экрана, текст, проекция похода в меню. `ConsoleGame` и `PartyBoard` |
+| [Desktop](../../src/BossOfTheDungeons.Desktop) | Оконная игра. GameClient переключает режимы, Play ведёт поход, Network управляет комнатой, Rendering рисует кадры, Controls отвечает за ввод |
+| [Presentation](../../src/BossOfTheDungeons.Presentation) | Терминал, размеры экрана, текст, проекция похода в меню. `ConsoleGame` ведёт игру в терминале. Оба клиента используют `PartyBoard`, справочник и осмотр врагов |
 | [Infrastructure](../../src/BossOfTheDungeons.Infrastructure) | [Локальная база](../../src/BossOfTheDungeons.Infrastructure/Persistence), [комната SignalR и сетевые подключения](../../src/BossOfTheDungeons.Infrastructure/Multiplayer), [клиент Дозора](../../src/BossOfTheDungeons.Infrastructure/Watch) |
 | [Relay](../../src/BossOfTheDungeons.Relay) | Служба ASP.NET Core и протокол туннеля. `RelayBroker` соединяет пару сокетов, `RelayIdentity` управляет ключами оператора |
 | [Игра](../../src/BossOfTheDungeons/Program.cs) | Выбор режима и сборка зависимостей для интерактивной игры, разбора, хоста, гостя и `--relay` |
@@ -62,6 +70,7 @@ flowchart TD
 | Данные | Кто записывает | Где хранятся |
 | --- | --- | --- |
 | Поход, состав, решения, хроника | Игра на машине владельца сохранения | Один [файл SQLite](replays.md) на профиль |
+| [Звук и доступность](../design/specs/interface/feedback.md) | Desktop читает и сохраняет параметры через `IFeedbackStore` | `feedback.sqlite` в профиле пользователя, отдельно от походов |
 | Заявки Дозора, квитанции, лучшие результаты | Сервер Дозора через Npgsql и Dapper | [PostgreSQL оператора](expeditions.md) |
 | Активные пары подключений | Ретранслятор | В памяти процесса до закрытия комнаты |
 

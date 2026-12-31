@@ -4,7 +4,7 @@ namespace BossOfTheDungeons.Presentation.Parties;
 
 // The console is written only by this loop. Each displayed number contains the
 // view sequence, so input typed while a new menu arrives cannot change targets.
-public sealed partial class PartyTerminal(bool ascii, bool plain = false, CancellationToken stop = default)
+public sealed partial class PartyTerminal(bool ascii, bool plain = false, CancellationToken stop = default, bool still = false)
 {
     private const int PageSize = 9;
     private const string HandoffWarning = "Начало передачи отменит голосование. Получатель увидит имена, сид и всю историю решений, включая покупки и награды. После передачи игра продолжится только с новой копии.";
@@ -16,7 +16,7 @@ public sealed partial class PartyTerminal(bool ascii, bool plain = false, Cancel
     public bool Interactive { get; } = !plain && !Console.IsInputRedirected && !Console.IsOutputRedirected &&
         Environment.GetEnvironmentVariable("TERM") != "dumb";
     public string? Invitation { get; set; }
-    public PartyTerminal ForHost() => new(ascii, plain, stop);
+    public PartyTerminal ForHost() => new(ascii, plain, stop, still);
     public async Task<string?> NextLine(CancellationToken token)
     {
         _input ??= Task.Run(Console.ReadLine, token);
@@ -84,10 +84,14 @@ public sealed partial class PartyTerminal(bool ascii, bool plain = false, Cancel
         {
             string key = $"{view.Sequence}.{options[_page * PageSize] + 1}";
             Print($"Введите номер, например {key}");
-            Print($"?{key} прогноз · q выход");
+            int example = Array.FindIndex(view.Choices, choice => CanPreview(view, choice));
+            Print(example < 0 ? "q выход" : $"?{view.Sequence}.{example + 1} прогноз · q выход");
         }
         else Print("Ожидание · q выход");
     }
+
+    private static bool CanPreview(RoomView view, MenuChoice choice) =>
+        view.Battle?.Brace == null && !choice.Id.StartsWith("signal:", StringComparison.Ordinal);
 
     internal static GameRequest? Parse(RoomView view, string value)
     {
@@ -100,7 +104,8 @@ public sealed partial class PartyTerminal(bool ascii, bool plain = false, Cancel
             !int.TryParse(value.AsSpan(prefix.Length), out int index) || index < 1 || index > view.Choices.Length)
             return null;
         var choice = view.Choices[index - 1];
-        return new(view.Attempt, view.Generation, view.Revision, Guid.NewGuid(), choice.Id, preview || choice.PreviewOnly());
+        if (preview && !CanPreview(view, choice)) return null;
+        return new(view.Attempt, view.Generation, view.Revision, Guid.NewGuid(), choice.Id, preview || choice.PreviewOnly(), view.Sequence);
     }
 
     private bool TakeOver(GameRequest request)
@@ -111,9 +116,14 @@ public sealed partial class PartyTerminal(bool ascii, bool plain = false, Cancel
         return true;
     }
 
+    private static Line? SettledNote(RoomView view) =>
+        (view.Battle ?? view.FinalBattle) is { } battle && battle.ValidFor(view.Seat) ? BattleNotes.Party(battle) : null;
+
     private void Accept(RoomView view)
     {
         if (Current != null && view.Sequence <= Current.Sequence) return;
+        if (!Interactive && Current?.Revision != view.Revision && SettledNote(view) is { } note)
+            Print(note.Text);
         Current = view;
         _filter = "";
         _page = 0;

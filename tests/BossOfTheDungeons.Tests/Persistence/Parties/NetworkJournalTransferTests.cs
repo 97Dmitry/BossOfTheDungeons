@@ -40,6 +40,33 @@ public sealed class NetworkJournalTransferTests : IDisposable
     }
 
     [Fact]
+    public void HandoffAfterTheBargainPreservesTheSecretPassageAndTheFinalReceipt()
+    {
+        var run = PartyCampaignTests.AtTrade();
+        PartyCampaignTests.Agree(run, new Decision.Bargain(true));
+        PartyCampaignTests.Agree(run, new Decision.Enter(Route.Shelter));
+        PartyCampaignTests.Win(run);
+        var source = From(run);
+        var purchase = Assert.Single(source.Commits, commit =>
+            commit.Decisions[0] is PartyDecision.Propose { Action: Decision.Bargain { Accept: true } });
+        Assert.Equal(3, purchase.Decisions.Length);
+        var target = Store("new-host");
+        var waiting = source.PrepareTransfer(1, Guid.NewGuid());
+        target.CreateNetwork(waiting);
+        var released = source.Relinquish(waiting.Transfer!);
+        target.WriteNetwork(target.ReadNetwork()!.Activate(released.Transfer!));
+        var active = target.ReadNetwork()!;
+        Assert.Equal(1, active.HostSeat);
+        Assert.Contains(active.Commits, c => c.RequestId == purchase.RequestId);
+        var restored = active.Restore();
+        Assert.Contains(Route.Secret, restored.Routes);
+        Assert.Equal(run.Heroes.Select(h => (h.Gold, h.Shards)), restored.Heroes.Select(h => (h.Gold, h.Shards)));
+        Assert.False(restored.Play(new PartyDecision.Propose(restored.Leader, new Decision.Bargain(true))));
+        PartyCampaignTests.Agree(restored, new Decision.Enter(Route.Secret));
+        Assert.Equal(EnemyKind.Tollkeeper, Assert.Single(restored.Battle!.Enemies).Kind);
+    }
+
+    [Fact]
     public void EveryDurableBoundaryHasAtMostOneWriterEvenAfterRestart()
     {
         var source = Store("source");

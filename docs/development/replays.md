@@ -3,8 +3,15 @@
 [Разработка](README.md) → Сохранение · [Инструкция игроку](../player/saves.md)
 
 [RulesEdition](../../src/BossOfTheDungeons.Application/Journals/RulesEdition.cs)
-задаёт редакции игровых правил для одиночных и групповых журналов.
-Версию схемы базы проверяем отдельно от редакции правил.
+задаёт версию формата и редакции игровых правил. В v21 действуют следующие значения.
+
+| Журнал | `Version` | `Revision` |
+| --- | ---: | ---: |
+| Одиночный поход | 15 | 3 |
+| Отряд, включая журнал сетевого хоста | 15 | 5 |
+
+Загрузчик проверяет оба поля до чтения решений и отклоняет журнал другой
+редакции. Версию схемы SQLite проверяем отдельно.
 
 ## Как устроен файл сохранения
 
@@ -76,8 +83,10 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --check-save ./second.s
 
 ## Сетевой журнал хоста
 
-[NetworkJournal](../../src/BossOfTheDungeons.Application/Journals/NetworkJournal.cs)
-содержит поле `NetworkVersion` и использует правила группового похода.
+[Сетевой документ](../../src/BossOfTheDungeons.Infrastructure/Persistence/Serialization/NetworkJournalJson.cs)
+использует правила группового похода. Поле `NetworkVersion` со значением `2`
+задаёт формат документа. Поле `CommittedRevision` хранит число принятых
+запросов и совпадает с [NetworkJournal.Revision](../../src/BossOfTheDungeons.Application/Journals/NetworkJournal.cs).
 Версия сетевого протокола проверяется при входе и меняется независимо.
 `--host` требует отдельный `--save`. Для [разбора](../player/network.md)
 подходит `--review`. Обычный `--adr` не открывает базу гостя.
@@ -90,6 +99,12 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --check-save ./second.s
 голосования и предварительные просмотры остаются вне базы. Номера предложений
 в сети одноразовые. При воспроизведении ядро проверяет позиции согласий.
 Адреса, коды сверки, сертификаты и права на возвращение в базу не входят.
+
+Для [«Щит к щиту»](../design/specs/coop/joint-defense.md) запись содержит
+ровно два решения. `Brace(Seat, Partner)` выражает согласие инициатора,
+`Confirm` с местом партнёра завершает приём. Номер запроса принадлежит
+партнёру. Повтор ответа после перезапуска возвращает ту же ревизию.
+Метки цели и готовность остаются в памяти комнаты до смены решения.
 
 При повторе запроса хост возвращает ревизию его применения и текущий экран.
 Если результат транзакции неизвестен, хост перечитывает журнал под
@@ -117,6 +132,56 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --check-save ./second.s
 загрузка сообщает его номер. [Проверки восстановления](../../tests/BossOfTheDungeons.Tests/Persistence/Parties/PartyReplayTests.cs)
 сверяют состояние и прогноз на каждом ходе. [Запись боя с Ключником](../../tests/BossOfTheDungeons.Tests/Persistence/Parties/PartyOwnershipReplayTests.cs)
 проверяет авторство шести доз яда и расход общей попытки срыва.
+
+## Тайник у колодца
+
+Для [тайника у колодца](../design/specs/interface/camp.md) журнал хранит
+только выбор игрока. Запись `{"action":"cache","Open":true}` означает осмотр,
+а `{"action":"cache","Open":false}` — явный отказ. Поле `Open` обязательно
+и принимает только логическое значение.
+[DecisionCodec](../../src/BossOfTheDungeons.Contracts/Replays/DecisionCodec.cs)
+отклоняет лишние поля, в том числе `Price` и `Shards`.
+
+[CampCache.At](../../src/BossOfTheDungeons.Domain/Campaigns/CampCache.cs)
+восстанавливает предложение перед третьим этажом по сиду похода и номеру
+этажа. Первый бросок в потоке `StreamId.Cache` определяет наличие тайника,
+второй — один или два осколка. Осмотр стоит 6 золотых. Просмотр плана,
+разведка и отмена подтверждения не добавляют решений. Если герой вошёл в зал
+без ответа, `enter` сам закрывает тайник. Повторный выбор в журнале прерывает
+загрузку. В ежедневном Дозоре решение `cache` запрещено.
+
+В [отряде](../../src/BossOfTheDungeons.Domain/Parties/PartyCampaign.Consensus.cs)
+лидер передаёт `cache` в поле `Action` предложения `propose`. Условие осмотра
+проверяется для каждого живого героя. Только последнее согласие запускает
+оплату и выдачу осколков всем живым. Согласованный `Open=false` закрывает
+тайник. Голос `decline` отменяет предложение и оставляет выбор доступным.
+
+[WellJournalTests](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/WellJournalTests.cs)
+проверяют формат решения и повтор записи после сбоя.
+[PartyReplayTests](../../tests/BossOfTheDungeons.Tests/Persistence/Parties/PartyReplayTests.cs)
+проверяют восстановление незавершённого голосования и итог оплаты.
+[WellWatchTests](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/WellWatchTests.cs)
+проверяют ограничения Дозора.
+
+## Сделка и тайный проход
+
+Перед пятым этажом [CampTrade.At](../../src/BossOfTheDungeons.Domain/Campaigns/CampTrade.cs)
+выбирает путника из независимого потока `StreamId.Traveller`. Клиент передаёт
+только решение `{"action":"bargain","Accept":true}` или отказ с `false`.
+Условия и остатки кошелька вычисляет игра. У отряда лидер вкладывает то же
+решение в `propose`. Подтверждение проверяет, что каждый живой участник может
+оплатить свою долю. Вход на пятый этаж без ответа закрывает сделку.
+
+Принятая сделка или открытый тайник разрешают `Decision.Enter(Route.Secret)`
+только перед шестым этажом. Право входа восстанавливается из журнала без
+отдельного поля в SQLite. Молитва о возврате при поражении восстанавливает
+выбор зала, но сохраняет итог сделки. Дозор завершается после четвёртого
+этажа и отклоняет журнал с любым ответом путнику.
+
+[CryptJournalTests](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/CryptJournalTests.cs)
+проверяют формат, повтор после ошибки сохранения и отказ при подмене входа.
+[CryptTests](../../tests/BossOfTheDungeons.Tests/Desktop/CryptTests.cs)
+проверяют продолжение из другого клиента в середине боя.
 
 ## Спасение и границы возврата
 
@@ -327,16 +392,19 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --check-save ./second.s
 при игре и загрузке. `SaveStore` проверяет предел в 4 МиБ при чтении
 и перед записью журнала. За 30 тактов герой успевает сделать до 42 личных ходов.
 `CampaignSession.Play` перед боем резервирует `1 + 2 × Initiative.MaxActions` записей
-и ещё одну для выхода из вылазки, включая каждый бой испытания. При воспроизведении действует
-только абсолютный предел истории.
+и ещё одну для выхода из вылазки, включая каждый бой испытания.
+Для `cache` и `bargain` требуется 86 свободных записей. Одна уходит на выбор у колодца,
+остальные 85 остаются на вход и бой. Если свободны ровно 85 записей, можно
+сразу войти в зал. При воспроизведении действует только абсолютный предел истории.
 Граничные сценарии проверяют [TacticalReplayTests](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/TacticalReplayTests.cs)
 и [JournalLimitTests](../../tests/BossOfTheDungeons.Tests/Persistence/JournalLimitTests.cs).
 
-Новое решение регистрируйте в `Replay.ConfigureDecisions`. Проверяйте запись
+Новое решение регистрируйте в `DecisionCodec.ConfigureDecisions`, а групповой
+тип — в `DecisionCodec.ConfigureParty`. Проверяйте запись
 до и после него, перестановку независимых решений, отказ без изменения истории
 и несовместимую версию с неизвестными действиями. Изменение правил, порядка
 случайных бросков или контракта, нарушающее воспроизведение выпущенных
-журналов, требует новой версии формата.
+журналов, требует обновления соответствующей редакции в `RulesEdition`.
 
 [Проверки чтения и записи](../../tests/BossOfTheDungeons.Tests/Persistence/Campaigns/ReplayTests.cs)
 охватывают и восстановление незавершённого боя.

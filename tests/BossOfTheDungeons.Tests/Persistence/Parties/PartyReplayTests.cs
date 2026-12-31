@@ -1,5 +1,6 @@
 using System.Text;
 using System.Text.Json.Nodes;
+using BossOfTheDungeons.Tests.Progression;
 
 namespace BossOfTheDungeons.Tests.Persistence;
 
@@ -31,6 +32,89 @@ public sealed class PartyReplayTests : IDisposable
     }
 
     private static PartyCampaign Reload(PartyCampaign run) => PartyReplay.Read(new MemoryStream(Save(run)));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheWellSurvivesInterruptedVotingAndCanBeSettledOnlyOnce(bool open)
+    {
+        var run = PartyCampaignTests.AtCache();
+        var offer = run.Cache;
+        var balances = run.Heroes.Select(h => (h.Gold, h.Shards)).ToArray();
+        var choice = new Decision.Cache(open);
+        Assert.True(run.Play(new PartyDecision.Propose(0, choice)));
+        int proposal = run.Pending!.Number;
+        Assert.True(run.Play(new PartyDecision.Confirm(1, proposal)));
+        var store = Store;
+        using var session = store.OpenSession();
+        store.WriteParty(run);
+        var resumed = store.ReadParty()!;
+        Assert.Null(resumed.Pending);
+        Assert.False(resumed.Play(new PartyDecision.Confirm(0, proposal)));
+        Assert.Equal(offer, resumed.Cache);
+        Assert.Equal(balances, resumed.Heroes.Select(h => (h.Gold, h.Shards)));
+
+        PartyCampaignTests.Agree(resumed, choice);
+        store.WriteParty(resumed);
+        var copy = Reload(store.ReadParty()!);
+        Assert.Equal(resumed.History, copy.History);
+        Assert.Null(copy.Cache);
+        Assert.Equal(open, copy.CacheResult!.Opened);
+        Assert.Equal(balances.Select(b => open ? (b.Gold - 6, b.Shards + 2) : b),
+            copy.Heroes.Select(h => (h.Gold, h.Shards)));
+        Assert.False(copy.Play(new PartyDecision.Propose(0, new Decision.Cache(true))));
+        PartyCampaignTests.Agree(copy, new Decision.Enter(Route.Shelter));
+        PartyCampaignTests.Win(copy);
+        Assert.Equal(4, copy.DisplayDepth);
+        Assert.Equal([Route.Boss], Dungeon.Routes(copy.DisplayDepth));
+        Assert.Equal(copy.CacheResult, Reload(copy).CacheResult);
+    }
+
+    [Fact]
+    public void TheFinalVoteGrantsThePartyOneClueAndSurvivesARestartInTheCrypt()
+    {
+        var run = PartyCampaignTests.AtTrade();
+        var store = Store;
+        using var session = store.OpenSession();
+        var deal = run.Trade!;
+        var before = run.Heroes.Select(h => (h.Gold, h.Shards)).ToArray();
+        var decision = new Decision.Bargain(true);
+        Assert.True(run.Play(new PartyDecision.Propose(0, decision)));
+        int n = run.Pending!.Number;
+        Assert.True(run.Play(new PartyDecision.Confirm(0, n)));
+        store.WriteParty(run);
+        var resumed = store.ReadParty()!;
+        Assert.Null(resumed.Pending);
+        Assert.False(resumed.SecretUnlocked);
+        Assert.False(resumed.Play(new PartyDecision.Confirm(1, n)));
+        Assert.Equal(deal, resumed.Trade);
+        Assert.Equal(before, resumed.Heroes.Select(h => (h.Gold, h.Shards)));
+        PartyCampaignTests.Agree(resumed, decision);
+        store.WriteParty(resumed);
+        var copy = store.ReadParty()!;
+        Assert.True(copy.SecretUnlocked);
+        Assert.False(copy.Play(new PartyDecision.Propose(0, decision)));
+        Assert.Equal(before.Select(b => (b.Gold + deal.Gold, b.Shards + deal.Shards)),
+            copy.Heroes.Select(h => (h.Gold, h.Shards)));
+        PartyCampaignTests.Agree(copy, new Decision.Enter(Route.Shelter));
+        PartyCampaignTests.Win(copy);
+        PartyCampaignTests.Agree(copy, new Decision.Enter(Route.Secret));
+        store.WriteParty(copy);
+        var crypt = store.ReadParty()!;
+        Assert.Equal(copy.History, crypt.History);
+        Assert.Equal(copy.TradeResult, crypt.TradeResult);
+        Assert.Equal(EnemyKind.Tollkeeper, Assert.Single(crypt.Battle!.Enemies).Kind);
+        Assert.Equal(copy.Battle!.Enemies[0].Health, crypt.Battle.Enemies[0].Health);
+
+        // A replay cannot smuggle an unopened door by changing an earlier payment.
+        var json = JsonNode.Parse(Save(copy))!.AsObject();
+        var actions = json["Actions"]!.AsArray();
+        foreach (var action in actions)
+            if (action!["Action"]?["action"]?.GetValue<string>() == "bargain")
+                action["Action"]!["Accept"] = false;
+        using var forged = new MemoryStream(Encoding.UTF8.GetBytes(json.ToJsonString()));
+        Assert.Throws<InvalidDataException>(() => PartyReplay.Read(forged));
+    }
 
     private static void Compare(PartyCampaign expected, PartyCampaign restored)
     {

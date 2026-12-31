@@ -15,6 +15,25 @@ public sealed class JournalLimitTests
     }
 
     [Fact]
+    public void TheTravellerCannotSpendTheLastEntryReservedForTheFifthFloor()
+    {
+        var run = CryptCheckpoint.Before(5, open: false);
+        Leave(run, 85);
+        var before = (run.Hero.Gold, run.Hero.Shards, run.Trade);
+        using var session = CampaignSession.InMemory(run);
+        foreach (bool accept in new[] { true, false })
+        {
+            Assert.Equal(new DecisionResult(DecisionStatus.InsufficientSpace, 86), session.Play(new Decision.Bargain(accept)));
+            Assert.Equal(before, (run.Hero.Gold, run.Hero.Shards, run.Trade));
+            Assert.Null(run.TradeResult);
+        }
+        Assert.Equal(DecisionStatus.Accepted, session.Play(new Decision.Enter(Route.Treasury)).Status);
+        Assert.Equal(84, run.DecisionsLeft);
+        Assert.False(run.TradeResult!.Accepted);
+        Assert.False(run.SecretUnlocked);
+    }
+
+    [Fact]
     public void FirstUnwritableActionIsRefusedBeforeAnyStateChange()
     {
         var run = AtlasCheckpoint.Open();

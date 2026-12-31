@@ -2,11 +2,15 @@
 
 [Документация](../README.md) · [Игровой цикл и экономика](game-loop.md) · [Работа по спецификации](../development/workflow.md)
 
+[План развития v17–v23](roadmap.md) · [Бой в MonoGame и терминале](specs/interface/desktop.md)
+
 ## Правила игры
 
 | Область | Спецификации |
 | --- | --- |
 | Дозор | [Ежедневный маршрут, очки и общий хранитель](specs/modes/daily-watch.md) |
+| Лагерь | [Карта, службы и тайник у колодца](specs/interface/camp.md) |
+| Обратная связь | [Кадры и свет](specs/interface/desktop.md#кадры-и-свет) · [Звук, субтитры, знаки состояний и нагрузка](specs/interface/feedback.md) |
 | Поход | [Режимы и испытания](specs/modes/challenges.md) · [Хроника и энциклопедия](specs/interface/chronicle.md) · [Предпросмотр и отмена решения](specs/interface/visible-choices.md) |
 | Порядок боя | [Инициатива и время](specs/combat/initiative.md) · [Выбор действия противником](specs/combat/enemy-ai.md) · [Взаимодействия врагов и фазы хранителей](specs/combat/coordinated-enemies.md) |
 | Расчёт боя | [Мана и ауры](specs/combat/mana-and-auras.md) · [Урон и состояния](specs/combat/mixed-damage.md) · [Влияние сборки и способы противодействия](specs/combat/build-counters.md) |
@@ -15,6 +19,7 @@
 | Снаряжение | [Находки, меняющие сборку](specs/progression/build-defining-drops.md) · [Эссенции, перековка и закалка](specs/progression/advanced-crafting.md) |
 | После Эха | [Атлас Изнанки](specs/endgame/atlas.md) · [Дерево, карты и маршруты](specs/endgame/atlas-routes.md) · [Испытание правителей](specs/endgame/atlas-trials.md) |
 | Отряд | [Общий бой](specs/coop/party-combat.md) · [Поход и добыча](specs/coop/expedition.md) · [Гибель и воскрешение](specs/coop/revival.md) · [Молитвы](specs/progression/prayers.md) |
+| Согласование действий | [Цели, готовность и «Щит к щиту»](specs/coop/joint-defense.md) |
 | Сетевая игра | [Хост и гости](specs/network/listen-server.md) · [Подключение из одного файла](specs/network/connection.md) · [Передача хоста](specs/network/handoff.md) |
 | Баланс | [Две сборки каждого подкласса](specs/release/build-diversity.md) · [Требования к подготовке в Эхе и Атласе](specs/endgame/preparation.md) |
 

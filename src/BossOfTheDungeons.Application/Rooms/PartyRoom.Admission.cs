@@ -14,9 +14,9 @@ public sealed partial class PartyRoom
             if (_stopped || string.IsNullOrEmpty(connection) || SeatOf(connection) >= 0 ||
                 _applicants.Any(a => a.Connection == connection))
                 return new(false, "Вы уже подключены или игра остановлена.");
-            if (request is not { Protocol: 2, Rules: RulesEdition.Version, Edition: RulesEdition.Party })
-                return new(false, $"Версии не совпадают. У хоста протокол 2 и правила v{RulesEdition.Version}.{RulesEdition.Party}. " +
-                    (request == null || request.Protocol < 2 || request.Rules < RulesEdition.Version ||
+            if (request is not { Protocol: RoomProtocol.Version, Rules: RulesEdition.Version, Edition: RulesEdition.Party })
+                return new(false, $"Версии не совпадают. У хоста протокол {RoomProtocol.Version} и правила v{RulesEdition.Version}.{RulesEdition.Party}. " +
+                    (request == null || request.Protocol < RoomProtocol.Version || request.Rules < RulesEdition.Version ||
                      request.Edition < RulesEdition.Party ? "Обновите клиент." : "Обновите хост."));
             if (!Character.ValidName(request.Name) || !Enum.IsDefined(request.Class) || request.Seen < 0)
                 return new(false, "Проверьте имя и класс героя.");
@@ -102,6 +102,7 @@ public sealed partial class PartyRoom
         if (_run == null || _run.State == CampaignState.Fallen) return;
         if (_run.Alive(seat))
         {
+            ClearSignals();
             _paused = true;
             ClearResumptions();
             _vote = Guid.NewGuid();

@@ -9,6 +9,7 @@ internal sealed class RoomSeat
     public string? Connection { get; private set; }
     public string? Ticket { get; private set; }
     public bool Resumed { get; set; }
+    public RoomSignal? Signal { get; set; }
     public int BagPage { get; private set; }
     public string? Section { get; private set; }
     public long Sequence { get; private set; }
@@ -22,6 +23,7 @@ internal sealed class RoomSeat
     public void Disconnect()
     {
         Connection = null;
+        Signal = null;
         Section = null;
         Resumed = false;
     }

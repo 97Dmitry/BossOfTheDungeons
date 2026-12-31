@@ -1,5 +1,7 @@
 namespace BossOfTheDungeons.Presentation.Workshop;
 
+internal enum FittingView { Both, Current, Candidate }
+
 internal static class GearInfo
 {
     public static Tone Color(Item item) => item.Rarity switch
@@ -63,24 +65,32 @@ internal static class GearInfo
 
     public static string Tier(int tier) => tier == Modifier.ExceptionalTier ? "Особое" : $"T{tier}";
 
-    public static Panel Compare(Character hero, Item item, Slot slot)
+    public static Panel Compare(Character hero, Item item, Slot slot, Item? original = null)
     {
         var panel = Describe(item);
-        var inventory = hero.Inventory;
-        var removed = inventory.Displaced(item, slot).Where(inventory.Equipped.ContainsKey)
-            .Select(s => inventory.Equipped[s].Name).ToArray();
+        var comparison = GearComparison.Create(hero, item, slot, original);
         panel.Space();
         panel.Title($"Примерка  ·  {Labels.SlotName(slot)}");
-        if (removed.Length > 0) panel.Hint("Снимется: " + string.Join(", ", removed));
-        Changes(panel, hero, inventory.Preview(item, slot));
+        Displaced(panel, hero, comparison);
+        if (original != null) panel.Hint("Изменения относительно этой же вещи до ковки");
+        var engraving = original != null && original.Sigil != item.Sigil ? item.Sigil : Sigil.None;
+        AppendSets(panel, comparison.Sets, engraving);
         return panel;
     }
 
-    public static Page Fitting(Character hero, Item item, Slot slot, bool shopping)
+    private static void Displaced(Panel panel, Character hero, GearComparison comparison)
     {
+        var gear = hero.Inventory.Equipped;
+        var removed = comparison.Displaced.Where(gear.ContainsKey).Select(s => gear[s].Name).ToArray();
+        if (removed.Length > 0) panel.Hint("Снимется: " + string.Join(", ", removed));
+    }
+
+    public static Page Fitting(Character hero, Item item, Slot slot, bool shopping, FittingView side)
+    {
+        var comparison = GearComparison.Create(hero, item, slot);
         var inventory = hero.Inventory;
         var current = new Panel();
-        foreach (var old in inventory.Displaced(item, slot))
+        foreach (var old in comparison.Displaced)
         {
             if (inventory.Equipped.TryGetValue(old, out var worn))
                 current.AddRange(Describe(worn));
@@ -88,7 +98,7 @@ internal static class GearInfo
         }
         var candidate = Describe(item);
         var changes = new Panel { { "ПОСЛЕ ЗАМЕНЫ", Tone.Copper } };
-        Changes(changes, hero, inventory.Preview(item, slot));
+        AppendSets(changes, comparison.Sets);
         bool adjust = Inventory.Slots(item).Length > 1;
         string cost = shopping
             ? $"Золото {hero.Gold} · Цена {item.Price} · " + (hero.Gold < item.Price
@@ -97,13 +107,31 @@ internal static class GearInfo
         return new Page($"Примерка · {Labels.SlotName(slot)}", [new("Назад")], _ => changes)
         {
             Adjust = adjust ? "слот" : null,
+            Shortcuts = [Key.C],
             Tag = "БЕЗ ЗАМЕНЫ",
             Footer = (adjust ? "←→ слот  " : "") + "[ ] текст  Enter / Esc назад",
             Draw = view =>
             {
                 view.Heading();
                 view.Screen.Text(1, 1, view.Width - 2, cost, shopping && hero.Gold < item.Price ? Tone.Red : Tone.Gold, true);
-                view.Compare(2, current, candidate, changes);
+                if (!view.Wide)
+                {
+                    string next = side switch
+                    {
+                        FittingView.Both => "надето",
+                        FittingView.Current => "примерка",
+                        _ => "обе вещи"
+                    };
+                    view.Controls = (adjust ? "←→ слот  " : "") + $"C {next}  [ ]  Esc назад";
+                }
+                if (view.Wide || side == FittingView.Both)
+                {
+                    view.Compare(2, current, candidate, changes);
+                    return;
+                }
+                bool worn = side == FittingView.Current;
+                view.Caption(2, 2, view.Width - 4, worn ? "НАДЕТО" : "ПРИМЕРКА", worn ? Tone.Copper : Tone.Teal);
+                view.Details(0, 3, view.Width, view.Bottom - 3, (worn ? current : candidate).Concat(changes));
             }
         };
     }
@@ -120,13 +148,11 @@ internal static class GearInfo
         }
     }
 
-    public static void Changes(Panel panel, Character hero, IEnumerable<Item> equipment)
+    public static void Changes(Panel panel, Character hero, IEnumerable<Item> equipment) =>
+        AppendSets(panel, GearComparison.CompareSets(hero, [.. hero.Inventory.Equipped.Values], [.. equipment]));
+
+    internal static void UniqueChanges(Panel panel, HeroStats before, HeroStats after, Item[] worn, Item[] gear)
     {
-        var before = hero.Stats();
-        var gear = equipment.ToArray();
-        var after = HeroStats.Calculate(hero, gear);
-        RuneChanges(panel, before, after);
-        var worn = hero.Inventory.Equipped.Values;
         foreach (var item in gear.Concat(worn).Where(i => i.RequiredPath != Ascendancy.None).DistinctBy(i => i.Unique))
         {
             int count = gear.Count(i => i.Unique == item.Unique);
@@ -141,24 +167,24 @@ internal static class GearInfo
             else if (after.Has(item.Unique))
                 panel.Hint($"Особое свойство «{item.Name}» действует один раз. Эффект двух копий не суммируется.");
         }
-        CompareBuild(panel, hero, hero, before, after, gear);
     }
 
     public static void CompareForge(Panel panel, Character hero, Item original, Item result, Slot slot)
     {
-        var priorGear = hero.Inventory.Preview(original, slot).ToArray();
-        var gear = hero.Inventory.Preview(result, slot).ToArray();
-        Compare(hero.ActiveSet);
-        if (hero.ReserveSet is { } reserve) Compare(reserve);
+        var comparison = GearComparison.Create(hero, result, slot, original);
+        Displaced(panel, hero, comparison);
+        AppendSets(panel, comparison.Sets);
+    }
 
-        void Compare(SkillSet set)
+    internal static void AppendSets(Panel panel, IReadOnlyList<SetComparison> sets, Sigil engraving = Sigil.None)
+    {
+        foreach (var set in sets)
         {
-            var before = HeroStats.Calculate(hero, priorGear, set.Aura);
-            var after = HeroStats.Calculate(hero, gear, set.Aura);
-            panel.Space();
-            panel.Title($"{SkillSets.Name(set)} · {Auras.Describe(set.Aura).Name}");
-            RuneChanges(panel, before, after);
-            CompareBuild(panel, hero, hero, before, after, gear, priorGear, set);
+            if (sets.Count > 1) panel.Space();
+            string status = engraving == Sigil.None ? "" :
+                set.After.Has(engraving) ? " · Руна действует" : " · Руна не действует";
+            panel.Title(set.Title + status);
+            panel.AddRange(set.Details);
         }
     }
 

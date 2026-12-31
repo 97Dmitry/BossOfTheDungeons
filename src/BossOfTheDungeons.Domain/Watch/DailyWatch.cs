@@ -26,7 +26,16 @@ public sealed class DailyWatch
     }
 
     public bool Matches(Campaign run) =>
-        run.Seed == Seed && run.Hero.Class == HeroClass && run.Rules == default;
+        run.Seed == Seed && run.Hero.Class == HeroClass && run.Rules == default &&
+        !run.History.Any(action => action is Decision.Cache or Decision.Bargain or Decision.Enter { Route: Route.Secret });
+
+    // Both clients bind a new or restored attempt before showing the camp.
+    // A regular campaign with the same seed remains free to visit the well.
+    public void Bind(Campaign run)
+    {
+        if (!Matches(run)) throw new InvalidDataException("Поход не относится к этому Дозору.");
+        run.BindWatch();
+    }
 
     public static bool Finished(Campaign run) =>
         run.State == CampaignState.Fallen || run.Cleared >= Target || run.History.Count >= Limit;
@@ -35,6 +44,7 @@ public sealed class DailyWatch
     {
         if (attempt == Guid.Empty || decisions.Count is 0 or > Limit) return null;
         var run = Campaign.Start("Дозор", HeroClass, Seed, default, attempt);
+        Bind(run);
         foreach (var decision in decisions)
         {
             token.ThrowIfCancellationRequested();

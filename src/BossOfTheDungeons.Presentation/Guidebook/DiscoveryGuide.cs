@@ -1,35 +1,51 @@
 namespace BossOfTheDungeons.Presentation.Guidebook;
 
-internal static class DiscoveryGuide
+public static partial class DiscoveryGuide
 {
     private static string Sources(IEnumerable<EnemyKind> kinds) =>
         string.Join(", ", kinds.Select(kind => Bestiary.Get(kind).Name));
 
-    public static Node Rare(SkillId id)
+    public static Node Rare(SkillId id) => Rare(id, Grimoire.Sources(id));
+
+    private static Node Rare(SkillId id, IEnumerable<EnemyKind> sources)
     {
         if (!Grimoire.All.Contains(id)) throw new ArgumentOutOfRangeException(nameof(id));
         var skill = Skill.Get(id);
-        return new(skill.Name, $"{skill.Description} Добавьте приём из книги в набор. Страницу могут оставить · {Sources(Grimoire.Sources(id))}.");
+        var names = Sources(sources);
+        var source = names.Length == 0 ? "" : $" Страницу могут оставить · {names}.";
+        return new(skill.Name, $"{skill.Description} Добавьте приём из книги в набор.{source}");
     }
 
-    public static Node Unique(UniqueId id)
+    private static IEnumerable<EnemyKind> SourcesFor(UniqueId id)
     {
         if (!Enum.IsDefined(id) || id == UniqueId.None) throw new ArgumentOutOfRangeException(nameof(id));
-        var item = Uniques.Get(id);
-        var source = id switch
+        return id switch
         {
-            UniqueId.Reprisal or UniqueId.Reaper => Hunter(EnemyKind.Bran, id == UniqueId.Reaper),
-            UniqueId.AshSeal or UniqueId.Midnight => Hunter(EnemyKind.Iva, id == UniqueId.Midnight),
-            UniqueId.Spindle or UniqueId.WindAsh => Hunter(EnemyKind.Roy, id == UniqueId.WindAsh),
-            UniqueId.EmberRing => Sources([EnemyKind.Chimera, EnemyKind.Kiln, EnemyKind.Smelter]),
-            UniqueId.TwinFangs => Sources([EnemyKind.Viper, EnemyKind.Widow, EnemyKind.Gardener]),
-            _ => Sources(MonsterLoot.SourcesFor(item.RequiredPath))
+            UniqueId.Reprisal or UniqueId.Reaper => [EnemyKind.Bran],
+            UniqueId.AshSeal or UniqueId.Midnight => [EnemyKind.Iva],
+            UniqueId.Spindle or UniqueId.WindAsh => [EnemyKind.Roy],
+            UniqueId.EmberRing => [EnemyKind.Chimera, EnemyKind.Kiln, EnemyKind.Smelter],
+            UniqueId.TwinFangs => [EnemyKind.Viper, EnemyKind.Widow, EnemyKind.Gardener],
+            _ => MonsterLoot.SourcesFor(Uniques.Get(id).RequiredPath)
         };
-        return new(item.Name, $"{item.BaseName} · {string.Join(", ", item.Affixes)}. {item.Effect} Добыча · {source}.");
     }
 
-    private static string Hunter(EnemyKind kind, bool echo) =>
-        $"{Bestiary.Get(kind).Name}, Алтарь охоты " + (echo ? "в режиме «Эхо»" : "в кампании");
+    public static Node Unique(UniqueId id) => Unique(id, SourcesFor(id));
+
+    private static Node Unique(UniqueId id, IEnumerable<EnemyKind> sources)
+    {
+        var item = Uniques.Get(id);
+        var description = $"{item.BaseName} · {string.Join(", ", item.Affixes)}. {item.Effect}";
+        var names = Sources(sources);
+        if (names.Length == 0) return new(item.Name, description);
+        var condition = id switch
+        {
+            UniqueId.Reprisal or UniqueId.AshSeal or UniqueId.Spindle => ", Алтарь охоты в кампании.",
+            UniqueId.Reaper or UniqueId.Midnight or UniqueId.WindAsh => ", Алтарь охоты в режиме «Эхо».",
+            _ => ". Рядовые враги могут оставить вещь с 5-го этажа."
+        };
+        return new(item.Name, $"{description} Добыча · {names}{condition}");
+    }
 
     public static Node Enemy(EnemyKind kind)
     {
@@ -52,7 +68,7 @@ internal static class DiscoveryGuide
             EnemyKind.Wisp => "Каждое состояние на герое усиливает «Набат». Снимите состояния или нарастите барьер.",
             EnemyKind.Gardener => $"{type.Warning} Снимите яд.",
             EnemyKind.Ringer or EnemyKind.Smelter or EnemyKind.Astronomer or EnemyKind.Namesake or
-                EnemyKind.Bran or EnemyKind.Iva or EnemyKind.Roy => type.Warning!,
+                EnemyKind.Bran or EnemyKind.Iva or EnemyKind.Roy or EnemyKind.Tollkeeper => type.Warning!,
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
         return new(type.Name, $"{Habitat(kind)}. {advice}");
@@ -65,6 +81,7 @@ internal static class DiscoveryGuide
         EnemyKind.Oracle => "Подземелье с 3-го этажа",
         EnemyKind.Leech or EnemyKind.Bear => "Подземелье с 5-го этажа",
         EnemyKind.Keeper => "Врата 4-го этажа и залы «Эхо»",
+        EnemyKind.Tollkeeper => $"Затопленный склеп, этаж {Dungeon.SecretDepth}. Схему можно получить у колодца или при обмене с путником",
         EnemyKind.Widow => "Врата 8-го этажа и залы «Эхо»",
         EnemyKind.Kiln => "Врата 12-го этажа и залы «Эхо»",
         EnemyKind.Ringer => "Врата 16-го этажа и залы «Эхо»",
@@ -85,6 +102,7 @@ internal static class DiscoveryGuide
         [EventKind.Mana] = new("Восстановление маны", "Обычный Удар возвращает ману. Пополняйте её перед дорогими умениями, учитывая доплату за срыв."),
         [EventKind.Empowered] = new("Усиление класса", "Когда шкала заполнится, выберите момент и нажмите F перед атакой. Усиление действует на этом ходу и на следующем."),
         [EventKind.Barrier] = new("Барьер", "Сначала урон поглощает барьер. Усильте барьер перед сильным ударом или волной Пролома."),
+        [EventKind.Braced] = new("Щит к щиту", $"После согласия каждый платит {BracePlan.ManaCost} м. и получает барьер до {BracePlan.BarrierPercent}% максимума жизни. Ход тратит только инициатор."),
         [EventKind.Leech] = new("Лечение в бою", $"Похищение и другие боевые эффекты вместе возвращают до {Battle.HealingPercentPerTurn}% здоровья за такт. Если этого мало, фляга лечит сверх предела."),
         [EventKind.Reflection] = new("Отражение", $"Талант «{Talents.Describe(Talent.Retribution).Name}» позволяет отвечать на удары при защите. {Talents.Describe(Talent.Retribution).Effect}"),
         [EventKind.Reaction] = new("Реакция", "Дозор, Искра и Погоня автоматически применяют связанное умение. За ход возможна одна реакция. При убийстве критом приоритет у Погони."),
@@ -118,7 +136,7 @@ internal static class DiscoveryGuide
         [EventKind.Boost] = new("Усиление хранителя", "В третьей фазе Горн и Звонарь могут усилить Вспышку и Набат на 25% на срок до двух тактов. Учтите таймер при выборе защиты."),
         [EventKind.Resonance] = new("Резонанс", "Звонарь пустоты вдвое ослабляет часть удара, совпавшую с основным типом предыдущего приёма. Чередуйте типы урона или сбросьте резонанс защитой."),
         [EventKind.Inherit] = new("Наследование", "У парных врат в Эхе выживший хранитель накладывает состояние павшего при каждом ударе. Защита предотвращает его наложение."),
-        [EventKind.DrainMana] = new("Потеря маны", "Сглаз отнимает до 2 маны, Затмение — до 3. Защита предотвращает потерю маны."),
+        [EventKind.DrainMana] = new("Потеря маны", "Сглаз и Взыскание отнимают до 2 маны, Затмение — до 3. Защита предотвращает потерю маны."),
         [EventKind.Forget] = new("Забвение", "Именник опустошает шкалу класса. Защититесь или сорвите «Забвение», чтобы сохранить заряд."),
         [EventKind.Wave] = new("Волна Пролома", $"Каждый третий такт в Проломе волна наносит урон в размере {Crossing.WavePercent}% максимального здоровья. Барьер поглощает урон."),
         [EventKind.WaveStopped] = new("Остановка волны", "От волны Пролома спасает действующая защита или успешный срыв в этот же такт. Одной метки срыва недостаточно."),

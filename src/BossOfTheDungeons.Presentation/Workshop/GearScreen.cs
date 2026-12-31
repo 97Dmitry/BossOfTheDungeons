@@ -14,7 +14,7 @@ internal sealed class GearScreen(Session session)
     {
         int index = shopping ? 0 : items.Count - 1;
         string title = shopping ? "Лавка у спуска" : "Сумка и кузня";
-        var slots = items.Select(Inventory.PreferredSlot).ToArray();
+        GearSelection[] previous = [];
         while (!Menu.Exiting)
         {
             if (items.Count == 0 && !shopping)
@@ -22,7 +22,17 @@ internal sealed class GearScreen(Session session)
                 Menu.Show(title, new Panel { "Сумка пуста." });
                 return;
             }
-            var choices = items.Select(item => new Option(item.Name, shopping ? $"{item.Price} з." : $"ур. {item.Level}",
+            int revision = session.Run.History.Count;
+            var offers = items.ToArray();
+            var picks = offers.Select((item, i) => i < previous.Length && previous[i].IsCurrent(session.Run, offers)
+                ? previous[i] : new GearSelection(revision, i, item, Inventory.PreferredSlot(item))).ToArray();
+            previous = picks;
+            void Adjust(int i, int _)
+            {
+                if (i < picks.Length)
+                    picks[i] = picks[i] with { Slot = OtherSlot(offers[i], picks[i].Slot) };
+            }
+            var choices = offers.Select(item => new Option(item.Name, shopping ? $"{item.Price} з." : $"ур. {item.Level}",
                 GearInfo.Color(item), shopping && Hero.Gold < item.Price ? "Не хватает золота." : null)).ToList();
             if (shopping) choices.Add(new("Купить умения", $"{Domain.Trading.Shop.SkillPrice} з.", Tone.Teal));
             if (shopping && PrayerScreen.Unlocked(session.Run))
@@ -38,55 +48,61 @@ internal sealed class GearScreen(Session session)
                         "C сравнить  E надеть  F кузня  R / X");
                 return new Page(title, choices, i =>
                 {
-                    if (i > items.Count)
+                    if (i > offers.Length)
                     {
                         var stock = new Panel { "При входе в зал выберите одну молитву на бой." };
                         PrayerScreen.Stock(stock, Hero);
                         stock.Hint("Enter — узнать условия и цены или пополнить запас.");
                         return stock;
                     }
-                    if (i == items.Count)
+                    if (i == offers.Length)
                         return new Panel { "Герой любого класса может изучить обычные умения.",
                             "Купленное умение доступно в обоих наборах. В лагере нажмите 2 и выберите место на панели.",
                             "Редкие умения можно получить за победы над врагами." };
-                    var panel = GearInfo.Compare(Hero, items[i], slots[i]);
+                    var panel = GearInfo.Compare(Hero, offers[i], picks[i].Slot);
                     panel.Space();
                     panel.Hint(shopping ? "Enter — купить в сумку." : "Enter — все действия с вещью.");
                     return panel;
                 })
                 {
                     Header = header,
-                    Aside = i => i < items.Count ? Illustrations.Gear(items[i]) : null,
+                    Aside = i => i < offers.Length ? Illustrations.Gear(offers[i]) : null,
                     Shortcuts = shopping ? [Key.C] : [Key.C, Key.E, Key.F, Key.R, Key.X],
-                    Adjust = items.Any(item => Inventory.Slots(item).Length > 1) ? "слот" : null,
-                    Tag = $"{items.Count} ПРЕДМ."
+                    Adjust = offers.Any(item => Inventory.Slots(item).Length > 1) ? "слот" : null,
+                    Tag = $"{offers.Length} ПРЕДМ."
                 };
             }
-            var (chosen, key) = Menu.Select(Create, index, (i, _) =>
-            {
-                if (i < items.Count) slots[i] = OtherSlot(items[i], slots[i]);
-            });
+            var (chosen, key) = Menu.Select(Create, index, Adjust);
             index = chosen;
             if (index < 0) return;
-            if (index >= items.Count)
+            if (index >= offers.Length)
             {
                 if (key == Key.C) continue;
-                if (index == items.Count) BuySkills();
+                if (index == offers.Length) BuySkills();
                 else PrayerScreen.Shop(session);
                 continue;
             }
-            var item = items[index];
-            var slot = slots[index];
+            var selection = picks[index];
+            var (_, _, item, slot) = selection;
+            if (!selection.Verify(session, shopping)) return;
             if (key == Key.C)
             {
-                Menu.Choose(() => GearInfo.Fitting(Hero, item, slots[index], shopping), 0,
-                    (_, _) => slots[index] = OtherSlot(item, slots[index]));
+                FittingView side = FittingView.Both;
+                while (Menu.Select(() => GearInfo.Fitting(Hero, item, picks[index].Slot, shopping, side), 0,
+                    (_, delta) => Adjust(index, delta)).Key == Key.C)
+                    side = side switch
+                    {
+                        FittingView.Both => FittingView.Current,
+                        FittingView.Current => FittingView.Candidate,
+                        _ => FittingView.Both
+                    };
                 continue;
             }
             if (shopping)
             {
                 if (!Menu.Confirm("Покупка", $"{item.Name} за {item.Price} золота. Предмет попадёт в сумку.", "Купить"))
                     continue;
+                if (!selection.Verify(session, shopping)) return;
                 if (session.Play(new Decision.Buy(index))) Edit(Inventory.Bag.Count - 1, slot);
             }
             else
@@ -105,13 +121,14 @@ internal sealed class GearScreen(Session session)
                         index = new ForgeScreen(session).Open(index, slot);
                         break;
                     case Key.R or Key.X:
-                        if (!Trade(index, key == Key.X)) continue;
+                        if (!Trade(selection, key == Key.X)) continue;
                         break;
-                    default: Edit(index, slot); break;
+                    default:
+                        picks[index] = selection with { Slot = Edit(index, slot) };
+                        break;
                 }
             }
             if (items.Count == 0 && !shopping) return;
-            slots = items.Select(Inventory.PreferredSlot).ToArray();
         }
     }
 
@@ -145,23 +162,24 @@ internal sealed class GearScreen(Session session)
         }
     }
 
-    private bool Trade(int index, bool salvage)
+    private bool Trade(GearSelection selection, bool salvage)
     {
-        var item = Inventory.Bag[index];
+        var item = selection.Item;
         string action = salvage ? "Разобрать" : "Продать";
         string value = salvage ? $"{item.Salvage} оск." : $"{item.SellPrice} з.";
         return Menu.Confirm(action, $"{action} «{item.Name}»? Вы получите {value} Вернуть вещь нельзя.", action)
-            && session.Play(new Decision.Trade(index, salvage));
+            && selection.Verify(session) && session.Play(new Decision.Trade(selection.Index, salvage));
     }
 
     private static Slot OtherSlot(Item item, Slot current) =>
         Inventory.Slots(item).FirstOrDefault(slot => slot != current, current);
 
-    private void Edit(int index, Slot slot)
+    private Slot Edit(int index, Slot slot)
     {
         int start = 0;
-        while (!Menu.Exiting)
+        while (!Menu.Exiting && (uint)index < Inventory.Bag.Count)
         {
+            int revision = session.Run.History.Count;
             var item = Inventory.Bag[index];
             Page Create()
             {
@@ -188,20 +206,22 @@ internal sealed class GearScreen(Session session)
                 };
             }
             start = Menu.Choose(Create, start, (_, _) => slot = OtherSlot(item, slot));
+            var selection = new GearSelection(revision, index, item, slot);
+            if (start < 0 || !selection.Verify(session)) break;
             switch (start)
             {
                 case 0:
                     session.Play(new Decision.Equip(index, slot));
-                    return;
+                    return slot;
                 case 1:
                     index = new ForgeScreen(session).Open(index, slot);
                     break;
                 case 2 or 3:
-                    if (Trade(index, start == 3)) return;
+                    if (Trade(selection, start == 3)) return slot;
                     break;
-                default: return;
             }
         }
+        return slot;
     }
 
     public void Equipment()
@@ -212,9 +232,11 @@ internal sealed class GearScreen(Session session)
         while (!Menu.Exiting)
         {
             // Keep the original bag indices: identical rings still represent distinct choices.
-            var matches = slots.ToDictionary(s => s, _ => new List<int>());
+            int revision = session.Run.History.Count;
+            var matches = slots.ToDictionary(s => s, _ => new List<GearSelection>());
             for (int i = Inventory.Bag.Count - 1; i >= 0; i--)
-                foreach (var slot in Inventory.Slots(Inventory.Bag[i])) matches[slot].Add(i);
+                foreach (var slot in Inventory.Slots(Inventory.Bag[i]))
+                    matches[slot].Add(new(revision, i, Inventory.Bag[i], slot));
             var options = slots.Select(s =>
             {
                 var item = gear.GetValueOrDefault(s);
@@ -252,19 +274,16 @@ internal sealed class GearScreen(Session session)
         }
     }
 
-    private void FitSlot(Slot slot, IReadOnlyList<int> indices)
+    private void FitSlot(Slot slot, IReadOnlyList<GearSelection> matches)
     {
-        var choices = indices.Select(i =>
-        {
-            var item = Inventory.Bag[i];
-            return new Option(item.Name, $"ур. {item.Level}", GearInfo.Color(item));
-        }).ToList();
+        var choices = matches.Select(m =>
+            new Option(m.Item.Name, $"ур. {m.Item.Level}", GearInfo.Color(m.Item))).ToList();
         if (Inventory.Equipped.ContainsKey(slot)) choices.Add(new("Снять в сумку", Color: Tone.Red));
         int index = Menu.Choose(new Page($"Примерка · {Labels.SlotName(slot)}", choices, i =>
         {
-            if (i < indices.Count)
+            if (i < matches.Count)
             {
-                var info = GearInfo.Compare(Hero, Inventory.Bag[indices[i]], slot);
+                var info = GearInfo.Compare(Hero, matches[i].Item, slot);
                 info.Hint("Enter — надеть. Снятые вещи вернутся в сумку.");
                 return info;
             }
@@ -274,10 +293,10 @@ internal sealed class GearScreen(Session session)
         })
         {
             Header = Labels.Overview(Hero),
-            Aside = i => Illustrations.Gear(i < indices.Count ? Inventory.Bag[indices[i]] : Inventory.Equipped[slot])
+            Aside = i => Illustrations.Gear(i < matches.Count ? matches[i].Item : Inventory.Equipped[slot])
         });
         if (index < 0) return;
-        if (index == indices.Count) session.Play(new Decision.Unequip(slot));
-        else session.Play(new Decision.Equip(indices[index], slot));
+        if (index == matches.Count) session.Play(new Decision.Unequip(slot));
+        else if (matches[index].Verify(session)) session.Play(new Decision.Equip(matches[index].Index, slot));
     }
 }

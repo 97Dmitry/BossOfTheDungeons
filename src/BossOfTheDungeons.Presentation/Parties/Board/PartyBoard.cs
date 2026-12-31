@@ -32,6 +32,10 @@ public sealed partial class PartyBoard : IPartyBoard
             lines.AddRange(Terms(run, seat, proposal.Decision));
             lines.Add($"Ждём ответа · {string.Join(", ", proposal.Waiting.Select(i => i + 1))}");
         }
+        else if (run.State == CampaignState.Camp && run.Atlas == null)
+            PartyCampView.Map(lines, run);
+        else if (run.State == CampaignState.Crossroads)
+            Crossroads(lines, run, seat);
         for (int i = 0; i < run.Heroes.Count; i++)
         {
             var ally = run.Heroes[i];
@@ -124,7 +128,7 @@ public sealed partial class PartyBoard : IPartyBoard
             Decision.Venture or Decision.Trial => run.Scout(run.Alive(seat) ? seat : run.Leader, offer.Action),
             _ => null
         };
-        var panel = PartyCampView.Summary(run, decision, room);
+        var panel = PartyCampView.Summary(run, seat, decision, room);
         if (decision is PartyDecision.Propose proposal)
             AddTerms(panel, run, seat, proposal.Action, room);
         return panel;
@@ -170,7 +174,13 @@ public sealed partial class PartyBoard : IPartyBoard
         if (section != null)
             return CanBrowse(run, seat) ? [.. SectionChoices(run, seat, bagPage, section)] : [];
         if (run.Battle is { } battle)
-            return battle.ActiveSeat == seat ? [.. Moves(battle, seat), .. Revivals(run, seat, Rescue.Spark)] : [];
+        {
+            if (battle.ActiveSeat != seat) return [];
+            var moves = Moves(battle, seat).ToList();
+            moves.InsertRange(Math.Min(1, moves.Count), Braces(run, seat));
+            moves.AddRange(Revivals(run, seat, Rescue.Spark));
+            return moves;
+        }
         var choices = new List<BoardChoice>();
         if (seat == run.Leader) choices.AddRange(Routes(run, seat));
         if (run.State is CampaignState.Camp or CampaignState.Crossroads)
@@ -182,6 +192,16 @@ public sealed partial class PartyBoard : IPartyBoard
             foreach (int i in Enumerable.Range(0, run.Heroes.Count).Where(i => i != seat && run.Alive(i)))
                 choices.Add(new($"lead:{i}", $"Передать лидерство · {i + 1} {run.Heroes[i].Name}", new PartyDecision.PassLead(seat, i)));
         return choices;
+    }
+
+    private static IEnumerable<BoardChoice> Braces(PartyCampaign run, int seat)
+    {
+        for (int i = 0; i < run.Heroes.Count; i++)
+        {
+            var request = new PartyDecision.Brace(seat, i);
+            if (run.Preview(request) is { } plan)
+                yield return new($"brace:{i}", $"Щит к щиту · {run.Heroes[i].Name} · по {plan.Cost} м.", request);
+        }
     }
 
     private static IEnumerable<BoardChoice> Revivals(PartyCampaign run, int seat, Rescue item)

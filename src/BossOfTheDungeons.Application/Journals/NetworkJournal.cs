@@ -60,7 +60,9 @@ public sealed partial record NetworkJournal
         var actions = commit.Decisions;
         if (actions.Length == 1 && actions[0] is PartyDecision.Personal or PartyDecision.Act) return;
         if (actions.Length < 2 ||
-            actions[0] is not (PartyDecision.Propose or PartyDecision.PassLead or PartyDecision.OfferGift or PartyDecision.Revive) ||
+            actions[0] is not (PartyDecision.Propose or PartyDecision.PassLead or PartyDecision.OfferGift or
+                PartyDecision.Revive or PartyDecision.Brace) ||
+            actions[0] is PartyDecision.Brace brace && (actions.Length != 2 || commit.Seat != brace.Partner) ||
             actions.Skip(1).Any(d => d is not PartyDecision.Confirm) ||
             !commit.ActionId.StartsWith("yes-", StringComparison.Ordinal) ||
             !Guid.TryParseExact(commit.ActionId.AsSpan(4), "N", out var proposal) || proposal == Guid.Empty)

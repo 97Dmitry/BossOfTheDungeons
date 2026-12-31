@@ -5,6 +5,7 @@ umask 077
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "${1:-$root/artifacts/release}"
 sha256sum --check SHA256SUMS
+"$root/scripts/verify-desktop.sh" "$PWD"
 game="$PWD/linux-x64/BossOfTheDungeons"
 relay="$PWD/relay-linux-x64/BossOfTheDungeons.RelayHost"
 # .NET single-file bundles retain assembly names in their manifests even

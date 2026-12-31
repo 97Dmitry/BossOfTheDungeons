@@ -163,6 +163,8 @@ internal static class PartyBattleView
                 panel.Add($"{at} · Герой {e.Owner + 1} → {hero}", Tone.Teal);
                 panel.Add($"{Skill.Get(e.Skill).Name} · {(e.Skill == SkillId.Bandage ? "жизнь" : "барьер")} +{e.Amount}", Tone.Green);
             }
+            else if (e.Kind == EventKind.Braced)
+                panel.Add($"{at} · Щит к щиту · {battle.Heroes[seat].Name} и {battle.Heroes[e.Subject].Name} · по {e.Amount} м.", Tone.Teal);
             else if (e.Kind == EventKind.Revived)
                 panel.Add($"{at} · Герой {e.Owner + 1} → {hero} · Искра жизни +{e.Amount}", Tone.Green);
             else if (e.Kind == EventKind.Provoked)

@@ -1,6 +1,9 @@
 namespace BossOfTheDungeons.Presentation.Rendering;
 
-internal sealed record Portrait(Sprite Image, Tone Accent, Tone Light, Panel? Caption = null);
+internal sealed record Portrait(Sprite Image, Tone Accent, Tone Light, Panel? Caption = null)
+{
+    public Func<int, Sprite>? Motion { get; init; }
+}
 
 internal static class Illustrations
 {
@@ -29,6 +32,59 @@ internal static class Illustrations
     public static Portrait Hero(CharacterClassEnum heroClass) =>
         new(Sprites.Hero(heroClass), Sprites.Accent(heroClass), Tone.Gold);
 
+    public static Portrait Traveller(CampTrade trade) => trade.Gold < 0 ? Bell : Lantern;
+
+    private static readonly Portrait Bell = new(new Sprite("""
+        ......#*#......
+        .....++x++.....
+        ......r+r......
+        ....++***++....
+        ...+**++++rr...
+        ...+*++++rxr...
+        ..r+*+++rx+r...
+        ..r+++++rxrrr..
+        .rr++++rx++rrr.
+        .+**++++x+++++.
+        +***********++r
+        .rrrxxxxxxxrrr.
+        ......+*r......
+        .......r.......
+        """), Tone.Copper, Tone.Gold);
+
+    private static readonly Portrait Lantern = new(new Sprite("""
+        ......:#:......
+        .....#.x.#.....
+        .....#...#.....
+        ....##+#+##....
+        ..:+#+++++#::..
+        ...#xxrrrxx#...
+        ...#xrrfrxx#...
+        ...#xrf*frx#...
+        ...#xf**ofx#...
+        ...#xfo**fx#...
+        ...#xrf*frx#...
+        ...#xxxxxxx#...
+        ..:#++##+++#:..
+        ...:::::::::...
+        """), Tone.Teal, Tone.Gold);
+
+    public static readonly Portrait Well = new(new Sprite("""
+        ......rrr......
+        ....rr+++rr....
+        ..rr+++++++rr..
+        rr+++++++++++rr
+        .rxxxxxxxxxxxr.
+        .r:.##***##.:r.
+        .r:...r*r...:r.
+        .r:....*....:r.
+        .r:...*o+...:r.
+        .##:..+++..:##.
+        #::###:::###::#
+        :##:xx###xx:##:
+        .:::##:::##:::.
+        ..xx::xxx::xx..
+        """), Tone.Copper, Tone.Gold);
+
     public static Portrait Target(Enemy enemy, int time = 0)
     {
         var panel = new Panel();
@@ -36,7 +92,10 @@ internal static class Illustrations
         if (enemy.Trait != Trait.None) panel.Center(Bestiary.TraitInfo(enemy.Trait).Name, Tone.Violet);
         panel.Center($"Броня {enemy.Defense.Armor} · М {enemy.Defense.Magic}% · Х {enemy.Defense.Chaos}%", Tone.Dim);
         if (enemy.Effects.Active.Count > 0) panel.Center(Labels.Effects(enemy.Effects, time), Tone.Violet);
-        return new(Sprites.Monster(enemy.Kind), Sprites.Accent(enemy.Kind), enemy.Boss ? Tone.Gold : Tone.Red, panel);
+        return new(Sprites.Monster(enemy.Kind), Sprites.Accent(enemy.Kind), enemy.Boss ? Tone.Gold : Tone.Red, panel)
+        {
+            Motion = phase => BattlePoses.Counter(enemy.Kind, (phase % 10) switch { 2 or 4 => 1, 3 => 4, _ => 7 })
+        };
     }
 
     public static Portrait Gear(Item item)

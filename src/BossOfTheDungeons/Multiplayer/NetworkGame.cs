@@ -47,14 +47,14 @@ internal static partial class NetworkGame
         return int.TryParse(input, out int n) ? n >= 1 && n <= choices.Length ? new IPEndPoint(choices[n - 1], 0).ToString() : null : input;
     }
 
-    public static Task<int> FromMenu(bool create, int? seed, bool ascii, bool plain)
+    public static Task<int> FromMenu(bool create, int? seed, bool ascii, bool plain, bool still = false)
     {
         if (!create)
         {
             string? url = Ask("Вставьте HTTPS-адрес из приглашения или оставьте строку пустой для выхода.");
             if (string.IsNullOrEmpty(url)) return Task.FromResult(0);
             string? recovery = Ask("Для обычной игры нажмите Enter. Если вы ждёте разрешения стать хостом, укажите файл полученной копии.");
-            return RunAsync(null, url, null, null, null, ascii, plain, string.IsNullOrEmpty(recovery) ? null : recovery);
+            return RunAsync(null, url, null, null, null, ascii, plain, string.IsNullOrEmpty(recovery) ? null : recovery, still);
         }
         if (SelectHost() is not { } address) return Task.FromResult(0);
         string? path = Ask($"Укажите файл похода отряда. Enter · {PartyPath}");
@@ -68,11 +68,11 @@ internal static partial class NetworkGame
             players = size;
         }
         else seed = null;
-        return RunAsync(address, null, path, seed, players, ascii, plain);
+        return RunAsync(address, null, path, seed, players, ascii, plain, still: still);
     }
 
     public static async Task<int> RunAsync(string? host, string? guest, string? path, int? seed, int? players, bool ascii,
-        bool plain = false, string? recovery = null)
+        bool plain = false, string? recovery = null, bool still = false)
     {
         using var stop = new CancellationTokenSource();
         void Cancel(object? sender, ConsoleCancelEventArgs args)
@@ -83,7 +83,7 @@ internal static partial class NetworkGame
         Console.CancelKeyPress += Cancel;
         try
         {
-            var terminal = new PartyTerminal(ascii, plain, stop.Token);
+            var terminal = new PartyTerminal(ascii, plain, stop.Token, still);
             if (host != null)
             {
                 var store = new SaveStore(path!);

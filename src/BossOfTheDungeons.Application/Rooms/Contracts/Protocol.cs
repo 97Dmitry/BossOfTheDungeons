@@ -1,14 +1,19 @@
 namespace BossOfTheDungeons.Application.Rooms.Contracts;
 
+public static class RoomProtocol
+{
+    public const int Version = 4;
+}
+
 // The transport accepts only these requests. A choice is a key in the server's
 // current menu, never a serialized command, price, sender or game object.
 public sealed record JoinRequest(string Name, CharacterClassEnum Class,
-    int Protocol = 2, int Rules = RulesEdition.Version,
+    int Protocol = RoomProtocol.Version, int Rules = RulesEdition.Version,
     int Edition = RulesEdition.Party,
     string? Ticket = null, int Seen = 0, TransferStamp? Recovery = null);
 
 public sealed record GameRequest(Guid Attempt, int Generation, int Revision, Guid Id, string Action,
-    bool Preview = false);
+    bool Preview = false, long? Sequence = null);
 
 public sealed record MenuChoice(string Id, string Label)
 {
@@ -18,7 +23,8 @@ public sealed record MenuChoice(string Id, string Label)
 
 public sealed record RoomView(Guid Attempt, int Generation, int Revision, long Sequence, int Seat,
     string[] Lines, MenuChoice[] Choices, string? Ticket = null, Guid? LastRequest = null, int? LastAppliedAt = null,
-    TransferStamp? Offer = null, bool Transferred = false);
+    TransferStamp? Offer = null, bool Transferred = false, RoomBattle? Battle = null,
+    RoomBattle? FinalBattle = null);
 
 public sealed record JournalBlock(int Length, byte[] Bytes)
 {

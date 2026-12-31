@@ -1,3 +1,5 @@
+using BossOfTheDungeons.Domain.Battles;
+
 namespace BossOfTheDungeons.Application.Rooms;
 
 public sealed partial class PartyRoom
@@ -14,8 +16,25 @@ public sealed partial class PartyRoom
     {
         var (lines, choices) = _board.Present(Sections(seat));
         var last = _requests.Last(seat);
+        var run = Shown;
+        // A winning or fatal action has already closed the battle. Keep its
+        // public frame for this revision without presenting a playable fight.
+        var final = run is { Battle: null, LastBattle: { } ended, ResolvedCombat: true }
+            ? RoomBattle.Capture(ended, Present) : null;
         return new(Attempt, Generation, Revision, _seats[seat].Sequence, seat, lines, choices, _seats[seat].Ticket,
-            last?.Id, last?.Revision, _offered?.To == seat ? _offered : null, Transferred);
+            last?.Id, last?.Revision, _offered?.To == seat ? _offered : null, Transferred,
+            run?.Battle is { } battle ? CombatFrame(run, battle) : null, final);
+    }
+
+    private RoomBattle CombatFrame(PartyCampaign run, PartyBattle battle)
+    {
+        var plan = run.Pending?.Decision is PartyDecision.Brace request ? run.Preview(request) : null;
+        return RoomBattle.Capture(battle, Present, run.ResolvedCombat) with
+        {
+            Signals = [.. Marks],
+            DeclinedBy = _declinedBy,
+            Brace = plan == null ? null : new(plan.Seat, plan.Partner, plan.Cost, plan.ActorBarrier, plan.PartnerBarrier)
+        };
     }
 
     private IEnumerable<RoomSection> Sections(int seat)
@@ -38,7 +57,10 @@ public sealed partial class PartyRoom
         {
             var last = _journal!.Commits[^1];
             yield return new RoomSection.Applied(run.Heroes[last.Seat].Name, Revision, last.Seat == seat ? last.ActionId : null);
+            if (last.Decisions[0] is PartyDecision.Brace pair)
+                yield return new RoomSection.Braced(run.Heroes[pair.Seat].Name, run.Heroes[pair.Partner].Name, BracePlan.ManaCost);
         }
+        if (_declinedBy is int declined) yield return new RoomSection.Declined(run.Heroes[declined].Name);
         var viewer = _seats[seat];
         yield return new RoomSection.Field(_board.Describe(run, seat, viewer.BagPage, viewer.Section),
             [.. Seats.Where(i => !Present(i)).Select(i => run.Heroes[i].Name)]);
@@ -68,6 +90,9 @@ public sealed partial class PartyRoom
                 [.. Available(run, seat).Select(c => new MenuChoice(c.Id, c.Label)), .. _board.Fittings(run, seat, viewer.Section)]);
         }
 
+        if (run.Battle != null && !_paused)
+            yield return new RoomSection.Signals([.. Marks.Select(m => (run.Heroes[m.Seat].Name, m.Enemy, m.Ready))],
+                [.. SignalChoices(run, seat)]);
         if (seat == Owner)
             yield return new RoomSection.TransferTargets([.. Living.Where(i => i != Owner && Present(i))
                 .Select(i => ($"handoff:{i}", run.Heroes[i].Name))]);
@@ -92,5 +117,10 @@ public sealed partial class PartyRoom
 
     private IEnumerable<BoardChoice> Available(PartyCampaign run, int seat) =>
         _board.Choices(run, seat, _seats[seat].BagPage, _seats[seat].Section)
-            .Where(c => c.Decision is not PartyDecision.Revive revival || Present(revival.To));
+            .Where(c => c.Decision switch
+            {
+                PartyDecision.Revive revival => Present(revival.To),
+                PartyDecision.Brace pair => Present(pair.Partner),
+                _ => true
+            });
 }

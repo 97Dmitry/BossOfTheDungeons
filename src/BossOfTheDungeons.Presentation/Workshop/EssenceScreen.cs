@@ -22,6 +22,7 @@ internal sealed class EssenceScreen(Session session)
     public void Open(int index, Slot slot)
     {
         var item = Hero.Inventory.Bag[index];
+        var selection = new GearSelection(session.Run.History.Count, index, item, slot);
         string? Blocked(Modifier mod, int i)
         {
             if (mod.Bound) return "Свойство закреплено.";
@@ -43,11 +44,12 @@ internal sealed class EssenceScreen(Session session)
         });
         int affix = 0;
         while ((affix = Menu.Choose(page, affix)) >= 0)
-            if (Choose(index, slot, item, affix)) return;
+            if (Choose(selection, affix)) return;
     }
 
-    private bool Choose(int index, Slot slot, Item item, int affix)
+    private bool Choose(GearSelection selection, int affix)
     {
+        var item = selection.Item;
         var plans = Essence.All.Select(e => EssencePlan.Create(item, affix, e.Type))
             .Append(EssencePlan.Create(item, affix, null)).ToArray();
         var options = Essence.All.Select((e, i) => new Option(e.Name, $"есть: {Hero.EssenceCount(e.Type)}", Tone.Teal,
@@ -63,7 +65,7 @@ internal sealed class EssenceScreen(Session session)
         { Tag = "ENTER · ПРИМЕРКА" };
         int selected = item.Refined ? options.Count - 1 : 0;
         while ((selected = Menu.Choose(page, selected)) >= 0)
-            if (Preview(index, slot, plans[selected]!)) return true;
+            if (Preview(selection, plans[selected]!)) return true;
         return false;
     }
 
@@ -90,31 +92,27 @@ internal sealed class EssenceScreen(Session session)
         return panel;
     }
 
-    private bool Preview(int index, Slot slot, EssencePlan plan)
+    private bool Preview(GearSelection selection, EssencePlan plan)
     {
+        var slot = selection.Slot;
         var slots = Inventory.Slots(plan.Original);
-        var results = new List<Item>();
-        for (int i = 0; i < plan.Bands.Length; i++)
+        var results = GearComparison.Outcomes(plan).ToArray();
+        var options = results.Select(outcome =>
         {
-            results.Add(plan.Preview(i, false));
-            if (plan.Bands[i].Maximum != plan.Bands[i].Minimum) results.Add(plan.Preview(i, true));
-        }
-        var options = results.Select(item =>
-        {
-            var mod = item.Affixes[plan.Affix];
+            var mod = outcome.Result.Affixes[plan.Affix];
             return new Option(GearInfo.Tier(mod.Tier), $"+{mod.Value}{(mod.IsPrefix ? "" : "%")}", Tone.Teal);
         }).ToList();
         options.Add(new(plan.Temper ? "Закалить" : "Перековать", $"{plan.Shards} оск.", Tone.Gold,
             plan.CanPay(Hero) ? null : "Не хватает эссенций или осколков."));
         Page Create() => new($"Примерка · {Labels.SlotName(slot)}", options, i =>
         {
-            if (i == results.Count) return Terms(plan);
-            var result = results[i];
+            if (i == results.Length) return Terms(plan);
+            var (result, chance, bound) = results[i];
             var panel = new Panel
             {
                 { $"До: {plan.Original.Affixes[plan.Affix]}", Tone.Dim },
                 { $"После: {result.Affixes[plan.Affix]}", Tone.Gold },
-                "Это пример. Результат определит случай."
+                bound == "" ? $"Шанс {chance}%. Исход случаен." : $"Шанс ранга {chance}% · {bound} значение"
             };
             GearInfo.CompareForge(panel, Hero, plan.Original, result, slot);
             return panel;
@@ -127,10 +125,11 @@ internal sealed class EssenceScreen(Session session)
         int selected = 0;
         while ((selected = Menu.Choose(Create, selected, slots.Length > 1 ? (_, _) => slot = slots.Single(s => s != slot) : null)) >= 0)
         {
-            if (selected != results.Count) continue;
+            if (selected != results.Length) continue;
             if (!Menu.Confirm(plan.Temper ? "Закалить вещь?" : "Перековать свойство?", Confirmation(plan), "Подтвердить")) continue;
-            if (!session.Play(plan.Order(index))) return false;
-            Menu.Show(plan.Temper ? "Закалка завершена" : "Свойство заменено", GearInfo.Describe(Hero.Inventory.Bag[index]));
+            if (!(selection with { Slot = slot }).Verify(session)) return true;
+            if (!session.Play(plan.Order(selection.Index))) return false;
+            Menu.Show(plan.Temper ? "Закалка завершена" : "Свойство заменено", GearInfo.Describe(Hero.Inventory.Bag[selection.Index]));
             return true;
         }
         return false;

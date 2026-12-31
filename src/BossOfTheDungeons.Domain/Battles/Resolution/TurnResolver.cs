@@ -26,15 +26,19 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
         return new Forecast(state, _events.AsReadOnly());
     }
 
+    internal static int VowBarrier(Character owner, Battle member, int maxLife, ActionKind kind) =>
+        owner.Class == CharacterClassEnum.Paladin && (member.BuffTurns > 0 || kind == ActionKind.Empower)
+            ? maxLife * 12 / 100 : 0;
+
     // A party assist takes a normal turn, but has no hit or reaction.
     internal void BeginAction(Command command)
     {
         if (command.Kind == ActionKind.Guard && state.Barrier > 0 && stats.Has(UniqueId.ShieldBell))
             Recover(stats.Life * 8 / 100);
-        if (hero.Class == CharacterClassEnum.Paladin && (state.BuffTurns > 0 || command.Kind == ActionKind.Empower))
-            GrantBarrier(stats.Life * 12 / 100);
+        int vow = VowBarrier(hero, state, stats.Life, command.Kind);
+        if (vow > 0) GrantBarrier(vow);
         if (hero.Has(Discipline.LastWall) && command.Skill == SkillId.Basic &&
-            command.Kind != ActionKind.Revive && state.Life * 2 <= stats.Life)
+            command.Kind is not (ActionKind.Revive or ActionKind.Brace) && state.Life * 2 <= stats.Life)
             GrantBarrier(stats.Life * 12 / 100);
     }
 

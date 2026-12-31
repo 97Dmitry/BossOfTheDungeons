@@ -111,3 +111,36 @@ dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-class Bo
   управление через сценарии ввода и [баланс](../balance/README.md).
   Для воспроизведения дефекта запускайте игру с `--no-save` либо с отдельным
   `--save` вне репозитория.
+
+## Проверка оконного клиента
+
+[Оконный клиент](../player/combat/desktop.md) собирается вместе с решением.
+Воспроизведение похода, ввод и преобразование координат проверяются без GPU.
+
+```sh
+dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-namespace BossOfTheDungeons.Tests.Desktop
+```
+
+Отдельно проверьте реальную загрузку текстур, шрифтов и инициализацию MonoGame.
+На Linux с Mesa и программным OpenGL можно получить кадр без рабочего стола.
+На Ubuntu для этого нужны пакеты `libegl1`, `libegl-mesa0`, `libgl1` и `libgl1-mesa-dri`.
+Выберите свободное имя PNG. Для сравнения см. [снимок этого хода](../player/combat/images/desktop-gates.png).
+
+```sh
+SDL_VIDEODRIVER=offscreen EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null \
+  dotnet run --project src/BossOfTheDungeons.Desktop -c Release --no-build -- \
+  --demo --still --capture gates.png
+```
+
+В [Assets](../../src/BossOfTheDungeons.Desktop/Assets) хранятся оригинальные
+иллюстрации героев, врагов, регионов и приёмов, созданные с помощью генератора изображений,
+и шрифты DejaVu с [условиями распространения](../../src/BossOfTheDungeons.Desktop/Assets/DejaVu-LICENSE.txt).
+PNG и TTF встроены в сборку. При замене листа с фигурами проверьте границы
+спрайтов в [Illustrations](../../src/BossOfTheDungeons.Desktop/Rendering/Illustrations.cs)
+и привязку суставов в [Skeleton](../../src/BossOfTheDungeons.Desktop/Rendering/Skeleton.cs).
+
+Для проверки позднего боя добавьте `--save /путь/к/походу.sqlite` вместо `--demo`.
+Убедитесь, что на снимке видны новый регион, фазы хранителей и все ячейки
+умений. [Проверка передачи комнаты](handoff.md#передача-между-клиентами)
+запускает терминальный процесс с сетевым клиентом Desktop. Проверка
+[поставки](publishing.md) отдельно запускает графику из распакованного архива.

@@ -133,6 +133,16 @@ internal sealed class Session(CampaignSession campaign, Menu menu, Action refres
     public bool Finished => finished?.Invoke() == true;
     public Character Hero => Run.Hero;
 
+    // OpeningEvents also survive save/load. Only a new encounter confirmed in
+    // this session starts an animation, once, on entering the battle screen.
+    private bool _opening;
+    public bool TakeOpening()
+    {
+        bool play = _opening;
+        _opening = false;
+        return play;
+    }
+
     public void Encyclopedia() => menu.OpenEncyclopedia(Run);
 
     public bool Play(Decision decision)
@@ -141,6 +151,8 @@ internal sealed class Session(CampaignSession campaign, Menu menu, Action refres
         var result = campaign.Play(decision);
         if (result.Status == DecisionStatus.Accepted)
         {
+            _opening = decision is Decision.Encounter && Run.Battle is { } battle &&
+                (battle.OpeningEvents.Count != 0 || battle.Enemies.Any(e => e.Boss));
             refresh();
             return true;
         }

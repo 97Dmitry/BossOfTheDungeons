@@ -4,26 +4,31 @@ internal static class CampScene
 {
     public static void Draw(Layout view, Campaign run, Battle entrance)
     {
-        bool atlas = view.Choice == 0;
+        bool scouting = view.Choice == 0;
         bool split = view.Wide && view.Bottom >= 17;
         bool gate = entrance.Room.Route == Route.Boss;
-        string guardian = Labels.Guardian(run.Depth);
+        string guardian = Labels.Guardian(run.DisplayDepth);
         view.Heading(split ? guardian : null);
-        if (atlas)
+        string? offer = !view.Page.Shortcuts.Contains(Key.X) ? null
+            : run.DisplayDepth == CampTrade.Floor ? "X обмен" : "X тайник";
+        if (scouting)
         {
             string pick = gate ? "" : " ←→ зал";
             string enter = gate ? "разведка" : "сравнить";
             bool contract = view.Page.Shortcuts.Contains(Key.C);
             bool sets = view.Page.Shortcuts.Contains(Key.F);
-            string extra = (sets ? "F наборы  " : "") + (contract ? "C контракт  " : "");
-            string controls = $"↑↓ выбор {pick}  Enter {enter}  E в бой  {extra}[ ] текст  ?  Esc  Q";
+            string extra = (sets ? "F наборы " : "") + (contract ? "C контракт  " : "") + (offer != null ? offer + "  " : "");
+            string controls = $"M план  ↑↓ выбор {pick}  Enter {enter}  E в бой  {extra}[ ] текст  ?  Esc  Q";
             view.Controls = controls.Length <= view.Width - 2 ? controls
-                : sets && contract ? "←→ зал Enter E бой F наборы C контракт"
-                : sets ? $"↑↓{pick} Enter обзор E бой F наборы ?"
-                : $"↑↓{pick} Enter обзор E бой [ ] ? Esc";
+                : contract || offer != null ? $"M план{pick} E бой {extra.TrimEnd()}"
+                : sets ? $"M план{pick} Enter E бой F наборы"
+                : $"M план{pick} Enter обзор E бой [ ] Esc";
         }
-        string title = !atlas ? view.Page.Options[view.Choice].Label.ToUpperInvariant()
-            : gate ? "ОБЯЗАТЕЛЬНЫЙ БОЙ" : "ВЫБЕРИТЕ ОДИН ИЗ ТРЁХ ЗАЛОВ";
+        else view.Controls = offer != null ? $"M план  {offer}  Enter  [ ]  Esc" : "M план  ↑↓ выбор  Enter  [ ] текст  Esc";
+        string title = !scouting ? view.Page.Options[view.Choice].Label.ToUpperInvariant()
+            : gate ? "ОБЯЗАТЕЛЬНЫЙ БОЙ"
+            : run.SecretUnlocked && run.DisplayDepth == Dungeon.SecretDepth ? "ВЫБЕРИТЕ ОДИН ИЗ ЧЕТЫРЁХ ЗАЛОВ"
+            : "ВЫБЕРИТЕ ОДИН ИЗ ТРЁХ ЗАЛОВ";
         if (!split)
         {
             var actor = run.Hero;
@@ -38,7 +43,7 @@ internal static class CampScene
             int y = 3;
             if (run.Rules.HasGoal)
                 view.Screen.Text(1, y++, view.Width - 2, $"Цель · {run.Rules.Goal}", Tone.Ember, true);
-            if (atlas && view.Bottom >= 22)
+            if (scouting && view.Bottom >= 22)
                 y = Map(view, run, 0, y, view.Width, spread: false);
             view.ListAndDetails(y, view.Wide ? guardian : "МЕНЮ", title);
             if (!view.Wide)
@@ -64,7 +69,7 @@ internal static class CampScene
         if (menu >= 13)
         {
             int floor = (menu + 11) / 2;
-            Sprites.Hero(hero.Class).Paint(c, left / 2 - 7, floor, Sprites.Accent(hero.Class), Tone.Gold);
+            BattlePoses.Portrait(c, hero.Class, left / 2 - 7, floor, view.Phase);
             Sprites.Fire(c, left / 2 + 7, floor, view.Phase);
             if (floor + 1 < menu - 1) c.Rule(2, floor + 1, left - 4, Tone.Edge);
         }
@@ -76,7 +81,7 @@ internal static class CampScene
         int start = 2;
         if (run.Rules.HasGoal)
             c.Text(x + 2, 1, w - 4, $"Цель · {run.Rules.Goal}", Tone.Ember);
-        if (atlas) start = Map(view, run, x, start, w, view.Bottom >= 24) + 1;
+        if (scouting) start = Map(view, run, x, start, w, view.Bottom >= 24) + 1;
         view.Caption(x + 2, start, w - 4, title);
         int rows = view.Bottom - start - 1;
         if (rows >= 11)
@@ -90,7 +95,7 @@ internal static class CampScene
             rows -= 2;
         }
         int used = view.Details(x, start + 1, w, rows);
-        if (atlas && rows - used >= 3)
+        if (scouting && rows - used >= 3)
             FirstMoves(view, entrance, x + 2, start + used + 2, w - 4, rows - used - 1);
     }
 
@@ -135,12 +140,12 @@ internal static class CampScene
         for (; first <= last; first += Dungeon.BossInterval)
         {
             int end = first + Dungeon.BossInterval - 1;
-            bool here = first <= run.Depth && run.Depth <= end;
+            bool here = first <= run.DisplayDepth && run.DisplayDepth <= end;
             int left = x + 2;
             for (int d = first; d <= end; d++)
             {
                 int col = left + gap * (d - first);
-                bool done = d <= run.Cleared, next = d == run.Depth;
+                bool done = d <= run.Cleared, next = d == run.DisplayDepth;
                 string floor = $"{(done ? '✓' : next ? '◈' : ' ')}{d}";
                 c.Text(col, y, gap, floor, next ? Tone.Gold : done ? Tone.Teal : here ? Tone.Paper : Tone.Dim);
                 if (d == end) c.Put(col + floor.Length, y, '◆', done ? Tone.Teal : Tone.Red);
@@ -162,13 +167,15 @@ internal static class CampScene
         view.Controls = view.Wide
             ? $"{pick}Enter начать бой  {contract}[ ] текст  ? помощь  Esc назад"
             : $"{pick}Enter бой  {contract}[ ] Esc";
-        bool compare = view.Wide && rooms.Length > 1;
+        // Four complete reward cards need at least 24 characters each.
+        bool cards = view.Wide && (rooms.Length == 1 || view.Width / rooms.Length >= 25);
+        bool compare = cards && rooms.Length > 1;
         var room = rooms[view.Choice];
         var details = new Panel();
         details.Title(Dungeon.Describe(room.Route, room.Depth).Name);
         if (!compare) details.AddRange(Labels.Prize(room));
         details.AddRange(view.Description());
-        if (!view.Wide)
+        if (!cards)
         {
             view.Choices(0, first, view.Width, rooms.Length);
             int start = first + rooms.Length + 1;

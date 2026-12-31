@@ -1,5 +1,6 @@
 using BossOfTheDungeons.Application.Rooms.Contracts;
 using BossOfTheDungeons.Domain.Battles;
+using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Enemies;
 using BossOfTheDungeons.Domain.Heroes;
 using static Microsoft.Xna.Framework.MathHelper;
@@ -51,7 +52,7 @@ internal sealed class BossEntrance
     };
 
     private BossEntrance(string location, int height, (CharacterClassEnum, Spot)[] heroes,
-        (EnemyKind, Spot)[] guardians, bool inheritance = true)
+        (EnemyKind, Spot)[] guardians, bool inheritance)
     {
         Location = location.ToUpperInvariant();
         _height = height;
@@ -71,12 +72,15 @@ internal sealed class BossEntrance
     public static BossEntrance? From(RoomBattle battle, PartyFilm opening, string? hallTitle = null)
     {
         if (!battle.Enemies.Any(e => Bestiary.Get(e.Kind).Boss)) return null;
+        // A workshop hall can use the same depth and guardians as a pair of Echo gates.
+        bool twinGate = hallTitle == null && !battle.Atlas && battle.Depth > Dungeon.CampaignDepth &&
+            battle.Depth % Dungeon.BossInterval == 0;
         return new(hallTitle ?? RoomPainter.Location(battle), RoomPainter.Height,
             // A blow in the opening revision may have killed a hero. Their
             // seat stays occupied until the blow actually lands on screen.
             [.. battle.Heroes.Select(h => opening.Actor(~h.Seat)).Where(h => !h.Hidden).Select(h => (h.Class, h.Home))],
             [.. battle.Enemies.Where(e => Bestiary.Get(e.Kind).Boss)
-                .Select(e => (e.Kind, opening.Actor(e.Index).Home))]);
+                .Select(e => (e.Kind, opening.Actor(e.Index).Home))], twinGate);
     }
 
     public bool Advance(float seconds)

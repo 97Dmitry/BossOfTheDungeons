@@ -8,7 +8,7 @@ internal sealed record ChronicleRow(int Version, int Attempts, int Records, int 
 }
 
 internal sealed record AttemptRow(int Position, Guid Id, string Start, string Name, string Path, int Decisions,
-    int Ticks, int Cleared, int Crowns, int Seals, string State, int Returns, int HostGeneration, bool Transferred);
+    int Ticks, int Cleared, int Crowns, int Seals, string State, string? Names, int Returns, int HostGeneration, bool Transferred);
 
 internal sealed record BestTimeRow(int Position, string Group, Guid Id, string Name,
     string Path, int Ticks, string Map, string Talents);

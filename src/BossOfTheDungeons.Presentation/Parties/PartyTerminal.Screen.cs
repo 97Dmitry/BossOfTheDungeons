@@ -6,6 +6,11 @@ public sealed partial class PartyTerminal
 
     internal static Page PageFor(RoomView view, string? notice, string[]? preview)
     {
+        var story = view.Story is { } scene && scene.Valid() && view.Battle == null ? scene : null;
+        // Keep the offer and its consequences above the host and receipt on a narrow screen.
+        int first = story == null ? -1 : Array.FindIndex(view.Lines,
+            line => line.StartsWith(story.Title + " · ", StringComparison.Ordinal));
+        IEnumerable<string> lines = first > 0 ? view.Lines.Skip(first).Concat(view.Lines.Take(first)) : view.Lines;
         var options = view.Choices.Select(choice => new Option(Terminal.SafeText(choice.Label),
             Color: choice.Id.StartsWith("handoff:", StringComparison.Ordinal) ? Tone.Ember : Tone.Paper)).ToArray();
         if (options.Length == 0) options = [new("Ожидание", Color: Tone.Dim)];
@@ -26,7 +31,7 @@ public sealed partial class PartyTerminal
                 if (view.Choices[selected].Id.StartsWith("handoff:", StringComparison.Ordinal))
                     panel.Add(HandoffWarning, Tone.Ember);
             }
-            foreach (string line in view.Lines)
+            foreach (string line in lines)
             {
                 string text = Terminal.SafeText(line);
                 panel.Add(text, text.StartsWith("Пауза", StringComparison.Ordinal) ? Tone.Ember :
@@ -55,6 +60,7 @@ public sealed partial class PartyTerminal
         return new($"Отряд · место {view.Seat + 1} · ревизия {view.Revision}", options, Describe)
         {
             Header = header,
+            Aside = story == null ? null : _ => Illustrations.Memento(story.Chapter, story.Mood),
             Tag = view.Mod == null ? $"ПОКОЛЕНИЕ {view.Generation}" : Terminal.SafeText(view.HallTitle ?? "МАСТЕРСКАЯ"),
             Draw = battle == null ? null : stage => PartyScene.Draw(stage, battle, view.Seat, view.Mod != null),
             Animated = view.Battle != null,

@@ -43,6 +43,59 @@ public sealed class PartySectionRoomTests
     }
 
     [Fact]
+    public void ReadingIsPrivateAndTheLastVoteCommitsOneSharedAnswer()
+    {
+        var host = View(Owner);
+        const string answer = "name:Gates:Give";
+        Assert.False(_room.Send(Owner, Request(Owner, answer)).Accepted);
+        Pick(Guest, "section-names");
+        var story = Assert.IsType<RoomStory>(View(Guest).Story);
+        Assert.True(story.Valid());
+        Assert.False(story.Voting);
+        Assert.Equal(StoryChapter.Gates, story.Chapter);
+        Assert.Null(View(Owner).Story);
+        Assert.Equal(host.Sequence, View(Owner).Sequence);
+        Assert.DoesNotContain(View(Guest).Choices, c => c.Id.StartsWith("name:", StringComparison.Ordinal));
+        Assert.False(_room.Send(Guest, Request(Guest, answer)).Accepted);
+        Assert.False(_room.Send(Guest, Request(Guest, answer, preview: true)).Accepted);
+        var departure = Pick(Owner, "enter:shelter", preview: true);
+        Assert.Contains(departure.Preview!, line => line.Contains(story.Title) && line.Contains("мимо"));
+
+        Pick(Owner, "section-names");
+        Assert.Equal(story, View(Owner).Story);
+        var preview = Pick(Owner, answer, preview: true);
+        var expected = new Decision.Testimony(StoryChapter.Gates, StoryChoice.Give);
+        Assert.Contains(preview.Preview!, line => line.Contains(GateStory.Label(expected)));
+        Assert.Equal(0, _updates);
+        Pick(Owner, answer);
+        Assert.Equal(story with { Voting = true }, View(Guest).Story);
+        Assert.All(preview.Preview!, line => Assert.Contains(line, View(Guest).Lines));
+        Pick(Owner, "yes-");
+        Assert.Empty(_journal!.Commits);
+        Pick(Guest, "no-");
+        Assert.Null(View(Guest).Story);
+        Assert.Empty(_journal.Commits);
+        Pick(Owner, "section-names");
+        Pick(Owner, answer);
+        Pick(Guest, "yes-");
+        var receipt = Request(Owner, Assert.Single(View(Owner).Choices, c => c.Id.StartsWith("yes-", StringComparison.Ordinal)).Id);
+        Assert.True(_room.Send(Owner, receipt).Accepted);
+        Assert.True(_room.Send(Owner, receipt).Accepted);
+        var commit = Assert.Single(_journal.Commits);
+        Assert.Equal(3, commit.Decisions.Length);
+        Assert.Equal(new PartyDecision.Propose(0, expected), commit.Decisions[0]);
+        var page = Assert.Single(_journal.Restore().Story);
+        Assert.Equal(StoryChoice.Give, page.Choice);
+        Assert.All(new[] { Owner, Guest }, seat =>
+        {
+            Pick(seat, "section-names");
+            Assert.Equal(page.Inscription, View(seat).Story!.Inscription);
+            Assert.Contains(View(seat).Lines, line => line.Contains(page.Dialogue));
+            Assert.False(_room.Send(seat, Request(seat, answer)).Accepted);
+        });
+    }
+
+    [Fact]
     public void NavigationAndFittingArePrivateUntilTheGuestBuysAnItem()
     {
         Pick(Owner, "section-hero");

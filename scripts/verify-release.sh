@@ -95,6 +95,17 @@ printf 'q\n' | timeout 60 env PATH=/nonexistent \
     "$game" --plain --save "$work/copy.sqlite" > "$work/resumed-game"
 grep -Fq 'Продолжить' "$work/resumed-game"
 
+# Return the plate to Anna, then open the same page from a fresh process.
+# Reading the answer must neither ask again nor record another decision.
+printf '1\nn\n\n1\n2\n0\nq\n' | timeout 60 env PATH=/nonexistent \
+    "$game" --plain --save "$work/copy.sqlite" > "$work/answer"
+grep -Fq 'Анна получила табличку сына.' "$work/answer"
+printf '1\nn\nq\n' | timeout 60 env PATH=/nonexistent \
+    "$game" --plain --save "$work/copy.sqlite" > "$work/reread"
+grep -Fq 'Фёдор · два гвоздя рядом' "$work/reread"
+timeout 60 env PATH=/nonexistent "$game" --check-save "$work/copy.sqlite" > "$work/after-story"
+grep -Fq 'Героев 1, решений 1, попыток 1' "$work/after-story"
+
 # The example is embedded in the single executable. Exercise both the
 # deterministic route and the independent recording without touching SQLite.
 (

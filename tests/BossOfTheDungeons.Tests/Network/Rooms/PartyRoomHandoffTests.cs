@@ -252,6 +252,41 @@ public sealed class PartyRoomHandoffTests
     }
 
     [Fact]
+    public void TheNewHostInheritsTheSharedAnswerAndCannotReopenIt()
+    {
+        Open();
+        Take(Owner, "section-names");
+        Take(Owner, "name:Gates:Keep");
+        Take(Guest, "yes-");
+        Take(Owner, "yes-");
+        var page = Assert.Single(Disk.Restore().Story);
+        Assert.Equal(StoryChoice.Keep, page.Choice);
+        Take(Owner, "lead:1");
+        Take(Guest, "yes-");
+        var stamp = Offer();
+        var waiting = Download(stamp);
+        var grant = Assert.IsType<TransferStamp>(_room.Ready(Guest, stamp));
+        _disk = waiting.Activate(grant);
+        Assert.True(_room.Acknowledge(Guest, stamp));
+        Open();
+        Admit(Guest, Warrior);
+        Take(Owner, "resume-");
+        Take(Guest, "resume-");
+        Assert.Equal(1, Disk.Restore().Leader);
+        Assert.Equal(1, Disk.HostSeat);
+        Take(Owner, "section-names");
+        Assert.Equal(page.Summary, View(Owner).Story!.Summary);
+        Assert.False(_room.Send(Owner, Request(Owner, "name:Gates:Give")).Accepted);
+        Take(Owner, "section-back");
+        Take(Owner, "enter:shelter");
+        Take(Owner, "yes-");
+        Take(Guest, "yes-");
+        Assert.NotNull(View(Owner).Battle);
+        Assert.Null(View(Owner).Story);
+        Assert.Equal(StoryChoice.Keep, Disk.Restore().Names.Gates);
+    }
+
+    [Fact]
     public void FormerHostReturnsAsOrdinaryGuestAndPriorRequestsCannotRunTwice()
     {
         Open();

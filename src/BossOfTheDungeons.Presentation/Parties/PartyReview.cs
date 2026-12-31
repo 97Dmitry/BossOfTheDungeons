@@ -131,6 +131,7 @@ internal static class PartyReview
         Decision.Sign => "Контракт",
         Decision.Cache choice => choice.Open ? "Осмотреть тайник" : "Пройти мимо тайника",
         Decision.Bargain deal => deal.Accept ? "Обмен с путником" : "Отказаться от обмена",
+        Decision.Testimony order => GateStory.Label(order),
         Decision.Rest => "Отдых",
         Decision.BuyPrayer d => $"Покупка · {Prayers.Name(d.Prayer)}",
         Decision.BuyRescue d => $"Покупка · {Rescues.Name(d.Item)}",

@@ -2,7 +2,7 @@ namespace BossOfTheDungeons.Presentation.Camp;
 
 internal static class CampScene
 {
-    public static void Draw(Layout view, Campaign run, Battle entrance)
+    public static void Draw(Layout view, Campaign run, Battle entrance, StoryPage[] story)
     {
         bool scouting = view.Choice == 0;
         bool split = view.Wide && view.Bottom >= 17;
@@ -18,9 +18,12 @@ internal static class CampScene
             bool contract = view.Page.Shortcuts.Contains(Key.C);
             bool sets = view.Page.Shortcuts.Contains(Key.F);
             string extra = (sets ? "F наборы " : "") + (contract ? "C контракт  " : "") + (offer != null ? offer + "  " : "");
-            string controls = $"M план  ↑↓ выбор {pick}  Enter {enter}  E в бой  {extra}[ ] текст  ?  Esc  Q";
+            string names = story.Length == 0 ? "" : "N имена  ";
+            string controls = $"M план  ↑↓ выбор {pick}  Enter {enter}  E в бой  {names}{extra}[ ] текст  ?  Esc  Q";
             view.Controls = controls.Length <= view.Width - 2 ? controls
                 : contract || offer != null ? $"M план{pick} E бой {extra.TrimEnd()}"
+                : sets && story.Length > 0 ? $"M план{pick} E бой F наборы N имена"
+                : story.Length > 0 ? $"M план{pick} Enter E бой N имена [ ]"
                 : sets ? $"M план{pick} Enter E бой F наборы"
                 : $"M план{pick} Enter обзор E бой [ ] Esc";
         }
@@ -44,7 +47,7 @@ internal static class CampScene
             if (run.Rules.HasGoal)
                 view.Screen.Text(1, y++, view.Width - 2, $"Цель · {run.Rules.Goal}", Tone.Ember, true);
             if (scouting && view.Bottom >= 22)
-                y = Map(view, run, 0, y, view.Width, spread: false);
+                y = Map(view, run, story, 0, y, view.Width, spread: false);
             view.ListAndDetails(y, view.Wide ? guardian : "МЕНЮ", title);
             if (!view.Wide)
                 view.Screen.Text(view.Width - guardian.Length - 3, y, guardian.Length + 1, " " + guardian, Tone.Copper);
@@ -81,7 +84,7 @@ internal static class CampScene
         int start = 2;
         if (run.Rules.HasGoal)
             c.Text(x + 2, 1, w - 4, $"Цель · {run.Rules.Goal}", Tone.Ember);
-        if (scouting) start = Map(view, run, x, start, w, view.Bottom >= 24) + 1;
+        if (scouting) start = Map(view, run, story, x, start, w, view.Bottom >= 24) + 1;
         view.Caption(x + 2, start, w - 4, title);
         int rows = view.Bottom - start - 1;
         if (rows >= 11)
@@ -128,7 +131,7 @@ internal static class CampScene
         }
     }
 
-    private static int Map(Layout view, Campaign run, int x, int y, int w, bool spread)
+    private static int Map(Layout view, Campaign run, StoryPage[] story, int x, int y, int w, bool spread)
     {
         var c = view.Screen;
         int first = run.EnteredEcho ? Dungeon.CampaignDepth + 1 : 1;
@@ -136,7 +139,9 @@ internal static class CampScene
         int step = spread ? 2 : 1;
         // Keep gates in one column, with their mark visible even when cleared or selected.
         int gap = Math.Clamp((w - 25) / (Dungeon.BossInterval - 1), 5, 12);
-        view.Caption(x + 2, y++, w - 4, "✓ пройдено   ◈ впереди   ◆ хранитель");
+        bool names = story.Length != 0 && !run.EnteredEcho;
+        view.Caption(x + 1, y++, w - 2, names ? "✓ пройдено ◈ впереди ◆ хранитель N имя"
+            : "✓ пройдено   ◈ впереди   ◆ хранитель");
         for (; first <= last; first += Dungeon.BossInterval)
         {
             int end = first + Dungeon.BossInterval - 1;
@@ -150,6 +155,11 @@ internal static class CampScene
                 c.Text(col, y, gap, floor, next ? Tone.Gold : done ? Tone.Teal : here ? Tone.Paper : Tone.Dim);
                 if (d == end) c.Put(col + floor.Length, y, '◆', done ? Tone.Teal : Tone.Red);
                 else c.Rule(col + floor.Length + 1, y, gap - floor.Length - 1, here ? Tone.Copper : Tone.Edge);
+                if (names && d == first && story.FirstOrDefault(page => page.Floor == d) is { } entry)
+                {
+                    if (entry.Options.Length > 0) c.Text(col + floor.Length, y, 2, "N!", Tone.Gold);
+                    else c.Put(col + floor.Length, y, 'N', Tone.Teal);
+                }
             }
             int label = left + gap * (Dungeon.BossInterval - 1) + 5;
             c.Text(label, y, x + w - label - 1, Dungeon.Region(first), here ? Tone.Gold : Tone.Dim);

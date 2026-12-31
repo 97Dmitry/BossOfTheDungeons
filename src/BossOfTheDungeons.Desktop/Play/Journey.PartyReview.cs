@@ -86,6 +86,7 @@ internal sealed partial class Journey
         Decision.Venture v => Atlas.Describe(v.District).Name + (v.Peril ? " · Пролом" : " · Дозор"),
         Decision.Sign => "Контракт",
         Decision.Cache cache => cache.Open ? "Осмотреть тайник" : "Пройти мимо тайника",
+        Decision.Testimony testimony => GateStory.Label(testimony),
         Decision.Bargain deal => deal.Accept ? "Обмен с путником" : "Отказ от обмена",
         Decision.BuyPrayer p => Prayers.Name(p.Prayer),
         Decision.BuyRescue r => Rescues.Name(r.Item),

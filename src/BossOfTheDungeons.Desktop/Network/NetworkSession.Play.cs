@@ -134,7 +134,8 @@ internal sealed partial class NetworkSession
         if (proposal >= 0)
         {
             string terms = string.Join(" · ", view.Lines.Skip(proposal)
-                .TakeWhile(line => !line.StartsWith("Ждём ответа", StringComparison.Ordinal)));
+                .TakeWhile(line => !line.StartsWith("Ждём ответа", StringComparison.Ordinal) &&
+                    (view.Story is not { Voting: true } story || line != $"{story.Speaker} · {story.Dialogue}")));
             status = terms.Length > 290 ? terms[..290] + "… См. «Сведения об отряде»." : terms;
         }
         if (view.Battle is { Brace: { } brace } battle)
@@ -185,6 +186,7 @@ internal sealed partial class NetworkSession
     private static bool Valid(RoomView view) =>
         view.Seat is >= 0 and < 4 && view.Lines != null && view.Lines.All(l => l != null) &&
         view.Choices != null && view.Choices.All(c => c is { Id.Length: > 0 and <= 64, Label: not null }) &&
+        (view.Story == null || view.Battle == null && view.Story.Valid()) &&
         (view.Battle == null || view.Battle.ValidFor(view.Seat)) &&
         (view.FinalBattle == null || view.Battle == null && view.FinalBattle.ValidFor(view.Seat));
 }

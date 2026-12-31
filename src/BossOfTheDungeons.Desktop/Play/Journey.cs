@@ -46,6 +46,7 @@ internal sealed partial class Journey
         Screen.Classes => "Начать поход",
         Screen.Log or Screen.Inspect => "Вернуться",
         Screen.Confirmation or Screen.Replace => Current.Name,
+        _ when Current.Story != null && Current.Order != null => Current.Name,
         _ when Current.Open != null => "Открыть",
         Screen.Archive when Current.OnAccept != null && _parents.Count > 0 => "Повторить условия",
         _ when Current.OnAccept != null => Current.Name,
@@ -168,6 +169,7 @@ internal sealed partial class Journey
             camp.Add(ReviewChoice(run) with { Site = _session.Archive == null ? CampSite.Archive : null });
             if (_session.Archive != null) camp.Add(ArchiveChoice() with { Site = CampSite.Archive });
             AtWell = camp.SingleOrDefault(choice => choice.Site == CampSite.Well);
+            AtGate = camp.SingleOrDefault(choice => choice.Story != null)?.Story;
             Show(Screen.Camp, run.Atlas == null ? "Лагерь" : "Убежище", camp);
         }
     }
@@ -195,6 +197,13 @@ internal sealed partial class Journey
         rows.Add(exit);
         if (_session.Archive != null) rows.Add(restart);
         rows.Add(ReviewChoice(run));
+        if (run.Story is { Length: > 0 } stories)
+        {
+            rows.Add(StoryBook.Link(stories));
+            // The first inscription changes the final conversation. Keep the
+            // existing primary action (Echo, Atlas or restart) under Enter.
+            rows[0] = rows[0] with { Story = stories[0] };
+        }
         if (_session.Archive != null) rows.Add(ArchiveChoice());
         Show(screen, title, rows);
     }
@@ -269,7 +278,8 @@ internal sealed partial class Journey
         if (choice.Confirmation is { } question)
         {
             Navigate(new Sheet(Screen.Confirmation, "Подтвердить?", [
-                new("Отмена", question), new("Подтвердить", question, Order: choice.Order) { OnAccept = choice.OnAccept }]));
+                new("Отмена", question) { Story = choice.Story },
+                new("Подтвердить", question, Order: choice.Order) { OnAccept = choice.OnAccept, Story = choice.Story }]));
             return;
         }
         if (choice.Order is { } order) Play(order);
@@ -298,6 +308,11 @@ internal sealed partial class Journey
         _mode = ActionKind.Attack;
         if (Run!.Battle != null && Run.DecisionsLeft > 0 && order is Decision.Act act && act.Command.TargetsEnemy())
             BattleMenu(Selected);
+        else if (order is Decision.Testimony)
+        {
+            Resume();
+            if (Screen == Screen.Camp) Navigate(StoryBook.Pages(Run!.Story));
+        }
         else if (order is Decision.Temper or Decision.Refine)
         {
             int index = order is Decision.Temper temper ? temper.Index : ((Decision.Refine)order).Index;

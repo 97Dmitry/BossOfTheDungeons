@@ -13,6 +13,7 @@ internal static class CampMenu
     {
         var hero = run.Hero;
         var life = hero.Stats().Life;
+        var stories = run.Story;
         if (run.Atlas == null)
         {
             foreach (var route in run.Routes)
@@ -21,6 +22,8 @@ internal static class CampMenu
                 var (gold, experience, shards, heal) = Rewards.Guaranteed(room);
                 var node = Dungeon.Describe(route, run.DisplayDepth);
                 string detail = $"{Scout(room)}. Золото +{gold} · Опыт +{experience} · Лечение {heal}%";
+                if (stories.LastOrDefault() is { Options.Length: > 0 } open)
+                    detail = $"После входа встреча «{open.Title}» закончится. " + detail;
                 if (shards > 0) detail += $" · Осколки +{shards}";
                 if (room.Hunt != null) detail += $" · Охота за «{room.Hunt.Prize.Name}»";
                 if (room.LeavesSeal) detail += $" · Печать −{Dungeon.SealPenalty} п. п. сопротивлений";
@@ -77,6 +80,7 @@ internal static class CampMenu
         if (run.Contract is { } contract)
             yield return new("Контракт", Progress(contract), Open: () => new(Screen.Contracts, "Контракт", [
                 new(contract.Reward.Name, $"{Rule(contract.Kind).Effect} {Workshop.ItemInfo(contract.Reward)}")]));
+        if (stories.Length > 0) yield return StoryBook.Link(stories);
         yield return FieldGuide.Link(() => (known ?? Discoveries.Empty).Include(run));
     }
 

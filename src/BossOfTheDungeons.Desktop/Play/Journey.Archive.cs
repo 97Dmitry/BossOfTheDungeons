@@ -66,6 +66,18 @@ internal sealed partial class Journey
         rows.Add(new("Открытия", $"Врагов {knowledge.Enemies.Count} · Механик {mechanics.Length} · " +
             $"Трофейных умений {knowledge.Skills.Count} · Уникальных вещей {knowledge.Items.Count}.",
             Open: () => FieldGuide.Open(knowledge)));
+        var stories = book.Attempts.Where(a => a.Story.Length > 0).ToArray();
+        if (stories.Length > 0)
+            rows.Add(new(StoryBook.Title, "Найдите поход и прочтите, что стало с теми, кого вы встретили.",
+                Open: () => new(Screen.Archive, StoryBook.Title, stories.Select(a =>
+                {
+                    var pages = a.Story;
+                    string status = a.Transferred ? "Передано" : StateName(a.State);
+                    string role = a.Start.PartySize > 1 ? $"Отряд · {a.Start.PartySize}" : a.Start.Rules.Name;
+                    return new Choice($"{a.Name} · {status}", $"{role} · Сид {a.Start.Seed} · Побед {a.Cleared}",
+                        Open: () => StoryBook.Pages(pages))
+                    { Story = pages[0] };
+                }).ToArray())));
         if (manage)
         {
             rows.Add(new("Обновить из сохранения", "Заново учесть сохранённый поход в хронике.",

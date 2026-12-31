@@ -19,6 +19,12 @@ internal sealed partial class Controls
     {
         var walk = game.Courtyard;
         bool well = game.AtWell != null;
+        if (game.AtGate != null && (input.Key(Keys.N) || input.Pad(Buttons.Back) ||
+            input.Hit(walk.MapOpen ? CampLayout.MapNames : CampLayout.Names)))
+        {
+            game.ReadNames();
+            return true;
+        }
         if (input.Key(Keys.M) || input.Pad(Buttons.Y))
         {
             walk.Map(!walk.MapOpen);

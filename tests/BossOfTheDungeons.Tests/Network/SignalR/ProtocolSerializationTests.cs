@@ -118,6 +118,28 @@ public sealed class ProtocolSerializationTests
     }
 
     [Fact]
+    public void TheStoryFrameCarriesOneSceneWithoutSendingAnswersOrCommands()
+    {
+        var run = PartyCampaign.Start([new("Лис", CharacterClassEnum.Warrior), new("Ива", CharacterClassEnum.Mage)], 37);
+        var board = new PartyBoard();
+        var frame = Assert.IsType<RoomStory>(RoomStory.Capture(run, RoomStory.Section));
+        var view = new RoomView(Move.Attempt, 1, 0, 1, 1, board.Describe(run, 1, section: RoomStory.Section), [], Story: frame);
+        var payload = Payload(view);
+        Assert.Equal(frame, payload.Deserialize<RoomView>(Json)!.Story);
+        Assert.InRange(JsonSerializer.SerializeToUtf8Bytes(view, Json).Length, 1, PartyWire.MaxPayload);
+        Assert.True(frame.Valid());
+        Assert.False((frame with { Dialogue = "\u001b[0m" }).Valid());
+        Assert.False((frame with { Mood = (StoryMood)99 }).Valid());
+        Assert.False((frame with { Chapter = (StoryChapter)99 }).Valid());
+        Assert.False((frame with { Speaker = new string('я', 513) }).Valid());
+        var scene = payload["story"]!.AsObject();
+        Assert.False(scene.ContainsKey("options"));
+        Assert.False(scene.ContainsKey("order"));
+        Assert.Null(frame.Ending);
+        Assert.Null(RoomStory.Capture(run, null));
+    }
+
+    [Fact]
     public void TheOnlyVisibleChoiceFieldsAreTheMenuKeyAndLabel()
     {
         var choice = new BoardChoice("yes-3", "Подтвердить предложение", new PartyDecision.Confirm(1, 3));

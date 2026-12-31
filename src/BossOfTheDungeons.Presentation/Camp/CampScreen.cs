@@ -31,6 +31,11 @@ internal sealed class CampScreen(Session session)
                 _plan = !_plan;
                 continue;
             }
+            if (key == Key.N || key == Key.Pick && selected == 10)
+            {
+                NameScreen.Open(session);
+                continue;
+            }
             if (key == Key.X && Run.Cache is { } cache)
             {
                 CacheScreen.Open(session, cache);
@@ -92,6 +97,7 @@ internal sealed class CampScreen(Session session)
         var equipped = Hero.Inventory.Equipped;
         var path = Talents.Describe(Hero.Path);
         var room = Run.Atlas == null ? Run.Scout(Run.Routes[_route]) : null;
+        var story = Run.Story;
         bool locked = Run.Cleared < Dungeon.BossInterval;
         string? rest = Hero.Health == Hero.Stats().Life ? "Жизнь уже восстановлена."
             : Hero.Gold < Run.RestPrice ? "Не хватает золота." : null;
@@ -111,12 +117,13 @@ internal sealed class CampScreen(Session session)
                 Tone.Violet, locked ? path.Effect : null),
             new("Энциклопедия", "R", Tone.Copper)
         ];
+        if (story.Length != 0) options = [.. options, new(NameScreen.Title, "N", Tone.Teal)];
         Panel Describe(int choice)
         {
             var panel = new Panel();
             switch (choice)
             {
-                case 0: return room == null ? AtlasScreen.Overview(Run.Atlas!, Run.Rules.OneLife) : NextHall(room);
+                case 0: return room == null ? AtlasScreen.Overview(Run.Atlas!, Run.Rules.OneLife) : NextHall(room, story);
                 case 1:
                     panel = CharacterSheet.Skills(Hero);
                     if (Hero.CanSwitchSkills) panel.Insert(0, new Line("F — сравнить и сменить набор.", Tone.Copper));
@@ -190,10 +197,12 @@ internal sealed class CampScreen(Session session)
                     panel.Title("Энциклопедия");
                     panel.Hint("R — посмотреть открытия. Поход останется без изменений.");
                     break;
+                case 10: return NameScreen.Preview(story[^1]);
             }
             return panel;
         }
         var shortcuts = new List<Key> { Key.M, Key.R };
+        if (story.Length != 0) shortcuts.Add(Key.N);
         if (room != null) shortcuts.Add(Key.E);
         if (Run.OffersContracts || Run.Contract != null) shortcuts.Add(Key.C);
         if (Hero.CanSwitchSkills) shortcuts.Add(Key.F);
@@ -205,7 +214,7 @@ internal sealed class CampScreen(Session session)
         return new Page($"{camp} · {Labels.Progress(Run)}", options, Describe)
         {
             CompactTitle = Run.Rules.HasGoal ? camp : null,
-            Draw = layout => CampScene.Draw(layout, Run, entrance),
+            Draw = layout => CampScene.Draw(layout, Run, entrance, story),
             Animated = true,
             Shortcuts = shortcuts,
             Tag = Dungeon.Region(Run.DisplayDepth)
@@ -301,13 +310,17 @@ internal sealed class CampScreen(Session session)
         ContractScreen.RouteHint(panel, Run, room.Route);
     }
 
-    private Panel NextHall(Dungeon room)
+    private Panel NextHall(Dungeon room, StoryPage[] story)
     {
         var panel = new Panel();
         string hall = Labels.Hall(room);
         panel.Add(room.Route == Route.Boss ? hall : $"←  {hall}  →", Tone.Gold);
+        if (story.LastOrDefault() is { Options.Length: > 0 })
+            panel.Add(NameScreen.BeforeFight, Tone.Teal);
         RouteHint(panel, room);
         panel.Add(AfterVictory(room), Tone.Teal);
+        if (story.LastOrDefault() is { } entry && Run.Cleared == entry.Floor)
+            panel.Add($"N Имена · Новая запись · {entry.Speaker}", Tone.Teal);
         if (!_plan && (CacheScreen.Status(Run) ?? TradeScreen.Status(Run)) is { } status) panel.Add(status, Tone.Gold);
         if (room.Route != Route.Secret)
             panel.Add("Враги: " + string.Join(" · ", room.Enemies.Select(e => e.Name)));
@@ -356,17 +369,25 @@ internal sealed class CampScreen(Session session)
         string action = rooms.Length == 1 ? "Обязательный бой" : "Выберите один зал";
         var header = Labels.Overview(Hero);
         header.Add(AfterVictory(rooms[0]), Tone.Teal);
+        var shortcuts = new List<Key>();
+        if (Run.OffersContracts || Run.Contract != null) shortcuts.Add(Key.C);
+        if (Run.Story.LastOrDefault() is { Options.Length: > 0 })
+        {
+            header.Add(NameScreen.BeforeFight, Tone.Teal);
+            shortcuts.Add(Key.N);
+        }
         var (choice, key) = Menu.Select(() => new Page($"{Labels.Floor(Run.DisplayDepth)} · {action}", options, i => Threats(rooms[i]))
         {
             Header = header,
             Draw = layout => CampScene.Scout(layout, rooms),
             Horizontal = rooms.Length > 1,
-            Shortcuts = Run.OffersContracts || Run.Contract != null ? [Key.C] : [],
+            Shortcuts = shortcuts,
             Tag = Dungeon.Region(Run.DisplayDepth)
         }, _route);
         if (choice < 0) return;
         _route = choice;
         if (key == Key.C) ContractScreen.Open(session);
+        else if (key == Key.N) NameScreen.Open(session);
         else Enter(rooms[choice].Route);
     }
 

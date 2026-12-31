@@ -20,6 +20,9 @@ internal sealed class Canvas(SpriteBatch batch, Illustrations art, Controls inpu
     public void Light(int x, int y, int radius, Color tint) =>
         batch.Draw(art.Glow, new Rectangle(x - radius, y - radius, radius * 2, radius * 2), tint);
 
+    public void Portrait(Rectangle area, Rectangle cell) =>
+        batch.Draw(art.Witnesses, area, cell, Color.White);
+
     public void Brush(BrushKind kind, Vector2 start, Vector2 end, float width, Color tint) =>
         Stroke(art.Brushes, BrushAtlas.Source(kind), start, end, width, tint);
 

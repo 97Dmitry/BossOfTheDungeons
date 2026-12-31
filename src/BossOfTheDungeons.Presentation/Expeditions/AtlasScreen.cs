@@ -14,7 +14,7 @@ internal sealed partial class AtlasScreen(Session session)
             Header = RefugeHeader(run),
             Aside = _ => Illustrations.Camp(run.Hero),
             Shortcuts = shortcuts,
-            Footer = "M план   F наборы   R книга   Esc назад"
+            Footer = "M план  F наборы  R книга  N имена  Esc"
         };
 
     private static Panel RefugeHeader(Campaign run)

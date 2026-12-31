@@ -1,6 +1,6 @@
 namespace BossOfTheDungeons.Presentation.Campaigns;
 
-internal enum EndAction { Close, Defeat, Review, Retry, EnterEcho, OpenAtlas }
+internal enum EndAction { Close, Defeat, Review, Retry, EnterEcho, OpenAtlas, Names }
 
 internal static class TitleScreen
 {
@@ -198,6 +198,7 @@ internal static class TitleScreen
         bool fallen = run.State == CampaignState.Fallen;
         bool crowned = run.State == CampaignState.Crowned;
         bool victory = run.State == CampaignState.Victory;
+        var story = run.Story;
         var panel = new Panel();
         panel.Title(Labels.Identity(run.Hero));
         if (defeat != null) DefeatScreen.Summary(panel, defeat);
@@ -208,8 +209,13 @@ internal static class TitleScreen
             CampaignState.Victory => "Цель достигнута. Поход завершён.",
             CampaignState.Fallen => "На воротах стало на одно имя меньше.",
             CampaignState.Crowned => "Звонарь умолк. На медном ободе колокола проступает ваше имя. Теперь вы — хозяин подземелья.",
-            _ => "Отзвук угас. Впервые за сотню лет горожане открывают ворота и читают все имена."
+            _ => "Отзвук угас. Впервые за сотню лет горожане открывают ворота и читают уцелевшие имена."
         });
+        if (crowned && story.FirstOrDefault() is { Ending: { } ending } first)
+        {
+            panel.Add(ending, Tone.Teal);
+            panel.Add(first.Dialogue, Tone.Gold);
+        }
         if (run.Atlas?.LastReturn is { Kind: ReturnKind.Lost } trip)
             panel.Add($"Потеряно в вылазке: {trip.Cargo.Gold} з. · {trip.Cargo.Shards} оск. · вещей {trip.Cargo.Drops.Length}", Tone.Red);
         panel.Space();
@@ -221,6 +227,14 @@ internal static class TitleScreen
         {
             panel.Title("Последний ход");
             BattleLog.Append(panel, run.LastTurn);
+        }
+        if (story.Length != 0)
+        {
+            panel.Title($"N · {NameScreen.Title}");
+            foreach (var entry in story)
+                panel.Add($"{entry.Title} · {entry.Inscription}", Tone.Copper);
+            if (!crowned && story[0].Ending is { } scene) panel.Add(scene);
+            panel.Space();
         }
         if (crowned)
         {
@@ -244,12 +258,16 @@ internal static class TitleScreen
         actions.Add((EndAction.Close, new(readOnly ? "Закрыть журнал" : "Главное меню")));
         string outcome = fallen ? "Герой пал" : victory ? "Победа" : crowned ? "Корона собора" : "Тишина под городом";
         if (run.Rules.HasGoal) outcome += $" · {run.Rules.Name}";
-        int selected = menu.Choose(new Page(outcome, actions.Select(a => a.Option).ToArray(), _ => panel)
+        var page = new Page(outcome, actions.Select(a => a.Option).ToArray(), _ => panel)
         {
             Header = run.Rules.HasGoal ? new Panel { { $"Цель · {run.Rules.Goal}", Tone.Teal } } : [],
             Tag = readOnly ? "ТОЛЬКО ЧТЕНИЕ" : run.Atlas == null ? Labels.Floor(run.DisplayDepth) : Labels.Progress(run),
+            Shortcuts = story.Length == 0 ? [] : [Key.N],
+            Footer = story.Length == 0 ? null : "↑↓ Enter  N имена  [ ] текст  Esc",
             Aside = _ => Illustrations.Chronicle(run)
-        });
+        };
+        var (selected, key) = menu.Select(() => page, 0);
+        if (key == Key.N) return EndAction.Names;
         return selected < 0 ? EndAction.Close : actions[selected].Id;
     }
 }

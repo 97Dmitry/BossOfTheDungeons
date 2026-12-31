@@ -47,6 +47,13 @@ internal sealed partial class NetworkSession : IDisposable
     public RoomView? FeedbackRoom => Room ?? _visible.Background;
     public bool InRoom => Room != null;
     public string? ActionId => Room is { } view && Selected < view.Choices.Length ? view.Choices[Selected].Id : null;
+    // A fallen player can still see the ending via the first local row
+    // ("Сведения об отряде"), even when there are no host actions left.
+    public RoomStory? Story => Room is { Story: { } page } view &&
+        (Selected == view.Choices.Length || ActionId is { } id &&
+            !id.StartsWith("handoff:", StringComparison.Ordinal) &&
+            !id.StartsWith("allow-", StringComparison.Ordinal) &&
+            !id.StartsWith("deny-", StringComparison.Ordinal)) ? page : null;
     public bool CanPreview => ActionId is { } id && Room?.Battle?.Brace == null &&
         !id.StartsWith("signal:", StringComparison.Ordinal);
     public string[] Lines => _visible.Lines ?? Room?.Lines ?? [];

@@ -56,6 +56,7 @@ internal sealed class CampPainter(SpriteBatch batch, Illustrations art, Canvas c
             c.Gem(box.X, box.Center.Y, 5, focus ? Teal : Gold);
             c.Label(name, box.Center.X, box.Y + 6, 25, tint, box.Width - 18, true, true);
         }
+        if (game.AtGate is { } page) StoryPainter.Plaque(c, page, map: false);
         Header(game, watch);
         c.Fill(0, 706, Stage.Width, 104, Ink * .96f);
         c.Fill(0, 706, Stage.Width, 2, Brass);

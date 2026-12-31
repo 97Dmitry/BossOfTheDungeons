@@ -28,6 +28,7 @@ public abstract record Decision
     public sealed record Rest : Decision;
     public sealed record Cache(bool Open) : Decision;
     public sealed record Bargain(bool Accept) : Decision;
+    public sealed record Testimony(StoryChapter Chapter, StoryChoice Choice) : Decision;
     public sealed record Infuse(Infusion Infusion) : Decision;
     public sealed record Learn(Talent Talent) : Decision;
     public sealed record Refund : Decision;

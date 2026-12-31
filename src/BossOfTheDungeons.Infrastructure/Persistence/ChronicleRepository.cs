@@ -44,7 +44,7 @@ internal sealed class ChronicleRepository(SaveDbContext db)
             if (row.Position != attempts.Count + 1 || row.Position > header.Attempts) throw Corrupt();
             attempts.Add(new(row.Id, Decode<StartConditions>(row.Start), row.Name, Projection.Parse<Ascendancy>(row.Path),
                 row.Decisions, row.Ticks, row.Cleared, row.Crowns, row.Seals, Projection.Parse<CampaignState>(row.State),
-                row.Returns, row.HostGeneration, row.Transferred));
+                row.Names == null ? null : Decode<GateNames>(row.Names), row.Returns, row.HostGeneration, row.Transferred));
         }
         var records = ImmutableArray.CreateBuilder<BestTime>();
         foreach (var row in db.Records.OrderBy(r => r.Position))
@@ -89,7 +89,7 @@ internal sealed class ChronicleRepository(SaveDbContext db)
 
         db.Attempts.AddRange(book.Attempts.Select((a, i) => new AttemptRow(i + 1, a.Id, Encode(a.Start), a.Name,
             a.Path.ToString(), a.Decisions, a.Ticks, a.Cleared, a.Crowns, a.Seals, a.State.ToString(),
-            a.Returns, a.HostGeneration, a.Transferred)));
+            a.Names is { } names ? Encode(names) : null, a.Returns, a.HostGeneration, a.Transferred)));
         db.Records.AddRange(book.Records.Select((r, i) => new BestTimeRow(i + 1, Encode(r.Group), r.Id, r.Name,
             r.Path.ToString(), r.Ticks, Encode(r.Map), Encode(r.Talents))));
 

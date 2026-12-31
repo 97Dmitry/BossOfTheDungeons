@@ -108,6 +108,12 @@ internal sealed class PartyCampView
         int depth = run.DisplayDepth;
         int gate = ((depth - 1) / Dungeon.BossInterval + 1) * Dungeon.BossInterval;
         panel.Title($"Пройдено этажей {run.Cleared} · врата {gate} · {Dungeon.Gate(run.Seed, depth)}");
+        if (run.Story.LastOrDefault() is { } page)
+        {
+            if (page.Options.Length > 0) panel.Add($"{NameScreen.Title} · {page.Speaker} ждёт ответа до боя.", Tone.Gold);
+            else if (run.Cleared == page.Floor || depth == page.Floor)
+                panel.Add($"{page.Speaker} · {page.Dialogue}", Tone.Teal);
+        }
         if (run.Cache is { } cache)
         {
             panel.Add($"{CampCache.Name} · каждому живому герою {cache.Shards} оск. за {cache.Price} з.", Tone.Copper);
@@ -189,6 +195,14 @@ internal sealed class PartyCampView
                 panel.Add("За победу каждому, кто вступил в бой", Tone.Gold);
                 panel.AddRange(Labels.Prize(room));
                 break;
+            case PartyDecision.Propose { Action: Decision.Testimony order }:
+                var page = run.Story[^1];
+                var answer = page.Options.Single(option => option.Order == order);
+                panel.Title($"{page.Title} · {answer.Label}");
+                panel.Add(answer.Consequence, Tone.Copper);
+                panel.Hint("Решают все живые герои. Изменить ответ нельзя.");
+                panel.Add($"{page.Speaker} · {page.Dialogue}", Tone.Teal);
+                break;
             case PartyDecision.Propose { Action: Decision.Cache choice } when run.Cache is { } cache:
                 panel.Title(CampCache.Name);
                 panel.Add(choice.Open
@@ -263,6 +277,8 @@ internal sealed class PartyCampView
             var cost = new Panel();
             PrayerScreen.Proposal(cost, run, proposal);
             panel.InsertRange(1, cost);
+            if (proposal.Action is Decision.Enter && run.Story.LastOrDefault() is { Options.Length: > 0 } meeting)
+                panel.Insert(1, new($"«{meeting.Title}» · отряд пройдёт мимо. Вернуться к выбору нельзя.", Tone.Ember));
         }
         if (run.Atlas?.Active != null)
         {

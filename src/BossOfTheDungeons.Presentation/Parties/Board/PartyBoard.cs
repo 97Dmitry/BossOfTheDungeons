@@ -20,6 +20,11 @@ public sealed partial class PartyBoard : IPartyBoard
                 : Labels.Floor(run.DisplayDepth)
         };
         if (run.CurrentHall != null) DescribeWorkshop(lines, run, seat);
+        if (section == RoomStory.Section && CanReadNames(run, seat))
+        {
+            DescribeNames(lines, run, seat);
+            return Text(lines);
+        }
         if (section != null && CanBrowse(run, seat))
         {
             lines.Add(Labels.Wallet(hero));
@@ -36,6 +41,8 @@ public sealed partial class PartyBoard : IPartyBoard
         }
         else if (run.State == CampaignState.Camp && run.Atlas == null)
             PartyCampView.Map(lines, run);
+        else if (run.CurrentHall == null && run.State is CampaignState.Fallen or CampaignState.Crowned or CampaignState.Completed)
+            DescribeNames(lines, run, seat);
         else if (run.State == CampaignState.Crossroads && run.CurrentHall == null)
             Crossroads(lines, run, seat);
         for (int i = 0; i < run.Heroes.Count; i++)

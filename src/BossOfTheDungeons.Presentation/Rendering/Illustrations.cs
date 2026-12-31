@@ -34,6 +34,77 @@ internal static class Illustrations
 
     public static Portrait Traveller(CampTrade trade) => trade.Gold < 0 ? Bell : Lantern;
 
+    public static Portrait Memento(StoryPage entry) => Memento(entry.Chapter, entry.Mood);
+
+    public static Portrait Memento(StoryChapter chapter, StoryMood mood)
+    {
+        var image = chapter switch
+        {
+            StoryChapter.Gates => Nameplate,
+            StoryChapter.Bridges => Oar,
+            StoryChapter.Mines => Lantern,
+            StoryChapter.Cathedral => Keyring,
+            _ => throw new ArgumentOutOfRangeException(nameof(chapter))
+        };
+        return mood switch
+        {
+            StoryMood.Relief => image with { Light = Tone.Paper },
+            StoryMood.Grief => image with { Light = Tone.Steel, Accent = Tone.Mist },
+            _ => image
+        };
+    }
+
+    private static readonly Portrait Nameplate = new(new Sprite("""
+        ..**********+..
+        .*++++++++++*+.
+        *+xx+xx++++++*r
+        *+xx+xx++++++*r
+        *+++++++++++++r
+        *+rrrrrrrrrrr+r
+        *+++++++++++++r
+        *+rrr+rr+rrrr+r
+        *+++++++++++++r
+        *+rrrrrrrrr+++r
+        .*+++++++++++r.
+        ..rrrrrrrrrrr..
+        """), Tone.Copper, Tone.Gold);
+
+    private static readonly Portrait Oar = new(new Sprite("""
+        .............rr
+        ............r*r
+        ...........r+r.
+        ..........r+r..
+        .........r+r...
+        ........r+r....
+        .......r+r.....
+        ......r*r......
+        ...rrr*++r.....
+        ..r++*++r......
+        .r+r*++r.......
+        r+r*++r........
+        r+*++r.........
+        .r++r..........
+        ..rr...........
+        """), Tone.Copper, Tone.Gold);
+
+    private static readonly Portrait Keyring = new(new Sprite("""
+        .........+***+.
+        ........+*+++*+
+        .......+*+...*+
+        .......+*....*+
+        .......+*+..+*+
+        ........+*++*+.
+        .......r++**+..
+        ......+*r......
+        .....+*r.......
+        ....+*r........
+        ...+*r.........
+        ..+*r++........
+        .+*r.r+........
+        .r*+...........
+        ...*+..........
+        """), Tone.Copper, Tone.Gold);
+
     private static readonly Portrait Bell = new(new Sprite("""
         ......#*#......
         .....++x++.....

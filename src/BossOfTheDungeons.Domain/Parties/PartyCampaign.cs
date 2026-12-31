@@ -40,6 +40,9 @@ public sealed partial class PartyCampaign
     public int DisplayDepth => CurrentHall?.Encounter.Depth ?? _camps[0].DisplayDepth;
     public int RestPrice => _camps[0].RestPrice;
     public bool EnteredEcho => _camps[0].EnteredEcho;
+    // The party owns the names together, including after a change of leader.
+    public GateNames Names { get; private set; }
+    public StoryPage[] Story => CurrentHall == null ? Names.Read(Cleared, State) : [];
     public CampCache? Cache => CacheResult == null && State == CampaignState.Camp
         ? CampCache.At(Seed, DisplayDepth) : null;
     public CampCache? CacheResult { get; private set; }

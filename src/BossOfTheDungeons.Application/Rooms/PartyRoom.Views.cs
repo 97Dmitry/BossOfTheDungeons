@@ -24,7 +24,8 @@ public sealed partial class PartyRoom
         return new(Attempt, Generation, Revision, _seats[seat].Sequence, seat, lines, choices, _seats[seat].Ticket,
             last?.Id, last?.Revision, _offered?.To == seat ? _offered : null, Transferred,
             run?.Battle is { } battle ? CombatFrame(run, battle) : null, final, _workshop?.Mod,
-            run?.CurrentHall?.Name);
+            run?.CurrentHall?.Name, _paused || Transferred || _offered != null || _stopped
+                ? null : RoomStory.Capture(run, _seats[seat].Section));
     }
 
     private RoomBattle CombatFrame(PartyCampaign run, PartyBattle battle)

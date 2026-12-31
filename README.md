@@ -12,6 +12,27 @@
 
 [Карта проектов](docs/development/architecture.md) · [Тесты](docs/development/README.md) · [Поставка](docs/development/publishing.md)
 
+## v23 · Имена на воротах
+
+![Анна узнаёт табличку сына у Ржавых врат](docs/player/images/gate-names.png)
+
+> — Федина. Вот две дырки рядом. Сын сам прибивал. Первый гвоздь загнул,
+> а выдернуть не дал. «Пускай, говорит, тоже держит».
+
+В лагере перед первым боем нажмите **N**. Табличку можно вернуть Анне,
+отнести к Звонарю или оставить у ворот. Откройте список после боя,
+чтобы узнать, что случилось за время вашего отсутствия. Дальше вас ждут
+перевозчик Лука, Дарья из шахт и соборный ключарь Матвей.
+
+[Как найти все четыре встречи](docs/player/gate-names.md) · [Что изменилось в сохранениях](docs/player/saves.md)
+
+Для этой сборки выберите новый файл. К одному походу можно возвращаться из обоих клиентов.
+
+```sh
+dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --save ./names.sqlite --seed 104
+dotnet run --project src/BossOfTheDungeons -c Release -- --save ./names.sqlite
+```
+
 ## v22 · Мастерская залов
 
 ![Редактор в MonoGame. Слева страж и два выхода из зала, справа свойства развилки.](docs/player/images/workshop-editor.png)
@@ -80,9 +101,6 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --mod my-halls.json --s
 реликвию, но у Сборщика долгов есть способ обратить ваши раны против вас.
 
 ![Сборщик долгов с весами перед затопленными вратами склепа](docs/player/combat/images/flooded.png)
-
-[Редакции журналов](docs/development/replays.md) изменились в v19.0.0.
-Для сохранений до этой версии, включая v19.0.0-rc.1, нужен новый поход.
 
 ## v18 · как изменится герой
 

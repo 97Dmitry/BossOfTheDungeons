@@ -20,6 +20,7 @@ public sealed partial class PartyCampaign
             Decision.EnterEcho => State == CampaignState.Crowned,
             Decision.Cache choice => Cache is { } cache && (!choice.Open || Living.All(i => cache.CanOpen(Heroes[i]))),
             Decision.Bargain deal => Trade is { } trade && (!deal.Accept || Living.All(i => trade.CanAccept(Heroes[i]))),
+            Decision.Testimony order => CurrentHall == null && State == CampaignState.Camp && Names.CanChoose(Cleared, order),
             Decision.Sign sign => OffersContracts && Living.All(i =>
                 Heroes[i].Shards >= EchoContract.Price && Offer(i, sign) != null),
             _ => false
@@ -52,6 +53,7 @@ public sealed partial class PartyCampaign
 
     public bool CanProposeCache(bool open) => CanProposeVisit(new Decision.Cache(open));
     public bool CanProposeTrade(bool accept) => CanProposeVisit(new Decision.Bargain(accept));
+    public bool CanProposeTestimony(Decision.Testimony order) => CanProposeVisit(order);
 
     private bool CanProposeVisit(Decision action)
     {
@@ -64,7 +66,7 @@ public sealed partial class PartyCampaign
     {
         // Only reserve on proposal. Each reply consumes one reserved entry.
         // A camp visit must still leave room to choose and fight the next hall.
-        bool visit = decision is PartyDecision.Propose { Action: Decision.Cache or Decision.Bargain };
+        bool visit = decision is PartyDecision.Propose { Action: Decision.Cache or Decision.Bargain or Decision.Testimony };
         int fight = visit || decision is PartyDecision.Propose { Action: Decision.Encounter }
             ? 2 * Initiative.MaxActions * votes : 0;
         int reserve = visit || decision is PartyDecision.Propose { Action: Decision.Venture or Decision.Trial } ||
@@ -125,7 +127,11 @@ public sealed partial class PartyCampaign
             case PartyDecision.Propose { Action: Decision.Encounter } entry:
                 if (Cache != null) ResolveCache(false);
                 if (Trade != null) ResolveTrade(false);
+                if (entry.Action is Decision.Enter) Names = Names.Depart(Cleared);
                 Enter(entry);
+                break;
+            case PartyDecision.Propose { Action: Decision.Testimony order }:
+                Names = Names.Choose(order);
                 break;
             case PartyDecision.Propose { Action: Decision.Cache choice }:
                 ResolveCache(choice.Open);

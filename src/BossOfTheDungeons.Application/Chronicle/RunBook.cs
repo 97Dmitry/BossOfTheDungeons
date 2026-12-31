@@ -20,10 +20,15 @@ public sealed record StartConditions(int Version, int Revision, RunMode Mode, Ch
 }
 
 public sealed record Attempt(Guid Id, StartConditions Start, string Name, Ascendancy Path, int Decisions,
-    int Ticks, int Cleared, int Crowns, int Seals, CampaignState State, int Returns = 0,
+    int Ticks, int Cleared, int Crowns, int Seals, CampaignState State, GateNames? Names, int Returns = 0,
     int HostGeneration = 0, bool Transferred = false)
 {
+    // Archive pages are read-only even for a run left at a question.
+    public StoryPage[] Story => Names is { } names
+        ? [.. names.Read(Cleared, State).Select(page => page with { Options = [] })] : [];
+
     public bool Valid => Id != Guid.Empty && Start.Valid && Character.ValidName(Name) && Enum.IsDefined(Path) &&
+        (Names?.Valid(Cleared, State) ?? (Start.PartySize == 1 && Start.Rules == default && Cleared <= Dungeon.BossInterval)) &&
         HostGeneration >= 0 && (HostGeneration == 0 ? !Transferred : Start.PartySize > 1) &&
         Decisions is >= 0 and <= Campaign.DecisionLimit && Returns >= 0 && Returns <= Decisions && Ticks >= 0 && Cleared >= 0 && Crowns >= 0 &&
         Seals is >= 0 and <= 3 && Enum.IsDefined(State) && (State != CampaignState.Victory || Start.Rules.HasGoal);
@@ -59,14 +64,15 @@ public sealed record RunBook(int Version, ImmutableArray<Attempt> Attempts, Immu
     ImmutableHashSet<Achievement> Achievements, Discoveries Knowledge)
 {
     public const int Limit = 50;
-    public static RunBook Empty { get; } = new(1, [], [], [], Discoveries.Empty);
+    public static RunBook Empty { get; } = new(2, [], [], [], Discoveries.Empty);
 
     public RunBook Record(Campaign run)
     {
         var start = new StartConditions(RulesEdition.Version, RulesEdition.Solo, run.Rules.Mode,
             run.Rules.Challenge, run.Seed, run.Hero.Class);
         var attempt = new Attempt(run.AttemptId, start, run.Hero.Name, run.Hero.Path, run.History.Count, run.ElapsedTicks,
-            run.Cleared, run.Atlas?.Crowns ?? 0, run.Atlas?.Seals.Count ?? 0, run.State, run.Returns);
+            run.Cleared, run.Atlas?.Crowns ?? 0, run.Atlas?.Seals.Count ?? 0, run.State,
+            run.OnWatch ? null : run.Names, run.Returns);
         return Record(attempt, run.Atlas, Knowledge.Include(run), seat: 0);
     }
 
@@ -80,7 +86,7 @@ public sealed record RunBook(int Version, ImmutableArray<Attempt> Attempts, Immu
             RunMode.Normal, ChallengeId.None, run.Seed, host.Class, run.Roster.Count);
         var attempt = new Attempt(run.AttemptId, start, host.Name, host.Path, run.History.Count,
             run.ElapsedTicks + (run.Battle?.Round ?? 0), run.Cleared, run.Atlas?.Crowns ?? 0,
-            run.Atlas?.Seals.Count ?? 0, run.State, run.Returns, journal?.Generation ?? 0, journal?.Status == HostStatus.Transferred);
+            run.Atlas?.Seals.Count ?? 0, run.State, run.Names, run.Returns, journal?.Generation ?? 0, journal?.Status == HostStatus.Transferred);
         return Record(attempt, run.Atlas, Knowledge.Include(run), seat);
     }
 

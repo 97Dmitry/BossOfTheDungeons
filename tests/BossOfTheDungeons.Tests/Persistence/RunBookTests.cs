@@ -4,14 +4,6 @@ namespace BossOfTheDungeons.Tests.Persistence;
 
 public sealed class RunBookTests
 {
-    private static RunBook Reload(RunBook book)
-    {
-        using var buffer = new MemoryStream();
-        book.Write(buffer);
-        buffer.Position = 0;
-        return RunBookJson.Read(buffer);
-    }
-
     [Fact]
     public void ScoutingAndPreviewRevealNothingAndContinuationUpdatesOneRow()
     {
@@ -23,11 +15,11 @@ public sealed class RunBookTests
         Assert.True(run.Play(new Decision.Enter(Route.Shelter)));
         var combat = new Combat(run.Hero, run.Battle!, run.Seed);
         Assert.NotNull(combat.Preview(Command.Guard));
-        var entered = Reload(first.Record(run));
+        var entered = SaveFile.Reload(first.Record(run));
         Assert.True(entered.Knowledge.Enemies.SetEquals(room.Enemies.Select(e => e.Kind)));
         Assert.DoesNotContain(EventKind.Guard, entered.Knowledge.Events);
         Assert.True(run.Play(new Decision.Act(Command.Guard)));
-        var after = Reload(entered.Record(run));
+        var after = SaveFile.Reload(entered.Record(run));
         Assert.Contains(EventKind.Guard, after.Knowledge.Events);
         Assert.Equal(2, Assert.Single(after.Attempts).Decisions);
         Assert.Same(after, after.Record(run));
@@ -42,13 +34,13 @@ public sealed class RunBookTests
         var run = ModeReplayTests.Won();
         var repeat = Campaign.Start(run.Hero.Name, run.Hero.Class, run.Seed, run.Rules);
         foreach (var decision in run.History) Assert.True(repeat.Play(decision));
-        var book = Reload(RunBook.Empty.Record(run).Record(repeat));
+        var book = SaveFile.Reload(RunBook.Empty.Record(run).Record(repeat));
         Assert.Equal([repeat.AttemptId, run.AttemptId], book.Attempts.Select(a => a.Id));
         Assert.Equal(run.AttemptId, Assert.Single(book.Records).Id);
         for (int i = 0; i < RunBook.Limit - 2; i++)
             book = book.Record(Campaign.Start("Лис", CharacterClassEnum.Mage, i));
         Assert.Equal(run.AttemptId, book.Attempts[^1].Id);
-        book = Reload(book.Record(Campaign.Start("Лис", CharacterClassEnum.Mage, 55)));
+        book = SaveFile.Reload(book.Record(Campaign.Start("Лис", CharacterClassEnum.Mage, 55)));
         Assert.Equal(RunBook.Limit, book.Attempts.Length);
         Assert.Equal(repeat.AttemptId, book.Attempts[^1].Id);
         Assert.Equal(run.AttemptId, Assert.Single(book.Records).Id);
@@ -89,7 +81,7 @@ public sealed class RunBookTests
         Assert.Empty(book.Achievements);
         Assert.Equal(run.ElapsedTicks - start, run.Atlas!.CircleTurns);
         foreach (var district in Enum.GetValues<District>()) AtlasCheckpoint.Conquer(run, district);
-        book = Reload(book.Record(run));
+        book = SaveFile.Reload(book.Record(run));
         var record = Assert.Single(book.Records);
         Assert.Equal(run.ElapsedTicks - start, record.Ticks);
         Assert.Equal((1, Stake.Mixed, true), (record.Group.Rank, record.Group.Stake, record.Group.Direct));

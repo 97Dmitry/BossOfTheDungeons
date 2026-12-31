@@ -29,7 +29,7 @@ public sealed class PartyLobbyTests
         Assert.Equal(size, run.Heroes.Distinct().Count());
         Assert.All(run.Roster, hero => Assert.Equal(Twin, hero));
         Assert.False(lobby.Choose(0, Twin with { Name = "Ива" }));
-        Assert.False(lobby.Decline(1, version));
+        Assert.False(lobby.Confirm(1, version));
         Assert.Same(run, lobby.Campaign);
         Assert.Empty(run.History);
     }
@@ -56,7 +56,7 @@ public sealed class PartyLobbyTests
         Assert.False(lobby.Confirm(1, first));
         int second = lobby.Revision;
         Assert.True(lobby.Confirm(1, second));
-        Assert.True(lobby.Decline(0, second));
+        Assert.True(lobby.Choose(0, Twin with { Name = "Ива" }));
         Assert.False(lobby.Confirm(0, second));
         Assert.All(lobby.Confirmed, value => Assert.False(value));
         Assert.Null(lobby.Campaign);

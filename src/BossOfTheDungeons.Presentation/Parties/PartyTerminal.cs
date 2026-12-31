@@ -96,7 +96,7 @@ public sealed partial class PartyTerminal(bool ascii, bool plain = false, Cancel
     internal static GameRequest? Parse(RoomView view, string value)
     {
         if (value.StartsWith('!') && Guid.TryParse(value.AsSpan(1), out var id))
-            return new(view.Attempt, view.Generation, view.Revision, Guid.NewGuid(), $"request:{id:N}");
+            return view.Request($"request:{id:N}");
         bool preview = value.StartsWith('?');
         if (preview) value = value[1..].Trim();
         string prefix = $"{view.Sequence}.";
@@ -105,7 +105,7 @@ public sealed partial class PartyTerminal(bool ascii, bool plain = false, Cancel
             return null;
         var choice = view.Choices[index - 1];
         if (preview && !CanPreview(view, choice)) return null;
-        return new(view.Attempt, view.Generation, view.Revision, Guid.NewGuid(), choice.Id, preview || choice.PreviewOnly(), view.Sequence);
+        return view.Request(choice.Id, preview || choice.PreviewOnly());
     }
 
     private bool TakeOver(GameRequest request)

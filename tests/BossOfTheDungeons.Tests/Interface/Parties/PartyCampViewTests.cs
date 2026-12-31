@@ -11,56 +11,51 @@ public sealed class PartyCampViewTests
     [InlineData(4, 75, 16)]
     [InlineData(3, 76, 16)]
     [InlineData(2, 120, 36)]
-    public void EveryoneCanInspectThePartyAndDeclineOnlyTheDisplayedRoute(int count, int width, int height)
+    public void RouteReviewShowsEachHerosRewardWithoutCastingAVote(int count, int width, int height)
     {
         var run = Start(count);
         int viewer = count - 1;
         Assert.True(run.Play(0, new PartyDecision.Propose(0, new Decision.Enter(Route.Treasury))));
         var vote = run.Pending!;
-        var view = new PartyCampView(run, viewer);
-        var text = Layout.Render(view.Page, 0, 0, width, height, color: false).Text;
+        var view = PartyCampView.Build(run, viewer);
+        var text = Layout.Render(view, 0, 0, width, height, color: false).Text;
         Assert.Contains("Ждём ответа · " + string.Join(", ", Enumerable.Range(1, count)), text);
-        Assert.Contains("Подтвердить", text);
-        Assert.Contains("Отказаться", text);
+        Assert.Equal("Условия", view.Options[0].Label);
+        Assert.Equal(count + 1, view.Options.Count);
+        Assert.DoesNotContain(view.Options, option => option.Label is "Подтвердить" or "Отказаться");
         Assert.Contains(Dungeon.Describe(Route.Treasury, 1).Name, text);
         Assert.DoesNotContain("Намерение", text);
         var reward = Rewards.Guaranteed(run.Scout(Route.Treasury));
         for (int i = 0; i < count; i++)
         {
             int row = Choice(view, $"Герой {i + 1}");
-            var frame = Layout.Render(view.Page, row, 0, width, height, color: false);
+            var frame = Layout.Render(view, row, 0, width, height, color: false);
             Assert.Contains($"Герой {i + 1}", frame.Text);
             Assert.Contains(run.Heroes[i].Name, frame.Text);
             Assert.Contains($"{reward.Gold} золота", Details(view, row));
-            Assert.Null(view.Reply(row));
         }
         Assert.Same(vote, run.Pending);
-        Assert.Equal(new PartyDecision.Confirm(viewer, vote.Number), view.Reply(0));
-
-        Assert.True(run.Play(0, new PartyDecision.Propose(0, new Decision.Enter(Route.Altar))));
-        Assert.False(run.Play(viewer, view.Reply(0)!));
-        Assert.False(run.Play(viewer, view.Reply(1)!));
-        Assert.Empty(run.Pending!.Confirmed);
-        var replacement = new PartyCampView(run, viewer);
-        Assert.True(run.Play(viewer, replacement.Reply(Choice(replacement, "Отказаться"))!));
-        Assert.Null(run.Pending);
         Assert.Null(run.Battle);
         Assert.All(run.Heroes, hero => Assert.Equal(32, hero.Gold));
     }
 
     [Fact]
-    public void ReviewShowsAllTermsWithoutCreatingAnyReplies()
+    public void ReplacingAProposalChangesTheReviewWithoutRedirectingAnEarlierVote()
     {
         var run = Start(2);
         Assert.True(run.Play(0, new PartyDecision.Propose(0, new Decision.Enter(Route.Treasury))));
-        var snapshot = run.Pending;
-        var view = new PartyCampView(run, 0, readOnly: true);
-        Assert.Equal("Условия", view.Page.Options[0].Label);
-        Assert.Equal(run.Heroes.Count + 1, view.Page.Options.Count);
-        Assert.Contains(Dungeon.Describe(Route.Treasury, 1).Name, Details(view, 0));
-        Assert.DoesNotContain(view.Page.Options, o => o.Label is "Подтвердить" or "Отказаться");
-        Assert.All(Enumerable.Range(0, view.Page.Options.Count), i => Assert.Null(view.Reply(i)));
-        Assert.Same(snapshot, run.Pending);
+        var vote = run.Pending!.Number;
+        var before = PartyCampView.Build(run, 1);
+        Assert.True(run.Play(0, new PartyDecision.Propose(0, new Decision.Enter(Route.Altar))));
+        var after = PartyCampView.Build(run, 1);
+        Assert.Contains(Dungeon.Describe(Route.Treasury, 1).Name, Details(before, 0));
+        Assert.Contains(Dungeon.Describe(Route.Altar, 1).Name, Details(after, 0));
+        Assert.False(run.Play(1, new PartyDecision.Confirm(1, vote)));
+        Assert.False(run.Play(1, new PartyDecision.Decline(1, vote)));
+        Assert.Empty(run.Pending!.Confirmed);
+        Assert.True(run.Play(1, new PartyDecision.Decline(1, run.Pending.Number)));
+        Assert.Null(run.Pending);
+        Assert.Null(run.Battle);
     }
 
     [Fact]
@@ -68,12 +63,12 @@ public sealed class PartyCampViewTests
     {
         var run = Start(3);
         Assert.True(run.Play(0, new PartyDecision.Propose(0, new Decision.Enter(Route.Shelter))));
-        var leader = new PartyCampView(run, 0);
-        Assert.True(run.Play(0, leader.Reply(0)!));
-        var after = new PartyCampView(run, 0);
-        Assert.Null(after.Reply(0));
-        Assert.Contains("Ждём ответа · 2, 3", Layout.Render(after.Page, 0, 0, 42, 16, false).Text);
-        Assert.True(run.Play(0, after.Reply(1)!));
+        int vote = run.Pending!.Number;
+        Assert.True(run.Play(0, new PartyDecision.Confirm(0, vote)));
+        var after = PartyCampView.Build(run, 0);
+        Assert.Equal("готов", after.Options[Choice(after, "Герой 1")].Value);
+        Assert.Contains("Ждём ответа · 2, 3", Layout.Render(after, 0, 0, 42, 16, false).Text);
+        Assert.True(run.Play(0, new PartyDecision.Decline(0, vote)));
         Assert.Null(run.Pending);
     }
 
@@ -81,9 +76,7 @@ public sealed class PartyCampViewTests
     public void TheGiftShowsTheOriginalAndComparesItOnTheRecipientWithoutMovingAnything()
     {
         var run = Start(3);
-        Assert.True(run.Play(0, new PartyDecision.Propose(0, new Decision.Enter(Route.Shelter))));
-        foreach (int i in run.Pending!.Required)
-            Assert.True(run.Play(i, new PartyCampView(run, i).Reply(0)!));
+        Agree(run, new Decision.Enter(Route.Shelter));
         while (run.Battle is { } battle)
         {
             int seat = battle.ActiveSeat!.Value;
@@ -95,23 +88,23 @@ public sealed class PartyCampViewTests
         int number = run.GiftId(0, index)!.Value;
         var item = run.Gift(0, number)!;
         Assert.True(run.Play(0, new PartyDecision.OfferGift(0, 1, number)));
-        var receiver = new PartyCampView(run, 1);
-        var sender = new PartyCampView(run, 0);
-        var spectator = new PartyCampView(run, 2);
-        Assert.Null(sender.Reply(0));
-        Assert.Null(spectator.Reply(0));
-        Assert.Null(spectator.Reply(1));
+        var receiver = PartyCampView.Build(run, 1);
+        var sender = PartyCampView.Build(run, 0);
+        int vote = run.Pending!.Number;
+        Assert.False(run.Play(0, new PartyDecision.Confirm(0, vote)));
+        Assert.False(run.Play(2, new PartyDecision.Confirm(2, vote)));
+        Assert.False(run.Play(2, new PartyDecision.Decline(2, vote)));
         foreach (var view in new[] { sender, receiver })
         {
             var details = Details(view, 0);
             Assert.Contains(item.Name, details);
             Assert.Contains("Герой 1 → Герой 2", details);
             Assert.Contains("Примерка", details);
-            var text = Layout.Render(view.Page, 0, 0, 42, 16, false).Text;
-            Assert.Contains("Отказаться", text);
+            var text = Layout.Render(view, 0, 0, 42, 16, false).Text;
+            Assert.DoesNotContain("Отказаться", text);
             Assert.Contains(item.Name, text);
         }
-        Assert.True(run.Play(1, receiver.Reply(1)!));
+        Assert.True(run.Play(1, new PartyDecision.Decline(1, vote)));
         Assert.Same(item, run.Gift(0, number));
         Assert.DoesNotContain(run.Heroes[1].Inventory.Bag, other => ReferenceEquals(other, item));
         Assert.Null(run.Pending);
@@ -123,21 +116,21 @@ public sealed class PartyCampViewTests
         var run = AtTrade();
         var offer = run.Trade!;
         Assert.True(run.Play(0, new PartyDecision.Propose(0, new Decision.Bargain(true))));
-        var preview = new PartyCampView(run, 1, readOnly: true);
-        Assert.Null(preview.Reply(0));
+        var preview = PartyCampView.Build(run, 1);
+        Assert.Equal("Условия", preview.Options[0].Label);
         Assert.Contains(offer.Terms, Details(preview, 0));
         Assert.Contains($"У вас будет {run.Heroes[1].Gold + offer.Gold} з.", Details(preview, 0));
-        Assert.Equal(Illustrations.Traveller(offer), preview.Page.Aside!(0));
-        Assert.Null(preview.Page.Aside!(1));
+        Assert.Equal(Illustrations.Traveller(offer), preview.Aside!(0));
+        Assert.Null(preview.Aside!(1));
 
         for (int i = 0; i < run.Heroes.Count; i++)
-            Assert.True(run.Play(i, new PartyCampView(run, i).Reply(0)!));
+            Assert.True(run.Play(i, new PartyDecision.Confirm(i, run.Pending!.Number)));
         Agree(run, new Decision.Enter(Route.Shelter));
         Win(run);
         Assert.True(run.Play(0, new PartyDecision.Propose(0, new Decision.Enter(Route.Secret))));
-        var passage = new PartyCampView(run, 1, readOnly: true);
-        Assert.Null(passage.Reply(0));
-        Assert.NotNull(passage.Page.Aside!(0));
+        var passage = PartyCampView.Build(run, 1);
+        Assert.Equal("Условия", passage.Options[0].Label);
+        Assert.NotNull(passage.Aside!(0));
         Assert.Contains("Взыскание", Details(passage, 0));
         Assert.Contains("без печати", Details(passage, 0));
     }
@@ -149,14 +142,14 @@ public sealed class PartyCampViewTests
         Agree(run, new Decision.LearnAtlas(AtlasTalent.Supplies));
         int balance = run.Heroes[1].Gold;
         Assert.True(run.Play(0, new PartyDecision.Propose(0, new Decision.RefundAtlas(), 1)));
-        var refund = new PartyCampView(run, 1);
+        var refund = PartyCampView.Build(run, 1);
         Assert.Contains($"Герой 2 платит {Atlas.RefundPrice} золота", Details(refund, 0));
-        Assert.True(run.Play(1, refund.Reply(1)!));
+        Assert.True(run.Play(1, new PartyDecision.Decline(1, run.Pending!.Number)));
         Assert.Equal(balance, run.Heroes[1].Gold);
 
         var route = new Decision.Venture(District.Gardens, false);
         Assert.True(run.Play(0, new PartyDecision.Propose(0, route)));
-        var gate = new PartyCampView(run, 0);
+        var gate = PartyCampView.Build(run, 0);
         Assert.Contains("Дозор", Details(gate, 0));
         var prizes = run.Heroes.Select((_, seat) => run.Scout(seat, route)!.Visit!.Prize).ToArray();
         for (int i = 0; i < prizes.Length; i++)
@@ -164,20 +157,20 @@ public sealed class PartyCampViewTests
             var reward = Details(gate, Choice(gate, $"Герой {i + 1}"));
             Assert.Contains($"За победу · {prizes[i].Gold} з.", reward);
             Assert.Contains(prizes[i].Drops[0].Affixes[0].ToString(), reward);
-            Assert.True(run.Play(i, new PartyCampView(run, i).Reply(0)!));
+            Assert.True(run.Play(i, new PartyDecision.Confirm(i, run.Pending!.Number)));
         }
         Win(run);
 
         Assert.True(run.Play(0, new PartyDecision.Propose(0, new Decision.Extract())));
-        var exit = new PartyCampView(run, 1);
+        var exit = PartyCampView.Build(run, 1);
         for (int i = 0; i < prizes.Length; i++)
         {
             var cargo = run.Cargo[i];
             Assert.Contains($"Герой {i + 1} · {cargo.Gold} з.", Details(exit, 0));
             Assert.Contains($"Под риском · {cargo.Gold} з.", Details(exit, Choice(exit, $"Герой {i + 1}")));
-            Assert.True(run.Play(i, new PartyCampView(run, i).Reply(0)!));
+            Assert.True(run.Play(i, new PartyDecision.Confirm(i, run.Pending!.Number)));
         }
-        var returned = new PartyCampView(run, 0);
+        var returned = PartyCampView.Build(run, 0);
         for (int i = 0; i < prizes.Length; i++)
         {
             string receipt = Details(returned, Choice(returned, $"Герой {i + 1}"));
@@ -189,9 +182,9 @@ public sealed class PartyCampViewTests
     private static PartyCampaign Start(int count) => PartyCampaign.Start(
         [.. Enumerable.Range(1, count).Select(i => new PartyMember($"Север {i}", CharacterClassEnum.Warrior))], 335);
 
-    private static int Choice(PartyCampView view, string prefix) =>
-        view.Page.Options.Select(o => o.Label).ToList().FindIndex(s => s.StartsWith(prefix, StringComparison.Ordinal));
+    private static int Choice(Page view, string prefix) =>
+        view.Options.Select(o => o.Label).ToList().FindIndex(s => s.StartsWith(prefix, StringComparison.Ordinal));
 
-    private static string Details(PartyCampView view, int row) =>
-        string.Join(" ", view.Page.Details(row).Select(line => line.Text));
+    private static string Details(Page view, int row) =>
+        string.Join(" ", view.Details(row).Select(line => line.Text));
 }

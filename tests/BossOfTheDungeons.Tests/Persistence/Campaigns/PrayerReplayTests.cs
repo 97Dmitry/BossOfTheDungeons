@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Tests.Network;
 using BossOfTheDungeons.Tests.Progression;
 using BossOfTheDungeons.Tests.Simulation;
 
@@ -7,10 +8,7 @@ public sealed class PrayerReplayTests
 {
     private static Campaign Load(Campaign run)
     {
-        using var buffer = new MemoryStream();
-        Replay.Write(buffer, run);
-        buffer.Position = 0;
-        var copy = Replay.Read(buffer);
+        var copy = SaveFile.Reload(run);
         Assert.Equal(run.History, copy.History);
         Assert.Equal(run.Returns, copy.Returns);
         Assert.Equal(run.AttemptId, copy.AttemptId);
@@ -22,10 +20,7 @@ public sealed class PrayerReplayTests
 
     private static PartyCampaign Load(PartyCampaign run)
     {
-        using var buffer = new MemoryStream();
-        PartyReplay.Write(buffer, run);
-        buffer.Position = 0;
-        var copy = PartyReplay.Read(buffer);
+        var copy = PartyHistory.Reload(run);
         Assert.Equal(run.History, copy.History);
         Assert.Equal(run.Returns, copy.Returns);
         Assert.Equal(run.AttemptId, copy.AttemptId);
@@ -156,7 +151,7 @@ public sealed class PrayerReplayTests
         var run = PartyCampaignTests.AtlasStart();
         Assert.True(run.Play(new PartyDecision.Personal(1, new Decision.BuyPrayer(Prayer.Return))));
         var trip = new Decision.Venture(District.Gardens, false) { Prayer = Prayer.Return };
-        var book = RunBook.Empty.Record(run);
+        var book = RunBook.Empty.Record(run, PartyHistory.Journal(run));
         Assert.NotEmpty(book.Knowledge.Enemies);
         Assert.NotEmpty(book.Knowledge.Events);
         Assert.True(run.Play(new PartyDecision.Propose(run.Leader, trip, 1)));
@@ -166,10 +161,10 @@ public sealed class PrayerReplayTests
         run = Load(run);
         var encounter = run.Battle!.Enemies.Select(e => e.Kind).ToArray();
         Assert.NotEmpty(encounter.Except(book.Knowledge.Enemies));
-        var pending = book.Record(run);
+        var pending = book.Record(run, PartyHistory.Journal(run));
         Assert.Equal(book.Knowledge, pending.Knowledge);
         PartyCampaignTests.Win(run);
-        var settled = pending.Record(Load(run));
+        var settled = pending.Record(Load(run), PartyHistory.Journal(run));
         Assert.All(encounter, enemy => Assert.Contains(enemy, settled.Knowledge.Enemies));
         Assert.True(settled.Knowledge.Skills.SetEquals(run.Heroes.SelectMany(h => h.Trophies)));
         Assert.True(settled.Knowledge.Items.SetEquals(run.Collected));
@@ -185,7 +180,7 @@ public sealed class PrayerReplayTests
         PartyCampaignTests.Agree(run, trip);
         PartyCampaignTests.Win(run);
         var cargo = run.Cargo.ToArray();
-        var before = RunBook.Empty.Record(run);
+        var before = RunBook.Empty.Record(run, PartyHistory.Journal(run));
         var heroes = run.Heroes.Select(h => (h.LifeFraction, h.Flasks, h.Gold, h.Resurrections)).ToArray();
         var progress = (run.Cleared, run.Leader, run.ElapsedTicks, run.Atlas!.TripTurns, run.Atlas.Alarm);
         var next = trip with { Peril = true, Prayer = Prayer.Return };
@@ -194,10 +189,12 @@ public sealed class PrayerReplayTests
         Assert.False(run.Play(enter with { Payer = 0 }));
         Assert.False(run.Play(enter with { Action = trip }));
         Assert.False(run.Play(new PartyDecision.Personal(payer, new Decision.BuyPrayer(Prayer.Respite))));
-        Assert.True(run.Play(enter));
-        Assert.True(run.Play(new PartyDecision.Confirm(0, run.Pending!.Number)));
-        Assert.True(run.Play(new PartyDecision.Decline(1, run.Pending!.Number)));
-        Assert.Equal(1, run.Heroes[payer].Count(Prayer.Return));
+        // The room discards the discussion when a member declines. Its votes never reach the host file.
+        var discussion = PartyHistory.Replay(run);
+        Assert.True(discussion.Play(enter));
+        Assert.True(discussion.Play(new PartyDecision.Confirm(0, discussion.Pending!.Number)));
+        Assert.True(discussion.Play(new PartyDecision.Decline(1, discussion.Pending!.Number)));
+        Assert.Equal(1, discussion.Heroes[payer].Count(Prayer.Return));
         Assert.True(run.Play(enter));
         int vote = run.Pending!.Number;
         Assert.True(run.Play(new PartyDecision.Confirm(payer, vote)));
@@ -217,7 +214,7 @@ public sealed class PrayerReplayTests
         Assert.Equal(Prayer.Return, run.LastBattle.Events[^1].Event.Prayer);
         run = Load(run);
         Assert.Equal(CampaignState.Crossroads, run.State);
-        Assert.Equal(before.Knowledge, before.Record(run).Knowledge);
+        Assert.Equal(before.Knowledge, before.Record(run, PartyHistory.Journal(run)).Knowledge);
         Assert.Equal(progress, (run.Cleared, run.Leader, run.ElapsedTicks, run.Atlas!.TripTurns, run.Atlas.Alarm));
         Assert.Single(run.Atlas.Visits);
         Assert.Empty(run.Atlas.Losses);
@@ -243,36 +240,37 @@ public sealed class PrayerReplayTests
     }
 
     [Fact]
-    public void AWriteFailureAndLostAcknowledgementRetryOnlyTheCheckpoint()
+    public void RetryingAPrayerPurchaseAfterALostReceiptChargesThePartyOnce()
     {
-        var folder = Directory.CreateTempSubdirectory("botd-party-save-");
-        try
+        using var file = new SaveFile();
+        var run = PartyCampaignTests.AtlasStart();
+        var initial = PartyHistory.Journal(run);
+        file.Store.CreateNetwork(initial);
+        var purchase = new PartyDecision.Personal(1, new Decision.BuyPrayer(Prayer.Respite));
+        Assert.True(run.Play(1, purchase));
+        var next = initial.Append(new NetworkCommit(1, Guid.NewGuid(), "prayer:Respite", [purchase]));
+        bool commitBeforeFailure = false;
+        var writer = new JournalWriter(new InMemoryJournalStore(file.Store.ReadNetwork, journal =>
         {
-            string target = folder.CreateSubdirectory("party.sqlite").FullName;
-            var store = new SaveStore(target);
-            using var handle = store.OpenSession();
-            var run = PartyCampaignTests.AtlasStart();
-            var session = new PartySession(run, store);
-            int position = run.History.Count;
-            var purchase = new PartyDecision.Personal(1, new Decision.BuyPrayer(Prayer.Respite));
-            var error = Record.Exception(() => session.Play(1, position, purchase));
-            Assert.True(error is IOException or UnauthorizedAccessException);
-            Assert.True(session.Unsaved);
-            Assert.False(session.Play(0, position, purchase));
-            Assert.False(session.Play(1, position + 1, new PartyDecision.Personal(1, new Decision.SwitchSkills())));
-            Assert.Empty(Directory.GetFileSystemEntries(target));
-            Directory.Delete(target);
-            Assert.True(session.Play(1, position, purchase));
-            Assert.False(session.Unsaved);
-            var reopened = store.ReadParty()!;
-            var retry = new PartySession(reopened, store);
-            Assert.True(retry.Play(1, position, purchase));
-            Assert.Equal(1, reopened.Heroes[1].Count(Prayer.Respite));
-            Assert.Equal(position + 1, reopened.History.Count);
-            var attempt = Assert.Single(store.ReadChronicle().Attempts);
-            Assert.Equal(run.AttemptId, attempt.Id);
-            Assert.Equal(2, attempt.Start.PartySize);
-        }
-        finally { folder.Delete(true); }
+            if (commitBeforeFailure) file.Store.WriteNetwork(journal);
+            throw new IOException("Хост не получил подтверждение записи.");
+        }));
+
+        Assert.Equal(WriteOutcome.Unchanged, writer.Commit(initial, next));
+        Assert.Equal(initial.Digest, file.Store.ReadNetwork()!.Digest);
+        commitBeforeFailure = true;
+        Assert.Equal(WriteOutcome.Committed, writer.Commit(initial, next));
+        Assert.Equal(WriteOutcome.Committed, writer.Commit(initial, next));
+        var saved = file.Store.ReadNetwork()!;
+        Assert.Equal(initial.Revision + 1, saved.Revision);
+        var restored = saved.Restore();
+        Assert.Equal(run.History, restored.History);
+        Assert.Equal(run.Heroes[1].Gold, restored.Heroes[1].Gold);
+        Assert.Equal(1, restored.Heroes[1].Count(Prayer.Respite));
+        var archive = new RunArchive(file.Store);
+        archive.Retry();
+        var attempt = Assert.Single(file.Store.ReadChronicle().Attempts);
+        Assert.Equal(run.AttemptId, attempt.Id);
+        Assert.Equal(2, attempt.Start.PartySize);
     }
 }

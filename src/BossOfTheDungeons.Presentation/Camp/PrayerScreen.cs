@@ -93,48 +93,35 @@ internal static class PrayerScreen
         else panel.Hint("Без молитвы");
     }
 
-    private sealed record Choice(Prayer Prayer, int? Seat, Option Row, Panel Details);
+    private sealed record Choice(Prayer Prayer, Option Row, Panel Details);
 
-    private static Choice? Choose(Menu menu, Atlas? city, IReadOnlyList<Character> heroes, bool party)
+    private static Choice? Choose(Session session)
     {
+        var hero = session.Hero;
         var choices = new List<Choice>
         {
-            new(Prayer.None, null, new Option("Без молитвы", Color: Tone.Teal),
+            new(Prayer.None, new Option("Без молитвы", Color: Tone.Teal),
                 new Panel { "Вы сохраните запас. В бою выбрать молитву уже нельзя." })
         };
-        for (int i = 0; i < heroes.Count; i++)
+        if (!hero.Alive) return choices[0];
+        foreach (var prayer in Prayers.All)
         {
-            var owner = heroes[i];
-            if (!owner.Alive) continue;
-            foreach (var prayer in Prayers.All)
-            {
-                int count = owner.Count(prayer);
-                if (count == 0) continue;
-                int? seat = party ? i : null;
-                string stock = party ? $"Герой {i + 1} ×{count}" : $"×{count}";
-                choices.Add(new(prayer, seat, new Option(Prayers.Name(prayer), stock, Tone.Violet),
-                    Cost(prayer, owner, seat, city)));
-            }
+            int count = hero.Count(prayer);
+            if (count == 0) continue;
+            choices.Add(new(prayer, new Option(Prayers.Name(prayer), $"×{count}", Tone.Violet),
+                Cost(prayer, hero, null, session.Run.Atlas)));
         }
         if (choices.Count == 1) return choices[0];
         var page = new Page("Молитва перед боем", choices.Select(c => c.Row).ToArray(), i => choices[i].Details)
         {
-            Header = new Panel { { party ? "Одна молитва на весь отряд" : "Одна молитва на бой", Tone.Copper } },
-            Tag = party ? "ПРЕДЛОЖЕНИЕ" : "ВХОД В БОЙ"
+            Header = new Panel { { "Одна молитва на бой", Tone.Copper } },
+            Tag = "ВХОД В БОЙ"
         };
-        int index = menu.Choose(page);
+        int index = session.Menu.Choose(page);
         if (index < 0) return null;
         var choice = choices[index];
-        return party || choice.Prayer == Prayer.None || menu.Confirm("Войти с молитвой", choice.Details, "Войти в бой")
+        return choice.Prayer == Prayer.None || session.Menu.Confirm("Войти с молитвой", choice.Details, "Войти в бой")
             ? choice : null;
-    }
-
-    internal static PartyDecision.Propose? Propose(Menu menu, PartyCampaign run, int viewer, Decision.Encounter entry)
-    {
-        if (viewer != run.Leader ||
-            run.State is not (CampaignState.Camp or CampaignState.Crossroads)) return null;
-        var choice = Choose(menu, run.Atlas, run.Heroes, party: true);
-        return choice == null ? null : new(viewer, entry.WithPrayer(choice.Prayer), choice.Seat);
     }
 
     internal static bool Enter(Session session, Decision.Encounter entry)
@@ -142,7 +129,7 @@ internal static class PrayerScreen
         Decision selection = entry;
         if (Unlocked(session.Run))
         {
-            var choice = Choose(session.Menu, session.Run.Atlas, [session.Hero], party: false);
+            var choice = Choose(session);
             if (choice == null) return false;
             if (session.Run.LastReturned && choice.Prayer == Prayer.None &&
                 !session.Menu.Confirm("Войти без молитвы",

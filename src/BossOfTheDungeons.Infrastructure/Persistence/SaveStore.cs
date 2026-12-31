@@ -6,13 +6,12 @@ using BossOfTheDungeons.Application.Journals;
 using BossOfTheDungeons.Application.Ports;
 using BossOfTheDungeons.Application.Sessions;
 using BossOfTheDungeons.Domain.Campaigns;
-using BossOfTheDungeons.Domain.Parties;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 
 namespace BossOfTheDungeons.Infrastructure.Persistence;
 
-public sealed class SaveStore(string path) : ICampaignStore, IPartyStore, IHandoffStore
+public sealed class SaveStore(string path) : ICampaignStore, IHandoffStore
 {
     private readonly Lock _gate = new();
     private Lease? _lease;
@@ -167,7 +166,6 @@ public sealed class SaveStore(string path) : ICampaignStore, IPartyStore, IHando
         }));
 
     public Campaign? Read() => Load(db => db.Journal.ReadSolo(), null);
-    public PartyCampaign? ReadParty() => Load(db => db.Journal.ReadParty(), null);
     public NetworkJournal? ReadNetwork() => Load(db => db.Journal.ReadNetwork(), null);
     public SavedRun? ReadForReview() => Load(db => db.Journal.ReadForReview(), null);
     public RunBook ReadChronicle() => Load(db => db.Chronicle.Read(), RunBook.Empty);
@@ -181,7 +179,6 @@ public sealed class SaveStore(string path) : ICampaignStore, IPartyStore, IHando
     }
 
     public void Write(Campaign run) => Save(db => db.Journal.Write(run));
-    public void WriteParty(PartyCampaign run) => Save(db => db.Journal.Write(run));
     public void CreateNetwork(NetworkJournal journal) => Save(db => db.Journal.WriteNetwork(journal, createOnly: true));
     public void WriteNetwork(NetworkJournal journal) => Save(db => db.Journal.WriteNetwork(journal, createOnly: false));
     public void WriteChronicle(RunBook book) => Save(db => db.Chronicle.Write(book));

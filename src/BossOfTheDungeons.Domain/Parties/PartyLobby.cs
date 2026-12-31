@@ -43,29 +43,14 @@ public sealed class PartyLobby
         if (!CanEdit(seat) || hero == null || !Character.ValidName(hero.Name) ||
             !Enum.IsDefined(hero.Class) || _roster[seat] == hero) return false;
         _roster[seat] = hero;
-        ResetVotes();
-        return true;
-    }
-
-    private void ResetVotes()
-    {
         Revision++;
         Array.Clear(_confirmed);
-    }
-
-    private bool CanVote(int seat, int revision) => CanEdit(seat) && revision == Revision &&
-        _roster.All(hero => hero != null);
-
-    public bool Decline(int seat, int revision)
-    {
-        if (!CanVote(seat, revision)) return false;
-        ResetVotes();
         return true;
     }
 
     public bool Confirm(int seat, int revision)
     {
-        if (!CanVote(seat, revision) || _confirmed[seat]) return false;
+        if (!CanEdit(seat) || revision != Revision || _confirmed[seat] || _roster.Any(hero => hero == null)) return false;
         _confirmed[seat] = true;
         if (_confirmed.All(v => v))
             Campaign = PartyCampaign.Start(_roster.Select(hero => hero!).ToArray(), Seed, entry: _entry);

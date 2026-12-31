@@ -7,7 +7,7 @@ public sealed class RequestLedgerTests
     {
         var party = PartyCampaign.Start([new("Лис", CharacterClassEnum.Mage), new("Кот", CharacterClassEnum.Warrior)], 5);
         var journal = NetworkJournal.Start(NetworkJournalJson.Instance, party);
-        var request = new GameRequest(journal.AttemptId, 1, 0, Guid.NewGuid(), "skill:Cover");
+        var request = new GameRequest(journal.AttemptId, 1, 0, Guid.NewGuid(), "skill:Cover", Sequence: 1);
         NetworkCommit Purchase(int seat) => new(seat, request.Id, request.Action,
             [new PartyDecision.Personal(seat, new Decision.BuySkill(SkillId.Cover))]);
         var ledger = new RequestLedger();
@@ -39,8 +39,8 @@ public sealed class RequestLedgerTests
     public void TemporaryVotesExpireInInsertionOrderAndNeverBecomeDurableReceipts()
     {
         var ledger = new RequestLedger();
-        var votes = Enumerable.Range(0, 300).Select(_ => new GameRequest(Guid.Empty, 1, 0,
-            Guid.NewGuid(), $"yes-{Guid.NewGuid():N}")).ToArray();
+        var votes = Enumerable.Range(0, 300).Select(index => new GameRequest(Guid.Empty, 1, 0,
+            Guid.NewGuid(), $"yes-{Guid.NewGuid():N}", Sequence: index + 1)).ToArray();
         foreach (var vote in votes) ledger.Remember(0, vote);
         Assert.Null(ledger.Last(0));
         Assert.Null(ledger.Lookup(0, votes[43]));

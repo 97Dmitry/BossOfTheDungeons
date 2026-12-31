@@ -109,7 +109,7 @@ public sealed class NameScreenTests
         Assert.Equal(end.Frames[0], end.Frames[2]);
         var store = new MemoryCampaignStore();
         store.WriteChronicle(RunBook.Empty.Record(run));
-        var original = Assert.IsType<byte[]>(store.Chronicle);
+        var original = Assert.IsType<RunBook>(store.Chronicle);
         var archive = new ScriptedTerminal("1", "n", "d", "d", "d", "0", "q") { Width = 120, Height = 36 };
         Assert.Null(ArchiveScreen.Open(new Menu(archive), Reopen(store), () => Assert.Fail()));
         Assert.Equal(0, archive.Remaining);
@@ -129,7 +129,7 @@ public sealed class NameScreenTests
     {
         var run = PartyCampaign.Start([new("Мирон", CharacterClassEnum.Warrior), new("Ива", CharacterClassEnum.Mage)], 37);
         var store = new MemoryCampaignStore();
-        store.WriteChronicle(RunBook.Empty.Record(run));
+        store.WriteChronicle(RunBook.Empty.Record(run, NetworkJournal.Start(NetworkJournalJson.Instance, run)));
         var terminal = new ScriptedTerminal("1", "т", "1", "0", "0", "q") { Width = 42, Height = 16 };
         ArchiveScreen.Open(new Menu(terminal), Reopen(store), () => Assert.Fail());
         Assert.Equal(0, terminal.Remaining);

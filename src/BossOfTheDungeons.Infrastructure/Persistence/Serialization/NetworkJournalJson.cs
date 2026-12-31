@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text.Json;
 using BossOfTheDungeons.Application.Journals;
 using BossOfTheDungeons.Application.Ports;
+using BossOfTheDungeons.Contracts.Replays;
 using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Heroes;
 using BossOfTheDungeons.Domain.Parties;
@@ -22,17 +23,17 @@ public sealed class NetworkJournalJson : IJournalFormat
         int CommittedRevision, NetworkCommit[] Commits, string Digest);
 
     private static string Checksum<T>(T value) =>
-        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value, Replay.Options)));
+        Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(value, DecisionCodec.Options)));
 
-    private static Document Snapshot(NetworkJournal journal) => new(CurrentVersion, PartyReplay.CurrentVersion,
-        PartyReplay.CurrentRevision, journal.AttemptId, journal.Seed, [.. journal.Roster], journal.Generation,
+    private static Document Snapshot(NetworkJournal journal) => new(CurrentVersion, RulesEdition.Version,
+        RulesEdition.Party, journal.AttemptId, journal.Seed, [.. journal.Roster], journal.Generation,
         journal.HostSeat, journal.Status, journal.Transfer, journal.Revision, [.. journal.Commits], "");
 
     // A persisted journal must also fit in the transfer envelope. The empty
     // checksum field is replaced by precisely 64 ASCII hex characters.
     internal static (string Digest, long Bytes) Measure(NetworkJournal journal)
     {
-        var data = JsonSerializer.SerializeToUtf8Bytes(Snapshot(journal), Replay.Options);
+        var data = JsonSerializer.SerializeToUtf8Bytes(Snapshot(journal), DecisionCodec.Options);
         return (Convert.ToHexString(SHA256.HashData(data)), data.Length + 64L);
     }
 
@@ -41,8 +42,8 @@ public sealed class NetworkJournalJson : IJournalFormat
 
     public string TransferDigest(NetworkJournal journal, TransferStamp stamp, PartyCampaign boundary) => Checksum(new
     {
-        Version = PartyReplay.CurrentVersion,
-        Revision = PartyReplay.CurrentRevision,
+        Version = RulesEdition.Version,
+        Revision = RulesEdition.Party,
         Stamp = stamp with { Digest = "" },
         journal.Seed,
         journal.Roster,
@@ -50,39 +51,47 @@ public sealed class NetworkJournalJson : IJournalFormat
         State = TransferBoundary.Digest(boundary)
     });
 
-    internal static void Write(Stream output, NetworkJournal journal)
-    {
-        var document = Snapshot(journal);
-        JsonSerializer.Serialize(output, document with { Digest = Checksum(document) }, Replay.Options);
-    }
-
     public byte[] Encode(NetworkJournal journal)
     {
-        using var buffer = new MemoryStream();
-        Write(buffer, journal);
-        return buffer.ToArray();
+        var document = Snapshot(journal);
+        return JsonSerializer.SerializeToUtf8Bytes(document with { Digest = Checksum(document) }, DecisionCodec.Options);
     }
 
     public NetworkJournal Decode(byte[] bytes)
     {
-        using var input = new MemoryStream(bytes, writable: false);
-        return Read(input);
+        Projection.CheckSize(bytes.Length);
+        try
+        {
+            using var document = JsonDocument.Parse(bytes, new JsonDocumentOptions
+            {
+                MaxDepth = DecisionCodec.Options.MaxDepth,
+                AllowDuplicateProperties = false
+            });
+            var journal = Parse(document.RootElement);
+            journal.Restore();
+            return journal;
+        }
+        catch (Exception error) when (error is JsonException or NotSupportedException)
+        {
+            throw new InvalidDataException("Неверный формат сетевого журнала.", error);
+        }
     }
 
-    public static NetworkJournal Read(Stream input) => Replay.ReadDocument(input, root =>
+    private static NetworkJournal Parse(JsonElement root)
     {
-        var journal = Parse(root);
-        journal.Restore();
-        return journal;
-    });
-
-    internal static NetworkJournal Parse(JsonElement root)
-    {
+        // Reject another ruleset before interpreting any of its decisions.
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty(nameof(Document.NetworkVersion), out var marker) ||
             marker.ValueKind != JsonValueKind.Number || !marker.TryGetInt32(out int version) || version != CurrentVersion)
-            throw new InvalidDataException("Нужен отдельный сетевой журнал поддерживаемой версии.");
-        Replay.CheckHeader(root, PartyReplay.CurrentVersion, PartyReplay.CurrentRevision);
-        Replay.CheckIdentity(root);
+            throw new InvalidDataException("Нужен сетевой журнал текущей версии.");
+        if (!root.TryGetProperty(nameof(Document.Version), out var rules) || rules.ValueKind != JsonValueKind.Number ||
+            !rules.TryGetInt32(out int format) || format != RulesEdition.Version)
+            throw new InvalidDataException($"Версия журнала не подходит. Нужна версия {RulesEdition.Version}.");
+        if (!root.TryGetProperty(nameof(Document.Revision), out var edition) || edition.ValueKind != JsonValueKind.Number ||
+            !edition.TryGetInt32(out int revision) || revision != RulesEdition.Party)
+            throw new InvalidDataException($"Редакция журнала не подходит. Нужна редакция {RulesEdition.Party}.");
+        if (!root.TryGetProperty(nameof(Document.AttemptId), out var id) || id.ValueKind != JsonValueKind.String ||
+            !id.TryGetGuid(out var attempt) || attempt == Guid.Empty)
+            throw new InvalidDataException("Некорректный идентификатор попытки.");
         if (!root.TryGetProperty(nameof(Document.Roster), out var roster) || roster.ValueKind != JsonValueKind.Array ||
             roster.GetArrayLength() is < 2 or > 4)
             throw new InvalidDataException("В журнале нужен отряд из 2–4 героев.");
@@ -90,7 +99,7 @@ public sealed class NetworkJournalJson : IJournalFormat
             commits.GetArrayLength() > Campaign.DecisionLimit)
             throw new InvalidDataException("Неверная история сетевых запросов.");
 
-        var document = root.Deserialize<Document>(Replay.Options)!;
+        var document = root.Deserialize<Document>(DecisionCodec.Options)!;
         if (document.Commits.Any(commit => commit == null || commit.Decisions.IsDefault) ||
             document.Generation < 1 || document.CommittedRevision != document.Commits.Length ||
             !root.GetProperty(nameof(Document.Status)).ValueEquals(document.Status.ToString()))

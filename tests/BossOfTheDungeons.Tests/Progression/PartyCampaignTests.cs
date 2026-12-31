@@ -1,3 +1,5 @@
+using BossOfTheDungeons.Tests.Persistence;
+
 namespace BossOfTheDungeons.Tests.Progression;
 
 public sealed partial class PartyCampaignTests
@@ -86,7 +88,7 @@ public sealed partial class PartyCampaignTests
         Assert.False(run.Play(0, new PartyDecision.Confirm(0, third)));
 
         int fourth = Propose(run, route);
-        run.CancelPending();
+        Assert.True(run.Play(new PartyDecision.Decline(run.Leader, fourth)));
         Assert.Equal(new PartyDecision.Decline(run.Leader, fourth), run.History[^1]);
         Assert.Null(run.Pending);
         Assert.False(run.Play(1, new PartyDecision.Confirm(1, fourth)));
@@ -191,7 +193,7 @@ public sealed partial class PartyCampaignTests
         Assert.Same(item, recipient.Inventory.Bag[^1]);
         Assert.Equal(left, owner.Gold);
         Assert.Equal(right, recipient.Gold);
-        var replay = Load(run);
+        var replay = PartyHistory.Replay(run);
         Assert.Null(replay.Gift(1, id));
         Assert.Null(replay.GiftId(2, replay.Heroes[2].Inventory.Bag.Count - 1));
         Assert.Equal(item.Affixes.AsEnumerable(), replay.Heroes[2].Inventory.Bag[^1].Affixes);
@@ -255,7 +257,7 @@ public sealed partial class PartyCampaignTests
             Assert.True(run.Play(new PartyDecision.PassLead(0, 1)));
         Assert.True(run.Play(new PartyDecision.PassLead(0, 1)));
         Assert.False(run.Play(new PartyDecision.PassLead(0, 1)));
-        run.CancelPending();
+        Assert.True(run.Play(new PartyDecision.Decline(0, run.Pending!.Number)));
         Assert.Null(run.Pending);
         Assert.Equal(0, run.DecisionsLeft);
     }

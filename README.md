@@ -24,8 +24,8 @@
 dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --demo
 ```
 
-Для обычного похода выберите одну из команд ниже. Сохранения v23 требуют
-нового файла. Чтобы сменить клиент, выйдите из игры и укажите тот же путь.
+Для нового похода укажите свободное имя файла. Чтобы продолжить в другом
+клиенте, закройте игру и укажите тот же путь.
 
 ```sh
 dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --save ./names.sqlite --seed 104
@@ -35,9 +35,9 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --save ./names.sqlite
 ### Готовые сборки
 
 На странице [GitHub Releases](https://github.com/97Dmitry/BossOfTheDungeons/releases)
-проверьте номер версии и список **Assets**. В выпуске v16 есть только терминальный
-клиент. Для оконной игры выберите выпуск с архивом `Desktop` или запустите
-проект из исходников. Распакуйте архив целиком.
+сверьте номер сборки с нужной версией игры. В разделе **Assets** выберите
+архив для своей системы и распакуйте его целиком. Если нужной сборки ещё
+нет, запустите проект из исходников по инструкции выше.
 
 | Система | Архив | Как запустить |
 | --- | --- | --- |
@@ -374,5 +374,5 @@ flowchart LR
 
 ## Проект
 
-[Редакционные правила](docs/development/writing.md) · [План версий](docs/design/roadmap.md) · [Спецификации](docs/design/README.md) ·
+[Редакционные правила](docs/development/writing.md) · [План v23](docs/design/roadmap.md) · [Спецификации](docs/design/README.md) ·
 [Сборка и тесты](docs/development/README.md) · [Баланс](docs/balance/README.md)

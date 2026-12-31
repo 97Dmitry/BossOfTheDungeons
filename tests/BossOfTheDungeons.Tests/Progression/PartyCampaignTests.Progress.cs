@@ -1,17 +1,10 @@
+using BossOfTheDungeons.Tests.Persistence;
 using BossOfTheDungeons.Tests.Simulation;
 
 namespace BossOfTheDungeons.Tests.Progression;
 
 public sealed partial class PartyCampaignTests
 {
-    private static PartyCampaign Load(PartyCampaign run)
-    {
-        using var buffer = new MemoryStream();
-        PartyReplay.Write(buffer, run);
-        buffer.Position = 0;
-        return PartyReplay.Read(buffer);
-    }
-
     // Exercise the real vote, shop, gear and action path all the way to the Atlas.
     private static void Prepare(PartyCampaign run, int seat)
     {
@@ -118,12 +111,12 @@ public sealed partial class PartyCampaignTests
         Assert.Equal(first.Visit.Prize.Drops[0].Affixes.AsEnumerable(), run.Cargo[0].Drops[0].Affixes);
         Assert.Equal(second.Visit.Prize.Drops[0].Affixes.AsEnumerable(), run.Cargo[1].Drops[0].Affixes);
 
-        run = Load(run);
+        run = PartyHistory.Reload(run);
         var pending = run.Cargo.ToArray();
         Agree(run, new Decision.Extract());
         Assert.Equal(CampaignState.Camp, run.State);
         Assert.False(run.Play(new PartyDecision.Propose(0, new Decision.Extract())));
-        var replay = Load(run);
+        var replay = PartyHistory.Reload(run);
         for (int i = 0; i < run.Heroes.Count; i++)
         {
             Assert.Equal(gold[i] + pending[i].Gold, replay.Heroes[i].Gold);
@@ -188,7 +181,7 @@ public sealed partial class PartyCampaignTests
             Win(run);
             Assert.Equal(stage, run.Atlas.Encounters);
         }
-        run = Load(run);
+        run = PartyHistory.Reload(run);
         Assert.Equal(CampaignState.Camp, run.State);
         Assert.Equal(District.Gardens, Assert.Single(run.Atlas!.Seals));
         Assert.All(run.LastReturns, trip => Assert.Equal(ReturnKind.Conquered, trip!.Kind));
@@ -215,7 +208,7 @@ public sealed partial class PartyCampaignTests
         Assert.Equal(CampaignState.Fallen, run.State);
         Assert.False(run.Play(new PartyDecision.Propose(run.Leader, new Decision.Extract())));
         Assert.False(run.Play(new PartyDecision.Personal(0, new Decision.Rest())));
-        run = Load(run);
+        run = PartyHistory.Reload(run);
         Assert.Equal(CampaignState.Fallen, run.State);
         Assert.All(run.Heroes, h => Assert.False(h.Alive));
         Assert.Equal(gold, run.Heroes.Select(h => h.Gold));

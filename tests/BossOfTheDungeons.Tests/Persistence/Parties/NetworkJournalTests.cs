@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json.Nodes;
 
 namespace BossOfTheDungeons.Tests.Persistence;
@@ -60,7 +61,6 @@ public sealed class NetworkJournalTests : IDisposable
         Assert.Equal(local.Heroes[0].Gold, copy.Heroes[0].Gold);
         Assert.Equal(local.History, store.ReadForReview()!.Party!.History);
         Assert.Throws<InvalidDataException>(store.Read);
-        Assert.Throws<InvalidDataException>(store.ReadParty);
         Assert.Equal(bytes, store.ReadNetwork()!.Digest);
         Assert.True(File.Exists(store.Location));
         Assert.Empty(_folder.EnumerateDirectories());
@@ -71,12 +71,8 @@ public sealed class NetworkJournalTests : IDisposable
     {
         var existing = PartyReplayTests.Fight(2);
         Assert.Throws<InvalidDataException>(() => NetworkJournal.Start(NetworkJournalJson.Instance, existing));
-        Store.WriteParty(existing);
-        var bytes = Store.Checkpoint();
-        Assert.Throws<InvalidDataException>(Store.ReadNetwork);
-        Assert.Equal(bytes, Store.Checkpoint());
         Store.Write(Campaign.Start("Лис", CharacterClassEnum.Shadow, 37));
-        bytes = Store.Checkpoint();
+        var bytes = Store.Checkpoint();
         Assert.Throws<InvalidDataException>(Store.ReadNetwork);
         Assert.Equal(bytes, Store.Checkpoint());
     }
@@ -140,15 +136,14 @@ public sealed class NetworkJournalTests : IDisposable
     [InlineData("Version", "Версия")]
     [InlineData("Revision", "Редакция")]
     [InlineData("NetworkVersion", "сетевой журнал")]
-    public void UnsupportedVersionsFailBeforeDecodingObsoleteCommands(string field, string expected)
+    public void InvalidHeadersFailBeforeUnknownCommandsAreDecoded(string field, string expected)
     {
         var journal = NetworkJournal.Start(NetworkJournalJson.Instance, Camp()).Append(Enter());
         var doc = JsonNode.Parse(NetworkJournalJson.Instance.Encode(journal))!;
         doc[field] = -1;
         doc["Commits"]![0]!["Decisions"]![0]!["party"] = "removed";
         string broken = doc.ToJsonString();
-        Assert.Contains(expected, Assert.Throws<InvalidDataException>(() => NetworkJournalJson.Read(Projection.Input(broken))).Message);
-        Assert.Contains(expected, Assert.Throws<InvalidDataException>(() => Replay.ReadForReview(Projection.Input(broken))).Message);
+        Assert.Contains(expected, Assert.Throws<InvalidDataException>(() => NetworkJournalJson.Instance.Decode(Encoding.UTF8.GetBytes(broken))).Message);
     }
 
     [Theory]
@@ -201,7 +196,6 @@ public sealed class NetworkJournalTests : IDisposable
             case "unknown field": last["Ticket"] = "blocked"; break;
         }
         var broken = doc.ToJsonString();
-        Assert.Throws<InvalidDataException>(() => NetworkJournalJson.Read(Projection.Input(broken)));
-        Assert.Throws<InvalidDataException>(() => Replay.ReadForReview(Projection.Input(broken)));
+        Assert.Throws<InvalidDataException>(() => NetworkJournalJson.Instance.Decode(Encoding.UTF8.GetBytes(broken)));
     }
 }

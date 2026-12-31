@@ -215,31 +215,33 @@ public sealed class PrayerScreenTests
         int payer = 1;
         var owner = run.Heroes[payer];
         owner.Gold = 1000;
-        var shop = new PartyCampView(run, payer);
-        int choice = shop.Page.Options.Select(o => o.Label).ToList().IndexOf("О защите");
-        Assert.IsType<PartyDecision.Personal>(shop.Reply(choice));
-        Assert.True(run.Play(payer, shop.Reply(choice)!));
+        var board = new PartyBoard();
+        var purchase = Assert.Single(board.Choices(run, payer, section: "shop"), c => c.Id == "prayer:Protection");
+        Assert.Contains("О защите", purchase.Label);
+        Assert.True(run.Play(payer, purchase.Decision));
         Assert.Equal(1, owner.Count(Prayer.Protection));
         Assert.Equal(0, run.Heroes[0].Count(Prayer.Protection));
-        Assert.Null(new PartyCampView(run, payer).Reply(choice));
-        var order = new Decision.Venture(District.Foundry, true);
-        var terminal = new ScriptedTerminal("s", "") { Width = width, Height = height };
-        var menu = new Menu(terminal);
-        Assert.Null(PrayerScreen.Propose(menu, run, payer, order));
-        var proposal = PrayerScreen.Propose(menu, run, run.Leader, order);
-        Assert.NotNull(proposal);
-        Assert.Equal(payer, proposal.Payer);
-        Assert.Contains("запас 1 → 0", terminal.Frames[^1]);
-        Assert.True(run.Play(run.Leader, proposal));
-        var view = new PartyCampView(run, payer);
-        var frame = Layout.Render(view.Page, 0, 0, width, height, false);
-        Assert.Contains("О защите", frame.Text);
-        Assert.Contains("Герой 2", frame.Text);
-        Assert.True(run.Play(payer, view.Reply(1)!));
+        Assert.DoesNotContain(board.Choices(run, payer, section: "shop"), c => c.Id == purchase.Id);
+
+        var order = new Decision.Venture(District.Foundry, true) { Prayer = Prayer.Protection };
+        var proposal = new PartyDecision.Propose(run.Leader, order, payer);
+        var entry = Assert.Single(board.Choices(run, run.Leader), c => c.Decision == proposal);
+        Assert.DoesNotContain(board.Choices(run, payer), c => c.Id == entry.Id);
+        Assert.Contains(board.Preview(run, run.Leader, entry)!, line => line.Contains("запас 1 → 0"));
+        Assert.True(run.Play(run.Leader, entry.Decision));
+        foreach (int seat in new[] { run.Leader, payer })
+        {
+            Assert.Contains(board.Describe(run, seat), line => line.Contains("запас 1 → 0"));
+            var view = PartyCampView.Build(run, seat);
+            var frame = Layout.Render(view, 0, 0, width, height, false);
+            Assert.Contains("О защите", frame.Text);
+            Assert.Contains("Герой 2", frame.Text);
+        }
+        Assert.True(run.Play(payer, new PartyDecision.Decline(payer, run.Pending!.Number)));
         Assert.Equal(1, owner.Count(Prayer.Protection));
-        Assert.True(run.Play(run.Leader, proposal));
+        Assert.True(run.Play(run.Leader, entry.Decision));
         foreach (var seat in run.Pending!.Required)
-            Assert.True(run.Play(seat, new PartyCampView(run, seat).Reply(0)!));
+            Assert.True(run.Play(seat, new PartyDecision.Confirm(seat, run.Pending!.Number)));
         Assert.Equal(0, owner.Count(Prayer.Protection));
         var field = PartyBattleView.Build(run.Battle!, payer);
         Assert.Contains(field.Details(0), line => line.Text.Contains("О защите"));

@@ -97,11 +97,11 @@ public sealed class GateStoryReplayTests : IDisposable
         Assert.Equal("""[{"action":"testimony","Chapter":"Gates","Choice":"Give"}]""", Encoding.UTF8.GetString(bytes));
         Assert.Equal(order, Assert.Single(DecisionCodec.Decode(bytes)));
         var book = RunBook.Empty.Record(run);
-        using var buffer = new MemoryStream();
-        book.Write(buffer);
-        Assert.DoesNotContain("Story", Encoding.UTF8.GetString(buffer.ToArray()));
-        buffer.Position = 0;
-        var copy = Assert.Single(RunBookJson.Read(buffer).Attempts);
+        Store.WriteChronicle(book);
+        var names = Store.Sql("SELECT names FROM attempt");
+        Assert.Contains("\"Gates\":\"Give\"", names);
+        Assert.DoesNotContain("Story", names);
+        var copy = Assert.Single(Store.ReadChronicle().Attempts);
         Assert.Equal(run.Names, copy.Names);
         Assert.Equal(run.Story, copy.Story);
     }

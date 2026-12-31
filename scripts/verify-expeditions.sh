@@ -7,7 +7,6 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 cd "${1:-$root/artifacts/release}"
 archive=botd-expeditions.tar.gz
 sha256sum --check "$archive.sha256"
-# Use the Docker Compose v2 plugin interface instead of the legacy binary.
 docker compose version
 for tool in jq curl openssl; do command -v "$tool" >/dev/null; done
 work=$(mktemp -d)

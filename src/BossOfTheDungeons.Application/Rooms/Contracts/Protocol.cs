@@ -2,7 +2,7 @@ namespace BossOfTheDungeons.Application.Rooms.Contracts;
 
 public static class RoomProtocol
 {
-    public const int Version = 6;
+    public const int Version = 7;
 }
 
 // The transport accepts only these requests. A choice is a key in the server's
@@ -13,7 +13,7 @@ public sealed record JoinRequest(string Name, CharacterClassEnum Class,
     string? Ticket = null, int Seen = 0, TransferStamp? Recovery = null, ModStamp? Mod = null);
 
 public sealed record GameRequest(Guid Attempt, int Generation, int Revision, Guid Id, string Action,
-    bool Preview = false, long? Sequence = null);
+    long Sequence, bool Preview = false);
 
 public sealed record MenuChoice(string Id, string Label)
 {
@@ -24,7 +24,11 @@ public sealed record MenuChoice(string Id, string Label)
 public sealed record RoomView(Guid Attempt, int Generation, int Revision, long Sequence, int Seat,
     string[] Lines, MenuChoice[] Choices, string? Ticket = null, Guid? LastRequest = null, int? LastAppliedAt = null,
     TransferStamp? Offer = null, bool Transferred = false, RoomBattle? Battle = null,
-    RoomBattle? FinalBattle = null, ModStamp? Mod = null, string? HallTitle = null, RoomStory? Story = null);
+    RoomBattle? FinalBattle = null, ModStamp? Mod = null, string? HallTitle = null, RoomStory? Story = null)
+{
+    public GameRequest Request(string action, bool preview = false) =>
+        new(Attempt, Generation, Revision, Guid.NewGuid(), action, Sequence, preview);
+}
 
 public sealed record JournalBlock(int Length, byte[] Bytes)
 {

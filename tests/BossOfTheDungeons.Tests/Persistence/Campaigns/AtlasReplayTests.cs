@@ -1,4 +1,3 @@
-using System.Text;
 using BossOfTheDungeons.Tests.Simulation;
 
 namespace BossOfTheDungeons.Tests.Persistence;
@@ -7,10 +6,7 @@ public sealed class AtlasReplayTests
 {
     private static Campaign Reload(Campaign run)
     {
-        using var stream = new MemoryStream();
-        Replay.Write(stream, run);
-        stream.Position = 0;
-        var copy = Replay.Read(stream);
+        var copy = SaveFile.Reload(run);
         Assert.Equal(run.History, copy.History);
         Assert.Equal(run.State, copy.State);
         Assert.Equal(run.Hero.Health, copy.Hero.Health);
@@ -79,18 +75,20 @@ public sealed class AtlasReplayTests
     {
         var run = AtlasCheckpoint.Open();
         Assert.True(run.Play(new Decision.Venture(District.Gardens, true, new AtlasRoute(Direct: true))));
-        using var stream = new MemoryStream();
-        Replay.Write(stream, run);
-        var saved = Encoding.UTF8.GetString(stream.ToArray());
+        using var file = new SaveFile();
+        file.Store.Write(run);
+        var saved = file.Store.Sql("SELECT payload FROM decision ORDER BY position DESC LIMIT 1")!;
         const string flags = """{"Direct":true,"Siege":false,"RaisedAlarm":false}""";
         Assert.Contains(flags, saved);
-        using var missing = new MemoryStream(Encoding.UTF8.GetBytes(saved.Replace(",\"Route\":" + flags, "")));
-        Assert.Throws<InvalidDataException>(() => Replay.Read(missing));
-        foreach (var malformed in new[] { """{"Direct":true,"Siege":false}""", flags.Insert(1, "\"Battles\":3,") })
+        void Reject(string payload)
         {
-            using var invalid = new MemoryStream(Encoding.UTF8.GetBytes(saved.Replace(flags, malformed)));
-            Assert.Throws<InvalidDataException>(() => Replay.Read(invalid));
+            file.Store.Sql("UPDATE decision SET payload=$1 WHERE position=(SELECT max(position) FROM decision)", payload);
+            Assert.Throws<InvalidDataException>(file.Store.Read);
         }
+
+        Reject(saved.Replace(",\"Route\":" + flags, ""));
+        Reject(saved.Replace(flags, """{"Direct":true,"Siege":false}"""));
+        Reject(saved.Replace(flags, flags.Insert(1, "\"Battles\":3,")));
     }
 
     [Fact]

@@ -106,8 +106,7 @@ internal sealed partial class NetworkSession
             }
             catch (CancelPage) { continue; }
             if (state.Changed.IsCompleted) continue;
-            var request = new GameRequest(view.Attempt, view.Generation, view.Revision,
-                Guid.NewGuid(), action, preview, view.Sequence);
+            var request = view.Request(action, preview);
             if (!preview && !action.StartsWith("request:", StringComparison.Ordinal)) _unconfirmedRequestId = request.Id;
 
             var reply = await send(request);

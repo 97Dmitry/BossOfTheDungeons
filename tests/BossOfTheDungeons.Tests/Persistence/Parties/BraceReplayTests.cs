@@ -1,5 +1,5 @@
-using System.Text;
-using System.Text.Json.Nodes;
+using System.Text.Json;
+using BossOfTheDungeons.Contracts.Replays;
 
 namespace BossOfTheDungeons.Tests.Persistence;
 
@@ -14,52 +14,42 @@ public sealed class BraceReplayTests
     }
 
     [Fact]
-    public void RestartCancelsAnUnansweredOfferAndReplaysAConfirmedOneExactlyOnce()
+    public void JointDefenceIsSavedOnceAndOnlyAfterThePartnerConfirms()
     {
-        var folder = Directory.CreateTempSubdirectory("botd-brace-");
-        try
-        {
-            string path = Path.Combine(folder.FullName, "party.sqlite");
-            void Save(PartyCampaign run)
-            {
-                var store = new SaveStore(path);
-                using var session = store.OpenSession();
-                store.WriteParty(run);
-            }
+        using var file = new SaveFile();
+        var run = PartyReplayTests.Fight(3);
+        file.Store.CreateNetwork(PartyHistory.Journal(run));
+        var before = run.Battle!.Members.Select(m => (m.Mana, m.Barrier, m.HeroActions)).ToArray();
+        var offer = Offer(run);
+        int number = run.Pending!.Number;
+        Assert.Throws<InvalidDataException>(() => PartyHistory.Journal(run));
+        var review = file.Store.ReadForReview()!.Party!;
+        Assert.Null(review.Pending);
+        Assert.Equal(run.Preview(offer), review.Preview(offer));
+        var resumed = file.Store.ReadNetwork()!.Restore();
+        Assert.Null(resumed.Pending);
+        Assert.Equal(review.History, resumed.History);
+        Assert.False(resumed.Play(new PartyDecision.Confirm(offer.Partner, number)));
+        Assert.Equal(before, resumed.Battle!.Members.Select(m => (m.Mana, m.Barrier, m.HeroActions)));
+        Assert.Equal(offer, Offer(resumed));
+        var consent = new PartyDecision.Confirm(offer.Partner, resumed.Pending!.Number);
+        Assert.True(resumed.Play(consent));
+        file.Store.WriteNetwork(PartyHistory.Journal(resumed));
 
-            var run = PartyReplayTests.Fight(3);
-            var before = run.Battle!.Members.Select(m => (m.Mana, m.Barrier, m.HeroActions)).ToArray();
-            var offer = Offer(run);
-            int number = run.Pending!.Number;
-            Save(run);
-            var review = new SaveStore(path).ReadForReview()!.Party!;
-            Assert.Equal(offer, review.Pending!.Decision);
-            Assert.Equal(run.Preview(offer), review.Preview(offer));
-            var resumed = new SaveStore(path).ReadParty()!;
-            Assert.Null(resumed.Pending);
-            Assert.False(resumed.ResolvedCombat);
-            Assert.Equal(new PartyDecision.Decline(offer.Seat, number), resumed.History[^1]);
-            Assert.Equal(before, resumed.Battle!.Members.Select(m => (m.Mana, m.Barrier, m.HeroActions)));
-            Assert.Equal(offer, Offer(resumed));
-            Assert.False(resumed.Play(new PartyDecision.Confirm(offer.Partner, number)));
-            var consent = new PartyDecision.Confirm(offer.Partner, resumed.Pending!.Number);
-            Assert.True(resumed.Play(consent));
-            Save(resumed);
-
-            var restored = new SaveStore(path).ReadParty()!;
-            Assert.Null(restored.Pending);
-            Assert.True(restored.ResolvedCombat);
-            Assert.False(restored.Play(consent));
-            Assert.Equal(resumed.History, restored.History);
-            var left = resumed.Battle;
-            var right = restored.Battle!;
-            Assert.Equal((left.Time, left.ActiveSeat), (right.Time, right.ActiveSeat));
-            Assert.Equal(left.Events, right.Events);
-            Assert.Single(right.Events, e => e.Event.Kind == EventKind.Braced);
-            Assert.Equal(left.Members.Select(m => (m.Mana, m.Barrier, m.HeroActions, m.HeroReadiness)),
-                right.Members.Select(m => (m.Mana, m.Barrier, m.HeroActions, m.HeroReadiness)));
-        }
-        finally { folder.Delete(true); }
+        var saved = file.Store.ReadNetwork()!;
+        Assert.Equal([offer, consent], saved.Commits[^1].Decisions.AsEnumerable());
+        var restored = saved.Restore();
+        Assert.Null(restored.Pending);
+        Assert.True(restored.ResolvedCombat);
+        Assert.False(restored.Play(consent));
+        Assert.Equal(resumed.History, restored.History);
+        var left = resumed.Battle;
+        var right = restored.Battle!;
+        Assert.Equal((left.Time, left.ActiveSeat), (right.Time, right.ActiveSeat));
+        Assert.Equal(left.Events, right.Events);
+        Assert.Single(right.Events, e => e.Event.Kind == EventKind.Braced);
+        Assert.Equal(left.Members.Select(m => (m.Mana, m.Barrier, m.HeroActions, m.HeroReadiness)),
+            right.Members.Select(m => (m.Mana, m.Barrier, m.HeroActions, m.HeroReadiness)));
     }
 
     [Theory]
@@ -71,10 +61,7 @@ public sealed class BraceReplayTests
         var run = PartyReplayTests.Fight(size);
         var offer = Offer(run);
         Assert.True(run.Play(new PartyDecision.Confirm(offer.Partner, run.Pending!.Number)));
-        using var buffer = new MemoryStream();
-        PartyReplay.Write(buffer, run);
-        buffer.Position = 0;
-        var restored = PartyReplay.Read(buffer);
+        var restored = PartyHistory.Reload(run);
         var left = run.Battle!;
         var right = restored.Battle!;
         Assert.Equal(left.Events, right.Events);
@@ -115,27 +102,25 @@ public sealed class BraceReplayTests
     public void AConfirmationCannotBeMovedToAnotherPartnerOrOverrideTheCost()
     {
         var run = PartyReplayTests.Fight(3);
+        var journal = PartyHistory.Journal(run);
         var offer = Offer(run);
-        Assert.True(run.Play(new PartyDecision.Confirm(offer.Partner, run.Pending!.Number)));
-        using var buffer = new MemoryStream();
-        PartyReplay.Write(buffer, run);
-        var json = JsonNode.Parse(buffer.ToArray())!;
-        var action = json["Actions"]!.AsArray()[^2]!.AsObject();
+        var reply = new PartyDecision.Confirm(offer.Partner, run.Pending!.Number);
+        Assert.True(run.Play(reply));
+        var action = JsonSerializer.SerializeToNode<PartyDecision>(offer, DecisionCodec.Options)!.AsObject();
         Assert.Equal("brace", action["party"]!.GetValue<string>());
-        void Reject()
+        void RejectPartner(int partner)
         {
-            using var stream = new MemoryStream(Encoding.UTF8.GetBytes(json.ToJsonString()));
-            Assert.Throws<InvalidDataException>(() => PartyReplay.Read(stream));
+            var batch = new NetworkCommit(reply.Seat, Guid.NewGuid(), $"yes-{Guid.NewGuid():N}",
+                [offer with { Partner = partner }, reply]);
+            Assert.Throws<InvalidDataException>(() => journal.Append(batch));
         }
 
-        action["Partner"] = (offer.Partner + 1) % 3;
-        Reject();
-        action["Partner"] = offer.Seat;
-        Reject();
+        RejectPartner((offer.Partner + 1) % 3);
+        RejectPartner(offer.Seat);
         action.Remove("Partner");
-        Reject();
+        Assert.Throws<JsonException>(() => action.Deserialize<PartyDecision>(DecisionCodec.Options));
         action["Partner"] = offer.Partner;
         action["Cost"] = 0;
-        Reject();
+        Assert.Throws<JsonException>(() => action.Deserialize<PartyDecision>(DecisionCodec.Options));
     }
 }

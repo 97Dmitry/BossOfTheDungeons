@@ -11,7 +11,7 @@ public sealed class ProtocolSerializationTests
 {
     private static readonly JsonSerializerOptions Json = ServerOptions();
     private static readonly JoinRequest Guest = new("Ива", CharacterClassEnum.Mage);
-    private static readonly GameRequest Move = new(Guid.NewGuid(), 1, 0, Guid.NewGuid(), "guard");
+    private static readonly GameRequest Move = new(Guid.NewGuid(), 1, 0, Guid.NewGuid(), "guard", Sequence: 42);
 
     private static JsonSerializerOptions ServerOptions()
     {
@@ -41,10 +41,19 @@ public sealed class ProtocolSerializationTests
     [InlineData("revision")]
     [InlineData("id")]
     [InlineData("action")]
-    public void CommandsRequireIdentityRevisionAndMenuKey(string field)
+    [InlineData("sequence")]
+    public void CommandsRequireIdentityRevisionScreenAndMenuKey(string field)
     {
         var payload = Payload(Move);
         Assert.True(payload.Remove(field));
+        Assert.Throws<JsonException>(() => payload.Deserialize<GameRequest>(Json));
+    }
+
+    [Fact]
+    public void ACommandCannotReplaceTheScreenNumberWithNull()
+    {
+        var payload = Payload(Move);
+        payload["sequence"] = null;
         Assert.Throws<JsonException>(() => payload.Deserialize<GameRequest>(Json));
     }
 
@@ -71,7 +80,7 @@ public sealed class ProtocolSerializationTests
     {
         var join = Payload(new { Guest.Name, Guest.Class, Guest.Protocol, Guest.Rules, Guest.Edition });
         Assert.Equal(Guest, join.Deserialize<JoinRequest>(Json));
-        var command = Payload(new { Move.Attempt, Move.Generation, Move.Revision, Move.Id, Move.Action });
+        var command = Payload(new { Move.Attempt, Move.Generation, Move.Revision, Move.Id, Move.Action, Move.Sequence });
         Assert.Equal(Move, command.Deserialize<GameRequest>(Json));
 
         var stamp = new TransferStamp(Guid.NewGuid(), Move.Attempt, 14, 2, 0, 1, "digest");
@@ -173,10 +182,16 @@ public sealed class ProtocolSerializationTests
 
         var missingEdition = new { Guest.Name, Guest.Class, Guest.Protocol, Guest.Rules };
         await Assert.ThrowsAsync<HubException>(() => client.InvokeAsync<Reply>("Join", missingEdition, token));
-        var injected = new { Move.Attempt, Move.Generation, Move.Revision, Move.Id, Move.Action, decision = "attack" };
+        var missingScreen = new { Move.Attempt, Move.Generation, Move.Revision, Move.Id, Move.Action };
+        await Assert.ThrowsAsync<HubException>(() => client.InvokeAsync<Reply>("Send", missingScreen, token));
+        var injected = new { Move.Attempt, Move.Generation, Move.Revision, Move.Id, Move.Action, Move.Sequence, decision = "attack" };
         await Assert.ThrowsAsync<HubException>(() => client.InvokeAsync<Reply>("Send", injected, token));
 
-        foreach (var invalid in new[] { Guest with { Protocol = 0 }, Guest with { Protocol = 2 }, Guest with { Rules = 0 }, Guest with { Edition = 0 } })
+        foreach (var invalid in new[]
+        {
+            Guest with { Protocol = 0 }, Guest with { Protocol = RoomProtocol.Version - 1 },
+            Guest with { Rules = 0 }, Guest with { Edition = 0 }
+        })
         {
             var refusal = await client.InvokeAsync<Reply>("Join", invalid, token);
             Assert.False(refusal.Accepted);

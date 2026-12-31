@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
-using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 using BossOfTheDungeons.Application.Chronicle;
 using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Battles;
@@ -10,13 +11,33 @@ using BossOfTheDungeons.Domain.Equipment;
 using BossOfTheDungeons.Domain.Expeditions;
 using BossOfTheDungeons.Domain.Heroes;
 using BossOfTheDungeons.Infrastructure.Persistence.Model;
-using BossOfTheDungeons.Infrastructure.Persistence.Serialization;
 using Microsoft.EntityFrameworkCore;
 
 namespace BossOfTheDungeons.Infrastructure.Persistence;
 
 internal sealed class ChronicleRepository(SaveDbContext db)
 {
+    // JSON is confined to compound values inside SQLite columns.
+    private static readonly JsonSerializerOptions Fields = new()
+    {
+        MaxDepth = 8,
+        AllowDuplicateProperties = false,
+        RespectRequiredConstructorParameters = true,
+        RespectNullableAnnotations = true,
+        IgnoreReadOnlyProperties = true,
+        TypeInfoResolver = new DefaultJsonTypeInfoResolver { Modifiers = { RequireStoredFields } },
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        Converters = { new JsonStringEnumConverter(allowIntegerValues: false) }
+    };
+
+    // A missing value must not inherit a constructor default meant for a new game.
+    private static void RequireStoredFields(JsonTypeInfo contract)
+    {
+        if (contract.Kind != JsonTypeInfoKind.Object) return;
+        foreach (var field in contract.Properties)
+            if (field.Set != null) field.IsRequired = true;
+    }
+
     private static InvalidDataException Corrupt() => new("Нарушена структура хроники.");
 
     internal RunBook Read()
@@ -34,8 +55,8 @@ internal sealed class ChronicleRepository(SaveDbContext db)
         int bytes = 0;
         T Decode<T>(string text)
         {
-            bytes = Projection.CheckSize((long)bytes + Encoding.UTF8.GetByteCount(text));
-            return Projection.Decode<T>(text, RunBookJson.Options);
+            bytes = Projection.AddBytes(bytes, text);
+            return Projection.Decode<T>(text, Fields);
         }
 
         var attempts = ImmutableArray.CreateBuilder<Attempt>();
@@ -68,18 +89,28 @@ internal sealed class ChronicleRepository(SaveDbContext db)
         return ValidateChronicle(book);
     }
 
-    private static string Encode<T>(T value) => JsonSerializer.Serialize(value, RunBookJson.Options);
-
     private static RunBook ValidateChronicle(RunBook book)
     {
-        RunBookJson.Validate(book);
-        Projection.CheckSize(JsonSerializer.SerializeToUtf8Bytes(book, RunBookJson.Options).Length);
+        if (book.Version != RunBook.Empty.Version || book.Attempts.IsDefault || book.Records.IsDefault ||
+            book.Attempts.Length > RunBook.Limit || book.Attempts.Any(a => a is not { Valid: true }) ||
+            book.Attempts.DistinctBy(a => a.Id).Count() != book.Attempts.Length ||
+            book.Records.Any(r => r is not { Valid: true }) ||
+            book.Records.DistinctBy(r => r.Group).Count() != book.Records.Length ||
+            !book.Achievements.All(Enum.IsDefined) || !book.Knowledge.Valid) throw Corrupt();
         return book;
     }
 
     internal void Write(RunBook book)
     {
         ValidateChronicle(book);
+        int bytes = 0;
+        string Encode<T>(T value)
+        {
+            var text = JsonSerializer.Serialize(value, Fields);
+            bytes = Projection.AddBytes(bytes, text);
+            return text;
+        }
+
         // The archive has a separate lifetime and can be explicitly cleared
         // even when a damaged header prevents it from being read.
         db.Attempts.ExecuteDelete();

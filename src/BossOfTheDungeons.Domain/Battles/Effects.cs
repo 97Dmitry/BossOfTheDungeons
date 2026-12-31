@@ -50,8 +50,6 @@ public sealed class Effects
         return burn;
     }
 
-    internal int ConsumeWeakestDoses(int limit, bool requireAll = false) => TakeDoses(limit, requireAll).Length;
-
     internal Effect[] TakeDoses(int limit, bool requireAll = false)
     {
         var doses = _active.Where(e => e.Kind == Status.Poison)

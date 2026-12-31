@@ -41,8 +41,7 @@ public sealed partial class PartyProcessTests
             }
 
             static GameRequest Choose(RoomView view, string prefix) =>
-                new(view.Attempt, view.Generation, view.Revision, Guid.NewGuid(),
-                    Assert.Single(view.Choices, c => c.Id.StartsWith(prefix, StringComparison.Ordinal)).Id, Sequence: view.Sequence);
+                view.Request(Assert.Single(view.Choices, c => c.Id.StartsWith(prefix, StringComparison.Ordinal)).Id);
 
             GameRequest consent;
             await using (var guest = await PartyClient.ConnectAsync(endpoint, pin,

@@ -1,7 +1,7 @@
 using System.Collections.Immutable;
-using System.Text;
 using System.Text.Json;
 using BossOfTheDungeons.Application.Journals;
+using BossOfTheDungeons.Contracts.Replays;
 using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Parties;
 using BossOfTheDungeons.Infrastructure.Persistence.Model;
@@ -47,7 +47,7 @@ internal sealed partial class JournalRepository
                 if (item.Attempt != row.Attempt || item.Position != batch.Count + 1 || batch.Count >= 5 ||
                     ++count > Campaign.DecisionLimit)
                     throw new InvalidDataException("Нарушен порядок решений сетевого отряда.");
-                bytes = Projection.CheckSize((long)bytes + Encoding.UTF8.GetByteCount(item.Payload));
+                bytes = Projection.AddBytes(bytes, item.Payload);
                 batch.Add(Projection.Decode<PartyDecision>(item.Payload));
                 more = actions.MoveNext();
             }
@@ -58,7 +58,7 @@ internal sealed partial class JournalRepository
         if (more || revision != commits.Length)
             throw new InvalidDataException("Длина сетевого журнала не совпала с ревизией.");
 
-        if (owner.Transfer != null) Projection.CheckSize((long)bytes + Encoding.UTF8.GetByteCount(owner.Transfer));
+        if (owner.Transfer != null) Projection.AddBytes(bytes, owner.Transfer);
         var transfer = owner.Transfer == null ? null : Projection.Decode<TransferStamp>(owner.Transfer);
         return NetworkJournal.Rehydrate(NetworkJournalJson.Instance, row.Attempt, row.Seed, roster, owner.Generation,
             owner.Host, Projection.Parse<HostStatus>(owner.Status), transfer, commits, owner.Digest);
@@ -71,11 +71,11 @@ internal sealed partial class JournalRepository
         if (previous == null && Header("network") is { } row) previous = Network(row);
         var (digest, bytes) = NetworkJournalJson.Measure(journal);
         Projection.CheckSize(bytes);
-        string? transfer = journal.Transfer == null ? null : JsonSerializer.Serialize(journal.Transfer, Replay.Options);
+        string? transfer = journal.Transfer == null ? null : JsonSerializer.Serialize(journal.Transfer, DecisionCodec.Options);
         string status = journal.Status.ToString();
         if (previous == null)
         {
-            Insert(new(journal.AttemptId, "network", PartyReplay.CurrentVersion, PartyReplay.CurrentRevision,
+            Insert(new(journal.AttemptId, "network", RulesEdition.Version, RulesEdition.Party,
                 journal.Seed, journal.Roster.Count, null, null, null), journal.Roster);
             db.Owners.Add(new(journal.AttemptId, NetworkJournalJson.CurrentVersion, journal.Generation,
                 journal.HostSeat, status, transfer, journal.Revision, digest));
@@ -102,7 +102,7 @@ internal sealed partial class JournalRepository
             var commit = journal.Commits[i];
             db.Commits.Add(new(i + 1, journal.AttemptId, commit.Seat, commit.RequestId, commit.ActionId));
             db.Decisions.AddRange(commit.Decisions.Select((step, index) =>
-                new DecisionRow(journal.AttemptId, i + 1, index + 1, JsonSerializer.Serialize(step, Replay.Options))));
+                new DecisionRow(journal.AttemptId, i + 1, index + 1, JsonSerializer.Serialize(step, DecisionCodec.Options))));
         }
         Cursor = new(journal, journal.Revision, 0);
     }

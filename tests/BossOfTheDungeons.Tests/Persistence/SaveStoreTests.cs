@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text;
 using Microsoft.Data.Sqlite;
 
 namespace BossOfTheDungeons.Tests.Persistence;
@@ -50,7 +49,7 @@ public sealed class SaveStoreTests : IDisposable
         Assert.Equal("delete", store.Sql("PRAGMA journal_mode"));
         Assert.Equal("ok", store.Sql("PRAGMA integrity_check"));
         Assert.Null(store.Sql("PRAGMA foreign_key_check"));
-        Assert.Equal("2", store.Sql("PRAGMA user_version"));
+        Assert.Equal("3", store.Sql("PRAGMA user_version"));
         Assert.Equal("424F5444", store.Sql("SELECT printf('%08X', application_id) FROM pragma_application_id")); // BOTD
         var file = Assert.Single(_directory.EnumerateFiles("*", SearchOption.AllDirectories));
         Assert.Equal(store.Location, file.FullName);
@@ -190,17 +189,15 @@ public sealed class SaveStoreTests : IDisposable
         Assert.Equal(["db.system.name", "db.operation.name", "error.type"], observed.TagObjects.Select(tag => tag.Key));
     }
 
-    [Fact]
-    public void MissingHistoryOrRosterRowsCannotSilentlyChangeTheRun()
+    [Theory]
+    [InlineData("PRAGMA foreign_keys=OFF; DELETE FROM hero WHERE seat=1")]
+    [InlineData("DELETE FROM decision WHERE position=2")]
+    public void MissingHistoryOrRosterRowsCannotSilentlyChangeTheRun(string damage)
     {
         var store = Store;
-        var party = PartyReplayTests.Fight(3);
-        store.WriteParty(party);
-        store.Sql("DELETE FROM hero WHERE seat=1");
-        Assert.Throws<InvalidDataException>(store.ReadParty);
-        store.WriteParty(party);
-        store.Sql("DELETE FROM decision WHERE position=2");
-        Assert.Throws<InvalidDataException>(store.ReadParty);
+        store.CreateNetwork(PartyHistory.Journal(PartyReplayTests.Fight(3)));
+        store.Sql(damage);
+        Assert.Throws<InvalidDataException>(store.ReadNetwork);
         Assert.Throws<InvalidDataException>(store.ReadForReview);
     }
 
@@ -228,11 +225,11 @@ public sealed class SaveStoreTests : IDisposable
     }
 
     [Fact]
-    public void ExistingJsonIsNeitherReadNorConverted()
+    public void AnUnrelatedFileSurvivesAnAttemptToSaveAtItsPath()
     {
         var store = new SaveStore(Path.Combine(_directory.FullName, "unrelated.json"));
         var run = Campaign.Start("Лис", CharacterClassEnum.Mage, 7);
-        using (var file = File.Create(store.Location)) Replay.Write(file, run);
+        File.WriteAllText(store.Location, """{"theme":"dark"}""");
         var original = File.ReadAllBytes(store.Location);
         Assert.Throws<InvalidDataException>(store.Read);
         Assert.Throws<InvalidDataException>(store.ReadForReview);
@@ -260,6 +257,7 @@ public sealed class SaveStoreTests : IDisposable
     }
 
     [Theory]
+    [InlineData("PRAGMA user_version = 2")]
     [InlineData("PRAGMA user_version = 99")]
     [InlineData("PRAGMA application_id = 123")]
     public void AnUnknownSchemaIsRefusedWithoutModifyingIt(string change)
@@ -281,7 +279,7 @@ public sealed class SaveStoreTests : IDisposable
         var run = Campaign.Start("Лис", CharacterClassEnum.Mage, 7);
         store.Write(run);
         store.WriteChronicle(RunBook.Empty.Record(run));
-        string valid = Projection.Encode(store.ReadChronicle().Write);
+        string valid = store.Sql("SELECT start FROM attempt")!;
         Assert.DoesNotContain("Actions", valid);
         Assert.DoesNotContain(store.Location, valid);
         store.Sql("UPDATE chronicle SET version=99");
@@ -298,28 +296,29 @@ public sealed class SaveStoreTests : IDisposable
     }
 
     [Theory]
-    [InlineData("\"Version\":2,", "\"Version\":1,")]
-    [InlineData("\"Gates\":\"None\"", "\"Gates\":\"Unknown\"")]
-    [InlineData("\"Mines\":\"None\"", "\"Mines\":\"Keep\"")]
-    [InlineData("\"Seed\":7,", "")]
-    [InlineData("\"Attempts\":[", "\"Attempts\":[null,")]
-    [InlineData("\"Enemies\":[]", "\"Enemies\":[\"Unknown\"]")]
-    [InlineData("\"Skills\":[]", "\"Skills\":null")]
-    [InlineData("\"Achievements\":[]", "\"Achievements\":[],\"Achievements\":[]")]
-    public void InvalidChronicleProjectionsAreRejected(string part, string replacement)
+    [InlineData("UPDATE attempt SET names = json_set(names, '$.Gates', 'Unknown')")]
+    [InlineData("UPDATE attempt SET names = json_set(names, '$.Mines', 'Keep')")]
+    [InlineData("UPDATE attempt SET start = json_remove(start, '$.Seed')")]
+    [InlineData("UPDATE attempt SET start = json_remove(start, '$.PartySize')")]
+    [InlineData("UPDATE attempt SET names = json_remove(names, '$.Mines')")]
+    [InlineData("UPDATE attempt SET start = json_set(start, '$.Class', 'Unknown')")]
+    [InlineData("UPDATE attempt SET start = json_set(start, '$.Seed', NULL)")]
+    [InlineData("UPDATE attempt SET start = replace(start, '{', '{\"Seed\":7,')")]
+    [InlineData("UPDATE attempt SET start = json_set(start, '$.Gold', 999)")]
+    [InlineData("DELETE FROM attempt")]
+    public void ACorruptAttemptCannotSupplyMissingOrUnexpectedValues(string damage)
     {
         var run = Campaign.Start("Лис", CharacterClassEnum.Mage, 7);
-        string valid = Projection.Encode(RunBook.Empty.Record(run).Write);
-        Assert.Contains(part, valid);
-        using var input = new MemoryStream(Encoding.UTF8.GetBytes(valid.Replace(part, replacement)));
-        Assert.Throws<InvalidDataException>(() => RunBookJson.Read(input));
+        Store.WriteChronicle(RunBook.Empty.Record(run));
+        Store.Sql(damage);
+        Assert.Throws<InvalidDataException>(Store.ReadChronicle);
     }
 
     [Fact]
-    public void OversizedPayloadIsRejectedBeforeWriting()
+    public void ThePayloadLimitCountsUtf8BytesAcrossRows()
     {
-        var error = Assert.Throws<InvalidDataException>(() =>
-            Projection.Encode(stream => stream.SetLength(Projection.MaxBytes + 1)));
-        Assert.Contains("велик", error.Message);
+        int nearLimit = Projection.MaxBytes - 2;
+        Assert.Equal(Projection.MaxBytes, Projection.AddBytes(nearLimit, "Я"));
+        Assert.Throws<InvalidDataException>(() => Projection.AddBytes(nearLimit, "Я!"));
     }
 }

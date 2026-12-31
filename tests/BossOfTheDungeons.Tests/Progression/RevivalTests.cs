@@ -1,18 +1,11 @@
-using static BossOfTheDungeons.Tests.Progression.PartyCampaignTests;
+using BossOfTheDungeons.Tests.Persistence;
 using static BossOfTheDungeons.Domain.Heroes.CharacterClassEnum;
+using static BossOfTheDungeons.Tests.Progression.PartyCampaignTests;
 
 namespace BossOfTheDungeons.Tests.Progression;
 
 public sealed class RevivalTests
 {
-    private static PartyCampaign Load(PartyCampaign run)
-    {
-        using var buffer = new MemoryStream();
-        PartyReplay.Write(buffer, run);
-        buffer.Position = 0;
-        return PartyReplay.Read(buffer);
-    }
-
     private static void PlayUntilOpportunity(PartyCampaign run)
     {
         while (run.Battle is { } battle)
@@ -50,7 +43,7 @@ public sealed class RevivalTests
             Agree(run, new Decision.Enter(depth == Dungeon.BossInterval ? Route.Boss : Route.Treasury));
             PlayUntilOpportunity(run);
         }
-        run = Load(run);
+        run = PartyHistory.Reload(run);
         if (item == Rescue.Spark)
         {
             Assert.Equal(item, run.Shops[0].RescueOffer);
@@ -59,7 +52,7 @@ public sealed class RevivalTests
             Assert.True(run.Play(purchase));
             Assert.False(run.Play(purchase));
             Assert.Equal(gold - Rescues.Price(item), run.Heroes[0].Gold);
-            run = Load(run);
+            run = PartyHistory.Reload(run);
             Assert.Null(run.Shops[0].RescueOffer);
             Agree(run, new Decision.Enter(Route.Treasury));
             PlayUntilOpportunity(run);
@@ -111,7 +104,9 @@ public sealed class RevivalTests
             Assert.False(run.Play(new PartyDecision.Confirm(1, number)));
             Assert.True(run.Play(new PartyDecision.Confirm(0, number)));
             Assert.False(run.ResolvedCombat);
-            var restored = Load(run);
+            var restored = PartyHistory.Replay(run);
+            Assert.Equal([0], restored.Pending!.Confirmed);
+            Assert.True(restored.Play(new PartyDecision.Decline(respondent, number)));
             Assert.Null(restored.Pending);
             Assert.False(restored.Play(new PartyDecision.Confirm(2, number)));
             Assert.Equal(1, restored.Heroes[0].Count(item));
@@ -136,7 +131,7 @@ public sealed class RevivalTests
             var revived = Assert.Single((run.Battle ?? run.LastBattle)!.Events, e => e.Event.Kind == EventKind.Revived);
             Assert.Equal((0, 2, offer.Life), (revived.Event.Owner, revived.Seat, revived.Event.Amount));
         }
-        var copy = Load(run);
+        var copy = PartyHistory.Replay(run);
         Assert.Equal(run.ResolvedCombat, copy.ResolvedCombat);
         Assert.Equal(run.History, copy.History);
         Assert.Equal(run.Leader, copy.Leader);
@@ -218,7 +213,7 @@ public sealed class RevivalTests
         Assert.Equal(Rescue.Seal, Assert.Single(run.LastReturns[1]!.Cargo.RescueItems));
         Assert.Empty(run.Cargo[1].RescueItems);
         Assert.Equal(seals + 1, run.Heroes[1].Count(Rescue.Seal));
-        Assert.Equal(seals + 1, Load(run).Heroes[1].Count(Rescue.Seal));
+        Assert.Equal(seals + 1, PartyHistory.Reload(run).Heroes[1].Count(Rescue.Seal));
     }
 
     [Fact]
@@ -265,7 +260,7 @@ public sealed class RevivalTests
         }
         Assert.True(raised);
         Assert.True(run.LastReturned);
-        foreach (var result in new[] { run, Load(run) })
+        foreach (var result in new[] { run, PartyHistory.Reload(run) })
         {
             Assert.Equal(0, result.Leader);
             Assert.Equal(before, result.Heroes.Select(h => (h.LifeFraction, h.Gold, h.Flasks)));

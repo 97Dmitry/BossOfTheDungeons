@@ -46,7 +46,7 @@ public sealed class ReceiveHandoffTests
             else Disk = journal;
         }
 
-        public SavedRun? ReadForReview() => FailReview || Disk == null ? null : new(Party: Disk.Restore(), Network: Disk);
+        public SavedRun? ReadForReview() => FailReview || Disk == null ? null : new SavedRun(Disk);
         public RunBook ReadChronicle() => Book;
         public void WriteChronicle(RunBook book) => Book = FailChronicle ? throw new UnauthorizedAccessException() : book;
     }

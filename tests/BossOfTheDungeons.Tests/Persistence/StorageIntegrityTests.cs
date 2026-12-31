@@ -119,11 +119,24 @@ public sealed class StorageIntegrityTests : IDisposable
     }
 
     [Fact]
-    public void LocalPartyDoesNotRequireANetworkOwnerOrAnExistingChronicle()
+    public void AHostJournalCanBeInspectedBeforeTheFirstChronicleUpdate()
     {
         var party = PartyReplayTests.Fight(3);
-        Store.WriteParty(party);
-        Assert.Equal(new SaveInspection(3, party.History.Count, null, 0, 0), Store.CheckIntegrity());
+        var journal = PartyHistory.Journal(party);
+        Store.CreateNetwork(journal);
+        Assert.Equal(new SaveInspection(3, party.History.Count, journal.Revision, 0, 0), Store.CheckIntegrity());
+    }
+
+    [Fact]
+    public void APartyWithoutAHostJournalCannotBeSavedOrReviewed()
+    {
+        var store = Store;
+        var party = PartyCampaign.Start([new("Лис", CharacterClassEnum.Shadow), new("Ива", CharacterClassEnum.Mage)], 37);
+        store.CreateNetwork(NetworkJournal.Start(NetworkJournalJson.Instance, party));
+        const string changeKind = "UPDATE campaign SET kind='party', history_length=0";
+        Assert.Equal(19, Assert.Throws<Microsoft.Data.Sqlite.SqliteException>(() => store.Sql(changeKind)).SqliteErrorCode);
+        Corrupt(store, "DELETE FROM network_owner; " + changeKind);
+        Assert.Throws<InvalidDataException>(store.ReadNetwork);
     }
 
     [Theory]

@@ -1,9 +1,9 @@
 using BossOfTheDungeons.Application.Rooms.Contracts;
 using BossOfTheDungeons.Application.Sessions;
 using BossOfTheDungeons.Application.Workshop;
+using BossOfTheDungeons.Infrastructure.Persistence.Serialization;
 using BossOfTheDungeons.Presentation.Campaigns;
 using BossOfTheDungeons.Presentation.Parties;
-using BossOfTheDungeons.Infrastructure.Persistence.Serialization;
 
 namespace BossOfTheDungeons.Cli.Multiplayer;
 
@@ -47,8 +47,7 @@ internal static partial class NetworkGame
                     if (code != null) return code.Value;
                     if (view.Offer is { } offered)
                     {
-                        var cancel = await client.SendAsync(new(view.Attempt, view.Generation, view.Revision,
-                            Guid.NewGuid(), $"cancel-{offered.Id:N}"));
+                        var cancel = await client.SendAsync(view.Request($"cancel-{offered.Id:N}"));
                         if (cancel.State != null) terminal.Update(cancel.State);
                     }
                     else return 0;

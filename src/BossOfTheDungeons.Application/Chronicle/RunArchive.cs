@@ -10,14 +10,13 @@ public sealed class RunArchive(IChronicleStore store)
     public void Load() => CaptureStorageError(() => Book = store.ReadChronicle());
 
     public void Update(Campaign saved) => CaptureStorageError(() => Record(book => book.Record(saved)));
-    public void Update(PartyCampaign saved) => CaptureStorageError(() => Record(book => book.Record(saved)));
 
     public void Update(PartyCampaign saved, NetworkJournal journal) => CaptureStorageError(() => Record(book => book.Record(saved, journal)));
 
     public void Retry() => CaptureStorageError(() =>
     {
         var saved = store.ReadForReview() ?? throw new InvalidDataException("Нет сохранённого похода.");
-        Record(book => saved.Party is { } party ? book.Record(party, saved.Network) : book.Record(saved.Solo!));
+        Record(book => saved.Party is { } party ? book.Record(party, saved.Network!) : book.Record(saved.Solo!));
     });
 
     private void Record(Func<RunBook, RunBook> update)

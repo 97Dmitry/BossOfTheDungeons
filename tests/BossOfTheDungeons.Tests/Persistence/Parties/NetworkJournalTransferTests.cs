@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using BossOfTheDungeons.Contracts.Replays;
 using BossOfTheDungeons.Tests.Progression;
 using BossOfTheDungeons.Tests.Simulation;
 
@@ -248,7 +249,7 @@ public sealed class NetworkJournalTransferTests : IDisposable
         string Checksum()
         {
             doc["Digest"] = "";
-            return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(doc, Replay.Options)));
+            return Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(doc, DecisionCodec.Options)));
         }
         Assert.Equal(waiting.Digest, Checksum());
         Guid other = Guid.NewGuid();

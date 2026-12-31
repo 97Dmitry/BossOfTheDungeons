@@ -190,9 +190,8 @@ public sealed partial class PartyTerminal
                             _notice = "Проверьте выбор · Enter подтвердить";
                             continue;
                         }
-                        var request = new GameRequest(view.Attempt, view.Generation, view.Revision,
-                            Guid.NewGuid(), view.Choices[index].Id, input.Key == Key.Help || view.Choices[index].PreviewOnly(),
-                            view.Sequence);
+                        var choice = view.Choices[index];
+                        var request = view.Request(choice.Id, input.Key == Key.Help || choice.PreviewOnly());
                         if (TakeOver(request)) return true;
                         if (!request.Preview && request.Action.StartsWith("handoff:", StringComparison.Ordinal)
                             && confirmation != request.Action)

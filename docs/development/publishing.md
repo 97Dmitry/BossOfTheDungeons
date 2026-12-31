@@ -156,7 +156,7 @@ dotnet test --project tests/BossOfTheDungeons.Tests -c Release --filter-namespac
 - [Отряд из четырёх](../../tests/BossOfTheDungeons.Tests/Network/SignalR/PartyConnectionTests.cs)
   играет один сценарий напрямую и через ретранслятор. После обрыва ответа
   на покупку герой возвращается и повторяет запрос без второго списания.
-  Итог боя и журнал сверяются с локальным движком.
+  Итог боя и журнал сверяются с [расчётом тех же команд в ядре](architecture.md#как-измерить-отклик-комнаты).
 - [Отдельные процессы](../../tests/BossOfTheDungeons.Tests/Network/Processes/PartyProcessTests.Relay.cs)
   передают хост во время боя и восстанавливаются после аварийной остановки
   ретранслятора. В обоих случаях отряд продолжает бой до победы.

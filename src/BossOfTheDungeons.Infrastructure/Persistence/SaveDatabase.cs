@@ -8,7 +8,7 @@ namespace BossOfTheDungeons.Infrastructure.Persistence;
 internal sealed class SaveDatabase : IDisposable
 {
     private const long ApplicationId = 0x424F5444; // BOTD
-    private const long Edition = 2;
+    private const long Edition = 3;
     private readonly SqliteConnection _connection;
     private readonly SaveDbContext _context;
     internal JournalRepository Journal { get; }
@@ -40,7 +40,7 @@ internal sealed class SaveDatabase : IDisposable
             }
             if (Scalar("PRAGMA application_id") is not ApplicationId ||
                 Scalar("PRAGMA user_version") is not Edition)
-                throw new InvalidDataException("Этот файл не подходит. Выберите сохранение SQLite текущей версии игры.");
+                throw new InvalidDataException("Этот файл не подходит. Выберите сохранение SQLite текущей версии игры. Для нового похода укажите свободный путь через --save.");
             if (Scalar("PRAGMA journal_mode") is not "delete" || Scalar("PRAGMA synchronous") is not 2L ||
                 Scalar("PRAGMA foreign_keys") is not 1L)
                 throw new InvalidDataException("Настройки SQLite не позволяют безопасно сохранить поход. Откройте резервную копию или выберите новый файл.");

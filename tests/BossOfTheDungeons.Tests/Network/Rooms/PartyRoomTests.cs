@@ -41,7 +41,7 @@ public sealed class PartyRoomTests
     private GameRequest Request(string who, string action, bool preview = false)
     {
         var view = who == Owner ? _room.HostView() : _guest;
-        return new(view.Attempt, view.Generation, view.Revision, Guid.NewGuid(), action, preview);
+        return view.Request(action, preview);
     }
 
     private GameRequest Pick(string who, string prefix)
@@ -63,6 +63,7 @@ public sealed class PartyRoomTests
     {
         var bought = Take(Guest, "skill:Cover");
         var query = Assert.IsType<GameRequest>(PartyTerminal.Parse(_guest, $"!{bought.Id:N}"));
+        Assert.Equal(_guest.Sequence, query.Sequence);
         Assert.Equal(1, _room.Send(Guest, query).AppliedAt);
         Assert.False(_room.Send(Owner, query).Accepted);
         Assert.Single(_disk!.Commits);
@@ -182,7 +183,9 @@ public sealed class PartyRoomTests
         Take(Owner, "resume-");
         Assert.False(_room.Send(Guest, command).Accepted);
         Take(Guest, "resume-");
-        Assert.True(_room.Send(Guest, command).Accepted);
+        Assert.False(_room.Send(Guest, command).Accepted);
+        Assert.Empty(_disk.Commits);
+        Take(Guest, "skill:Cover");
         Assert.Equal(2, _disk.Restore().Heroes[1].Gold);
     }
 
@@ -241,7 +244,7 @@ public sealed class PartyRoomTests
     [Fact]
     public void SameActionAndRevisionCannotRetargetAnOldScreenAfterAVote()
     {
-        var request = Pick(Guest, "skill:Cover") with { Sequence = _guest.Sequence };
+        var request = Pick(Guest, "skill:Cover");
         Take(Owner, "enter:shelter");
         Take(Owner, "no-");
         Assert.Equal(request.Revision, _guest.Revision);

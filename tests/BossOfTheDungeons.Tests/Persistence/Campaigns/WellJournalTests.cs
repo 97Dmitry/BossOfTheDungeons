@@ -1,5 +1,4 @@
 using System.Text;
-using System.Text.Json;
 using BossOfTheDungeons.Contracts.Replays;
 using BossOfTheDungeons.Tests.Interface;
 using BossOfTheDungeons.Tests.Simulation;
@@ -109,9 +108,7 @@ public sealed class WellJournalTests
         store.Write(run);
         Assert.Equal(run.CacheResult, store.Read()!.CacheResult);
 
-        var journal = JsonSerializer.Deserialize<Replay>(store.Journal!, Replay.Options)!;
-        var duplicate = journal with { Actions = [.. journal.Actions, new Decision.Cache(true)] };
-        store.Journal = JsonSerializer.SerializeToUtf8Bytes(duplicate, Replay.Options);
+        store.Journal = DecisionCodec.Encode([.. run.History, new Decision.Cache(true)]);
         Assert.Throws<InvalidDataException>(() => store.Read());
         Assert.Throws<InvalidDataException>(() => store.ReadForReview());
     }

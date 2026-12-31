@@ -85,14 +85,14 @@ internal static class PartyReview
                 detail = PartyBattleView.Build(ReplayThrough(selected - 1).Battle!, seat, new PartyCommand(seat, act.Action));
             }
             else if (selected == 0)
-                detail = PartyLobbyView.Build(new PartyLobby(source), seat, readOnly: true);
+                detail = PartyLobbyView.Build(source);
             else
             {
                 var run = ReplayThrough(selected);
                 var fight = run.Pending?.Decision is PartyDecision.Revive or PartyDecision.Brace ? null :
                     run.Battle ?? (run.ResolvedCombat ? run.LastBattle : null);
                 detail = fight != null ? PartyBattleView.Build(fight, seat) :
-                    new PartyCampView(run, seat, readOnly: true).Page;
+                    PartyCampView.Build(run, seat);
             }
             menu.Choose(detail with
             {

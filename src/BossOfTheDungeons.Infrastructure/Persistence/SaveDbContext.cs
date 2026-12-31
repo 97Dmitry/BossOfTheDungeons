@@ -31,7 +31,7 @@ internal sealed class SaveDbContext(SqliteConnection connection) : DbContext
         campaign.ToTable("campaign", table =>
         {
             table.HasCheckConstraint("single_campaign", "slot = 1");
-            table.HasCheckConstraint("campaign_kind", "kind IN ('solo','party','network')");
+            table.HasCheckConstraint("campaign_kind", "kind IN ('solo','network')");
             table.HasCheckConstraint("party_size", "party_size BETWEEN 1 AND 4 AND (kind = 'solo') = (party_size = 1)");
             table.HasCheckConstraint("solo_rules", "(mode IS NOT NULL) = (kind = 'solo') AND (challenge IS NOT NULL) = (kind = 'solo')");
             table.HasCheckConstraint("history_length",

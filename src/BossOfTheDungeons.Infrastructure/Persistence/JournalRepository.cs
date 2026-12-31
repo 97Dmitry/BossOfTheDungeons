@@ -1,12 +1,11 @@
-using System.Text;
 using System.Text.Json;
 using BossOfTheDungeons.Application.Journals;
 using BossOfTheDungeons.Application.Ports;
+using BossOfTheDungeons.Contracts.Replays;
 using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Heroes;
 using BossOfTheDungeons.Domain.Parties;
 using BossOfTheDungeons.Infrastructure.Persistence.Model;
-using BossOfTheDungeons.Infrastructure.Persistence.Serialization;
 using Microsoft.EntityFrameworkCore;
 
 namespace BossOfTheDungeons.Infrastructure.Persistence;
@@ -27,24 +26,12 @@ internal sealed partial class JournalRepository(SaveDbContext db)
         return run;
     }
 
-    internal PartyCampaign? ReadParty()
-    {
-        if (Header("party") is not { } row) return null;
-        var party = Party(row, out int bytes);
-        // Cancelling an unfinished proposal may append a new refusal.
-        Cursor = new(party, party.History.Count, bytes);
-        party.CancelPending();
-        return party;
-    }
-
     internal SavedRun? ReadForReview()
     {
         var row = Header();
         if (row == null) return null;
-        if (row.Kind == "solo") return new SavedRun(Solo: Solo(row, out _));
-        if (row.Kind == "party") return new SavedRun(Party: Party(row, out _));
-        var journal = Network(row);
-        return new SavedRun(Party: journal.Restore(), Network: journal);
+        if (row.Kind == "solo") return new SavedRun(Solo(row, out _));
+        return new SavedRun(Network(row));
     }
 
     private CampaignRow? Header(string? expected = null)
@@ -56,7 +43,7 @@ internal sealed partial class JournalRepository(SaveDbContext db)
                 throw new InvalidDataException("В базе отсутствует заголовок похода.");
             return null;
         }
-        if (row.Kind is not ("solo" or "party" or "network") || expected != null && row.Kind != expected)
+        if (row.Kind is not ("solo" or "network") || expected != null && row.Kind != expected)
             throw new InvalidDataException("Это сохранение другого режима. Проверьте, выбран ли файл одиночного похода или отряда.");
         if (row.Version != RulesEdition.Version)
             throw new InvalidDataException($"Версия журнала {row.Version} несовместима с игрой.");
@@ -83,59 +70,23 @@ internal sealed partial class JournalRepository(SaveDbContext db)
     private Campaign Solo(CampaignRow row, out int bytes)
     {
         var hero = Roster(row)[0];
-        var header = new Replay(row.Version, row.Revision, hero.Name, hero.Class, row.Seed,
-            Projection.Parse<RunMode>(row.Mode!), Projection.Parse<ChallengeId>(row.Challenge!), row.Attempt, []);
-        if (!new RunRules(header.Mode, header.Challenge).Valid)
-            throw new InvalidDataException("Несовместимые режим и испытание.");
-        bytes = HeaderSize(header);
-        return (header with { Actions = Actions<Decision>(row, ref bytes) }).Restore();
-    }
-
-    private PartyCampaign Party(CampaignRow row, out int bytes)
-    {
-        var header = new PartyReplay(row.Version, row.Revision, row.Attempt, row.Seed, Roster(row), []);
-        bytes = HeaderSize(header);
-        return (header with { Actions = Actions<PartyDecision>(row, ref bytes) }).Restore();
-    }
-
-    private T[] Actions<T>(CampaignRow row, ref int bytes)
-    {
-        var actions = new T[row.HistoryLength!.Value];
-        int i = 0;
+        var rules = new RunRules(Projection.Parse<RunMode>(row.Mode!), Projection.Parse<ChallengeId>(row.Challenge!));
+        if (!rules.Valid) throw new InvalidDataException("Несовместимые режим и испытание.");
+        var run = Campaign.Start(hero.Name, hero.Class, row.Seed, rules, row.Attempt);
+        bytes = 0;
         foreach (var item in db.Decisions.OrderBy(d => d.Position))
         {
-            if (i == actions.Length || item.Attempt != row.Attempt || item.Revision != null || item.Position != i + 1)
+            if (item.Attempt != row.Attempt || item.Revision != null ||
+                item.Position != run.History.Count + 1 || item.Position > row.HistoryLength)
                 throw new InvalidDataException("Нарушен порядок решений похода.");
-            bytes = WithDecision(bytes, i, item.Payload);
-            actions[i++] = Projection.Decode<T>(item.Payload);
+            bytes = Projection.AddBytes(bytes, item.Payload);
+            if (!run.Play(Projection.Decode<Decision>(item.Payload)))
+                throw new InvalidDataException($"Недопустимое действие №{item.Position}.");
         }
-        if (i != actions.Length) throw new InvalidDataException("Число решений в журнале не совпадает с записью о походе.");
-        return actions;
+        if (run.History.Count != row.HistoryLength)
+            throw new InvalidDataException("Число решений в журнале не совпадает с записью о походе.");
+        return run;
     }
-
-    private static int HeaderSize<T>(T header) => JsonSerializer.SerializeToUtf8Bytes(header, Replay.Options).Length;
-    private static int WithDecision(int size, int index, string payload) =>
-        Projection.CheckSize((long)size + Encoding.UTF8.GetByteCount(payload) + (index == 0 ? 0 : 1));
-
-    internal void Write(Campaign run) =>
-        Checkpoint(run, run.AttemptId, run.History, () =>
-        {
-            var header = new Replay(Replay.CurrentVersion, Replay.CurrentRevision, run.Hero.Name, run.Hero.Class,
-                run.Seed, run.Rules.Mode, run.Rules.Challenge, run.AttemptId, []);
-            Insert(new(run.AttemptId, "solo", header.Version, header.Revision, run.Seed, 1, run.History.Count,
-                header.Mode.ToString(), header.Challenge.ToString()), [new PartyMember(header.Name, header.Class)]);
-            return HeaderSize(header);
-        });
-
-    internal void Write(PartyCampaign run) =>
-        Checkpoint(run, run.AttemptId, run.History, () =>
-        {
-            var header = new PartyReplay(PartyReplay.CurrentVersion, PartyReplay.CurrentRevision,
-                run.AttemptId, run.Seed, [.. run.Roster], []);
-            Insert(new(run.AttemptId, "party", header.Version, header.Revision, run.Seed, run.Roster.Count,
-                run.History.Count, null, null), run.Roster);
-            return HeaderSize(header);
-        });
 
     private void Insert(CampaignRow row, IReadOnlyList<PartyMember> roster)
     {
@@ -143,10 +94,12 @@ internal sealed partial class JournalRepository(SaveDbContext db)
         db.Heroes.AddRange(roster.Select((hero, seat) => new HeroRow(seat, row.Attempt, hero.Name, hero.Class.ToString())));
     }
 
-    private void Checkpoint<T>(object source, Guid id, IReadOnlyList<T> history, Func<int> replace)
+    internal void Write(Campaign run)
     {
+        var id = run.AttemptId;
+        var history = run.History;
         int start = 0, bytes;
-        if (Cursor is { } saved && ReferenceEquals(saved.Source, source))
+        if (Cursor is { } saved && ReferenceEquals(saved.Source, run))
         {
             start = saved.Count;
             bytes = saved.Bytes;
@@ -165,14 +118,16 @@ internal sealed partial class JournalRepository(SaveDbContext db)
             db.Owners.ExecuteDelete();
             db.Heroes.ExecuteDelete();
             db.Campaigns.ExecuteDelete();
-            bytes = replace();
+            Insert(new(id, "solo", RulesEdition.Version, RulesEdition.Solo, run.Seed, 1, history.Count,
+                run.Rules.Mode.ToString(), run.Rules.Challenge.ToString()), [new PartyMember(run.Hero.Name, run.Hero.Class)]);
+            bytes = 0;
         }
         for (int i = start; i < history.Count; i++)
         {
-            string payload = JsonSerializer.Serialize(history[i], Replay.Options);
-            bytes = WithDecision(bytes, i, payload);
+            string payload = JsonSerializer.Serialize(history[i], DecisionCodec.Options);
+            bytes = Projection.AddBytes(bytes, payload);
             db.Decisions.Add(new(id, null, i + 1, payload));
         }
-        Cursor = new(source, history.Count, bytes);
+        Cursor = new(run, history.Count, bytes);
     }
 }

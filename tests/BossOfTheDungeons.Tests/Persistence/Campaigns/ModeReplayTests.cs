@@ -1,24 +1,9 @@
-using System.Text;
-using System.Text.Json.Nodes;
 using BossOfTheDungeons.Tests.Simulation;
 
 namespace BossOfTheDungeons.Tests.Persistence;
 
 public sealed class ModeReplayTests
 {
-    private static JsonObject Header(Campaign run)
-    {
-        using var buffer = new MemoryStream();
-        Replay.Write(buffer, run);
-        return JsonNode.Parse(buffer.ToArray())!.AsObject();
-    }
-
-    private static Campaign Load(JsonObject json)
-    {
-        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(json.ToJsonString()));
-        return Replay.Read(stream);
-    }
-
     [Theory]
     [InlineData("Normal", "NoFlask")]
     [InlineData("Challenge", "None")]
@@ -29,27 +14,29 @@ public sealed class ModeReplayTests
     [InlineData("Unknown", "None")]
     [InlineData(null, "None")]
     [InlineData("OneLife", null)]
-    public void InvalidRunRulesAreRejectedBeforeDecodingObsoleteActions(string? mode, string? challenge)
+    public void InvalidRunRulesAreRejectedBeforeDecodingDecisions(string? mode, string? challenge)
     {
-        var header = Header(Campaign.Start("Ива", CharacterClassEnum.Mage, 7));
-        if (mode == null) header.Remove("Mode");
-        else header["Mode"] = mode;
-        if (challenge == null) header.Remove("Challenge");
-        else header["Challenge"] = challenge;
-        header["Actions"] = JsonNode.Parse("""[{"action":"obsolete"}]""");
-        Assert.Contains("режим", Assert.Throws<InvalidDataException>(() => Load(header)).Message);
+        using var file = new SaveFile();
+        var run = Campaign.Start("Ива", CharacterClassEnum.Mage, 7);
+        Assert.True(run.Play(new Decision.Enter(Route.Shelter)));
+        file.Store.Write(run);
+        file.Store.Sql("UPDATE decision SET payload='{}'");
+        file.Store.Sql("PRAGMA ignore_check_constraints=ON; UPDATE campaign SET mode=nullif($1,''), challenge=nullif($2,'')",
+            mode ?? "", challenge ?? "");
+        var error = Assert.Throws<InvalidDataException>(file.Store.Read);
+        Assert.DoesNotContain("формат записи", error.Message);
     }
 
     [Theory]
-    [InlineData(null)]
     [InlineData("9")]
+    [InlineData("")]
     [InlineData("00000000-0000-0000-0000-000000000000")]
-    public void AJournalCannotInventAnIdentityDuringLoad(string? id)
+    public void AJournalCannotInventAnIdentityDuringLoad(string id)
     {
-        var header = Header(Campaign.Start("Ива", CharacterClassEnum.Mage, 7));
-        if (id == null) header.Remove("AttemptId");
-        else header["AttemptId"] = id;
-        Assert.Contains("идентификатор", Assert.Throws<InvalidDataException>(() => Load(header)).Message);
+        using var file = new SaveFile();
+        file.Store.Write(Campaign.Start("Ива", CharacterClassEnum.Mage, 7));
+        file.Store.Sql("PRAGMA foreign_keys=OFF; UPDATE campaign SET attempt=$1", id);
+        Assert.Throws<InvalidDataException>(file.Store.Read);
     }
 
     [Fact]
@@ -58,16 +45,16 @@ public sealed class ModeReplayTests
         var run = AtlasCheckpoint.Completed();
         int flask = run.History.ToList().FindIndex(a => a is Decision.Act { Command.Kind: ActionKind.Flask });
         Assert.InRange(flask, 1, run.History.Count - 2);
-        var json = Header(run);
-        json["Mode"] = "Challenge";
-        json["Challenge"] = "NoFlask";
-        Assert.Contains($"№{flask + 1}.", Assert.Throws<InvalidDataException>(() => Load(json)).Message);
+        using var file = new SaveFile();
+        file.Store.Write(run);
+        file.Store.Sql("UPDATE campaign SET mode='Challenge', challenge='NoFlask'");
+        Assert.Contains($"№{flask + 1}.", Assert.Throws<InvalidDataException>(file.Store.Read).Message);
 
         run = AtlasCheckpoint.Open();
         Assert.True(run.Play(new Decision.Venture(District.Foundry, false)));
-        json = Header(run);
-        json["Mode"] = "OneLife";
-        Assert.Contains($"№{run.History.Count}.", Assert.Throws<InvalidDataException>(() => Load(json)).Message);
+        file.Store.Write(run);
+        file.Store.Sql("UPDATE campaign SET mode='OneLife'");
+        Assert.Contains($"№{run.History.Count}.", Assert.Throws<InvalidDataException>(file.Store.Read).Message);
     }
 
     internal static Campaign Won(ChallengeId challenge = ChallengeId.NoFlask)
@@ -88,7 +75,7 @@ public sealed class ModeReplayTests
     public void VictoryCanBeReadAgainWithoutAwardingItTwice(ChallengeId challenge)
     {
         var run = Won(challenge);
-        var copy = Load(Header(run));
+        var copy = SaveFile.Reload(run);
         Assert.Equal(run.AttemptId, copy.AttemptId);
         Assert.Equal(run.Rules, copy.Rules);
         Assert.Equal(CampaignState.Victory, copy.State);

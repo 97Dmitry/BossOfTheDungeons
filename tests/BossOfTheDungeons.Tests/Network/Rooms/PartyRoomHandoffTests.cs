@@ -41,11 +41,7 @@ public sealed class PartyRoomHandoffTests
 
     private RoomView View(string client) => client == Owner ? _room.HostView() : _views[client];
 
-    private GameRequest Request(string client, string action)
-    {
-        var view = View(client);
-        return new(view.Attempt, view.Generation, view.Revision, Guid.NewGuid(), action);
-    }
+    private GameRequest Request(string client, string action) => View(client).Request(action);
 
     private GameRequest Pick(string client, string prefix) =>
         Request(client, Assert.Single(View(client).Choices, c => c.Id.StartsWith(prefix, StringComparison.Ordinal)).Id);
@@ -78,8 +74,7 @@ public sealed class PartyRoomHandoffTests
         Assert.Equal(block.Length, buffer.Length);
         Assert.Null(_room.Download(Guest, stamp, block.Length));
         Assert.DoesNotContain(View(Guest).Ticket!, Encoding.UTF8.GetString(buffer.ToArray()));
-        buffer.Position = 0;
-        var waiting = NetworkJournalJson.Read(buffer);
+        var waiting = NetworkJournalJson.Instance.Decode(buffer.ToArray());
         Assert.Equal(HostStatus.Waiting, waiting.Status);
         Assert.Equal(stamp, waiting.Transfer);
         Assert.Throws<InvalidDataException>(() => new PartyRoom(null, null, null,
@@ -126,7 +121,9 @@ public sealed class PartyRoomHandoffTests
         Assert.Null(_room.Ready(Guest, stamp));
         Assert.Throws<InvalidDataException>(() => waiting.Activate(other));
         Take(Owner, "cancel-");
-        Assert.True(_room.Send(Guest, purchase).Accepted);
+        Assert.False(_room.Send(Guest, purchase).Accepted);
+        Assert.Empty(Disk.Commits);
+        Take(Guest, "skill:Cover");
         Assert.Equal(1, Disk.Revision);
     }
 

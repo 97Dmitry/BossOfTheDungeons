@@ -195,6 +195,10 @@ dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --mod examples/
 
 ## Проверить повтор
 
+В мастерской можно пересмотреть весь маршрут с тем же набором залов.
+Для [записи отдельного боя](saves.md#как-поделиться-боем) нужен поход героя
+или отряда из SQLite.
+
 Откройте одиночную попытку с ключом `--record`, завершите маршрут или проиграйте бой,
 затем закройте мастерскую. Любой из двух клиентов запишет последнюю
 завершённую попытку в новый файл. Если играли из черновика, сохраните
@@ -202,8 +206,8 @@ dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --mod examples/
 последняя попытка сбрасывается. Обычное сохранение `run.sqlite` не меняется.
 
 ```powershell
-.\BossOfTheDungeons.exe --mod two-doors.json --seed 37 --record trial.botd
-.\BossOfTheDungeons.exe --check-mod two-doors.json --replay trial.botd
+.\BossOfTheDungeons.exe --mod two-doors.json --seed 37 --record trial.log
+.\BossOfTheDungeons.exe --check-mod two-doors.json --replay trial.log
 ```
 
 Передайте другу файл набора и журнал. Для воспроизведения используйте

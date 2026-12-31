@@ -173,3 +173,5 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or !($inspection -match 'Героев 1, решений 0, попыток 1')) { throw 'Inspection failed' }
           $menu = 'q' | & $game --plain --save $save
           if ($LASTEXITCODE -ne 0 -or !($menu -match 'Продолжить')) { throw 'Resume failed' }
+          $battle = 'q' | & $game --watch-battle examples/fireball.botd --plain --still
+          if ($LASTEXITCODE -ne 0 -or !($battle -match 'Тихий ход')) { throw 'Battle playback failed' }

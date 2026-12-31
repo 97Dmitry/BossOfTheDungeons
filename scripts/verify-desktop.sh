@@ -31,6 +31,13 @@ done
 export SDL_VIDEODRIVER=offscreen EGL_PLATFORM=surfaceless LIBGL_ALWAYS_SOFTWARE=1 ALSOFT_DRIVERS=null
 timeout 90 env -u DOTNET_ROOT PATH=/nonexistent "./$name" --demo --still --capture "$work/gates.png"
 file "$work/gates.png" | grep -F 'PNG image data, 1440 x 810'
+timeout 90 env -u DOTNET_ROOT PATH=/nonexistent "./$name" --watch-battle "$root/examples/fireball.botd" \
+    --still --mute --capture "$work/recording.png"
+file "$work/recording.png" | grep -F 'PNG image data, 1440 x 810'
+if cmp -s "$work/gates.png" "$work/recording.png"; then
+    echo "Expected the turn list instead of the demo fight." >&2
+    exit 1
+fi
 timeout 90 env -u DOTNET_ROOT PATH=/nonexistent "./$name" --mod "$root/examples/two-doors.json" \
     --seed 37 --still --mute --capture "$work/workshop.png"
 file "$work/workshop.png" | grep -F 'PNG image data, 1440 x 810'

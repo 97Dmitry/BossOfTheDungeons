@@ -63,6 +63,21 @@ public sealed class PartyReplayTests : IDisposable
             {
                 var lines = board.Describe(run, seat);
                 Assert.All(endings, page => Assert.Contains(page.Ending!, lines));
+                Assert.Contains(board.Sections(run, seat), c => c.Id == "section-names");
+                var links = board.Sections(run, seat, section: RoomStory.Section);
+                foreach (var page in endings)
+                {
+                    string key = page == endings[^1] ? RoomStory.Section : RoomStory.PageKey(page);
+                    if (key != RoomStory.Section) Assert.Contains(links, c => c.Id == $"section-{key}");
+                    Assert.Contains(page.Ending!, board.Describe(run, seat, 0, key));
+                    Assert.Equal(page.Dialogue, RoomStory.Capture(run, key)!.Dialogue);
+                    Assert.Empty(board.Choices(run, seat, section: key));
+                    var question = page.Conversation()[0];
+                    string first = RoomStory.PageKey(question);
+                    Assert.Contains(board.Sections(run, seat, section: key), c => c.Id == $"section-{first}");
+                    Assert.Equal(question.Dialogue, RoomStory.Capture(run, first)!.Dialogue);
+                    Assert.Null(RoomStory.Capture(run, first)!.Ending);
+                }
             }
             var attempt = Assert.Single(RunBook.Empty.Record(run, PartyHistory.Journal(run)).Attempts);
             Assert.True(attempt.Valid);

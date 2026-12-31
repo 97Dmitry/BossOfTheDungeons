@@ -74,6 +74,21 @@ internal sealed partial class Controls
         if (input.Back) { game.Back(); return; }
         if (game.Screen == Screen.Battle) { Fight(game, input); return; }
         if (game.Screen == Screen.Talents && HandleTree(game, input)) return;
+        if (game.Choices[game.Selected].Conversation is { } line)
+        {
+            if (input.Key(Keys.Home) || input.Pad(Buttons.Y) || input.Hit(StoryPainter.First))
+            {
+                game.Adjust(-line.Index);
+                return;
+            }
+            if (input.Key(Keys.End) || input.Pad(Buttons.X) || input.Hit(StoryPainter.Latest))
+            {
+                game.Adjust(line.Count - 1 - line.Index);
+                return;
+            }
+            if (input.Hit(StoryPainter.Previous)) { game.Adjust(-1); return; }
+            if (input.Hit(StoryPainter.Next)) { game.Adjust(1); return; }
+        }
 
         if (game.Choices[game.Selected].Fitting != null && (input.Key(Keys.C) || input.Pad(Buttons.Y))) game.Compare(1);
         else if (input.Confirm || input.Hit(Stage.Accept)) game.Confirm();

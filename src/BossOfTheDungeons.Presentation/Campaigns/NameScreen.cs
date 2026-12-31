@@ -17,6 +17,7 @@ internal static class NameScreen
         while (!menu.Exiting && pages.Length != 0)
         {
             bool CanAnswer(StoryPage entry) => camp != null && entry.Options.Length > 0;
+            int question = Array.FindIndex(pages, CanAnswer);
             var names = pages.Select(entry => new Option(entry.Speaker, Labels.Floor(entry.Floor),
                 CanAnswer(entry) ? Tone.Gold : Tone.Teal, Marker: CanAnswer(entry) ? "◆" : null)).ToArray();
             var page = new Page(Title, names, i => Preview(pages[i]))
@@ -25,6 +26,7 @@ internal static class NameScreen
                 Aside = i => Illustrations.Memento(pages[i]),
                 Animated = true,
                 Horizontal = true,
+                Shortcuts = question < 0 ? [] : [Key.N],
                 Draw = view =>
                 {
                     var entry = pages[view.Choice];
@@ -47,25 +49,61 @@ internal static class NameScreen
                     }
                     view.Controls = CanAnswer(entry)
                         ? "←→ имена  Enter к ответам  [ ]  Esc"
+                        : question >= 0 ? "←→ Enter читать  N к вопросу  [ ] Esc"
                         : "←→ имена  Enter читать  [ ]  Esc";
                 }
             };
-            selected = menu.Choose(page, selected);
+            var result = menu.Select(() => page, selected);
+            if (result.Key == Key.N)
+            {
+                selected = question;
+                continue;
+            }
+            selected = result.Index;
             if (selected < 0) return;
             var entry = pages[selected];
             if (camp != null && entry.Options.Length != 0)
             {
                 if (Answer(camp, entry)) pages = camp.Run.Story;
             }
-            else
+            else ReadConversation(menu, entry);
+        }
+    }
+
+    private static void ReadConversation(Menu menu, StoryPage entry)
+    {
+        var conversation = entry.Conversation();
+        int last = conversation.Length - 1;
+        var replies = conversation.Select((reply, i) => new Option(reply.Caption, i == last ? "N" : "")).ToArray();
+        var page = new Page($"{entry.Title} · {entry.Speaker}", last == 0 ? [new("К списку имён")] : replies,
+            i => Preview(conversation[i]))
+        {
+            Tag = Dungeon.Region(entry.Floor),
+            Aside = i => Illustrations.Memento(conversation[i]),
+            Animated = true,
+            Horizontal = true,
+            Shortcuts = last == 0 ? [] : [Key.N],
+            Footer = last == 0 ? "Enter к списку имён · [ ] текст · Esc"
+                : $"↑↓ 1–{conversation.Length} реплики  N к последней  [ ] Esc",
+            Draw = view =>
             {
-                menu.Choose(new Page(entry.Title, [new("К списку имён")], _ => Preview(entry))
+                var reply = conversation[view.Choice];
+                view.Heading();
+                if (view.Wide)
+                    view.ListAndDetails(NameScene.Draw(view, reply), "РАЗГОВОР", reply.Speaker.ToUpperInvariant());
+                else
                 {
-                    Tag = Dungeon.Region(entry.Floor),
-                    Header = new Panel { { entry.Speaker, Tone.Gold } },
-                    Aside = _ => Illustrations.Memento(entry)
-                });
+                    view.Choices(0, 1, view.Width, 1);
+                    view.Details(0, 2, view.Width, view.Bottom - 2);
+                }
             }
+        };
+        int selected = 0;
+        while (!menu.Exiting)
+        {
+            var result = menu.Select(() => page, selected);
+            if (last == 0 || result.Index < 0) return;
+            selected = result.Key == Key.N ? last : result.Index;
         }
     }
 

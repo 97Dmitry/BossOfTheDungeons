@@ -39,6 +39,39 @@ public sealed class PartySectionRoomTests
     }
 
     [Fact]
+    public void RereadingTheQuestionIsPrivateAndCannotOfferAnotherAnswer()
+    {
+        const string question = "section-story.Gates.Meeting";
+        const string answer = "name:Gates:Give";
+        Assert.False(_room.Send(Guest, Request(Guest, question)).Accepted);
+        Pick(Owner, "section-names");
+        var first = View(Owner).Story!;
+        Pick(Owner, answer);
+        Pick(Guest, "yes-");
+        Pick(Owner, "yes-");
+        Pick(Owner, "section-names");
+        Pick(Guest, "section-names");
+        var host = View(Owner);
+        int updates = _updates;
+        var guest = View(Guest);
+        Assert.NotEqual(first.Dialogue, guest.Story!.Dialogue);
+        Pick(Guest, question);
+        Assert.Equal(first.Dialogue, View(Guest).Story!.Dialogue);
+        Assert.Equal(first.Inscription, View(Guest).Story!.Inscription);
+        Assert.DoesNotContain(View(Guest).Choices, c => c.Id.StartsWith("name:", StringComparison.Ordinal));
+        Assert.False(_room.Send(Guest, Request(Guest, answer)).Accepted);
+        Assert.False(_room.Send(Guest, guest.Request("section-back")).Accepted);
+        Assert.False(_room.Send(Guest, Request(Guest, "section-story.Gates.Ending")).Accepted);
+        Assert.False(_room.Send(Guest, Request(Guest, "section-story.Mines.Meeting")).Accepted);
+        Pick(Guest, "section-names");
+        Assert.Equal(guest.Story, View(Guest).Story);
+        Assert.Equal(host.Sequence, View(Owner).Sequence);
+        Assert.Equal(host.Story, View(Owner).Story);
+        Assert.Equal(updates, _updates);
+        Assert.Single(_journal!.Commits);
+    }
+
+    [Fact]
     public void ReadingIsPrivateAndTheLastVoteCommitsOneSharedAnswer()
     {
         var host = View(Owner);

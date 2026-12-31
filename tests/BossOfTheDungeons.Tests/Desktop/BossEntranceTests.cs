@@ -103,6 +103,29 @@ public sealed class BossEntranceTests
     }
 
     [Fact]
+    public void PartyIntroductionPromisesInheritanceOnlyAtTheEchoGates()
+    {
+        var lobby = new RoomView(Guid.NewGuid(), 1, 9, 14, 0, [], []);
+        var room = Enter(lobby).Battle!;
+        RoomEnemy Guardian(int index, EnemyKind kind) =>
+            room.Enemies[0] with { Index = index, Kind = kind, Name = Bestiary.Get(kind).Name };
+        var pair = room with
+        {
+            Depth = 24,
+            Atlas = false,
+            Trial = false,
+            District = null,
+            Events = [],
+            Enemies = [Guardian(0, EnemyKind.Keeper), Guardian(1, EnemyKind.Widow)]
+        };
+        var film = new PartyFilm(null, pair);
+        Assert.Contains("унаследует", BossEntrance.From(pair, film)!.Hint);
+        var workshop = BossEntrance.From(pair, film, "Сторожка")!;
+        Assert.DoesNotContain("унаследует", workshop.Hint);
+        Assert.Contains("Срыв", workshop.Hint);
+    }
+
+    [Fact]
     public void SignalsDoNotRestartTheRevealOrConsumeTheFirstEnemyTurn()
     {
         var lobby = new RoomView(Guid.NewGuid(), 1, 9, 14, 0, [], []);

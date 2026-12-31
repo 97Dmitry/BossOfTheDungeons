@@ -58,6 +58,8 @@ public sealed class GateNamesTests
         Assert.Equal(CampaignState.Fallen, run.State);
         var lost = Assert.Single(run.Story);
         Assert.Equal(choice, lost.Choice);
+        Assert.Equal([StoryMoment.Meeting, StoryMoment.Answer, StoryMoment.Ending],
+            lost.Conversation().Select(p => p.Moment));
         Assert.NotNull(lost.Ending);
         Assert.NotEqual(run.Names.Read(16, CampaignState.Crowned)[0].Ending, lost.Ending);
         Assert.False(run.Play(new Decision.Testimony(StoryChapter.Gates, StoryChoice.Give)));
@@ -82,6 +84,13 @@ public sealed class GateNamesTests
                             Assert.Empty(page.Options);
                             Assert.False(string.IsNullOrWhiteSpace(page.Ending));
                             Assert.False(string.IsNullOrWhiteSpace(page.Dialogue));
+                            var history = page.Conversation();
+                            Assert.Equal([StoryMoment.Meeting, StoryMoment.Answer, StoryMoment.Return, StoryMoment.Ending],
+                                history.Select(p => p.Moment));
+                            Assert.All(history, p => Assert.Empty(p.Options));
+                            Assert.All(history[..^1], p => Assert.Null(p.Ending));
+                            Assert.Equal(StoryChoice.None, history[0].Choice);
+                            Assert.Equal(page.Choice, history[1].Choice);
                         });
                         Assert.Equal(pages, names.Read(18, CampaignState.Fallen));
                         Assert.True(endings.Add(string.Join('|', pages.Select(p => p.Ending))));

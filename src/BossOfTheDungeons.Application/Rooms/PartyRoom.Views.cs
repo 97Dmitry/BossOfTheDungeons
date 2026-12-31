@@ -89,7 +89,7 @@ public sealed partial class PartyRoom
         {
             var (previous, next) = BagNavigation(run, seat);
             yield return new RoomSection.Actions(viewer.Section == null ? null : "section-back", PageKey(previous), PageKey(next),
-                viewer.Section == null ? [.. _board.Sections(run, seat, viewer.BagPage)] : [],
+                [.. _board.Sections(run, seat, viewer.BagPage, viewer.Section)],
                 [.. Available(run, seat).Select(c => new MenuChoice(c.Id, c.Label)), .. _board.Fittings(run, seat, viewer.Section)]);
         }
 

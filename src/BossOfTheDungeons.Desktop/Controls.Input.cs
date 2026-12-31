@@ -20,6 +20,8 @@ internal sealed partial class Controls
         {
             "C   Далее" => "Y   Далее",
             "F5   Перечитать" => "Y   Перечитать",
+            "End   К последней реплике" => "X   К последней реплике",
+            "Home   К началу" => "Y   К началу",
             "−" => "LT",
             "+" => "RT",
             _ => text.Replace("PgUp", "LB").Replace("PgDn", "RB").Replace("+/−", "RT/LT")

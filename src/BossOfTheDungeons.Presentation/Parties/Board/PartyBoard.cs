@@ -20,9 +20,10 @@ public sealed partial class PartyBoard : IPartyBoard
                 : Labels.Floor(run.DisplayDepth)
         };
         if (run.CurrentHall != null) DescribeWorkshop(lines, run, seat);
-        if (section == RoomStory.Section && CanReadNames(run, seat))
+        if (section != null && RoomStory.IsSection(section) && RoomStory.CanRead(run) &&
+            RoomStory.Select(run.Story, section) is { } page)
         {
-            DescribeNames(lines, run, seat);
+            DescribeNames(lines, run, seat, [page]);
             return Text(lines);
         }
         if (section != null && CanBrowse(run, seat))
@@ -42,7 +43,7 @@ public sealed partial class PartyBoard : IPartyBoard
         else if (run.State == CampaignState.Camp && run.Atlas == null)
             PartyCampView.Map(lines, run);
         else if (run.CurrentHall == null && run.State is CampaignState.Fallen or CampaignState.Crowned or CampaignState.Completed)
-            DescribeNames(lines, run, seat);
+            DescribeNames(lines, run, seat, run.Story);
         else if (run.State == CampaignState.Crossroads && run.CurrentHall == null)
             Crossroads(lines, run, seat);
         for (int i = 0; i < run.Heroes.Count; i++)
@@ -119,6 +120,7 @@ public sealed partial class PartyBoard : IPartyBoard
         {
             var lines = new Panel { $"Подарок · герой {gift.Seat + 1} → герой {gift.To + 1}" };
             var item = run.Gift(gift.Seat, gift.ItemId)!;
+            PartyCampView.GiftPower(lines, run, seat, gift, item);
             if (seat == gift.To) Fit(lines, run.Heroes[seat], item);
             else lines.AddRange(GearInfo.Describe(item));
             lines.Add("Подарить эту вещь ещё раз не получится.");

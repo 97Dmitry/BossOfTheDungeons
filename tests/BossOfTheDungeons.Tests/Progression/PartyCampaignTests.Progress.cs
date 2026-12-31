@@ -55,7 +55,7 @@ public sealed partial class PartyCampaignTests
         Assert.Equal(cleared + 1, run.Cleared);
     }
 
-    private static void Through(PartyCampaign run, int floor)
+    internal static void Through(PartyCampaign run, int floor)
     {
         while (run.Cleared < floor)
         {

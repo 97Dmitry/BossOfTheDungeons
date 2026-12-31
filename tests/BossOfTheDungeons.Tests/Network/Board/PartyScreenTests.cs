@@ -9,6 +9,33 @@ public sealed class PartyScreenTests
     [InlineData(75, 24)]
     [InlineData(76, 16)]
     [InlineData(120, 36)]
+    public void MovingBetweenAnswersShowsTheCostBeforeTheLeaderProposesOne(int width, int height)
+    {
+        var run = PartyCampaign.Start([new("Лис", CharacterClassEnum.Warrior), new("Ива", CharacterClassEnum.Mage)], 37);
+        var board = new PartyBoard();
+        var choices = board.Choices(run, 0, section: RoomStory.Section).Select(c => new MenuChoice(c.Id, c.Label)).ToArray();
+        var view = new RoomView(run.AttemptId, 1, 0, 3, 0, board.Describe(run, 0, section: RoomStory.Section),
+            choices, Story: RoomStory.Capture(run, RoomStory.Section));
+        var page = PartyTerminal.PageFor(view, null, null);
+        foreach (bool ascii in new[] { false, true })
+        {
+            string Show(string id) => Layout.Render(page, Array.FindIndex(choices, c => c.Id == id),
+                0, width, height, false, ascii: ascii).Text;
+            var give = Show("name:Gates:Give");
+            Assert.Contains("Анна прибьёт её к воротам.", give);
+            Assert.DoesNotContain("Табличка останется у вас", give);
+            Assert.Contains("Табличка останется у вас", Show("name:Gates:Keep"));
+            Assert.Contains("Табличку смоет дождём.", Show("name:Gates:Pass"));
+        }
+        Assert.Empty(run.History);
+        Assert.Null(run.Pending);
+    }
+
+    [Theory]
+    [InlineData(42, 16)]
+    [InlineData(75, 24)]
+    [InlineData(76, 16)]
+    [InlineData(120, 36)]
     public void TheFirstPageOfTheVoteShowsTheChoiceBeforeTheHostReceipt(int width, int height)
     {
         var run = PartyCampaign.Start([new("Лис", CharacterClassEnum.Warrior), new("Ива", CharacterClassEnum.Mage)], 37);

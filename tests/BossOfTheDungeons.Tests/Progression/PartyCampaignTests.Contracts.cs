@@ -10,31 +10,8 @@ public sealed partial class PartyCampaignTests
     public void RoutesTakenWhileASignerIsDeadDetermineRewardsAfterRevivalAndReplay(
         Route second, Route third, bool fulfilled)
     {
-        // Seed 5 offers a seal on floor 16. Only journalled actions
-        // change the heroes, so the exact death and revival can be replayed.
-        var run = Start(seed: 5);
-        Through(run, Dungeon.CampaignDepth - 1);
-        Assert.True(run.Play(new PartyDecision.Personal(0, new Decision.BuyRescue(Rescue.Seal))));
-        Through(run, Dungeon.CampaignDepth);
-        Agree(run, new Decision.EnterEcho());
-        Agree(run, new Decision.Sign(ContractKind.Pilgrimage, Slot.Helmet));
+        var run = LostWarriorInTheEcho();
         var prizes = run.Contracts.Select(c => c!.Reward).ToArray();
-
-        foreach (var slot in run.Heroes[1].Inventory.Equipped.Keys.ToArray())
-            Assert.True(run.Play(new PartyDecision.Personal(1, new Decision.Unequip(slot))));
-        Assert.True(run.Play(new PartyDecision.Personal(1, new Decision.Attune(Aura.Challenge))));
-        Agree(run, new Decision.Enter(Route.Treasury));
-        while (run.Alive(1) && run.Battle is { ActiveSeat: int seat } battle)
-        {
-            int target = battle.Members[seat].Provoker ??
-                Enumerable.Range(0, battle.Enemies.Count).MaxBy(i => battle.Enemies[i].Health);
-            var order = battle.Members[seat].Guarded ? Command.Attack(SkillId.Basic, target) : Command.Guard;
-            Assert.True(run.Play(new PartyDecision.Act(seat, order)));
-        }
-        Win(run);
-        Assert.True(run.Alive(0));
-        Assert.False(run.Alive(1));
-
         Prepare(run, 0);
         Agree(run, new Decision.Enter(second));
         Assert.All(run.Contracts, contract =>
@@ -65,6 +42,35 @@ public sealed partial class PartyCampaignTests
                     item.Level == prizes[i].Level && item.Affixes.SequenceEqual(prizes[i].Affixes)));
             }
         }
+    }
+
+    internal static PartyCampaign LostWarriorInTheEcho(StoryChoice? answer = null)
+    {
+        // Seed 5 offers a seal on floor 16. Only journalled actions
+        // change the heroes, so the exact death and revival can be replayed.
+        var run = Start(seed: 5);
+        if (answer != null) Agree(run, new Decision.Testimony(StoryChapter.Gates, answer.Value));
+        Through(run, Dungeon.CampaignDepth - 1);
+        Assert.True(run.Play(new PartyDecision.Personal(0, new Decision.BuyRescue(Rescue.Seal))));
+        Through(run, Dungeon.CampaignDepth);
+        Agree(run, new Decision.EnterEcho());
+        Agree(run, new Decision.Sign(ContractKind.Pilgrimage, Slot.Helmet));
+
+        foreach (var slot in run.Heroes[1].Inventory.Equipped.Keys.ToArray())
+            Assert.True(run.Play(new PartyDecision.Personal(1, new Decision.Unequip(slot))));
+        Assert.True(run.Play(new PartyDecision.Personal(1, new Decision.Attune(Aura.Challenge))));
+        Agree(run, new Decision.Enter(Route.Treasury));
+        while (run.Alive(1) && run.Battle is { ActiveSeat: int seat } battle)
+        {
+            int target = battle.Members[seat].Provoker ??
+                Enumerable.Range(0, battle.Enemies.Count).MaxBy(i => battle.Enemies[i].Health);
+            var order = battle.Members[seat].Guarded ? Command.Attack(SkillId.Basic, target) : Command.Guard;
+            Assert.True(run.Play(new PartyDecision.Act(seat, order)));
+        }
+        Win(run);
+        Assert.True(run.Alive(0));
+        Assert.False(run.Alive(1));
+        return run;
     }
 
     [Theory]

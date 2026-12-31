@@ -202,7 +202,7 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
         }
         c.Button(Stage.Back, home ? "Esc   Выйти" : "Esc   Назад", false);
         if (net?.ClipboardText != null) c.Button(Extra, "Ctrl+C   Скопировать", false);
-        else if (net?.ActionId != null) c.Button(Extra, "P   Предпросмотр", false);
+        else if (net?.CanPreview == true) c.Button(Extra, "P   Предпросмотр", false);
         else Bottom(c.Hints(client.Still ? "F8   Включить движение" : "F8   Отключить движение"));
     }
 }

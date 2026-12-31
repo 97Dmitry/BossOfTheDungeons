@@ -29,6 +29,23 @@ public sealed class PartyBoardSectionsTests
     }
 
     [Fact]
+    public void TheLeaderCanReturnFromAnnasRecordToLukasQuestionWithoutVoting()
+    {
+        var run = PartyCampaign.Start([new("Лис", CharacterClassEnum.Warrior), new("Ива", CharacterClassEnum.Warrior)], 5);
+        PartyCampaignTests.Through(run, Dungeon.BossInterval);
+        int decisions = run.History.Count;
+        const string anna = "story.Gates.Return";
+        Assert.Contains(Board.Sections(run, 0, section: RoomStory.Section), c => c.Id == $"section-{anna}");
+        Assert.Empty(Board.Choices(run, 0, section: anna));
+        Assert.Equal(StoryChapter.Gates, RoomStory.Capture(run, anna)!.Chapter);
+        Assert.Contains(Board.Sections(run, 0, section: anna), c => c.Id == "section-names");
+        Assert.Equal(StoryChapter.Bridges, RoomStory.Capture(run, RoomStory.Section)!.Chapter);
+        Assert.Equal(3, Board.Choices(run, 0, section: RoomStory.Section).Count);
+        Assert.Null(run.Pending);
+        Assert.Equal(decisions, run.History.Count);
+    }
+
+    [Fact]
     public void ContractSlotAndCostAreVotedOnAndRewardsArePersonal()
     {
         var source = PartyCampaignTests.AtlasStart();

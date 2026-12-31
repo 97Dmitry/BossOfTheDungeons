@@ -9,6 +9,28 @@ public sealed record RoomStory(StoryChapter Chapter, StoryMood Mood, string Titl
 {
     public const string Section = "names";
 
+    public static string AnswerKey(Decision.Testimony order) => $"name:{order.Chapter}:{order.Choice}";
+
+    public string? Consequence(string actionId) =>
+        !Voting && Ending == null && Enum.IsDefined(Chapter) && actionId.StartsWith("name:", StringComparison.Ordinal)
+            ? GateStory.OptionsFor(Chapter).FirstOrDefault(o => AnswerKey(o.Order) == actionId)?.Consequence
+            : null;
+
+    public static string PageKey(StoryPage page) => $"story.{page.Chapter}.{page.Moment}";
+
+    public static bool IsSection(string? key) =>
+        key == Section || key?.StartsWith("story.", StringComparison.Ordinal) == true;
+
+    public static bool CanRead(PartyCampaign run) =>
+        run.CurrentHall == null && run.Pending == null &&
+        run.State is CampaignState.Camp or CampaignState.Crowned or CampaignState.Completed or CampaignState.Fallen;
+
+    public static StoryPage? Select(StoryPage[] pages, string section)
+    {
+        if (section == Section) return pages.LastOrDefault();
+        return pages.SelectMany(p => p.Conversation()).FirstOrDefault(p => PageKey(p) == section);
+    }
+
     public bool Valid() => Enum.IsDefined(Chapter) && Enum.IsDefined(Mood) &&
         Text(Title) && Text(Speaker) && Text(Inscription) && Text(Dialogue) && Text(Summary) &&
         (Ending == null || !Voting && Text(Ending));
@@ -21,10 +43,15 @@ public sealed record RoomStory(StoryChapter Chapter, StoryMood Mood, string Titl
     {
         if (run == null || run.CurrentHall != null || run.Battle != null) return null;
         bool voting = run.Pending?.Decision is PartyDecision.Propose { Action: Decision.Testimony };
-        bool epilogue = run.State is CampaignState.Fallen or CampaignState.Crowned or CampaignState.Completed;
-        if (!voting && (run.Pending != null || !epilogue && section != Section)) return null;
-        var pages = run.Story;
-        var page = epilogue ? pages[0] : pages[^1];
+        if (!voting && !CanRead(run)) return null;
+        var page = section switch
+        {
+            _ when voting => run.Story[^1],
+            null when run.State != CampaignState.Camp => run.Story[0],
+            { } key when IsSection(key) => Select(run.Story, key),
+            _ => null
+        };
+        if (page == null) return null;
         return new(page.Chapter, page.Mood, page.Title, page.Speaker, page.Inscription,
             page.Dialogue, page.Summary, page.Ending, voting);
     }

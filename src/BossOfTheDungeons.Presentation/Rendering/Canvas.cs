@@ -107,6 +107,7 @@ internal sealed class Canvas(int width, int height, bool halfColors)
         '↑' => '^',
         '↓' => 'v',
         '×' or '╳' => 'x',
+        '№' => '#',
         '✓' => '+',
         '◆' or '✦' or '♜' => '*',
         '◈' => '@',

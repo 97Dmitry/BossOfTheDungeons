@@ -1,25 +1,76 @@
+using BossOfTheDungeons.Application.Journals;
+
 namespace BossOfTheDungeons.Presentation.Parties;
 
-// Rebuild a prefix of accepted decisions. No vote is cancelled or accepted during inspection.
 internal static class PartyReview
 {
-    public static void Open(PartyCampaign source, Menu menu)
+    public static void Watch(PartyCampaign source, IReadOnlyList<int> positions, string title, Menu menu)
     {
-        PartyCampaign? cursor = null;
-        PartyCampaign ReplayThrough(int count)
+        var cursor = new PartyReviewCursor(source);
+        var room = (source.Battle ?? source.LastBattle!).Room;
+        PartyBattle After(int row)
         {
-            if (count == source.History.Count) return source;
-            if (cursor == null || cursor.History.Count > count)
-                cursor = PartyCampaign.Start(source.Roster, source.Seed, source.AttemptId);
-            while (cursor.History.Count < count)
-            {
-                var decision = source.History[cursor.History.Count];
-                if (!cursor.Play(decision.Seat, decision))
-                    throw new InvalidDataException("Не удалось восстановить историю отряда.");
-            }
-            return cursor;
+            var run = cursor.Through(positions[row] + 1);
+            return run.Battle ?? run.LastBattle!;
         }
 
+        var rows = new List<Option> { new("До первого хода") };
+        for (int i = 1; i < positions.Count; i++)
+        {
+            var order = cursor.OrderAt(positions[i]);
+            rows.Add(new($"{order.Seat + 1} · {Describe(order, echo: false)}"));
+        }
+        Panel Details(int i)
+        {
+            var battle = After(i);
+            var panel = new Panel();
+            if (source.ReturnedAt(positions[i])) panel.Title("Возврат · молитва потрачена");
+            else if (battle.Over) panel.Title(battle.Won ? "Победа отряда" : "Поражение отряда");
+            else panel.Title($"Такт {battle.Round} · ход героя {battle.ActiveSeat + 1}");
+            if (i == 0)
+            {
+                foreach (var enemy in battle.Enemies) panel.Add($"{enemy.Name} · {enemy.Health} жизни");
+                PrayerScreen.Status(panel, battle.Prayer, battle.PrayerTriggered, battle.Over, battle.PrayerPayer);
+            }
+            PartyBattleView.Events(panel, battle, battle.Events);
+            return panel;
+        }
+
+        var page = new Page(title, rows, Details)
+        {
+            Tag = "ТОЛЬКО ЧТЕНИЕ",
+            Header = new Panel { Labels.BattleLocation(room) },
+            Footer = rows.Count == 1 ? "Enter поле · [ ] текст · Esc назад" : "↑↓ ход  Enter итог  F прогноз  [ ] Esc",
+            Shortcuts = [Key.F]
+        };
+        int selected = 0;
+        while (!menu.Exiting)
+        {
+            var answer = menu.Select(() => page, selected);
+            selected = answer.Index;
+            if (selected < 0) return;
+            if (answer.Key == Key.F)
+            {
+                if (selected == 0) continue;
+                var order = cursor.OrderAt(positions[selected]);
+                var before = cursor.Through(positions[selected]);
+                if (order is PartyDecision.Act act)
+                    Inspect(menu, PartyBattleView.Build(before.Battle!, act.Seat, new PartyCommand(act.Seat, act.Action), recording: true));
+                else
+                    menu.Show("Прогноз · общее действие", PartyCampView.Summary(before, order.Seat, order, null), "К записи");
+            }
+            else
+            {
+                var battle = After(selected);
+                int viewer = selected == 0 ? battle.ActiveSeat ?? 0 : cursor.OrderAt(positions[selected]).Seat;
+                Inspect(menu, PartyBattleView.Build(battle, viewer, recording: true));
+            }
+        }
+    }
+
+    public static void Open(PartyCampaign source, Menu menu)
+    {
+        var cursor = new PartyReviewCursor(source);
         var rows = new List<Option> { new("Состав отряда", Labels.Seed(source.Seed, compact: true)) };
         var rescues = new List<int>();
         // Once the party proposes entering the Echo, the next gate can only be a twin gate.
@@ -34,7 +85,7 @@ internal static class PartyReview
         }
         Panel Details(int i)
         {
-            var run = ReplayThrough(i);
+            var run = cursor.Through(i);
             var panel = new Panel();
             if (i > 0)
             {
@@ -82,26 +133,28 @@ internal static class PartyReview
             if (answer.Key == Key.F)
             {
                 if (order is not PartyDecision.Act act) continue;
-                detail = PartyBattleView.Build(ReplayThrough(selected - 1).Battle!, seat, new PartyCommand(seat, act.Action));
+                detail = PartyBattleView.Build(cursor.Through(selected - 1).Battle!, seat, new PartyCommand(seat, act.Action));
             }
             else if (selected == 0)
                 detail = PartyLobbyView.Build(source);
             else
             {
-                var run = ReplayThrough(selected);
+                var run = cursor.Through(selected);
                 var fight = run.Pending?.Decision is PartyDecision.Revive or PartyDecision.Brace ? null :
                     run.Battle ?? (run.ResolvedCombat ? run.LastBattle : null);
                 detail = fight != null ? PartyBattleView.Build(fight, seat) :
                     PartyCampView.Build(run, seat);
             }
-            menu.Choose(detail with
-            {
-                Tag = "ТОЛЬКО ЧТЕНИЕ",
-                Options = detail.Options.Select(option => option with { Blocked = null }).ToArray(),
-                Footer = "↑↓ просмотр · [ ] текст · Esc назад"
-            });
+            Inspect(menu, detail);
         }
     }
+
+    private static void Inspect(Menu menu, Page detail) => menu.Choose(detail with
+    {
+        Tag = "ТОЛЬКО ЧТЕНИЕ",
+        Options = detail.Options.Select(option => option with { Blocked = null }).ToArray(),
+        Footer = "↑↓ просмотр · [ ] текст · Esc назад"
+    });
 
     private static string Describe(PartyDecision decision, bool echo) => decision switch
     {

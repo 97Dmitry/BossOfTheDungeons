@@ -53,6 +53,15 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --review "$HOME/botd-te
 3 барьера и 10 маны**, у обоих противников — полное здоровье. Нажмите `Q`.
 Сохранение осталось прежним.
 
+Чтобы [показать этот ход другу](../saves.md#как-поделиться-боем), запишите
+вторую встречу в новый файл. Его можно открыть в окне и сравнить прогноз
+с итогом. В файл войдут и предыдущие решения мага в лагере и Сокровищнице.
+
+```sh
+dotnet run --project src/BossOfTheDungeons -c Release -- --export-battle "$HOME/botd-test-37.sqlite" "$HOME/mage.botd" 2
+dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --watch-battle "$HOME/mage.botd"
+```
+
 ## Закончите второй бой
 
 Снова запустите игру с `--save` и выберите «Продолжить». Нажмите `2`.

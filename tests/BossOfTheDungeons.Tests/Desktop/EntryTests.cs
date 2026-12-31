@@ -13,6 +13,20 @@ public class EntryTests
         Assert.Null(launch.Path);
     }
 
+    [Fact]
+    public void BattleRecordingCanBeCapturedWithoutOpeningACampaignSave()
+    {
+        var launch = Launch.Parse(["--watch-battle", "Второй зал.botd", "--still", "--mute", "--capture", "turn.png"]);
+        Assert.NotNull(launch);
+        Assert.False(launch.Save);
+        Assert.Null(launch.Path);
+        Assert.Null(launch.Review);
+        Assert.Equal("Второй зал.botd", launch.WatchBattle);
+        Assert.True(launch.Mute);
+        Assert.True(launch.Still);
+        Assert.Equal("turn.png", launch.Capture);
+    }
+
     [Theory]
     [InlineData("--host 127.0.0.1:0 --save group.sqlite --players 4 --seed 18", "127.0.0.1:0", "group.sqlite", 4, 18)]
     [InlineData("--host internet --save host.sqlite", "internet", "host.sqlite", null, null)]
@@ -60,6 +74,13 @@ public class EntryTests
 
     [Theory]
     [InlineData("--review save.sqlite --seed 12")]
+    [InlineData("--watch-battle")]
+    [InlineData("--watch-battle a.botd --watch-battle b.botd")]
+    [InlineData("--watch-battle a.botd --save run.sqlite")]
+    [InlineData("--review run.sqlite --watch-battle a.botd")]
+    [InlineData("--watch-battle a.botd --seed 12")]
+    [InlineData("--demo --watch-battle a.botd")]
+    [InlineData("--watch-battle a.botd --mod rooms.json")]
     [InlineData("--host internet --save team.sqlite --adr other")]
     [InlineData("--players 5 --host internet --save team.sqlite")]
     [InlineData("--host internet")]

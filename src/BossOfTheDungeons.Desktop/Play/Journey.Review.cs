@@ -1,4 +1,6 @@
 using BossOfTheDungeons.Application.Chronicle;
+using BossOfTheDungeons.Application.Journals;
+using BossOfTheDungeons.Application.Sessions;
 using BossOfTheDungeons.Desktop.Audio;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Campaigns;
@@ -10,6 +12,38 @@ namespace BossOfTheDungeons.Desktop.Play;
 internal sealed partial class Journey
 {
     public Character? ReviewHero => Current.ReplayHero;
+    public Dungeon? RecordedRoom { get; private init; }
+    public string? RecordingLabel { get; private init; }
+    public string ExitLabel { get; private init; } = "В меню";
+    public bool IsTurnList => RecordedRoom != null && !CanGoBack;
+    public bool CanReplayTurn => IsTurnList && Current.Replay != null;
+
+    public string RecordingAction(bool still) => CanReplayTurn && !still ? "Повторить ход" : AcceptLabel;
+
+    private Journey(int seed)
+    {
+        _session = CampaignSession.Open();
+        _nextSeed = _seed = seed;
+        _readOnly = true;
+    }
+
+    public static Journey WatchBattle(BattleRecording recording, bool closeWindow = false, bool exported = false)
+    {
+        var room = recording.Solo?.Opening.Room ?? (recording.Party?.Battle ?? recording.Party!.LastBattle!).Room;
+        string hall = room.Visit?.Name ?? Dungeon.Describe(room.Route, room.Depth).Name;
+        var view = new Journey(recording.Solo?.Seed ?? recording.Party!.Seed)
+        {
+            RecordedRoom = room,
+            RecordingLabel = recording.Complete ? hall : $"{hall} · Бой не завершён",
+            ExitLabel = closeWindow ? "Выйти" : "В меню"
+        };
+        var rows = recording.Solo is { } solo
+            ? ReviewRows(solo, chronological: true)
+            : PartyTurns(recording.Party!, recording.PartyPositions);
+        view.Show(Screen.Review, $"Последний бой · №{recording.Number}", rows, index: rows.Length > 1 ? 1 : 0);
+        if (exported) view._message = $"Запись боя №{recording.Number} сохранена.";
+        return view;
+    }
 
     public void Review(bool readOnly = false)
     {
@@ -45,7 +79,7 @@ internal sealed partial class Journey
             .. entries, new("Итоги похода", progress), FieldGuide.Link(() => Discoveries.Empty.Include(run))]);
     }
 
-    private static Choice[] ReviewRows(BattleReview review)
+    private static Choice[] ReviewRows(BattleReview review, bool chronological = false)
     {
         var entries = review.Turns.Select((turn, i) =>
         {
@@ -71,7 +105,9 @@ internal sealed partial class Journey
                 detail += $" Последний удар · {reason} ({cause.Amount}).";
             }
             if (review.Returned && turn.Result.Next.Over) detail += " Сработала молитва о возврате.";
-            var recorded = new Choice($"{i + 1} · {Name(turn.Command)}", detail, Replay: turn, ReplayHero: review.Hero);
+            if (chronological) detail += RecordedHealth(turn.Result.Next);
+            string label = chronological ? Name(turn.Command) : $"{i + 1} · {Name(turn.Command)}";
+            var recorded = new Choice(label, detail, Replay: turn, ReplayHero: review.Hero);
             var alternatives = Alternatives(review.Hero, turn, combat).ToArray();
             return Choice.Cycle(alternatives, 0, "Сравнить приём", command =>
             {
@@ -81,12 +117,27 @@ internal sealed partial class Journey
                     $"{Changes(before, combat.Preview(command)!.Next)}. В повторе вы увидите исходный ход.";
                 return recorded with { Detail = alternative };
             });
-        }).Reverse();
+        });
         var opening = review.Opening;
         string start = $"Здоровье {opening.Life} · Барьер {opening.Barrier} · Мана {opening.Mana}. {Prayers.Name(opening.Prayer)}.";
         start += CombatCue.Summary(opening.OpeningEvents, opening.Enemies);
+        if (chronological) start += EnemyHealth(opening.Room) + OpeningMoves(opening.Room, opening.OpeningEvents);
         if (opening.Over) start += review.Returned ? " Сработала молитва о возврате." : " Бой завершился до первого решения.";
-        return [.. entries, new("До первого хода", start)];
+        var entrance = new Choice("До первого хода", start, ReplayHero: review.Hero);
+        return chronological ? [entrance, .. entries] : [.. entries.Reverse(), entrance];
+    }
+
+    private static string RecordedHealth(Battle battle) =>
+        $" Здоровье героя · {battle.Life}." + EnemyHealth(battle.Room);
+
+    private static string EnemyHealth(Dungeon room) =>
+        $" Здоровье врагов · {string.Join(", ", room.Enemies.Select(enemy => $"{enemy.Name} {enemy.Health}"))}.";
+
+    private static string OpeningMoves(Dungeon room, IEnumerable<BattleEvent> events)
+    {
+        var enemies = events.Where(e => e.Kind == EventKind.EnemyMove).Select(e => room.Enemies[e.Subject].Name);
+        string moves = string.Join(" → ", enemies);
+        return moves.Length == 0 ? "" : $" Ходы при входе · {moves}.";
     }
 
     private static IEnumerable<Command> Alternatives(Character hero, PlayedTurn turn, Combat combat)

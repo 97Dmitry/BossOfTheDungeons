@@ -47,7 +47,8 @@ internal sealed partial class Controls
             Key(Keys.Down) || Key(Keys.S) || Pad(Buttons.DPadDown) ? 1 : -Wheel;
         public int Page => Key(Keys.PageUp) || Pad(Buttons.LeftShoulder) ? -1 :
             Key(Keys.PageDown) || Pad(Buttons.RightShoulder) ? 1 : 0;
-        public bool Number(int index) => index < 9 && (Key(Keys.D1 + index) || Key(Keys.NumPad1 + index));
+        public bool Number(int index) => Digit(index + 1);
+        public bool Digit(int digit) => digit < 10 && (Key(Keys.D0 + digit) || Key(Keys.NumPad0 + digit));
     }
 
     private static readonly Buttons[] Digital =

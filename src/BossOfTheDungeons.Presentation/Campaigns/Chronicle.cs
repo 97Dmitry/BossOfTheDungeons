@@ -22,10 +22,10 @@ internal static class Chronicle
                 : $"← {section + 1}/{count}  ·  Перед боем: {Sections[section - 1].Name} →";
             return page with
             {
-                Header = new Panel { { label, Tone.Teal } },
+                Header = [.. page.Header, new Line(label, Tone.Teal)],
                 Adjust = "сборка",
                 Shortcuts = run == null ? [] : stories.Length > 0 ? [Key.R, Key.N] : [Key.R],
-                Footer = run == null ? null : stories.Length > 0 ? "R книга  N имена  ←→ сборка  [ ]  Esc"
+                Footer = run == null ? page.Footer : stories.Length > 0 ? "R книга  N имена  ←→ сборка  [ ]  Esc"
                     : "R Энциклопедия · ←→ Сборка · Esc Назад",
                 Details = section == 0 ? page.Details : i => Sections[section - 1].Show(hero(i))
             };
@@ -159,12 +159,29 @@ internal static class Chronicle
         }
     }
 
-    internal static void ShowTurns(BattleReview review, Menu menu, Campaign? run = null)
+    internal static void ShowTurns(BattleReview review, Menu menu, Campaign? run = null, string? recordingTitle = null)
     {
         var turns = review.Turns;
+        var room = review.Opening.Room;
         if (turns.Count == 0)
         {
-            if (review.Opening.OpeningEvents.Count != 0)
+            if (recordingTitle != null)
+            {
+                var battle = review.Opening;
+                var panel = new Panel();
+                panel.Title(review.Returned ? "Возврат · потрачена одна молитва" :
+                    battle.Over ? "Герой пал до первого хода." : "Герой ещё не сделал ход.");
+                panel.Add($"Жизнь {battle.Life} · Барьер {battle.Barrier} · Мана {battle.Mana}");
+                foreach (var enemy in battle.Enemies) panel.Add($"{enemy.Name} · {enemy.Health} жизни");
+                BattleLog.Opening(panel, battle);
+                var entry = new Page(recordingTitle, [new("Закрыть запись")], _ => panel)
+                {
+                    Header = new Panel { Labels.BattleLocation(room) },
+                    Tag = "ТОЛЬКО ЧТЕНИЕ"
+                };
+                Browse(menu, entry, 0, _ => review.Hero, null);
+            }
+            else if (review.Opening.OpeningEvents.Count != 0)
             {
                 var opening = new Panel();
                 BattleLog.Opening(opening, review.Opening);
@@ -192,6 +209,8 @@ internal static class Chronicle
             panel.Title(Labels.ActionName(turn.Command) + target);
             panel.Add($"Время {TacticalInfo.Time(before.Time)} → {TacticalInfo.Time(after.Time)} т.", Tone.Teal);
             panel.Add($"Жизнь {before.Life} → {after.Life}  ·  Барьер {before.Barrier} → {after.Barrier}");
+            if (recordingTitle != null)
+                foreach (var enemy in after.Enemies) panel.Add($"{enemy.Name} · {enemy.Health} жизни");
             panel.Add($"Мана {before.Mana} → {after.Mana}  ·  Фляги {before.Flasks} → {after.Flasks}");
             panel.Add($"{Rhythm.For(review.Hero.Class).Resource} {before.Charge} → {after.Charge}  ·  Усиление {after.BuffTurns} х.", Tone.Gold);
             if (review.Returned && i == turns.Count - 1)
@@ -201,10 +220,10 @@ internal static class Chronicle
                 ContractScreen.AppendStatus(panel, after);
                 PrayerScreen.Status(panel, after.Prayer, after.PrayerTriggered, after.Over);
             }
-            panel.Hint("Enter — сравнить своё действие с другим.");
+            panel.Hint(recordingTitle == null ? "Enter — сравнить своё действие с другим." : "Enter — сравнить действия.");
             panel.Space();
             var own = new Combat(review.Hero, before, review.Seed).Preview(turn.Command)!;
-            panel.Title("Ваше действие");
+            panel.Title(recordingTitle == null ? "Ваше действие" : "Действие героя");
             BattleLog.Append(panel, own);
             if (turn.Result.Events.Count > own.Events.Count)
             {
@@ -213,12 +232,14 @@ internal static class Chronicle
             }
             return panel;
         }
-        var page = new Page($"Разбор боя · {Labels.Encounter(review.Opening.Room)}", options, Details)
+        var page = new Page(recordingTitle ?? $"Разбор боя · {Labels.Encounter(room)}", options, Details)
         {
             Tag = "БЕЗ ИЗМЕНЕНИЙ",
+            Header = recordingTitle == null ? [] : new Panel { Labels.BattleLocation(room) },
+            Footer = recordingTitle == null ? null : "↑↓ ход Enter сравнить ←→ сборка [ ] Esc",
             Aside = _ => Illustrations.Hero(review.Hero.Class)
         };
-        int selected = turns.Count - 1;
+        int selected = recordingTitle == null ? turns.Count - 1 : 0;
         while (!menu.Exiting)
         {
             selected = Browse(menu, page, selected, _ => review.Hero, run);

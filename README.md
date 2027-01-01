@@ -15,13 +15,13 @@
 
 ## Запуск на Windows и Linux
 
-Скачайте [v24.0.0 «Последний бой»](https://github.com/97Dmitry/BossOfTheDungeons/releases/tag/v24.0.0)
+Скачайте [v25.0.0 «Проба хода»](https://github.com/97Dmitry/BossOfTheDungeons/releases/tag/v25.0.0)
 для Windows или Linux. Откройте [запись боя мага](examples/fireball.botd)
 в любом клиенте, чтобы разобрать урон от «Огненного шара» и поджога.
 В [мастерской](docs/player/workshop.md) используйте наборы схемы 2.
 
-В исходниках **v25 «Проба хода»** можно переиграть бой с выбранного
-действия. Попробуйте [защитить напарника или вернуть мага в бой](docs/player/saves.md#проба-отряда)
+Выберите действие в записи и нажмите **T**, чтобы переиграть бой с этого места.
+Попробуйте [защитить напарника или вернуть мага в бой](docs/player/saves.md#проба-отряда)
 за одним экраном или [по сети](docs/player/network.md#переиграть-бой-отряда).
 
 Для запуска из исходников
@@ -89,7 +89,7 @@ dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --watch-battle 
 dotnet run --project src/BossOfTheDungeons -c Release -- --watch-battle examples/fireball.botd
 ```
 
-В v25 выберите третий удар и нажмите **T**, затем **F**, чтобы снять
+Выберите третий удар и нажмите **T**, затем **F**, чтобы снять
 усиление. Подтвердите удар клавишей **Enter**. Сравните, сколько маны
 и заряда осталось у мага. **U** отменит пробный удар.
 

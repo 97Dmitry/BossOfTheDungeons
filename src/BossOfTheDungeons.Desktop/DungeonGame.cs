@@ -176,7 +176,7 @@ internal sealed partial class DungeonGame : Game
                 (battle ? BattlePainter.Height : editor?.Designer != null ? DesignerLayout.SceneHeight :
                     editor != null ? HallPainter.Height :
                     party != null ? RoomPainter.Height : Stage.Height), seconds, still, shake);
-        if (_battle.Playing) _battle.DrawMotion(seconds, editor?.Current.Name);
+        if (_battle.Playing) _battle.DrawMotion(seconds, editor?.EncounterTitle);
         else if (editor?.Orders != null) _battle.Draw(editor, seconds, still);
         else if (editor?.Designer is { } designer) _designer.Draw(designer, seconds, still);
         else if (editor != null) _halls.Draw(editor, seconds, still);

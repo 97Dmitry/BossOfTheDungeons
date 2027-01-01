@@ -81,7 +81,13 @@ public static class WorkshopScreen
             { $"{run.Current.Symbol} {run.Current.Name} · Сид {run.Seed}", Tone.Teal },
             { $"Жизнь {run.Hero.Health}/{run.Hero.Stats().Life} · Уровень {run.Hero.Level}", Tone.Paper }
         };
-        if (won) panel.Add(WorkshopText.Prize(run.LastReward!), Tone.Gold);
+        if (won)
+        {
+            var prize = run.LastRewardInfo!;
+            panel.Add(WorkshopText.Title(prize), Tone.Gold);
+            panel.Add(WorkshopText.Prize(run.LastReward!), Tone.Gold);
+            panel.Add(prize.Description);
+        }
         else if (run.LastAction == null) BattleLog.Opening(panel, run.Battle);
         else BattleLog.Append(panel, run.LastAction.Result);
         panel.Hint("Новая попытка начнётся с тем же сидом и набором залов.");
@@ -103,7 +109,7 @@ public static class WorkshopScreen
         {
             var view = new BattleView(run.Hero, run.Battle, run.Seed, target, run.LastAction)
             {
-                HallTitle = run.Current.Name
+                HallTitle = $"{run.Current.Name} · {WorkshopText.Title(run.Current.EncounterInfo)}"
             };
             selected = view.Choose(menu, selected, fresh);
             if (selected < 0) return false;

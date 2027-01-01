@@ -58,6 +58,34 @@ public sealed class WorkshopInspectorTests : IDisposable
     }
 
     [Fact]
+    public void EditingTheEncounterAndPrizeLabelsKeepsTheOriginalHallAndDoorLinks()
+    {
+        var session = ModFile.Edit(FileName, 37);
+        var before = session.Editor!.Source;
+        var terminal = new ScriptedTerminal(
+            "2", "1", "3", "Страж переправы", "4", "Ключ от ворот у него на шее.", "5", "K", "0", "m",
+            "3", "2", "5", "Кусок руды", "6", "В трещине блестят три осколка.", "7", "#", "0", "f", "q")
+        { Width = 42, Height = 16, Ascii = true };
+        WorkshopScreen.Open(session, new Menu(terminal), edit: true);
+
+        Assert.Equal(0, terminal.Remaining);
+        Assert.Contains(terminal.Frames, frame => frame.Contains("[K] Страж переправы") &&
+            frame.Contains("Ключ от ворот у него на шее."));
+        Assert.Contains(terminal.Frames, frame => frame.Contains("[#] Кусок руды") &&
+            frame.Contains("В трещине блестят три осколка."));
+        var after = ModFile.Open(FileName, 37);
+        var hall = Assert.Single(after.Editor!.Source.Halls);
+        Assert.Equal(before.Halls[0].Encounter, hall.Encounter);
+        Assert.Equal(before.Halls[0].Exits[1].Reward, hall.Exits[1].Reward);
+        var encounter = after.Pack.Start.EncounterInfo;
+        Assert.Equal(("K", "Страж переправы", "Ключ от ворот у него на шее."),
+            (encounter.Symbol, encounter.Name, encounter.Description));
+        var prize = after.Pack.Start.Exits[1].RewardInfo;
+        Assert.Equal(("#", "Кусок руды", "В трещине блестят три осколка."),
+            (prize.Symbol, prize.Name, prize.Description));
+    }
+
+    [Fact]
     public void ADisconnectedDraftIsBlockedUntilTheAuthorLinksItBack()
     {
         var session = ModFile.Edit(FileName, 37);
@@ -95,10 +123,10 @@ public sealed class WorkshopInspectorTests : IDisposable
     {
         var session = ModFile.Edit(FileName, 37);
         var terminal = new ScriptedTerminal(
-            "1", "1", "9", "3", "patrol", // Copy, rename and modify a roster.
+            "1", "1", "9", "6", "patrol", // Copy, rename and modify a roster.
             "2", "4", "2", "m", // Add and remove an enemy.
-            "2", "1", "4", "2", "m", // Remove the unused old encounter.
-            "1", "1", "6", "3", "8", "5", "cache", "0", // New exit, new reward and identifier.
+            "2", "1", "7", "2", "m", // Remove the unused old encounter.
+            "1", "1", "6", "3", "8", "8", "cache", "0", // New exit, new reward and identifier.
             "9", "cache-door", "3", "@", "m", "f", "q");
         WorkshopScreen.Open(session, new Menu(terminal), edit: true);
         Assert.Equal(0, terminal.Remaining);

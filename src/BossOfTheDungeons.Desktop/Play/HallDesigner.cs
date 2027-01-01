@@ -5,9 +5,9 @@ namespace BossOfTheDungeons.Desktop.Play;
 
 internal enum Inspector { Hall, Enemies, Exit, Reward, Pack }
 
-internal sealed record InspectorRow(string Label, string Value, Action Open, Action<int>? Adjust = null);
+internal sealed record InspectorRow(string Label, string Value, Action Open, Action<int>? Adjust = null, string? Help = null);
 internal sealed record DraftPrompt(string Label, string Initial, string Hint, Func<string, string?> Submit);
-internal sealed record DraftOption(string Label, string? Detail = null, EnemyKind? Enemy = null);
+internal sealed record DraftOption(string Label, string? Detail = null, EnemyKind? Enemy = null, string? Description = null);
 internal sealed record DraftPicker(string Title, DraftOption[] Items, Action<int> Choose);
 internal sealed record DraftConfirmation(string Question, Action Confirm);
 

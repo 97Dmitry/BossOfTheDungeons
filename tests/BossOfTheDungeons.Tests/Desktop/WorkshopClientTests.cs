@@ -122,6 +122,8 @@ public sealed class WorkshopClientTests
         Assert.Same(pack, browser.Pack);
         Key(Keys.D2);
         Assert.Equal(SkillId.SteelStrike, browser.Orders!.Action(browser.Selected).Skill);
+        Assert.Equal("[!] Часовой", browser.EncounterTitle);
+        Assert.Empty(browser.RewardTitle);
         var predicted = browser.Orders.Choices[browser.Selected].Forecast!;
         Assert.Same(battle, run.Battle);
         Key(Keys.Enter);
@@ -133,10 +135,15 @@ public sealed class WorkshopClientTests
         for (int i = 0; i < 30 && !run.Battle.Over; i++) Key(Keys.Enter);
         Assert.True(run.Battle.Won);
         Assert.False(run.Finished);
+        var prize = browser.Current.Exits[exit].RewardInfo;
         int gold = run.Hero.Gold;
         Key(Keys.D1 + exit);
+        string title = exit == 0 ? "[$] Кошель сборщика" : "[*] Осколки породы";
+        Assert.Equal(title, browser.RewardTitle);
         Key(Keys.Enter);
         Assert.True(run.Finished);
+        Assert.Equal(prize, run.LastRewardInfo);
+        Assert.Equal(title, browser.RewardTitle);
         Assert.Equal(gold + browser.Current.Exits[exit].Reward.Gold, run.Hero.Gold);
         Key(Keys.Escape);
         Assert.Null(browser.Run);
@@ -184,11 +191,13 @@ public sealed class WorkshopClientTests
 
     private static HallPack ExamplePack()
     {
-        var exit = new Passage("end", new string('Я', 36), new string('Ж', 120), "+", null, new(1, 0, 0, 0, []));
+        var exit = new Passage("end", new string('Я', 36), new string('Ж', 120), "+", null,
+            new(1, 0, 0, 0, []), new("Медяк", "Монета лежит под порогом.", "$"));
         var entry = new Hall("entry", "Вход", "Начало", "+", 1, [], [new(EnemyKind.Guard, 1, 1), new(EnemyKind.Viper, 1, 1)],
-            [exit with { Target = "fork" }]);
+            [exit with { Target = "fork" }], new("На посту", "У ног стража свернулась гадюка.", "!"));
         var fork = new Hall("fork", new string('Я', 36), new string('Ю', 120), "!", 5, [], [new(EnemyKind.Guard, 1, 1)],
-            [exit, exit with { Id = "b" }, exit with { Id = "c" }, exit with { Id = "d" }]);
+            [exit, exit with { Id = "b" }, exit with { Id = "c" }, exit with { Id = "d" }],
+            new("Караул", "Страж запер все четыре двери.", "#"));
         return new("pack", "Два зала", new string('0', 64), "entry", [fork, entry]);
     }
 }

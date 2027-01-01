@@ -65,7 +65,7 @@ public sealed class WorkshopRoomTests
         Refuse(request with { Mod = null }, Stamp.Checksum);
         Refuse(request with { Protocol = RoomProtocol.Version - 1 }, "Обновите клиент");
         Refuse(request with { Mod = Stamp with { Id = "another" } }, Stamp.Id);
-        Refuse(request with { Mod = Stamp with { Schema = 2 } }, "схемы");
+        Refuse(request with { Mod = Stamp with { Schema = Stamp.Schema + 1 } }, "схемы");
         Refuse(request with { Mod = Stamp with { Id = "unsafe\u001b" } }, "Некорректные");
         Refuse(request with { Mod = Stamp with { Checksum = new string('a', 64) } }, Stamp.Checksum);
         Refuse(request with { Mod = Stamp with { Checksum = "" } }, "Некорректные");
@@ -100,6 +100,11 @@ public sealed class WorkshopRoomTests
             Take(i, "ready-");
         }
         Assert.Equal("Развилка", View(0).HallTitle);
+        Assert.All(Enumerable.Range(0, size), seat =>
+        {
+            Assert.Contains("[!] Часовой", View(seat).Lines);
+            Assert.Contains($"Встреча · {_pack.Start.EncounterInfo.Description}", View(seat).Lines);
+        });
         Assert.Equal(EnemyKind.Guard, Assert.Single(View(0).Battle!.Enemies).Kind);
         Assert.DoesNotContain(View(0).Choices, c => c.Id.StartsWith("handoff:", StringComparison.Ordinal));
         Assert.False(_room.Send(PartyRoom.Local, Request(0, "handoff:1")).Accepted);
@@ -112,6 +117,10 @@ public sealed class WorkshopRoomTests
         var preview = _room.Send(PartyRoom.Local, Pick(0, "exit:" + exit) with { Preview = true });
         Assert.True(preview.Accepted);
         Assert.Contains(preview.Preview!, l => l.Contains(prize));
+        var reward = _pack.Start.Exits.Single(e => e.Id == exit).RewardInfo;
+        string title = $"[{reward.Symbol}] {reward.Name}";
+        Assert.Contains(title, preview.Preview!);
+        Assert.Contains($"Награда · {reward.Description}", preview.Preview!);
         Take(0, "exit:" + exit);
         var stale = Pick(1, "yes-");
         Take(1, "no-");
@@ -120,6 +129,8 @@ public sealed class WorkshopRoomTests
         for (int i = 0; i < size - 1; i++)
         {
             Assert.Contains(View(i).Lines, l => l.Contains(prize));
+            Assert.Contains(title, View(i).Lines);
+            Assert.Contains($"Награда · {reward.Description}", View(i).Lines);
             Take(i, "yes-");
             Assert.Equal(revision, View(0).Revision);
         }
@@ -130,10 +141,58 @@ public sealed class WorkshopRoomTests
         {
             Assert.Contains(View(i).Lines, l => l.Contains("Маршрут пройден"));
             Assert.Contains(View(i).Lines, l => l.Contains("Последняя награда") && l.Contains(prize));
+            Assert.Contains(View(i).Lines, l => l.Contains(title));
             Assert.Empty(View(i).Choices);
         }
         Assert.False(_room.Send(PartyRoom.Local, Request(0, "exit:" + exit)).Accepted);
         Assert.Equal(revision + 1, View(0).Revision);
+    }
+
+    [Fact]
+    public void ALongExitVoteShowsTheWholePrizeAndKeepsModDescriptionsOutOfRoomStatus()
+    {
+        var path = Path.Combine(Path.GetDirectoryName(ModFileTests.Example)!, "bear.json");
+        var source = ModFile.Open(path, 37).Editor!.Source;
+        source.Halls[0] = source.Halls[0] with { Description = "Пауза между сменами длится час." };
+        source.Halls[1] = source.Halls[1] with { Name = "Старая штольня за конторой рудника" };
+        source.Encounters[0] = source.Encounters[0] with { Description = "Предлагает страж пропустить одного." };
+        source.Encounters[1] = source.Encounters[1] with { Description = "Ждём ответа охотника. В штольне медведь." };
+        var exits = source.Halls[0].Exits;
+        exits[1] = exits[1] with
+        {
+            Name = "Ворота у старой шахтёрской конторы",
+            Description = "Ждём ответа из шахты с утра. За обвалом стучат по рельсу. Спускайте лампы в корзине, пока горит фитиль на вороте."
+        };
+        source.Rewards[1] = source.Rewards[1] with
+        {
+            Name = "Жалованье за две смены в штольне",
+            Description = "Передано в счёт жалованья за две смены. За третью смену приказчик велел приходить к конторе после воскресной службы.",
+            Gold = 500,
+            Experience = 500,
+            Shards = 50,
+            HealPercent = 100
+        };
+        var pack = ModFile.Compile(source);
+        Open(pack: pack);
+        Admit(1, ModStamp.From(pack));
+        Take(0, "ready-");
+        Take(1, "ready-");
+        Win();
+        Take(0, "exit:quarry");
+
+        var lines = View(1).Lines;
+        var proposal = Assert.Single(lines, line => line.StartsWith("Предлагает", StringComparison.Ordinal));
+        Assert.Equal("Предлагает герой 1", proposal);
+        var end = Assert.Single(lines, line => line.StartsWith("Ждём ответа", StringComparison.Ordinal));
+        var terms = string.Join(" · ", lines[Array.IndexOf(lines, proposal)..Array.IndexOf(lines, end)]);
+        // The MonoGame confirmation card shows the first 290 characters.
+        Assert.True(terms.Length > 290);
+        Assert.Contains(WorkshopText.Prize(pack.Start.Exits[1].Reward), terms[..290]);
+        Assert.Contains(exits[1].Description, terms);
+        Assert.Contains(source.Rewards[1].Description, terms);
+        Assert.Contains(source.Encounters[1].Description, terms);
+        Assert.DoesNotContain(lines, line => line.StartsWith("Пауза", StringComparison.Ordinal)
+            || line.StartsWith("Передано", StringComparison.Ordinal));
     }
 
     [Fact]

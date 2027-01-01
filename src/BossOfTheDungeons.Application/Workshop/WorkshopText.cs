@@ -1,9 +1,13 @@
 using BossOfTheDungeons.Domain.Enemies;
+using BossOfTheDungeons.Domain.Workshop;
 
 namespace BossOfTheDungeons.Application.Workshop;
 
 public static class WorkshopText
 {
+    public static string Title(string name, string symbol) => $"[{symbol}] {name}";
+    public static string Title(WorkshopLabel label) => Title(label.Name, label.Symbol);
+
     public static string Prize(Rewards reward)
     {
         List<string> parts = [];

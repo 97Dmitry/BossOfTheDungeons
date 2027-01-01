@@ -16,6 +16,7 @@ public sealed class WorkshopRun(HallPack pack, int seed)
     public Battle Battle => _trial.Battle;
     public PlayedTurn? LastAction => _trial.LastAction;
     public Rewards? LastReward => _trial.LastReward;
+    public WorkshopLabel? LastRewardInfo { get; private set; }
     public bool Finished => _trial.Finished;
     public WorkshopJournal Journal => new(Pack.Id, Pack.Schema, Pack.Checksum, Seed, [.. _steps]);
 
@@ -32,6 +33,7 @@ public sealed class WorkshopRun(HallPack pack, int seed)
         if (exit == null) return false;
         var next = exit.Target == null ? null : Pack.Find(exit.Target);
         if (!_trial.Take(exit.Reward, next == null ? null : Encounter(next))) return false;
+        LastRewardInfo = exit.RewardInfo;
         _steps.Add(new(Current.Id, null, exit.Id));
         if (next != null) Current = next;
         return true;

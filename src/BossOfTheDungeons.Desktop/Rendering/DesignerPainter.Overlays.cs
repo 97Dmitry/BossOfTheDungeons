@@ -100,14 +100,17 @@ internal sealed partial class DesignerPainter
     private void Options(HallDesigner desk, DraftPicker picker, float time, bool still)
     {
         Panel(new(39, 29, 1362, 752), Ink, Brass);
-        c.Label(picker.Title, 73, 52, 36, Gold, 945, title: true);
+        c.Label(picker.Title, 73, 52, 36, Gold, 497, title: true);
+        c.Label("Стрелки   Выбрать     ·     Enter   Применить", 601, 62, 22, Teal, 531);
         Button(Dismiss, "Esc   Закрыть");
         int count = picker.Items.Length;
         int start = desk.Highlight / Capacity * Capacity;
+        var shown = picker.Items[desk.Highlight];
         for (int i = start; i < Math.Min(count, start + Capacity); i++)
         {
             var option = picker.Items[i];
             var box = Option(i - start, count);
+            if (Over(box)) shown = option;
             bool active = i == desk.Highlight;
             Panel(box, active ? Umber : Over(box) ? Pine : Slate, active ? Gold : Over(box) ? Teal : Brass * .6f);
             int x = box.Left + 17;
@@ -117,10 +120,17 @@ internal sealed partial class DesignerPainter
                 x += 82;
             }
             int width = box.Right - x - 15;
-            c.Label(option.Label, x, box.Center.Y - (option.Detail == null ? 14 : 27), 25, active ? Gold : Paper, width, title: true);
+            c.ShortLabel(option.Label, x, box.Center.Y - (option.Detail == null ? 14 : 27), 25, active ? Gold : Paper, width, title: true);
             if (option.Detail != null) c.Paragraph(option.Detail, x, box.Center.Y + 4, width, 20, Muted, box.Height / 2 - 5);
         }
-        c.Label("Стрелки   Выбрать     ·     Enter   Применить", 74, 704, 23, Teal, 635);
+        if (shown.Description != null)
+        {
+            int width = count > Capacity ? 756 : 1280;
+            c.Label(shown.Label, 74, 665, 23, Gold, width, title: true);
+            if (shown.Detail != null) c.Label(shown.Detail, 74, 691, 20, Teal, width);
+            c.Paragraph(shown.Description, 74, 715, width, 22, Paper, 55);
+        }
+        else if (shown.Detail != null) c.Paragraph(shown.Detail, 74, 691, 756, 22, Teal, 76);
         if (count <= Capacity) return;
         Button(PreviousPage, "←");
         Button(NextPage, "→");

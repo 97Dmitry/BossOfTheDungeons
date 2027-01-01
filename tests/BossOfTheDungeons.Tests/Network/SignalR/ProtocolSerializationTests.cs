@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using BossOfTheDungeons.Application.Workshop;
 using Microsoft.AspNetCore.Http.Connections;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.AspNetCore.SignalR.Client;
@@ -60,7 +61,7 @@ public sealed class ProtocolSerializationTests
     [Fact]
     public void TheOptionalModStampCarriesOnlyAnIdSchemaAndChecksum()
     {
-        var claim = Guest with { Mod = new("two-doors", 1, new string('a', 64)) };
+        var claim = Guest with { Mod = new("two-doors", WorkshopCatalog.Schema, new string('a', 64)) };
         var payload = Payload(claim);
         Assert.Equal(claim, payload.Deserialize<JoinRequest>(Json));
         var stamp = payload["mod"]!.AsObject();

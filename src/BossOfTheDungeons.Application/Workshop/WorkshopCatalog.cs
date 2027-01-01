@@ -7,7 +7,7 @@ namespace BossOfTheDungeons.Application.Workshop;
 // The depth is the first floor of each backdrop and sets the usual hazard intensity.
 public static class WorkshopCatalog
 {
-    public const int Schema = 1;
+    public const int Schema = 2;
     public const int MaxBytes = 64 * 1024;
     public const int MaxHalls = 32;
     public const int MaxExits = 4;

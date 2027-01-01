@@ -5,6 +5,7 @@ namespace BossOfTheDungeons.Domain.Parties;
 public sealed partial class PartyCampaign
 {
     public WorkshopStage? CurrentHall { get; private set; }
+    public WorkshopLabel? LastRewardInfo { get; private set; }
     private CampaignState? _workshopState;
     private int _workshopCleared;
 
@@ -27,6 +28,7 @@ public sealed partial class PartyCampaign
     private void TakePassage(PartyDecision.Passage decision)
     {
         var exit = CurrentHall!.Exits.Single(e => e.Id == decision.ExitId);
+        LastRewardInfo = exit.RewardInfo;
         Array.Clear(_lastRewards);
         foreach (int seat in Living)
         {

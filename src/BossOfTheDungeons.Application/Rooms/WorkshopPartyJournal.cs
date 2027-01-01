@@ -26,7 +26,7 @@ internal sealed class WorkshopPartyJournal
             var stage = new WorkshopStage(hall.Id, hall.Name, hall.Description,
                 new(hall.Depth, hall.Hazards, hall.Enemies),
                 [.. hall.Exits.Select(e => new WorkshopExit(e.Id, e.Name, e.Description, e.Symbol,
-                    e.Reward, e.Target == null ? null : Compile(pack.Find(e.Target))))]);
+                    e.Reward, e.Target == null ? null : Compile(pack.Find(e.Target)), e.RewardInfo))], hall.EncounterInfo);
             stages.Add(hall.Id, stage);
             return stage;
         }

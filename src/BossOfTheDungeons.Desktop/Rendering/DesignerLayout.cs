@@ -13,8 +13,14 @@ internal static class DesignerLayout
     public static Rectangle PlayTrial => new(991, 18, 213, 49);
     public static Rectangle Back => new(1214, 18, 201, 49);
     public static Rectangle Tab(int i) => new(876 + 109 * i, 101, 104, 45);
-    public static Rectangle Row(int i) => new(878, 161 + 52 * i, 538, 47);
-    public static Rectangle Arrow(int i, int d) => new(d < 0 ? 1053 : 1373, Row(i).Y, 42, 47);
+    public static Rectangle Row(int index, int count)
+    {
+        int spacing = Math.Min(52, 468 / count);
+        return new(878, 161 + spacing * index, 538, spacing - 5);
+    }
+
+    public static Rectangle Arrow(Rectangle row, int direction) =>
+        new(direction < 0 ? row.Left + 175 : row.Right - 43, row.Y, 42, row.Height);
 
     public static Rectangle Enemy(int index, int count) =>
         new(600 + (index * 2 - count + 1) * 81 - 80, 107, 159, 217);

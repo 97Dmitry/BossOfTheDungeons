@@ -73,8 +73,9 @@ internal sealed partial class DesignerPainter(BattlePainter actors, Canvas c, Co
         c.Gem(35, 211, 4, Gold);
         string hazards = hall.Hazards.Length == 0 ? "Без условий" :
             string.Join(" · ", hall.Hazards.Select(h => Dungeon.Describe(WorkshopCatalog.Hazards[h]).Name));
-        c.Label(hazards, 31, 231, 24, Coral, 325);
-        c.Label($"Сид пробы   {desk.Seed}", 31, 274, 21, Muted, 322);
+        c.Label(hazards, 31, 222, 24, Coral, 325);
+        c.ShortLabel(WorkshopText.Title(desk.Encounter.Name, desk.Encounter.Symbol), 31, 258, 23, Teal, 322);
+        c.Label($"Сид пробы   {desk.Seed}", 31, 297, 21, Muted, 322);
         var foes = desk.Encounter.Enemies;
         for (int i = 0; i < foes.Length; i++)
         {
@@ -123,7 +124,8 @@ internal sealed partial class DesignerPainter(BattlePainter actors, Canvas c, Co
             Panel(door, selected ? Umber : Slate, tint);
             c.Label(edge.Symbol, door.Left + 22, y - 16, 29, tint, 27, true, true);
             c.ShortLabel(edge.Name, door.Left + 41, y - 27, 22, selected ? Gold : Paper, door.Width - 49, title: true);
-            c.ShortLabel(desk.PrizeAt(edge), door.Left + 41, y + 2, 20, Teal, door.Width - 49);
+            var prize = desk.PrizeAt(edge);
+            c.ShortLabel(WorkshopText.Title(prize.Name, prize.Symbol), door.Left + 41, y + 2, 20, Teal, door.Width - 49);
             var to = desk.Destination(edge);
             Panel(target, Over(target) ? Pine : Slate, Over(target) ? Teal : Muted * .3f);
             c.Label(to == null ? "ФИНАЛ" : "ПЕРЕЙТИ   →", target.Center.X, y - 26, 17,
@@ -145,7 +147,7 @@ internal sealed partial class DesignerPainter(BattlePainter actors, Canvas c, Co
         for (int i = 0; i < Titles.Length; i++) Button(Tab(i), Titles[i], i == (int)desk.Tab);
         for (int i = 0; i < desk.Rows.Length; i++)
         {
-            var box = Row(i);
+            var box = Row(i, desk.Rows.Length);
             var row = desk.Rows[i];
             bool here = i == desk.Cursor;
             bool hover = Over(box);
@@ -158,8 +160,8 @@ internal sealed partial class DesignerPainter(BattlePainter actors, Canvas c, Co
             c.Label(row.Label, box.X + 13, box.Center.Y - 12, 22, here ? Gold : Muted, 153);
             if (row.Adjust != null)
             {
-                Button(Arrow(i, -1), "‹");
-                Button(Arrow(i, 1), "›");
+                Button(Arrow(box, -1), "‹");
+                Button(Arrow(box, 1), "›");
                 c.ShortLabel(row.Value, box.Left + 358, box.Center.Y - 13, 24, Paper, 264, true);
             }
             else
@@ -179,6 +181,13 @@ internal sealed partial class DesignerPainter(BattlePainter actors, Canvas c, Co
         var hint = Over(Undo) ? "Ctrl+Z   Отменить" : Over(Redo) ? "Ctrl+Y   Вернуть" :
             Over(NewHall) ? $"Вставить зал за выходом «{desk.Exit.Name}»" :
             "Чтобы связать залы, нажмите на ромб выхода или перетащите его к другому залу.";
+        int n = desk.Hall.Exits.Length;
+        for (int i = 0; i < n; i++)
+        {
+            if (!Over(Door(i, n))) continue;
+            var prize = desk.PrizeAt(desk.Hall.Exits[i]);
+            hint = $"{WorkshopText.Title(prize.Name, prize.Symbol)}   ·   {HallDesigner.PrizeText(prize)}";
+        }
         c.Label(issue ?? desk.Message ?? hint, 31, 742, 23, issue == null ? Teal : Coral, 1374);
         string shortcuts = desk.Conflict
             ? "Файл изменён извне     ·     Ctrl+Shift+S   Записать копию     ·     F5   Перечитать файл"

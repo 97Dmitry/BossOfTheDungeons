@@ -70,11 +70,12 @@ internal sealed partial class Controls
             if (input.Hit(Tab(i))) { desk.Inspect((Inspector)i); return; }
         for (int i = 0; i < desk.Rows.Length; i++)
         {
-            if (!input.Hit(Row(i))) continue;
+            var box = Row(i, desk.Rows.Length);
+            if (!input.Hit(box)) continue;
             desk.Focus(i);
             var row = desk.Rows[i];
-            if (row.Adjust != null && input.Hit(Arrow(i, -1))) row.Adjust(-1);
-            else if (row.Adjust != null && input.Hit(Arrow(i, 1))) row.Adjust(1);
+            if (row.Adjust != null && input.Hit(Arrow(box, -1))) row.Adjust(-1);
+            else if (row.Adjust != null && input.Hit(Arrow(box, 1))) row.Adjust(1);
             else row.Open();
             return;
         }

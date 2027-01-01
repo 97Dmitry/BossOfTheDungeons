@@ -58,7 +58,7 @@ internal sealed class HallPainter(BattlePainter actors, Canvas c)
         DrawScene(editor, time, still);
         c.Fill(0, Height, Stage.Width, Stage.Height - Height, Ink);
         c.Fill(0, Height, Stage.Width, 2, Brass);
-        if (run?.Finished == true) Outcome(run);
+        if (run?.Finished == true) Outcome(run, editor.RewardTitle);
         else Paths(editor);
     }
 
@@ -68,11 +68,18 @@ internal sealed class HallPainter(BattlePainter actors, Canvas c)
         var run = editor.Run;
         int feet = hall.Depth is >= 5 and <= 8 ? 445 : 429;
         bool fallen = run is { Battle.Won: false };
+        if (run == null)
+        {
+            c.Fill(543, 105, 863, 102, Ink * .9f);
+            c.Label(editor.EncounterTitle, 562, 110, 28, Gold, 827, title: true);
+            c.Paragraph(hall.EncounterInfo.Description, 562, 145, 827, 23, Paper, 57);
+        }
+        int maxHeight = feet - (run == null ? 211 : 166);
         if (!fallen)
         {
             bool crowded = run == null && hall.Enemies.Length == 3;
             actors.Hero(CharacterClassEnum.Warrior, run != null ? 909 : crowded ? 641 : 670,
-                feet, crowded ? 239 : 279, time, still);
+                feet, Math.Min(crowded ? 239 : 279, maxHeight), time, still);
         }
         if (run == null || fallen)
         {
@@ -82,7 +89,7 @@ internal sealed class HallPainter(BattlePainter actors, Canvas c)
                 if (fallen && !run!.Battle.Enemies[i].Alive) continue;
                 var foe = hall.Enemies[i];
                 int x = count switch { 1 => 1166, 2 => 965 + 297 * i, _ => 887 + 215 * i };
-                int size = count switch { 1 => 292, 2 => 238, _ => 197 };
+                int size = Math.Min(count switch { 1 => 292, 2 => 238, _ => 197 }, maxHeight);
                 actors.Enemy(foe.Kind, fallen && run!.Battle.Enemies[i].Enraged, x, feet, size, time, still);
                 c.Fill(x - size / 2, feet + 8, size, 33, Ink * .88f);
                 c.Label(Bestiary.Get(foe.Kind).Name, x, feet + 10, 23, Paper, size - 8, true);
@@ -124,10 +131,11 @@ internal sealed class HallPainter(BattlePainter actors, Canvas c)
         else
         {
             string destination = "→   " + WorkshopText.Destination(editor.Pack, path);
-            if (destination.Length <= 30) c.Label(destination, 757, 512, 31, Teal, 633, title: true);
-            else c.Paragraph(destination, 757, 501, 633, 24, Teal, 55);
-            c.Paragraph(path.Description, 757, 560, 632, 25, Paper, 82);
-            c.Label(WorkshopText.Prize(path.Reward), 757, 655, 26, Gold, 633);
+            c.Label(destination, 757, 500, 26, Teal, 633, title: true);
+            c.Paragraph(path.Description, 757, 532, 633, 22, Paper, 54);
+            c.Label(editor.RewardTitle, 757, 589, 24, Gold, 633, title: true);
+            c.Paragraph(path.RewardInfo.Description, 757, 618, 633, 22, Paper, 54);
+            c.Label(WorkshopText.Prize(path.Reward), 757, 676, 23, Gold, 633);
         }
         string label = !preview ? "Enter   Пройти" : hall.Id == editor.Pack.Start.Id
             ? "Enter   Начать бой" : $"Enter   С начала · {editor.Pack.Start.Name}";
@@ -136,11 +144,12 @@ internal sealed class HallPainter(BattlePainter actors, Canvas c)
             c.Label(editor.Message, 1123, 780, 20, Teal, 524, true);
     }
 
-    private void Outcome(WorkshopRun run)
+    private void Outcome(WorkshopRun run, string rewardTitle)
     {
         bool won = run.Battle.Won;
         c.Label(won ? "Путь пройден" : "Герой пал", 720, 526, 45, won ? Gold : Coral, 900, true, true);
-        string line = won ? WorkshopText.Prize(run.LastReward!) : "Попробуйте другой приём или измените встречу.";
+        string line = won ? $"{rewardTitle}   ·   {WorkshopText.Prize(run.LastReward!)}" :
+            "Попробуйте другой приём или измените встречу.";
         c.Label(line, 720, 600, 29, Paper, 1240, true);
         c.Label("Пробная добыча остаётся в мастерской.", 720, 653, 24, Muted, 1030, true);
         c.Button(Accept, "Enter   К схеме залов", true);

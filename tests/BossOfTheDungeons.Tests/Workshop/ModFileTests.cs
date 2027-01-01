@@ -24,11 +24,58 @@ public sealed class ModFileTests : IDisposable
         var pack = ModFile.Read(Example);
         var hall = Assert.Single(pack.Halls);
         Assert.Same(hall, pack.Start);
+        Assert.Equal(2, pack.Schema);
         Assert.Equal("fork", hall.Id);
+        Assert.Equal("Часовой", hall.EncounterInfo.Name);
         Assert.Equal(EnemyKind.Guard, Assert.Single(hall.Enemies).Kind);
         Assert.Equal(2, hall.Exits.Length);
         Assert.All(hall.Exits, exit => Assert.Null(exit.Target));
+        Assert.Equal(["Кошель сборщика", "Осколки породы"], hall.Exits.Select(e => e.RewardInfo.Name));
         Assert.NotEqual(hall.Exits[0].Reward.Gold, hall.Exits[1].Reward.Gold);
+    }
+
+    [Theory]
+    [InlineData("encounters", "name", "Караул")]
+    [InlineData("encounters", "description", "Слышен скрип ворот.")]
+    [InlineData("encounters", "symbol", "#")]
+    [InlineData("rewards", "name", "Плата за проезд")]
+    [InlineData("rewards", "description", "В кошеле звенит мелочь.")]
+    [InlineData("rewards", "symbol", "+")]
+    public void EveryLabelFieldIsRequiredAndChangingItInvalidatesTheRecording(string section, string field, string text)
+    {
+        var source = Source();
+        var item = source[section]![0]!.AsObject();
+        var run = new WorkshopRun(ModFile.Read(Example), 37);
+        Assert.True(run.Play(Command.Attack(SkillId.Basic)));
+        Assert.True(item.Remove(field));
+        Assert.Throws<InvalidDataException>(() => Read(source.ToJsonString()));
+
+        item[field] = text;
+        var edited = Read(source.ToJsonString());
+        Assert.NotEqual(run.Pack.Checksum, edited.Checksum);
+        Assert.Contains("Контрольная сумма", Assert.Throws<InvalidDataException>(() => run.Journal.Restore(edited)).Message);
+    }
+
+    [Theory]
+    [InlineData("encounters", "name", "sentry", "36")]
+    [InlineData("encounters", "description", "sentry", "120")]
+    [InlineData("encounters", "symbol", "sentry", "ASCII")]
+    [InlineData("rewards", "name", "purse", "36")]
+    [InlineData("rewards", "description", "purse", "120")]
+    [InlineData("rewards", "symbol", "purse", "ASCII")]
+    public void InvalidLabelsIdentifyTheEncounterOrReward(string section, string field, string id, string reason)
+    {
+        var source = Source();
+        var item = source[section]![0]!;
+        item[field] = field switch
+        {
+            "name" => new string('Я', 37),
+            "description" => new string('Я', 121),
+            _ => "М"
+        };
+        var error = Assert.Throws<InvalidDataException>(() => Read(source.ToJsonString()));
+        Assert.Contains(id, error.Message);
+        Assert.Contains(reason, error.Message);
     }
 
     [Theory]
@@ -134,7 +181,7 @@ public sealed class ModFileTests : IDisposable
         var padded = json + new string(' ', remaining);
         Assert.Equal("two-doors", Read(padded).Id);
         Assert.Throws<InvalidDataException>(() => Read(padded + " "));
-        Assert.Throws<InvalidDataException>(() => Read("{\"schema\":1," + json[1..]));
+        Assert.Throws<InvalidDataException>(() => Read("{\"schema\":2," + json[1..]));
         Assert.Throws<InvalidDataException>(() => Read("null"));
         Assert.Throws<InvalidDataException>(() => Read(new string('[', 50)));
         var doc = Source();
@@ -160,7 +207,7 @@ public sealed class ModFileTests : IDisposable
         var pack = ModFile.Read(PathToMod);
         var doc = Source();
         doc.Remove("schema");
-        doc.Add("schema", 1);
+        doc.Add("schema", WorkshopCatalog.Schema);
         Assert.Equal(pack.Checksum, Read("\uFEFF\r\n" + doc.ToJsonString()).Checksum);
         Assert.Equal(64, pack.Checksum.Length);
         Assert.Equal(Enum.GetValues<EnemyKind>(), WorkshopCatalog.Enemies.Values.Order());

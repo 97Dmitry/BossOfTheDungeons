@@ -41,14 +41,15 @@ internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art
         : $"Эхо {room.Depth - Dungeon.CampaignDepth} / {Dungeon.FinalDepth - Dungeon.CampaignDepth}";
 
     public void Draw(Journey game, float seconds, bool still) =>
-        Draw(game.Orders!, game.Selected, game.Title, game.LastTurn, seconds, still, false);
+        Draw(game.Orders!, game.Selected, game.Title, game.LastTurn, seconds, still);
 
     public void Draw(HallBrowser editor, float seconds, bool still) =>
-        Draw(editor.Orders!, editor.Selected, editor.Current.Name, editor.Run!.LastAction, seconds, still, true);
+        Draw(editor.Orders!, editor.Selected, editor.Current.Name, editor.Run!.LastAction, seconds, still, editor.EncounterTitle);
 
     private void Draw(BattleOrders board, int selection, string title, PlayedTurn? previous,
-        float seconds, bool still, bool testing)
+        float seconds, bool still, string? encounter = null)
     {
+        bool testing = encounter != null;
         var battle = board.Battle;
         var stats = board.Combat.Stats;
         var next = board.Choices[selection].Forecast?.Next;
@@ -57,8 +58,16 @@ internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art
         c.Fill(0, 0, Stage.Width, 66, Ink * .95f);
         c.Fill(0, 65, Stage.Width, 1, Gold);
         c.Gem(31, 33, 7, Gold);
-        c.Label(title, 54, 11, 39, Paper, 330, title: true);
-        c.Label(testing ? "Мастерская" : Position(battle.Room), 405, 20, 26, Gold, 170);
+        if (encounter != null)
+        {
+            c.Label(encounter, 54, 3, 29, Paper, 506, title: true);
+            c.Label($"Мастерская   ·   {title}", 54, 37, 21, Gold, 506);
+        }
+        else
+        {
+            c.Label(title, 54, 11, 39, Paper, 330, title: true);
+            c.Label(Position(battle.Room), 405, 20, 26, Gold, 170);
+        }
         c.Label($"Такт {battle.Round} / {Battle.RoundLimit}", 1010, 20, 26, Gold, 175);
         if (testing) c.Label("Пробный бой", 1212, 20, 26, Teal, 183);
         else c.Button(Stage.Journal, "J   Журнал", false);

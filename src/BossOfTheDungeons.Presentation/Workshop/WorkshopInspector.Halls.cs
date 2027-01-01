@@ -27,6 +27,8 @@ internal sealed partial class WorkshopInspector
             panel.Add($"{rule.Name} · {rule.Effect}", Tone.Violet);
         }
         var encounter = Source.Encounters.Single(e => e.Id == hall.Encounter);
+        panel.Add(WorkshopText.Title(encounter.Name, encounter.Symbol), Tone.Gold);
+        panel.Add(encounter.Description);
         foreach (var enemy in encounter.Enemies) panel.Add(Opponent(enemy), Tone.Red);
         foreach (var origin in Source.Halls)
             foreach (var door in origin.Exits.Where(e => e.Target == hall.Id))
@@ -64,11 +66,12 @@ internal sealed partial class WorkshopInspector
         while (Active)
         {
             var hall = Source.Halls[h];
+            var encounter = Source.Encounters.Single(e => e.Id == hall.Encounter);
             Option[] actions = [
                 new("Название"), new("Описание"), new("Знак", hall.Symbol), new("Регион"),
                 new("Условия", $"{hall.Hazards.Length}/3"),
                 new("Выходы", $"{hall.Exits.Length}/{WorkshopCatalog.MaxExits}", Tone.Teal),
-                new("Противники", hall.Encounter, Tone.Red), new("Назначить встречу"),
+                new("Изменить встречу", encounter.Symbol, Tone.Red), new("Назначить встречу"),
                 new("Своя копия встречи"), new("Идентификатор"),
                 new("Сделать входом", Blocked: hall.Id == Source.Start ? "Это первый зал." : null),
                 new("Удалить зал", Color: Tone.Ember)
@@ -76,8 +79,8 @@ internal sealed partial class WorkshopInspector
             string[] hints = [
                 hall.Name, hall.Description, $"Знак на схеме · {hall.Symbol}", Dungeon.Region(WorkshopCatalog.Regions[hall.Region]),
                 "Выберите до трёх условий боя.", "Свяжите залы и настройте награду за каждый выход.",
-                $"Изменения затронут все залы со встречей «{hall.Encounter}».",
-                $"Заменить встречу «{hall.Encounter}» на другую из списка.",
+                $"Изменения затронут все залы со встречей «{encounter.Name}».",
+                $"Заменить встречу «{encounter.Name}» на другую из списка.",
                 "Скопировать встречу и назначить копию только этому залу.",
                 $"Все ссылки на «{hall.Id}» обновятся.", "Каждая новая попытка начнётся здесь.",
                 "Если у зала один выход в соседний зал, все пути пойдут в обход прямо к соседу. В остальных случаях путь закончится перед удалённым залом."
@@ -87,7 +90,7 @@ internal sealed partial class WorkshopInspector
                 var panel = HallDetails(hall);
                 panel.Insert(0, new(hints[i]));
                 return panel;
-            }, selected, _ => PortraitOf(Source.Encounters.Single(e => e.Id == hall.Encounter).Enemies[0].Kind));
+            }, selected, _ => PortraitOf(encounter.Enemies[0].Kind));
             switch (selected)
             {
                 case 0: EditText("Название зала", hall.Name, 36, x => Editor.SetHall(h, hall with { Name = x })); break;
@@ -164,7 +167,8 @@ internal sealed partial class WorkshopInspector
         return new Panel
         {
             { $"{door.Symbol} {door.Name} → {HallName(door.Target)}", Tone.Teal },
-            { Prize(reward), Tone.Gold }, door.Description,
+            { WorkshopText.Title(reward.Name, reward.Symbol), Tone.Gold },
+            { Prize(reward), Tone.Gold }, reward.Description, door.Description,
             { $"Выход · {door.Id}  Награда · {door.Reward}", Tone.Dim }
         };
     }
@@ -175,10 +179,11 @@ internal sealed partial class WorkshopInspector
         while (Active)
         {
             var door = Source.Halls[h].Exits[e];
+            var reward = Source.Rewards.Single(r => r.Id == door.Reward);
             Option[] options = [
                 new("Название"), new("Описание"), new("Знак", door.Symbol),
                 new("Связать с залом", Color: Tone.Teal), new("Вставить новый зал"),
-                new("Изменить награду", door.Reward, Tone.Gold), new("Назначить награду"),
+                new("Изменить награду", reward.Symbol, Tone.Gold), new("Назначить награду"),
                 new("Своя копия награды"), new("Идентификатор"), new("Удалить выход", Color: Tone.Ember)
             ];
             string[] hints = [

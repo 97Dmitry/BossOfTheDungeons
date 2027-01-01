@@ -153,18 +153,14 @@ public sealed class PracticeScreenTests
     }
 
     [Fact]
-    public void ADeadlyOpeningAndAPartyRecordingIgnoreBothPracticeKeys()
+    public void ADeadlyOpeningLeavesNoActionToPractice()
     {
         var (run, order) = PrayerReplayTests.BeforeDeadlyOpening();
         Assert.True(run.Play(order));
         var ambush = BattleRecording.Capture(new SavedRun(run));
-        var party = BattleRecording.Capture(ExampleSave.Open("party.json").ReadForReview()!);
-        foreach (var recording in new[] { ambush, party })
-        {
-            var terminal = new ScriptedTerminal("t", "g", "q");
-            ConsoleGame.Watch(recording, new Menu(terminal));
-            Assert.DoesNotContain("T проба хода", terminal.Frames[0]);
-            Assert.All(terminal.Frames, frame => Assert.Equal(terminal.Frames[0], frame));
-        }
+        var terminal = new ScriptedTerminal("t", "g", "q");
+        ConsoleGame.Watch(ambush, new Menu(terminal));
+        Assert.DoesNotContain("T проба хода", terminal.Frames[0]);
+        Assert.All(terminal.Frames, frame => Assert.Equal(terminal.Frames[0], frame));
     }
 }

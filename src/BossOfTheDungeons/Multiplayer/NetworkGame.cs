@@ -72,9 +72,18 @@ internal static partial class NetworkGame
             return RunAsync(null, url, null, null, null, ascii, plain, string.IsNullOrEmpty(recovery) ? null : recovery, still);
         }
         if (SelectHost() is not { } address) return Task.FromResult(0);
-        string? path = Ask($"Укажите файл похода отряда. Enter · {DefaultPartyFile}");
+        string? path = Ask($"Укажите файл похода отряда или запись .botd для пробы. Enter · {DefaultPartyFile}");
         if (path == null) return Task.FromResult(0);
         if (path.Length == 0) path = DefaultPartyFile;
+        if (path.EndsWith(".botd", StringComparison.OrdinalIgnoreCase))
+        {
+            var recording = BattleRecordingFile.Read(path);
+            string? action = Ask(recording.PartyPracticePrompt);
+            if (action == null) return Task.FromResult(0);
+            if (action == "") action = "1";
+            if (!int.TryParse(action, out int turn)) return Task.FromResult(Error("Введите номер действия."));
+            return RunAsync(address, null, null, null, null, ascii, plain, still: still, practice: recording, turn: turn);
+        }
         int? players = null;
         if (!Path.Exists(path))
         {
@@ -87,7 +96,8 @@ internal static partial class NetworkGame
     }
 
     public static async Task<int> RunAsync(string? host, string? guest, string? path, int? seed, int? players, bool ascii,
-        bool plain = false, string? recovery = null, bool still = false, HallPack? pack = null)
+        bool plain = false, string? recovery = null, bool still = false, HallPack? pack = null,
+        BattleRecording? practice = null, int turn = 1)
     {
         using var stop = new CancellationTokenSource();
         void Cancel(object? sender, ConsoleCancelEventArgs args)
@@ -99,6 +109,14 @@ internal static partial class NetworkGame
         try
         {
             var terminal = new PartyTerminal(ascii, plain, stop.Token, still);
+            if (practice != null && host != null)
+            {
+                var room = new PartyRoom(practice, turn, new PartyBoard());
+                await using var live = await OpenHostAsync(host, stop.Token);
+                if (live == null) return 0;
+                return await RunRoomAsync(terminal, live, room, null, stop.Token)
+                    ? Error("Связь потеряна. Откройте запись и соберите отряд заново.") : 0;
+            }
             if (pack != null)
             {
                 Console.WriteLine($"Мастерская · {pack.Name} · {pack.Id} · схема {pack.Schema} · {pack.Checksum}");
@@ -139,13 +157,16 @@ internal static partial class NetworkGame
             return await PlayAsGuestAsync(terminal, uri, recovery, stop.Token, pack);
         }
         catch (OperationCanceledException) when (stop.IsCancellationRequested) { return 0; }
+        catch (InvalidDataException error) when (practice != null) { return Error(error.Message); }
         catch (Exception error) when (error is InvalidDataException or UnauthorizedAccessException or ArgumentException)
         {
+            if (practice != null) return Error("Проверьте адрес хоста. Укажите локальный IP и порт или internet.");
             return Error(pack != null ? "Проверьте адрес и отпечаток комнаты мастерской." :
                 "Проверьте адрес и путь к файлу отряда. Для сетевой игры нужен отдельный файл SQLite.");
         }
         catch (Exception error) when (PartyClient.ConnectionError(error))
         {
+            if (practice != null) return Error("Не удалось открыть пробу. Проверьте адрес и убедитесь, что порт свободен.");
             return Error(host != null
                 ? "Не удалось открыть комнату. Сверьте адрес и убедитесь, что порт свободен, а файл похода закрыт в других программах."
                 : "Не удалось подключиться. Сверьте адрес и отпечаток с хостом. Если вы принимаете хост, проверьте файл похода.");

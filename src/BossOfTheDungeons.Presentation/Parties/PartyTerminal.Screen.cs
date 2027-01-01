@@ -19,7 +19,9 @@ public sealed partial class PartyTerminal
             var panel = new Panel();
             if (preview != null)
             {
-                panel.Title(view.Choices.Length > 0 && view.Choices[selected].PreviewOnly()
+                panel.Title(view.IsPractice && view.Choices.Length > 0 && view.Choices[selected].PreviewOnly()
+                    ? "Сравнение с записью · Esc закрыть"
+                    : view.Choices.Length > 0 && view.Choices[selected].PreviewOnly()
                     ? "Примерка · без оплаты · Esc закрыть"
                     : "Прогноз · Enter принять · Esc закрыть");
                 foreach (string line in preview) panel.Add(Terminal.SafeText(line), Tone.Teal);
@@ -64,7 +66,8 @@ public sealed partial class PartyTerminal
         {
             Header = header,
             Aside = story == null ? null : _ => Illustrations.Memento(story.Chapter, story.Mood),
-            Tag = view.Mod == null ? $"ПОКОЛЕНИЕ {view.Generation}" : Terminal.SafeText(view.HallTitle ?? "МАСТЕРСКАЯ"),
+            Tag = view.IsPractice ? "ПРОБА · БЕЗ СОХРАНЕНИЯ" :
+                view.Mod == null ? $"ПОКОЛЕНИЕ {view.Generation}" : Terminal.SafeText(view.HallTitle ?? "МАСТЕРСКАЯ"),
             Draw = battle == null ? null : stage => PartyScene.Draw(stage, battle, view.Seat, view.Mod != null),
             Animated = view.Battle != null,
             Notice = notice == null ? null : Terminal.SafeText(notice),

@@ -125,6 +125,25 @@ grep -Fq 'В пробе · мана −4 · заряд +6' "$work/practice"
 grep -Fq 'здоровье и запасы совпали' "$work/practice"
 cmp "$root/examples/fireball.botd" "$work/Тихий ход.botd"
 
+# Both votes must be fresh when a shared action is tried again.
+for sample in brace spark; do
+    cp "$root/examples/$sample.botd" "$work/$sample.botd"
+done
+printf 'w\nt\nf\n0\n\n\nu\n0\ng\nc\n0\n0\nq\n' | timeout 60 env PATH=/nonexistent \
+    "$game" --watch-battle "$work/brace.botd" --plain --still > "$work/shields"
+grep -Fq 'Ответ · Герой 2' "$work/shields"
+grep -Fq 'Ход · Герой 2' "$work/shields"
+grep -Fq 'Сравнение с записью' "$work/shields"
+printf 'w\nt\nf\n0\n\n\n\ne\ns\n0\nu\n0\ng\nc\n0\n0\nq\n' | timeout 60 env PATH=/nonexistent \
+    "$game" --watch-battle "$work/spark.botd" --plain --still > "$work/rescue"
+grep -Fq 'Ответ · Герой 1' "$work/rescue"
+grep -Fq 'Ответ · Герой 3' "$work/rescue"
+grep -Fq 'Ход · Герой 3' "$work/rescue"
+grep -Fq 'Потрачено искр 1' "$work/rescue"
+for sample in brace spark; do
+    cmp "$root/examples/$sample.botd" "$work/$sample.botd"
+done
+
 # The example is embedded in the single executable. Exercise both the
 # deterministic route and the independent recording without touching SQLite.
 (

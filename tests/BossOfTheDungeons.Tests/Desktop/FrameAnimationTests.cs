@@ -58,6 +58,42 @@ public sealed class FrameAnimationTests
     }
 
     [Fact]
+    public void EverySubclassHasFourDistinctPortraitCellsAndStillModeHoldsTheFirst()
+    {
+        var paths = Enum.GetValues<Ascendancy>().Where(p => p != Ascendancy.None).ToArray();
+        Assert.Equal(24, paths.Length);
+        var used = new HashSet<(string Sheet, Microsoft.Xna.Framework.Rectangle Cell)>();
+        foreach (var path in paths)
+        {
+            var animation = PathPortrait.For(path);
+            var (width, height) = Sheet(animation.Sheet);
+            var times = Enumerable.Range(0, 300).Select(t => t / 60f).ToArray();
+            var frames = times.Select(t => animation.Source(width, height, t, false)).Distinct().ToArray();
+            Assert.Equal(4, frames.Length);
+            Assert.All(times, t => Assert.Equal(frames[0], animation.Source(width, height, t, true)));
+            foreach (var cell in frames)
+            {
+                Assert.True(cell.Width >= 220 && cell.Height >= 220);
+                Assert.InRange(cell.X, 0, width - cell.Width);
+                Assert.InRange(cell.Y, 0, height - cell.Height);
+                Assert.DoesNotContain(used, other => other.Sheet == animation.Sheet && cell.Intersects(other.Cell));
+                Assert.True(used.Add((animation.Sheet, cell)));
+            }
+        }
+        Assert.Equal(96, used.Count);
+    }
+
+    [Fact]
+    public void TheGuardianLowersTheShieldThroughBothIntermediatePoses()
+    {
+        var guardian = PathPortrait.For(Ascendancy.Guardian);
+        var (width, height) = Sheet(guardian.Sheet);
+        float[] time = [0, 1.4f, 1.6f, 1.8f, 2.5f, 2.7f, 2.9f];
+        Assert.Equal([0, 1, 2, 3, 2, 1, 0],
+            time.Select(t => guardian.Source(width, height, t, false).Center.X * 4 / width));
+    }
+
+    [Fact]
     public void EachWitnessHasASeparatePortraitForEveryMood()
     {
         var (width, height) = Sheet("Witnesses");

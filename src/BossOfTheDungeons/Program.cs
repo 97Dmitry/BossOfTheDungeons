@@ -30,6 +30,7 @@ internal static class Program
         Отряд
           --host IP:ПОРТ --save ФАЙЛ   открыть комнату в локальной сети
           --host internet --save ФАЙЛ  открыть комнату через ретранслятор
+          --host IP:ПОРТ|internet --practice ФАЙЛ.botd [--turn N]   переиграть бой отряда с хода N
           --players N         указать размер нового отряда от 2 до 4 героев
           --adr АДРЕС         войти по HTTPS-адресу из приглашения
           --recover ФАЙЛ      с --adr повторно запросить право стать хостом
@@ -92,7 +93,8 @@ internal static class Program
         string? handoffFile = null;
         int? seed = null;
         bool checkSave = args is ["--check-save", _];
-        string? path = null, host = null, invitation = null, modFile = null;
+        string? path = null, host = null, invitation = null, modFile = null, practice = null;
+        int? turn = null;
         int? players = null;
         bool plain = false, save = true, ascii = false, still = false, review = false;
         for (int i = 0; i < args.Length; i++)
@@ -104,6 +106,14 @@ internal static class Program
                     return 0;
                 case "--host" when host == null && i + 1 < args.Length:
                     host = args[++i];
+                    break;
+                case "--practice" when practice == null && i + 1 < args.Length &&
+                    !string.IsNullOrWhiteSpace(args[i + 1]) && !args[i + 1].StartsWith("--", StringComparison.Ordinal):
+                    practice = args[++i];
+                    break;
+                case "--turn" when turn == null && i + 1 < args.Length && int.TryParse(args[i + 1], out int number) && number > 0:
+                    turn = number;
+                    i++;
                     break;
                 case "--mod" when modFile == null && i + 1 < args.Length && !string.IsNullOrWhiteSpace(args[i + 1])
                     && !args[i + 1].StartsWith("--", StringComparison.Ordinal):
@@ -152,7 +162,13 @@ internal static class Program
             Console.Error.WriteLine("Для комнаты мастерской укажите --mod и --host либо --adr. Уберите параметры сохранения.");
             return 2;
         }
-        if (handoffFile != null && invitation == null || host != null && (invitation != null || !save || path == null && modFile == null || review) ||
+        if (turn != null && practice == null || practice != null &&
+            (host == null || path != null || players != null || seed != null || modFile != null))
+        {
+            Console.Error.WriteLine("Для пробы укажите --host и --practice ФАЙЛ.botd. Номер хода задайте через --turn N.");
+            return 2;
+        }
+        if (handoffFile != null && invitation == null || host != null && (invitation != null || !save || path == null && modFile == null && practice == null || review) ||
             invitation != null && (seed != null || path != null || !save) || players != null && host == null)
         {
             Console.Error.WriteLine("Хосту нужен отдельный файл --save. Гостю достаточно --adr. Уберите --no-save и --review для игры по сети.");
@@ -162,7 +178,8 @@ internal static class Program
         {
             if (host != null || invitation != null)
                 return NetworkGame.RunAsync(host, invitation, path, seed, players, ascii, plain, handoffFile, still,
-                    modFile == null ? null : ModFile.Read(modFile)).GetAwaiter().GetResult();
+                    modFile == null ? null : ModFile.Read(modFile),
+                    practice == null ? null : BattleRecordingFile.Read(practice), turn ?? 1).GetAwaiter().GetResult();
             var store = save ? new SaveStore(path ?? SaveStore.DefaultPath) : null;
             if (checkSave)
             {

@@ -16,13 +16,19 @@ internal sealed partial class Journey
 
     public BattlePractice? Practice => _attempt?.Trial;
     public bool CanPractice => _readOnly && !Exiting && Screen == Screen.Review &&
-        Current.Practice is { } point && point.Review.CanPractice(point.Position);
-    public bool CanContinueBattle => CanPractice && Current.Practice is { Suggested: not null } point &&
-        point.Position + 1 == point.Review.Turns.Count && point.Review.CanPractice(point.Position + 1);
+        (Current.PartyPoint != null || Current.Practice is { } point && point.Review.CanPractice(point.Position));
+    public bool CanContinueBattle => CanPractice && (Current.PartyPoint?.CanContinue == true ||
+        Current.Practice is { Suggested: not null } point && point.Position + 1 == point.Review.Turns.Count &&
+        point.Review.CanPractice(point.Position + 1));
 
     public void StartPractice(bool continueBattle = false)
     {
         if (continueBattle ? !CanContinueBattle : !CanPractice) return;
+        if (Current.PartyPoint is { } party)
+        {
+            StartPartyPractice(party, continueBattle);
+            return;
+        }
         var point = Current.Practice!;
         int position = continueBattle ? point.Position + 1 : point.Position;
         if (point.Review.Practice(position) is not { } trial) return;
@@ -52,6 +58,11 @@ internal sealed partial class Journey
 
     public void RetryPractice()
     {
+        if (PartyPractice != null)
+        {
+            RetryPartyPractice();
+            return;
+        }
         if (_attempt == null || Screen is not (Screen.Battle or Screen.PracticeResult)) return;
         _attempt.Trial.Retry();
         PracticeMenu(_attempt.Suggested);
@@ -59,6 +70,11 @@ internal sealed partial class Journey
 
     public void UndoPractice()
     {
+        if (PartyPractice != null)
+        {
+            UndoPartyPractice();
+            return;
+        }
         if (Practice is not { LastAction: { } last } trial || Screen is not (Screen.Battle or Screen.PracticeResult)) return;
         if (trial.Undo()) PracticeMenu(last.Command);
     }

@@ -19,6 +19,7 @@ internal sealed partial class Controls
         return text switch
         {
             "C   Далее" => "Y   Далее",
+            "C   Сравнить" => "X   Сравнить",
             "T   Проба хода" => "Y   Проба хода",
             "G   Доиграть" => "RT   Доиграть",
             "T   Заново" => "LT   Заново",

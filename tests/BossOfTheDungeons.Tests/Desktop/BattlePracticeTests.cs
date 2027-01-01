@@ -222,20 +222,17 @@ public sealed class BattlePracticeTests
     }
 
     [Fact]
-    public void ADeadlyOpeningAndAPartyVoteCannotStartSoloPractice()
+    public void ADeadlyOpeningLeavesNoActionToPractise()
     {
         var (run, order) = PrayerReplayTests.BeforeDeadlyOpening();
         Assert.True(run.Play(order));
-        var party = PartyReplayTests.Fight(3);
-        foreach (var source in new[] { new SavedRun(run), new SavedRun(PartyHistory.Journal(party)) })
-        {
-            var game = Journey.WatchBattle(BattleRecording.Capture(source));
-            Assert.False(game.CanPractice);
-            Assert.False(game.CanContinueBattle);
-            game.StartPractice();
-            game.StartPractice(continueBattle: true);
-            Assert.Equal(Screen.Review, game.Screen);
-            Assert.Null(game.Practice);
-        }
+        var game = Journey.WatchBattle(BattleRecording.Capture(new SavedRun(run)));
+        Assert.False(game.CanPractice);
+        Assert.False(game.CanContinueBattle);
+        game.StartPractice();
+        game.StartPractice(continueBattle: true);
+        Assert.Equal(Screen.Review, game.Screen);
+        Assert.Null(game.Practice);
+        Assert.Null(game.PartyPractice);
     }
 }

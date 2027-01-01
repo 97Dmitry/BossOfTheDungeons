@@ -14,6 +14,8 @@ public sealed class BattleRecordingCommandTests : IDisposable
         Assert.Equal(0, help.Code);
         Assert.Contains("--export-battle", help.Output);
         Assert.Contains("--watch-battle", help.Output);
+        Assert.Contains("--practice", help.Output);
+        Assert.Contains("--turn", help.Output);
         Assert.Contains("сид и решения с начала похода", help.Output);
         Assert.Contains("Имена игроков и Хроника в файл не попадают.", help.Output);
     }
@@ -96,6 +98,31 @@ public sealed class BattleRecordingCommandTests : IDisposable
         Assert.Contains("уже существует", export.Output);
         Assert.Equal("Повреждённая запись", File.ReadAllText(path));
         Assert.False(File.Exists(Path.Combine(_folder.FullName, "поход.sqlite")));
+    }
+
+    [Theory]
+    [InlineData("--practice", "бой.botd")]
+    [InlineData("--host", "127.0.0.1:0", "--practice", "бой.botd", "--save", "отряд.sqlite")]
+    [InlineData("--host", "127.0.0.1:0", "--practice", "бой.botd", "--turn", "0")]
+    [InlineData("--host", "127.0.0.1:0", "--practice", "бой.botd", "--players", "3")]
+    [InlineData("--host", "127.0.0.1:0", "--practice", "бой.botd", "--seed", "1")]
+    [InlineData("--host", "127.0.0.1:0", "--save", "отряд.sqlite", "--turn", "1")]
+    public async Task BothClientsRejectPracticeWithoutAHostOrWithCampaignSettings(params string[] args)
+    {
+        Assert.Null(BossOfTheDungeons.Desktop.Launch.Parse(args));
+        var result = await Run("", args);
+        Assert.Equal(2, result.Code);
+        Assert.Empty(_folder.EnumerateFiles("*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task ABadPracticeAddressDoesNotAskForACampaignSave()
+    {
+        var result = await Run("", "--host", "invalid", "--practice", BattleExamples.PathTo("brace"));
+        Assert.Equal(2, result.Code);
+        Assert.Contains("адрес хоста", result.Output);
+        Assert.DoesNotContain("SQLite", result.Output);
+        Assert.Empty(_folder.EnumerateFiles("*", SearchOption.AllDirectories));
     }
 
     private async Task<(int Code, string Output)> Run(string input, params string[] args)

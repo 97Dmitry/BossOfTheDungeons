@@ -46,18 +46,12 @@ internal static class PartyReview
         int selected = 0;
         while (!menu.Exiting)
         {
-            var answer = menu.Select(() => page, selected);
+            var answer = Browse(menu, page, selected, source, i => positions[i]);
             selected = answer.Index;
             if (selected < 0) return;
             if (answer.Key == Key.F)
             {
-                if (selected == 0) continue;
-                var order = cursor.OrderAt(positions[selected]);
-                var before = cursor.Through(positions[selected]);
-                if (order is PartyDecision.Act act)
-                    Inspect(menu, PartyBattleView.Build(before.Battle!, act.Seat, new PartyCommand(act.Seat, act.Action), recording: true));
-                else
-                    menu.Show("Прогноз · общее действие", PartyCampView.Summary(before, order.Seat, order, null), "К записи");
+                if (selected > 0) Preview(menu, cursor, positions[selected], recording: true);
             }
             else
             {
@@ -119,7 +113,7 @@ internal static class PartyReview
         };
         while (!menu.Exiting)
         {
-            var answer = menu.Select(() => page, selected);
+            var answer = Browse(menu, page, selected, source, i => i - 1);
             selected = answer.Index;
             if (selected < 0) return;
             if (answer.Key == Key.R)
@@ -127,18 +121,17 @@ internal static class PartyReview
                 selected = rescues.LastOrDefault(i => i < selected, rescues[^1]);
                 continue;
             }
-            var order = selected == 0 ? null : source.History[selected - 1];
-            int seat = order?.Seat ?? 0;
-            Page detail;
             if (answer.Key == Key.F)
             {
-                if (order is not PartyDecision.Act act) continue;
-                detail = PartyBattleView.Build(cursor.Through(selected - 1).Battle!, seat, new PartyCommand(seat, act.Action));
+                if (selected > 0) Preview(menu, cursor, selected - 1, recording: false);
+                continue;
             }
-            else if (selected == 0)
+            Page detail;
+            if (selected == 0)
                 detail = PartyLobbyView.Build(source);
             else
             {
+                int seat = source.History[selected - 1].Seat;
                 var run = cursor.Through(selected);
                 var fight = run.Pending?.Decision is PartyDecision.Revive or PartyDecision.Brace ? null :
                     run.Battle ?? (run.ResolvedCombat ? run.LastBattle : null);
@@ -149,7 +142,44 @@ internal static class PartyReview
         }
     }
 
-    private static void Inspect(Menu menu, Page detail) => menu.Choose(detail with
+    private static (int Index, Key Key) Browse(Menu menu, Page page, int selected, PartyCampaign source, Func<int, int> position)
+    {
+        PartyPracticePoint? Point(int row)
+        {
+            int index = position(row);
+            return index < 0 ? null : PartyPracticePoint.At(source, index);
+        }
+        var screen = page with
+        {
+            Shortcuts = [.. page.Shortcuts, Key.T, Key.G],
+            Details = row =>
+            {
+                var panel = page.Details(row);
+                if (Point(row) is { } point)
+                    panel.Insert(0, new(point.CanContinue ? "T проба хода  G доиграть" : "T проба хода", Tone.Teal));
+                return panel;
+            }
+        };
+        while (true)
+        {
+            var answer = menu.Select(() => screen, selected);
+            if (answer.Key is not (Key.T or Key.G)) return answer;
+            selected = answer.Index;
+            if (Point(selected) is { } point && (answer.Key == Key.T || point.CanContinue))
+                PartyPracticeScreen.Open(point, answer.Key == Key.G, menu);
+        }
+    }
+
+    private static void Preview(Menu menu, PartyReviewCursor cursor, int position, bool recording)
+    {
+        var order = cursor.OrderAt(position);
+        if (order is PartyDecision.Act act)
+            Inspect(menu, PartyBattleView.Build(cursor.Through(position).Battle!, act.Seat, new PartyCommand(act.Seat, act.Action), recording));
+        else if (order is PartyDecision.Brace or PartyDecision.Revive)
+            menu.Show("Прогноз · общее действие", PartyCampView.Summary(cursor.Through(position), order.Seat, order, null), "К записи");
+    }
+
+    internal static void Inspect(Menu menu, Page detail) => menu.Choose(detail with
     {
         Tag = "ТОЛЬКО ЧТЕНИЕ",
         Options = detail.Options.Select(option => option with { Blocked = null }).ToArray(),

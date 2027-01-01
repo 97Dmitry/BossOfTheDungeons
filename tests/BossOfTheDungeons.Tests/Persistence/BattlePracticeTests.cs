@@ -4,14 +4,7 @@ namespace BossOfTheDungeons.Tests.Persistence;
 
 public sealed class BattlePracticeTests
 {
-    private static BattleRecording Fireball()
-    {
-        var root = new DirectoryInfo(AppContext.BaseDirectory);
-        while (root != null && !File.Exists(Path.Combine(root.FullName, "BossOfTheDungeons.sln")))
-            root = root.Parent;
-        Assert.NotNull(root);
-        return BattleRecordingFile.Read(Path.Combine(root.FullName, "examples", "fireball.botd"));
-    }
+    private static BattleRecording Fireball() => BattleRecordingFile.Read(BattleExamples.PathTo("fireball"));
 
     [Fact]
     public void TheMageCanFinishTheHoundWithoutEmpoweringTheRecordedFireball()

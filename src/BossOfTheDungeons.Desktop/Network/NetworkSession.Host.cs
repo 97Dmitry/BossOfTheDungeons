@@ -15,6 +15,38 @@ internal sealed partial class NetworkSession
 {
     private const string ArchiveWriteWarning = "Не удалось записать итог в Хронику. В Хронике выберите «Обновить из сохранения».";
 
+    private async Task HostPractice(string? address, string path, int? turn)
+    {
+        PartyRoom room;
+        try
+        {
+            var recording = BattleRecordingFile.Read(path);
+            turn ??= int.Parse(await Ask("Номер действия", recording.PartyPracticePrompt, "1",
+                s => int.TryParse(s, out int n) && n > 0 && n <= recording.PartyPracticeTurns,
+                "Укажите действие из записи."));
+            room = new PartyRoom(recording, turn.Value, new PartyBoard());
+        }
+        catch (InvalidDataException error)
+        {
+            await Inform(error.Message, "Проба отряда");
+            return;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            await Inform("Проверьте путь к записи .botd и доступ к файлу.", "Проба отряда");
+            return;
+        }
+        try
+        {
+            await using var server = await Open(address ?? await SelectAddress());
+            await PlayRoom(server, room, null);
+        }
+        catch (Exception error) when (!Token.IsCancellationRequested && ConnectionError(error))
+        {
+            await Inform("Проверьте адрес комнаты и доступ к сети. Для локальной игры укажите IP и свободный порт.", "Проба отряда");
+        }
+    }
+
     private async Task HostWorkshop(string address, int? players, int? seed, HallPack pack)
     {
         players ??= 2 + await Pick("Размер отряда", [.. Enumerable.Range(2, 3)
@@ -77,7 +109,7 @@ internal sealed partial class NetworkSession
         bool disconnected = await Play(feed, request => Task.FromResult(room.Send(PartyRoom.Local, request)),
             server: server);
         if (disconnected)
-            await Inform(_pack != null ? "Связь с ретранслятором потеряна. Для новой попытки снова соберите отряд." :
+            await Inform(archive == null ? "Связь с ретранслятором потеряна. Для новой попытки снова соберите отряд." :
                 "Связь с ретранслятором потеряна. Откройте комнату с тем же файлом. Отправьте новое приглашение и отдельно передайте отпечаток.");
     }
 }

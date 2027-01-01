@@ -23,7 +23,8 @@ internal sealed partial class NetworkSession
         switch (await Pick("Сетевой поход",
             new("Создать или продолжить", "Для отряда нужен отдельный файл SQLite. " + HandoffPrivacy),
             new("Присоединиться", "Попросите приглашение у хоста. Отпечаток сверьте по другому каналу. " + HandoffPrivacy),
-            new("Восстановить передачу", RecoveryInstructions)))
+            new("Восстановить передачу", RecoveryInstructions),
+            new("Переиграть бой отряда", "Откройте запись .botd и выберите действие. Друзьям достаточно приглашения. Проба не меняет поход.")))
         {
             case 0:
                 await Host(await SelectAddress(), null, null, seed);
@@ -33,6 +34,9 @@ internal sealed partial class NetworkSession
                 break;
             case 2:
                 await Guest(await Invitation(), await Ask("Копия похода", RecoveryInstructions));
+                break;
+            case 3:
+                await HostPractice(null, await Ask("Запись отряда", "Укажите путь к файлу .botd."), null);
                 break;
         }
     }

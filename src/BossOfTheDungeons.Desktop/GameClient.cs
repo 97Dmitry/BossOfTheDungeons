@@ -77,7 +77,7 @@ internal sealed partial class GameClient : IDisposable
             else if (launch.Review != null) Review(launch.Review);
             else if (launch.Host != null || launch.Guest != null)
                 Network = new(launch.Seed, launch.Host, launch.Guest, launch.Path, launch.Players, launch.Recovery,
-                    launch.Mod == null ? null : ModFile.Read(launch.Mod));
+                    launch.Mod == null ? null : ModFile.Read(launch.Mod), practice: launch.Practice, turn: launch.Turn ?? 1);
             else if (launch.Watch != null) ConnectWatch(launch.Watch, launch.KeyFile, launch.Day, launch.Path);
             else if (launch.Capture != null && launch.Path != null) Continue();
         });

@@ -243,6 +243,7 @@ internal sealed partial class Journey
     public void Back()
     {
         if (Exiting) return;
+        if (Screen is Screen.PartyPractice or Screen.PartyResult) PartyPractice = null;
         if (Practice != null)
         {
             if (Screen is Screen.Inspect or Screen.Log) CloseLog();
@@ -270,6 +271,12 @@ internal sealed partial class Journey
         if (Exiting) return;
         var choice = Current;
         if (choice.Blocked != null) return;
+        if (PartyPractice != null)
+        {
+            if (Screen == Screen.PartyPractice) SubmitPartyAction();
+            else Back();
+            return;
+        }
         if (Practice != null)
         {
             if (Screen == Screen.Battle) PlayPracticeTurn(Orders!.Action(Selected));

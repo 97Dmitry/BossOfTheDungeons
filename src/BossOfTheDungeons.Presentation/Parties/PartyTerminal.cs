@@ -99,7 +99,8 @@ public sealed partial class PartyTerminal(bool ascii, bool plain = false, Cancel
     }
 
     private static bool CanPreview(RoomView view, MenuChoice choice) =>
-        view.Battle?.Brace == null && !choice.Id.StartsWith("signal:", StringComparison.Ordinal);
+        view.Battle?.Brace == null && !choice.Id.StartsWith("signal:", StringComparison.Ordinal) &&
+        (!view.IsPractice || choice.PracticePreview());
 
     internal static GameRequest? Parse(RoomView view, string value)
     {

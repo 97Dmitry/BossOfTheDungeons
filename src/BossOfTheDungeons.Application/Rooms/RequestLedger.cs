@@ -26,6 +26,12 @@ internal sealed class RequestLedger
 
     public Receipt? Last(int seat) => _last.GetValueOrDefault(seat);
 
+    public void RecordPractice(int seat, GameRequest request, int revision)
+    {
+        Remember(seat, request);
+        _last[seat] = new(request.Id, request.Action, revision);
+    }
+
     public void ForgetLobby()
     {
         _temporary.Clear();
@@ -42,13 +48,15 @@ internal sealed class RequestLedger
 
     // Check retries before revision and turn. Another player may already have
     // taken a turn since the response was lost. Status queries are seat-private.
-    public Reply? Lookup(int seat, GameRequest request)
+    public Reply? Lookup(int seat, GameRequest request, bool practice = false)
     {
         Reply Conflict() => new(false, "Номер запроса уже использован.", Id: request.Id);
 
         if (request.Action.StartsWith("request:", StringComparison.Ordinal) &&
             Guid.TryParseExact(request.Action.AsSpan(8), "N", out var check))
         {
+            if (practice && _temporary.TryGetValue((seat, check), out var action))
+                return new(true, $"Запрос принят · {action}.", Id: request.Id);
             if (!_committed.TryGetValue((seat, check), out var receipt))
                 return new(false, "В журнале нет вашего запроса.", Id: request.Id);
             return new(true, $"Принято · ревизия {receipt.Revision} · {receipt.Action}.",

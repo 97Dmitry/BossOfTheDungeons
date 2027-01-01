@@ -13,22 +13,27 @@ internal sealed partial class Journey : IBattleInput
     public Combat? Combat => Orders?.Combat;
     public Command? Action => (Choices[Selected].Order as Decision.Act)?.Command;
     public Forecast? Preview => Choices[Selected].Forecast;
-    public bool HasLog => Run is { Encounters.Count: > 0 } &&
+    public bool HasLog => Practice != null ? Screen is Screen.Battle or Screen.PracticeResult :
+        Run is { Encounters.Count: > 0 } &&
         (Screen is Screen.Battle or Screen.Defeat or Screen.Victory or Screen.Crowned or Screen.Completed ||
             Screen == Screen.Loot && Run.History[^1] is Decision.Act or Decision.Encounter or Decision.Extract);
-    public PlayedTurn? LastTurn => HasLog || Screen == Screen.Log ? Run?.LastAction : null;
+    public PlayedTurn? LastTurn => Practice != null ? Practice.LastAction :
+        HasLog || Screen == Screen.Log ? Run?.LastAction : null;
 
     private void BattleMenu(int selected = 0)
     {
-        Orders = BattleOrders.For(Run!.Hero, Run.Battle!, Run.Seed, Target, _mode);
+        Orders = Practice is { } trial
+            ? BattleOrders.For(trial.Hero, trial.Battle, trial.Seed, Target, _mode)
+            : BattleOrders.For(Run!.Hero, Run.Battle!, Run.Seed, Target, _mode);
         Target = Orders.Target;
-        Show(Screen.Battle, Orders.Battle.Room.Location, Orders.Choices, selected);
+        var room = Orders.Battle.Room;
+        Show(Screen.Battle, Practice == null ? room.Location : EncounterName(room), Orders.Choices, selected);
     }
 
     public void Aim(int enemyIndex)
     {
         if (Exiting || Screen != Screen.Battle || Target == enemyIndex) return;
-        var battle = Run!.Battle!;
+        var battle = Orders!.Battle;
         if (battle.Provoker != null || (uint)enemyIndex >= battle.Enemies.Count || !battle.Enemies[enemyIndex].Alive) return;
         Target = enemyIndex;
         if (_mode == ActionKind.Interrupt && !battle.CanInterrupt(Target)) _mode = ActionKind.Attack;
@@ -37,19 +42,19 @@ internal sealed partial class Journey : IBattleInput
 
     public void Interrupt()
     {
-        if (Screen == Screen.Battle && Run!.Battle!.CanInterrupt(Target)) Toggle(ActionKind.Interrupt);
+        if (Screen == Screen.Battle && Orders!.Battle.CanInterrupt(Target)) Toggle(ActionKind.Interrupt);
     }
 
     public void Empower()
     {
-        if (Screen == Screen.Battle && Run!.Battle!.CanEmpower(Run.Hero)) Toggle(ActionKind.Empower);
+        if (Screen == Screen.Battle && Orders!.Battle.CanEmpower(Orders.Hero)) Toggle(ActionKind.Empower);
     }
 
     private void Toggle(ActionKind kind)
     {
         if (Exiting) return;
         _mode = _mode == kind ? ActionKind.Attack : kind;
-        BattleMenu(Selected <= Run!.Hero.Skills.Count ? Selected : 0);
+        BattleMenu(Selected <= Orders!.Hero.Skills.Count ? Selected : 0);
     }
 
     public void Log()
@@ -62,6 +67,11 @@ internal sealed partial class Journey : IBattleInput
         }
         if (!HasLog) return;
         _beforeLog = (Screen, Selected);
+        if (Practice != null)
+        {
+            PracticeLog(Practice);
+            return;
+        }
         var review = new BattleReview(Run!, Run!.Encounters[^1]);
         Show(Screen.Log, "Журнал боя", ReviewRows(review));
     }
@@ -69,6 +79,7 @@ internal sealed partial class Journey : IBattleInput
     private void CloseLog()
     {
         if (_beforeLog.Screen == Screen.Battle) BattleMenu(_beforeLog.Selected);
+        else if (Practice != null) PracticeResult(Practice);
         else
         {
             Resume(_beforeLog.Screen == Screen.Loot);

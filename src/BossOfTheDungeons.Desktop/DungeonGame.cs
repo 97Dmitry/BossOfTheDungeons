@@ -87,11 +87,13 @@ internal sealed partial class DungeonGame : Game
             float delta = (float)time.ElapsedGameTime.TotalSeconds;
             var mouse = Mouse.GetState();
             var run = _client.Solo?.Run;
-            var practice = _client.Browser?.Run;
-            var hall = practice?.Current;
+            var practice = _client.Solo?.Practice;
+            int actions = practice?.Count ?? 0;
+            var workshop = _client.Browser?.Run;
+            var hall = workshop?.Current;
             var previousScreen = _client.Solo?.Screen;
             var before = run?.Battle;
-            var last = run?.LastAction ?? practice?.LastAction;
+            var last = run?.LastAction ?? workshop?.LastAction;
             int visits = run?.Encounters.Count ?? 0;
             var cursor = Stage.Map(Bounds, mouse.Position);
             _scenery.Track(cursor?.X ?? Stage.Width / 2, delta, _client.Still);
@@ -119,7 +121,14 @@ internal sealed partial class DungeonGame : Game
             }
             else if (playback == Playback.Replay && _client.Solo is { ReviewHero: { } actor } review)
                 _battle.Play(review.Choices[review.Selected].Replay!, actor.Class, _feedback);
-            if (run != null && ReferenceEquals(run, _client.Solo?.Run))
+            if (practice != null)
+            {
+                if (!ReferenceEquals(practice, _client.Solo?.Practice) || practice.Count < actions)
+                    _feedback.Reset();
+                else if (practice.Count > actions && practice.LastAction is { } played)
+                    _battle.Play(played, practice.Hero.Class, _feedback, _client.Still);
+            }
+            else if (run != null && ReferenceEquals(run, _client.Solo?.Run))
             {
                 if (before != null && run.LastAction is { } turn && !ReferenceEquals(last, turn))
                     _battle.Play(turn, run.Hero.Class, _feedback, _client.Still);
@@ -143,7 +152,7 @@ internal sealed partial class DungeonGame : Game
                 else if (test.LastAction is { } played && !ReferenceEquals(last, played))
                     _battle.Play(played, test.Hero.Class, _feedback, _client.Still);
             }
-            else if (practice != null) _feedback.Reset();
+            else if (workshop != null) _feedback.Reset();
             _client.Poll();
             _room.Update(_client.Network?.FeedbackRoom, delta, _client.Still, _feedback);
             _audio.Update(Scene(), _settings.Options, delta);
@@ -176,11 +185,12 @@ internal sealed partial class DungeonGame : Game
                 (battle ? BattlePainter.Height : editor?.Designer != null ? DesignerLayout.SceneHeight :
                     editor != null ? HallPainter.Height :
                     party != null ? RoomPainter.Height : Stage.Height), seconds, still, shake);
-        if (_battle.Playing) _battle.DrawMotion(seconds, editor?.EncounterTitle);
+        if (_battle.Playing) _battle.DrawMotion(seconds, editor?.EncounterTitle, game?.Practice != null);
         else if (editor?.Orders != null) _battle.Draw(editor, seconds, still);
         else if (editor?.Designer is { } designer) _designer.Draw(designer, seconds, still);
         else if (editor != null) _halls.Draw(editor, seconds, still);
         else if (battle) _battle.Draw(game!, seconds, still);
+        else if (game?.Screen == Screen.PracticeResult) _battle.DrawPracticeResult(game, seconds, still);
         else if (walking) _camp.Draw(game!, seconds, still, _client.WatchStatus);
         else if (game != null) _menu.Draw(game, seconds, still, _client.WatchStatus, _controls.DragPosition);
         else if (party != null) _room.Draw(net!, party, seconds, still);

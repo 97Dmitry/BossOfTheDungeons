@@ -41,13 +41,13 @@ internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art
         : $"Эхо {room.Depth - Dungeon.CampaignDepth} / {Dungeon.FinalDepth - Dungeon.CampaignDepth}";
 
     public void Draw(Journey game, float seconds, bool still) =>
-        Draw(game.Orders!, game.Selected, game.Title, game.LastTurn, seconds, still);
+        Draw(game.Orders!, game.Selected, game.Title, game.LastTurn, seconds, still, practice: game.Practice);
 
     public void Draw(HallBrowser editor, float seconds, bool still) =>
         Draw(editor.Orders!, editor.Selected, editor.Current.Name, editor.Run!.LastAction, seconds, still, editor.EncounterTitle);
 
     private void Draw(BattleOrders board, int selection, string title, PlayedTurn? previous,
-        float seconds, bool still, string? encounter = null)
+        float seconds, bool still, string? encounter = null, BattlePractice? practice = null)
     {
         bool testing = encounter != null;
         var battle = board.Battle;
@@ -58,7 +58,12 @@ internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art
         c.Fill(0, 0, Stage.Width, 66, Ink * .95f);
         c.Fill(0, 65, Stage.Width, 1, Gold);
         c.Gem(31, 33, 7, Gold);
-        if (encounter != null)
+        if (practice != null)
+        {
+            PracticeButtons(practice);
+            c.Label($"Проба хода   ·   {title}", 738, 3, 29, Gold, 514, true, true);
+        }
+        else if (encounter != null)
         {
             c.Label(encounter, 54, 3, 29, Paper, 506, title: true);
             c.Label($"Мастерская   ·   {title}", 54, 37, 21, Gold, 506);
@@ -77,8 +82,10 @@ internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art
             var end = last.Result.Next;
             int dealt = last.Before.Enemies.Sum(e => e.Health) - end.Enemies.Sum(e => e.Health);
             int life = end.Life - last.Before.Life;
-            c.Label($"Итог   {-dealt:+0;−0;0} врагам   ·   {life:+0;−0;0} вам", 785, 20, 23, Teal, 390, true);
+            c.Label($"Итог   {-dealt:+0;−0;0} врагам   ·   {life:+0;−0;0} вам",
+                practice == null ? 785 : 738, practice == null ? 20 : 37, 23, Teal, 390, true);
         }
+        else if (practice != null) c.Label($"С действия №{practice.Start + 1}   ·   Без сохранения", 738, 37, 22, Teal, 514, true);
         else c.Label("Ваш ход", 785, 18, 27, Teal, 360, true);
 
         Readiness(next ?? battle, next != null);
@@ -140,7 +147,7 @@ internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art
             Conditions(x, enemy.Effects);
         }
 
-        DrawActions(board, selection, testing);
+        DrawActions(board, selection, testing, practice != null);
     }
 
     private Battle? _orderState;
@@ -199,7 +206,7 @@ internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art
         c.Label(label, x, y, 24, Paper, width - 8, true, true);
     }
 
-    private void DrawActions(BattleOrders board, int selection, bool testing)
+    private void DrawActions(BattleOrders board, int selection, bool testing, bool practising)
     {
         var battle = board.Battle;
         var choices = board.Choices;
@@ -230,7 +237,7 @@ internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art
         c.Label(c.Hints($"↑ ↓   Приём      {target}      Enter   Ход"),
             43, 765, 23, battle.Provoker != null ? Coral : Muted, 451);
         if (!testing) c.Button(Inspect, "I   Осмотр", false);
-        c.Button(ToMenu, testing ? "Esc   Сброс" : "Esc   Меню", false);
+        c.Button(ToMenu, testing ? "Esc   Сброс" : practising ? "Esc   К разбору" : "Esc   Меню", false);
         if (battle.CanEmpower(board.Hero)) c.Button(Stage.Empower, "F   Усиление", board.Action(selection).Kind == ActionKind.Empower);
         if (battle.CanInterrupt(board.Target)) c.Button(Stage.Interrupt, "X   Срыв", board.Action(selection).Kind == ActionKind.Interrupt);
     }

@@ -54,10 +54,10 @@ internal sealed partial class DungeonGame
         var party = _client.Network?.FeedbackRoom?.Battle ?? _room.Ending;
         var run = _client.Solo?.Run;
         var editor = _client.Browser;
-        var room = _battle.Room ?? _client.Solo?.RecordedRoom ?? run?.Battle?.Room ?? editor?.Orders?.Battle.Room;
-        var region = Scenery.At(party?.Depth ?? room?.Depth ?? editor?.Designer?.Depth ?? editor?.Current.Depth ?? run?.DisplayDepth ?? 1,
-            party?.Atlas ?? (room?.Visit != null || run?.Atlas != null),
-            party?.Trial ?? room?.Visit?.Trial ?? false);
+        var room = _battle.Room ?? _client.Solo?.Practice?.Battle.Room ?? _client.Solo?.RecordedRoom ??
+            run?.Battle?.Room ?? editor?.Orders?.Battle.Room;
+        var region = party != null ? Scenery.At(party.Depth, party.Atlas, party.Trial) :
+            Scenery.At(room, run, editor?.Designer?.Depth ?? editor?.Current.Depth);
         if (room?.Route == Route.Secret || _client.Network?.FeedbackRoom?.Mod == null &&
             party?.Enemies is [{ Kind: EnemyKind.Tollkeeper }])
             region = Region.Flooded;

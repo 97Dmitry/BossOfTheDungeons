@@ -101,6 +101,11 @@ public sealed partial class PartyRoom
     private void Disconnected(int seat)
     {
         _seats[seat].Disconnect();
+        if (_practice != null)
+        {
+            CancelPracticeVotes();
+            return;
+        }
         if (_offered?.To == seat) CancelTransfer();
         if (_run == null || _run.State is CampaignState.Fallen or CampaignState.Victory) return;
         if (_run.Alive(seat))

@@ -14,6 +14,7 @@ public sealed partial class PartyRoom
 
     private RoomView View(int seat)
     {
+        if (_practice != null) return PracticeView(seat);
         var (lines, choices) = _board.Present(Sections(seat));
         var last = _requests.Last(seat);
         var run = Shown;
@@ -39,12 +40,17 @@ public sealed partial class PartyRoom
         };
     }
 
-    private IEnumerable<RoomSection> Sections(int seat)
+    private IEnumerable<RoomSection> Admissions(int seat)
     {
-        if (_stopped || _writeError != null) yield return new RoomSection.Warning(_stopped, _writeError);
         if (seat == Owner && !_stopped)
             foreach (var a in _applicants)
                 yield return new RoomSection.Admission(a.Member, a.Code, $"allow-{a.Id:N}", $"deny-{a.Id:N}");
+    }
+
+    private IEnumerable<RoomSection> Sections(int seat)
+    {
+        if (_stopped || _writeError != null) yield return new RoomSection.Warning(_stopped, _writeError);
+        foreach (var admission in Admissions(seat)) yield return admission;
 
         if (Shown is not { } run)
         {

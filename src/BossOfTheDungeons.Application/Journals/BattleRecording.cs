@@ -13,6 +13,15 @@ public sealed class BattleRecording
     public PartyCampaign? Party { get; }
     public IReadOnlyList<int> PartyPositions { get; } = [];
 
+    public int PartyPracticeTurns => Party == null ? 0 : PartyPositions.Count - (Complete ? 1 : 0);
+
+    public string PartyPracticePrompt => Party == null
+        ? throw new InvalidDataException("Для совместной пробы нужна запись боя отряда.")
+        : PartyPracticeTurns == 0 ? throw new InvalidDataException("Отряд погиб до первого хода.")
+        : "С какого действия начать? Enter · 1. " +
+            (Complete ? $"Последнее действие · {PartyPracticeTurns}." :
+                $"Чтобы доиграть бой с места остановки, введите {PartyPracticeTurns}.");
+
     private BattleRecording(Campaign run)
     {
         Number = run.Encounters.Count;

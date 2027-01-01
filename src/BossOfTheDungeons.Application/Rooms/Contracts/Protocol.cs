@@ -2,7 +2,7 @@ namespace BossOfTheDungeons.Application.Rooms.Contracts;
 
 public static class RoomProtocol
 {
-    public const int Version = 7;
+    public const int Version = 8;
 }
 
 // The transport accepts only these requests. A choice is a key in the server's
@@ -17,14 +17,18 @@ public sealed record GameRequest(Guid Attempt, int Generation, int Revision, Gui
 
 public sealed record MenuChoice(string Id, string Label)
 {
-    // Fittings use the existing preview request and never name a payable command.
-    public bool PreviewOnly() => Id.StartsWith("fit:", StringComparison.Ordinal);
+    // These rows show information without submitting a game action.
+    public bool PreviewOnly() => Id == "practice:compare" || Id.StartsWith("fit:", StringComparison.Ordinal);
+    public bool PracticePreview() => Id == "practice:compare" ||
+        Id is not ("yes" or "no") && !Id.StartsWith("practice:", StringComparison.Ordinal) &&
+        !Id.StartsWith("allow-", StringComparison.Ordinal) && !Id.StartsWith("deny-", StringComparison.Ordinal);
 }
 
 public sealed record RoomView(Guid Attempt, int Generation, int Revision, long Sequence, int Seat,
     string[] Lines, MenuChoice[] Choices, string? Ticket = null, Guid? LastRequest = null, int? LastAppliedAt = null,
     TransferStamp? Offer = null, bool Transferred = false, RoomBattle? Battle = null,
-    RoomBattle? FinalBattle = null, ModStamp? Mod = null, string? HallTitle = null, RoomStory? Story = null)
+    RoomBattle? FinalBattle = null, ModStamp? Mod = null, string? HallTitle = null, RoomStory? Story = null,
+    bool IsPractice = false)
 {
     public GameRequest Request(string action, bool preview = false) =>
         new(Attempt, Generation, Revision, Guid.NewGuid(), action, Sequence, preview);

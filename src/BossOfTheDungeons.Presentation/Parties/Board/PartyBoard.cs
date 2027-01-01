@@ -14,7 +14,7 @@ public sealed partial class PartyBoard : IPartyBoard
         var hero = run.Heroes[seat];
         var lines = new Panel
         {
-            $"Вы · {seat + 1} {hero.Name} · лидер {run.Leader + 1}",
+            $"Вы · {Labels.PartyHero(seat, hero, compact: true)} · лидер {run.Leader + 1}",
             run.CurrentHall is { } hall ? $"Мастерская · {hall.Name} · {Dungeon.Region(run.DisplayDepth)}"
                 : run.Atlas is { } city ? $"Атлас · круг {city.Rank} · печати {city.Seals.Count}/3 · короны {city.Crowns}"
                 : Labels.Floor(run.DisplayDepth)
@@ -52,7 +52,9 @@ public sealed partial class PartyBoard : IPartyBoard
             var member = run.Battle?.Members[i];
             string life = !run.Alive(i) ? "пал" : member == null ? $"Ж {ally.Health}/{ally.Stats().Life}"
                 : $"Ж {member.Life}/{run.Battle!.StatsFor(i).Life} Б {member.Barrier} М {member.Mana}";
-            lines.Add($"{i + 1} {Labels.Identity(ally)} · {life}");
+            var identity = Labels.Identity(ally);
+            if (!NamedBySeat(i, ally)) identity = $"{i + 1} {identity}";
+            lines.Add($"{identity} · {life}");
             if (member is { Life: > 0 })
             {
                 lines.Add(TacticalInfo.Readiness(member.HeroInitiative, member.HeroReadiness));
@@ -110,6 +112,11 @@ public sealed partial class PartyBoard : IPartyBoard
     }
 
     private static string[] Text(Panel lines) => [.. lines.Select(line => line.Text)];
+
+    private static bool NamedBySeat(int seat, Character hero) => hero.Name == $"Герой {seat + 1}";
+
+    private static string Mention(int seat, Character hero) =>
+        NamedBySeat(seat, hero) ? hero.Name : $"герой {seat + 1} {hero.Name}";
 
     private static Panel Terms(PartyCampaign run, int seat, PartyDecision decision)
     {
@@ -179,7 +186,7 @@ public sealed partial class PartyBoard : IPartyBoard
             if (member.Provoker is int foe) lines.Add($"Провокатор · враг {foe + 1}");
         }
         if (fight.ActiveSeat is int actor)
-            lines.Add($"Ход · герой {actor + 1} {fight.Heroes[actor].Name}");
+            lines.Add($"Ход · {Mention(actor, fight.Heroes[actor])}");
     }
 
     public IReadOnlyList<BoardChoice> Choices(PartyCampaign run, int seat, int bagPage = 0, string? section = null)
@@ -228,7 +235,7 @@ public sealed partial class PartyBoard : IPartyBoard
         {
             var request = new PartyDecision.Revive(seat, i, item);
             if (run.Preview(request) is { } effect)
-                yield return new($"revive:{i}", $"{Rescues.Name(item)} · {i + 1} {run.Heroes[i].Name} · +{effect.Life} Ж", request);
+                yield return new($"revive:{i}", $"{Rescues.Name(item)} · {Labels.PartyHero(i, run.Heroes[i], compact: true)} · +{effect.Life} Ж", request);
         }
     }
 
@@ -252,7 +259,7 @@ public sealed partial class PartyBoard : IPartyBoard
                         ActionKind.Empower => "empower",
                         _ => "hit"
                     };
-                    string target = ally ? $"герой {i + 1} {fight.Heroes[i].Name}" : $"враг {i + 1} {fight.Enemies[i].Name}";
+                    string target = ally ? Mention(i, fight.Heroes[i]) : $"враг {i + 1} {fight.Enemies[i].Name}";
                     int cost = plan == null ? Skill.Get(id).Cost : action.ManaCost(plan);
                     string price = cost == 0 ? "" : $" · {cost} м.";
                     if (plan is { LifeCost: > 0 }) price += $" · {plan.LifeCost} Ж";

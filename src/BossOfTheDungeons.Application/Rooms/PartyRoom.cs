@@ -30,10 +30,10 @@ public sealed partial class PartyRoom : IPartyEndpoint, IHandoffEndpoint
     private NetworkJournal? _journal;
     private PartyCampaign? Shown => _discussion ?? _run;
     private int Size => _seats.Length;
-    private Guid Attempt => _run?.AttemptId ?? _lobbyId;
+    private Guid Attempt => _practice != null ? _lobbyId : _run?.AttemptId ?? _lobbyId;
     private IReadOnlyList<NetworkCommit> Commits => _journal?.Commits ?? _workshop?.Commits ?? [];
-    private int Revision => Commits.Count;
-    private int Generation => _journal?.Generation ?? 1;
+    private int Revision => _practice != null ? _practiceRevision : Commits.Count;
+    private int Generation => _journal?.Generation ?? _practiceGeneration;
     private IEnumerable<int> Seats => Enumerable.Range(0, Size);
     private IEnumerable<int> Living => Seats.Where(i => _run?.Alive(i) ?? true);
     private bool Present(int seat) => _seats[seat].Connection != null;

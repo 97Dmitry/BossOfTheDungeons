@@ -15,10 +15,10 @@
 
 ## Запуск на Windows и Linux
 
-Скачайте [v23.0.0 «Имена на воротах»](https://github.com/97Dmitry/BossOfTheDungeons/releases/tag/v23.0.0)
-для Windows или Linux. [Руководство и примеры для v23.0.0](https://github.com/97Dmitry/BossOfTheDungeons/tree/v23.0.0)
-соответствуют этим сборкам. В `master` идёт разработка v24 с обменом
-записями боёв и новой схемой мастерской.
+Скачайте [v24.0.0 «Последний бой»](https://github.com/97Dmitry/BossOfTheDungeons/releases/tag/v24.0.0)
+для Windows или Linux. Откройте [запись боя мага](examples/fireball.botd)
+в любом клиенте, чтобы разобрать урон от «Огненного шара» и поджога.
+В [мастерской](docs/player/workshop.md) используйте наборы схемы 2.
 
 Для запуска из исходников
 установите .NET SDK 11 и проверьте [версию SDK](global.json). Для окна

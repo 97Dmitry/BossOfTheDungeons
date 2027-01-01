@@ -117,6 +117,14 @@ printf 'q\n' | timeout 60 env PATH=/nonexistent \
     "$game" --watch-battle "$work/Тихий ход.botd" --plain --still > "$work/recording"
 grep -Fq 'Тихий ход' "$work/recording"
 
+# Replay the last spell without its charge, undo and repeat the original choice.
+printf 'w\nt\nf\n\nu\nf\n\n0\nq\n' | timeout 60 env PATH=/nonexistent \
+    "$game" --watch-battle "$work/Тихий ход.botd" --plain --still > "$work/practice"
+grep -Fq 'Проба хода' "$work/practice"
+grep -Fq 'В пробе · мана −4 · заряд +6' "$work/practice"
+grep -Fq 'здоровье и запасы совпали' "$work/practice"
+cmp "$root/examples/fireball.botd" "$work/Тихий ход.botd"
+
 # The example is embedded in the single executable. Exercise both the
 # deterministic route and the independent recording without touching SQLite.
 (

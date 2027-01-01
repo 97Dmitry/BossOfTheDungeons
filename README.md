@@ -20,6 +20,9 @@
 в любом клиенте, чтобы разобрать урон от «Огненного шара» и поджога.
 В [мастерской](docs/player/workshop.md) используйте наборы схемы 2.
 
+В `master` идёт разработка v25. В [пробе хода](docs/player/saves.md#проба-хода)
+можно переиграть одиночный бой с выбранного действия.
+
 Для запуска из исходников
 установите .NET SDK 11 и проверьте [версию SDK](global.json). Для окна
 нужен драйвер OpenGL. Из корня репозитория запустите учебный бой за мага.
@@ -84,6 +87,12 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --no-save
 dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --watch-battle examples/fireball.botd
 dotnet run --project src/BossOfTheDungeons -c Release -- --watch-battle examples/fireball.botd
 ```
+
+В v25 выберите третий удар и нажмите **T**, затем **F**, чтобы снять
+усиление. Подтвердите удар клавишей **Enter**. Сравните, сколько маны
+и заряда осталось у мага. **U** отменит пробный удар.
+
+![Маг победил в обоих случаях. Без «Прилива» у него осталось на 4 маны меньше и на 6 единиц заряда больше.](docs/player/images/practice-result.png)
 
 Чтобы разобрать свой бой вместе, отправьте другу запись `.botd`. В MonoGame выберите
 **Разбор боя → Записать бой**, укажите сохранение, оставьте номер встречи
@@ -409,5 +418,5 @@ flowchart LR
 
 ## Проект
 
-[Редакционные правила](docs/development/writing.md) · [План v24](docs/design/roadmap.md) · [Спецификации](docs/design/README.md) ·
+[Редакционные правила](docs/development/writing.md) · [План v25](docs/design/roadmap.md) · [Спецификации](docs/design/README.md) ·
 [Сборка и тесты](docs/development/README.md) · [Баланс](docs/balance/README.md)

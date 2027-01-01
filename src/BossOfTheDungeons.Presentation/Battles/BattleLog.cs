@@ -45,6 +45,26 @@ internal static class BattleLog
         Append(panel, opening, opening.OpeningEvents);
     }
 
+    public static void Review(Menu menu, Battle opening, IReadOnlyList<PlayedTurn> turns)
+    {
+        var panel = new Panel();
+        Opening(panel, opening);
+        if (turns.Count == 0)
+        {
+            menu.Show("До первого хода", panel);
+            return;
+        }
+        var options = turns.Select(t => new Option(Labels.ActionName(t.Command), $"Такт {t.Before.Round}")).ToArray();
+        menu.Choose(new Page("Разбор боя", options, i =>
+        {
+            var log = new Panel();
+            if (i == 0) log.AddRange(panel);
+            log.Title(Labels.ActionName(turns[i].Command));
+            Append(log, turns[i].Result);
+            return log;
+        }), turns.Count - 1);
+    }
+
     public static void Append(Panel panel, Forecast turn) => Append(panel, turn.Next, turn.Events);
 
     public static void Append(Panel panel, Battle battle, IEnumerable<BattleEvent> events)

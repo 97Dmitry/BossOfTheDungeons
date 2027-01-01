@@ -14,6 +14,10 @@ internal sealed class Scenery(SpriteBatch batch, Illustrations art, Canvas canva
         trial ? Region.Trial : atlas || depth > Dungeon.FinalDepth ? Region.Atlas :
         (Region)((Math.Max(1, depth) - 1) / Dungeon.BossInterval);
 
+    public static Region At(Dungeon? room, Campaign? run, int? editorDepth) =>
+        room != null ? At(room.Depth, room.Visit != null, room.Visit?.Trial == true) :
+        At(editorDepth ?? run?.DisplayDepth ?? 1, run?.Atlas != null, false);
+
     public void Track(float cursor, float elapsed, bool still)
     {
         float target = Math.Clamp(cursor / (Stage.Width * .5f) - 1, -1, 1);

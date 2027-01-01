@@ -15,7 +15,10 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
     private readonly GrowthPainter _growth = new(actors, c);
     private readonly RoutePainter _route = new(c);
     private readonly StoryPainter _story = new(c);
-    public static Rectangle Replay => new(1020, 10, 376, 48);
+    public static Rectangle Practice => new(698, 10, 235, 48);
+    public static Rectangle ContinueBattle => new(944, 10, 200, 48);
+    public static Rectangle Replay(Journey game) => game.CanContinueBattle
+        ? new(1155, 10, 251, 48) : new(1020, 10, 386, 48);
     public static Rectangle Extra => Stage.Adjust;
 
     private void List(string title, IReadOnlyList<Choice> choices, int selected, bool home = false,
@@ -90,7 +93,7 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
         if (game.Choices.Count > 8 && game.Notice == null)
             c.Label(c.Hints("PgUp / PgDn   Листать список"), 78, 745, 21, Muted, 532);
         if (game.HasLog) c.Button(Stage.Journal, "J   Журнал", false);
-        if (watch != null && (chosen.Replay == null || still))
+        if (watch != null && (chosen.Replay == null || still) && !game.CanPractice && game.Practice == null)
         {
             c.Fill(681, 14, 510, 40, Ink * .9f);
             c.Label(watch, 936, 20, 23, Teal, 498, true);
@@ -116,7 +119,7 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
         else if (hero is { } id && game.Screen != Screen.Error)
         {
             var profile = Archetypes.For(id);
-            if (inspect && run?.Battle?.Enemies[game.Target] is { } foe)
+            if (inspect && (game.Practice?.Battle ?? run?.Battle)?.Enemies[game.Target] is { } foe)
             {
                 c.Label($"Сила {foe.Strength}  ·  Здоровье {foe.Health}/{foe.MaxHealth}", 1052, 63, 26, Gold, 645, true);
                 actors.Enemy(foe.Kind, foe.Enraged, 1052, top - 8, top - 108, time, still);
@@ -127,10 +130,11 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
                 bool crypt = confirmed is Decision.Enter { Route: Route.Secret };
                 var traveller = game.Screen == Screen.Bargain || confirmed is Decision.Bargain ? run?.Trade : null;
                 string caption = crypt ? Bestiary.Get(EnemyKind.Tollkeeper).Name : traveller != null ? traveller.Name :
+                    game.Practice != null ? $"Проба хода   ·   {profile.Name}" :
                     game.RecordedRoom != null && game.ReviewHero is { } actor ? $"{actor.Name}   ·   {profile.Name}" :
                     classes || run == null ? profile.Style : $"{run.Hero.Name}   ·   Ур. {run.Hero.Level}";
                 c.Label(caption, 1052, 69, 32, Gold, 675, true, true);
-                if (!classes && run != null)
+                if (!classes && run != null && game.Practice == null)
                     c.Label($"Золото {run.Hero.Gold}   ·   Осколки {run.Hero.Shards}   ·   Фляга ×{run.Battle?.Flasks ?? run.Hero.Flasks}",
                         1052, 103, 23, Paper, 640, true);
                 c.Light(1053, top - 150, 248, new Color(78, 167, 193) * .75f);
@@ -145,10 +149,13 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
         string heading = map && run!.Atlas == null ? $"Этаж {run.DisplayDepth}   ·   {chosen.Name}" : chosen.Name;
         Card(chosen, heading, game.RecordingAction(still), top, map);
         c.Button(Stage.Back, map ? "Esc   Во двор" : game.CanGoBack ? "Esc   Назад" : $"Esc   {game.ExitLabel}", false);
-        if (!still && chosen.Replay != null) c.Button(Replay, "R   Повторить ход", false);
-        else if (still && game.CanReplayTurn) c.Button(Replay, "F8   Включить движение", false);
+        if (game.CanPractice) c.Button(Practice, "T   Проба хода", false);
+        if (game.CanContinueBattle) c.Button(ContinueBattle, "G   Доиграть", false);
+        if (!still && chosen.Replay != null) c.Button(Replay(game), "R   Повторить ход", false);
+        else if (still && game.CanReplayTurn) c.Button(Replay(game), "F8   Включить движение", false);
         if (game.AdjustHint.Length > 0) c.Button(Stage.Adjust, $"← →   {game.AdjustHint}", false);
         else if (classes) Bottom(game.Rules.Name);
+        else if (game.Practice != null) Bottom("Проба хода   ·   Без сохранения");
         else if (run != null) Bottom($"Здоровье {run.Battle?.Life ?? run.Hero.Health}/{run.Hero.Stats().Life}   ·   Сид {run.Seed}");
     }
 

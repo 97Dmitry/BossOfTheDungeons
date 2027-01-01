@@ -11,20 +11,35 @@ internal static class Chronicle
     ];
 
     // Keep the selected section when moving up and down between encounters.
-    private static int Browse(Menu menu, Page page, int selected, Func<int, Character> hero, Campaign? run)
+    private static int Browse(Menu menu, Page page, int selected, Func<int, Character> hero, Campaign? run,
+        BattleReview? practice = null)
     {
         int section = 0;
         int count = Sections.Length + 1;
         var stories = run?.Story ?? [];
+        List<Key> shortcuts = [];
+        if (run != null) shortcuts.Add(Key.R);
+        if (stories.Length > 0) shortcuts.Add(Key.N);
+        string controls = "← →  Сборка перед боем";
+        if (practice != null && practice.CanPractice(0))
+        {
+            shortcuts.Add(Key.T);
+            controls = "←→ Сборка  T проба хода";
+            if (practice.Turns.Count > 0 && practice.CanPractice(practice.Turns.Count))
+            {
+                shortcuts.Add(Key.G);
+                controls += "  G доиграть";
+            }
+        }
         Page Build()
         {
-            string label = section == 0 ? "← →  Сборка перед боем"
+            string label = section == 0 ? controls
                 : $"← {section + 1}/{count}  ·  Перед боем: {Sections[section - 1].Name} →";
             return page with
             {
                 Header = [.. page.Header, new Line(label, Tone.Teal)],
                 Adjust = "сборка",
-                Shortcuts = run == null ? [] : stories.Length > 0 ? [Key.R, Key.N] : [Key.R],
+                Shortcuts = shortcuts,
                 Footer = run == null ? page.Footer : stories.Length > 0 ? "R книга  N имена  ←→ сборка  [ ]  Esc"
                     : "R Энциклопедия · ←→ Сборка · Esc Назад",
                 Details = section == 0 ? page.Details : i => Sections[section - 1].Show(hero(i))
@@ -33,6 +48,13 @@ internal static class Chronicle
         while (!menu.Exiting)
         {
             var result = menu.Select(Build, selected, (_, delta) => section = (section + delta + count) % count);
+            if (practice != null && result.Key is Key.T or Key.G)
+            {
+                selected = result.Index;
+                int position = result.Key == Key.G ? practice.Turns.Count : selected;
+                if (practice.Practice(position) is { } attempt) PracticeScreen.Open(attempt, menu);
+                continue;
+            }
             if (result.Key is not (Key.R or Key.N)) return result.Index;
             selected = result.Index;
             if (result.Key == Key.N) NameScreen.Read(menu, stories);
@@ -46,7 +68,8 @@ internal static class Chronicle
 
     public static void ReadOnly(Campaign run, Menu menu)
     {
-        if (run.State is CampaignState.Fighting or CampaignState.Camp or CampaignState.Crossroads) Open(run, menu);
+        if (run.State is CampaignState.Fighting or CampaignState.Camp or CampaignState.Crossroads)
+            Open(run, menu, readOnly: true);
         else End(run, menu, readOnly: true);
     }
 
@@ -56,15 +79,15 @@ internal static class Chronicle
         while (!menu.Exiting)
         {
             var action = TitleScreen.End(menu, run, last?.Defeat, readOnly);
-            if (action == EndAction.Defeat) DefeatScreen.Open(last!, menu, run);
+            if (action == EndAction.Defeat) DefeatScreen.Open(last!, menu, run, readOnly);
             else if (action == EndAction.Names) NameScreen.Read(menu, run.Story);
-            else if (action == EndAction.Review) Open(run, menu, last);
+            else if (action == EndAction.Review) Open(run, menu, last, readOnly);
             else return action;
         }
         return EndAction.Close;
     }
 
-    public static void Open(Campaign run, Menu menu, BattleReview? last = null)
+    public static void Open(Campaign run, Menu menu, BattleReview? last = null, bool readOnly = false)
     {
         var battles = run.Encounters;
         if (battles.Count == 0)
@@ -111,7 +134,7 @@ internal static class Chronicle
             panel.Title(room.Visit is { } visit
                 ? $"{Labels.Encounter(room)} · Круг {visit.Rank} · {(visit.Peril ? "Пролом" : "Дозор")}"
                 : $"{Labels.Floor(room.Depth)} · {Dungeon.Region(room.Depth)}");
-            var lastState = review.Turns.Count == 0 ? review.Opening : review.Turns[^1].Result.Next;
+            var lastState = review.Final;
             if (review.Returned)
             {
                 panel.Add("Возврат · потрачена одна молитва", Tone.Violet);
@@ -142,7 +165,9 @@ internal static class Chronicle
                     lastState.Won ? Tone.Green : lastState.Over ? Tone.Red : Tone.Gold);
             }
             panel.Space();
-            panel.Hint(review.Turns.Count == 0 ? "В этом бою ещё нет действий."
+            panel.Hint(readOnly && review.CanPractice(0)
+                ? "Enter — к записи. Нажмите T на нужной строке, чтобы сыграть с этого места без сохранения."
+                : review.Turns.Count == 0 ? "В этом бою ещё нет действий."
                 : "Нажмите Enter, чтобы разобрать ходы и сравнить варианты. Исход похода не изменится.");
             return panel;
         }
@@ -155,17 +180,19 @@ internal static class Chronicle
         {
             selected = Browse(menu, page, selected, i => Review(i).Hero, run);
             if (selected < 0) return;
-            ShowTurns(Review(selected), menu, run);
+            ShowTurns(Review(selected), menu, run, readOnly: readOnly);
         }
     }
 
-    internal static void ShowTurns(BattleReview review, Menu menu, Campaign? run = null, string? recordingTitle = null)
+    internal static void ShowTurns(BattleReview review, Menu menu, Campaign? run = null, string? recordingTitle = null,
+        bool readOnly = false)
     {
         var turns = review.Turns;
         var room = review.Opening.Room;
+        var practice = readOnly || recordingTitle != null ? review : null;
         if (turns.Count == 0)
         {
-            if (recordingTitle != null)
+            if (recordingTitle != null || readOnly && review.CanPractice(0))
             {
                 var battle = review.Opening;
                 var panel = new Panel();
@@ -174,12 +201,13 @@ internal static class Chronicle
                 panel.Add($"Жизнь {battle.Life} · Барьер {battle.Barrier} · Мана {battle.Mana}");
                 foreach (var enemy in battle.Enemies) panel.Add($"{enemy.Name} · {enemy.Health} жизни");
                 BattleLog.Opening(panel, battle);
-                var entry = new Page(recordingTitle, [new("Закрыть запись")], _ => panel)
+                if (review.CanPractice(0)) panel.Hint("T — начать с первого хода без сохранения.");
+                var entry = new Page(recordingTitle ?? "До первого хода", [new("Закрыть запись")], _ => panel)
                 {
                     Header = new Panel { Labels.BattleLocation(room) },
                     Tag = "ТОЛЬКО ЧТЕНИЕ"
                 };
-                Browse(menu, entry, 0, _ => review.Hero, null);
+                Browse(menu, entry, 0, _ => review.Hero, run, practice);
             }
             else if (review.Opening.OpeningEvents.Count != 0)
             {
@@ -221,6 +249,11 @@ internal static class Chronicle
                 PrayerScreen.Status(panel, after.Prayer, after.PrayerTriggered, after.Over);
             }
             panel.Hint(recordingTitle == null ? "Enter — сравнить своё действие с другим." : "Enter — сравнить действия.");
+            if (practice != null)
+            {
+                panel.Hint("T — сыграть с начала выбранного действия. Поход и запись останутся прежними.");
+                if (review.CanPractice(turns.Count)) panel.Hint("G — доиграть бой после последнего действия.");
+            }
             panel.Space();
             var own = new Combat(review.Hero, before, review.Seed).Preview(turn.Command)!;
             panel.Title(recordingTitle == null ? "Ваше действие" : "Действие героя");
@@ -242,7 +275,7 @@ internal static class Chronicle
         int selected = recordingTitle == null ? turns.Count - 1 : 0;
         while (!menu.Exiting)
         {
-            selected = Browse(menu, page, selected, _ => review.Hero, run);
+            selected = Browse(menu, page, selected, _ => review.Hero, run, practice);
             if (selected < 0) return;
             Compare(review, turns[selected], menu);
         }

@@ -11,8 +11,8 @@ internal sealed partial class Journey
         if (Screen == Screen.Inspect) { Back(); return; }
         if (Screen != Screen.Battle) return;
         _beforeLog = (Screen, Selected);
-        var battle = Run!.Battle!;
-        var notes = EnemyInspection.Describe(battle, Target, Combat!.Stats, Run.Hero.Has(Discipline.Providence));
+        var battle = Orders!.Battle;
+        var notes = EnemyInspection.Describe(battle, Target, Orders.Combat.Stats, Orders.Hero.Has(Discipline.Providence));
         var entries = notes.GroupBy(n => n.Heading)
             .SelectMany(group =>
             {

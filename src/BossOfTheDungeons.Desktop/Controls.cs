@@ -37,7 +37,7 @@ internal sealed partial class Controls
                 else if (input.Submit || input.Hit(DesignerLayout.Accept)) open.AnswerClose(true);
             }
             else if (client != null && (input.Key(Keys.F8) || input.Pad(Buttons.Start) ||
-                !animating && client.Still && game?.CanReplayTurn == true && input.Hit(MenuPainter.Replay)))
+                !animating && client.Still && game?.CanReplayTurn == true && input.Hit(MenuPainter.Replay(game))))
             {
                 client.ToggleMotion();
                 result = Playback.Skip;
@@ -56,7 +56,7 @@ internal sealed partial class Controls
             }
             else if (game == null) Menu(client!, input);
             else if (client is { Still: false } && game.Choices[game.Selected].Replay != null &&
-                (input.Key(Keys.R) || input.Pad(Buttons.X) || input.Hit(MenuPainter.Replay) ||
+                (input.Key(Keys.R) || input.Pad(Buttons.X) || input.Hit(MenuPainter.Replay(game)) ||
                     game.CanReplayTurn && (input.Confirm || input.Hit(Stage.Accept))))
                 result = Playback.Replay;
             else Play(game, input);
@@ -72,6 +72,35 @@ internal sealed partial class Controls
     {
         if (game.Screen == Screen.Camp && HandleCamp(game, input)) return;
         if (input.Back) { game.Back(); return; }
+        if (game.CanPractice && (input.Key(Keys.T) || input.Pad(Buttons.Y) || input.Hit(MenuPainter.Practice)))
+        {
+            game.StartPractice();
+            return;
+        }
+        if (game.CanContinueBattle && (input.Key(Keys.G) || input.Pad(Buttons.RightTrigger) || input.Hit(MenuPainter.ContinueBattle)))
+        {
+            game.StartPractice(continueBattle: true);
+            return;
+        }
+        if (game.Practice != null && game.Screen is Screen.Battle or Screen.PracticeResult)
+        {
+            if (input.Key(Keys.T) || input.Pad(Buttons.LeftTrigger) || input.Hit(BattlePainter.Retry))
+            {
+                game.RetryPractice();
+                return;
+            }
+            if (input.Key(Keys.U) || input.Pad(Buttons.LeftShoulder) || input.Hit(BattlePainter.Undo))
+            {
+                game.UndoPractice();
+                return;
+            }
+            if (game.Screen == Screen.PracticeResult)
+            {
+                if (input.Key(Keys.J) || input.Pad(Buttons.Back) || input.Hit(Stage.Journal)) game.Log();
+                else if (input.Confirm || input.Hit(BattlePainter.ToReview)) game.Back();
+                return;
+            }
+        }
         if (game.Screen == Screen.Battle) { Fight(game, input); return; }
         if (game.Screen == Screen.Talents && HandleTree(game, input)) return;
         if (game.Choices[game.Selected].Conversation is { } line)

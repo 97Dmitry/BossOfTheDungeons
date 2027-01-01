@@ -1,4 +1,5 @@
 using BossOfTheDungeons.Desktop.Audio;
+using BossOfTheDungeons.Desktop.Play;
 using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Campaigns;
@@ -90,7 +91,7 @@ internal sealed partial class BattlePainter
         Impact.Draw(c, film, art, seconds);
     }
 
-    public void DrawMotion(float seconds, string? hall = null)
+    public void DrawMotion(float seconds, string? hall = null, bool practising = false)
     {
         if (Entrance != null)
         {
@@ -114,8 +115,8 @@ internal sealed partial class BattlePainter
         };
         c.Fill(0, 0, Stage.Width, 66, Ink * .95f);
         c.Fill(0, 65, Stage.Width, 1, Gold);
-        c.Label(hall ?? room.Location, 42, 12, 38, Paper, 496, title: true);
-        c.Label(hall == null ? Position(room) : "Мастерская", 784, 20, 26, Gold, 301, true);
+        c.Label(practising ? Journey.EncounterName(room) : hall ?? room.Location, 42, 12, 38, Paper, 496, title: true);
+        c.Label(practising ? "Проба хода" : hall == null ? Position(room) : "Мастерская", 784, 20, 26, Gold, 301, true);
         c.Label($"Такт {before.Round} / {Battle.RoundLimit}", 1192, 20, 26, Gold, 183);
         c.Fill(0, 610, Stage.Width, 200, Ink);
         c.Fill(0, 610, Stage.Width, 2, Brass);

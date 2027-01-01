@@ -243,6 +243,12 @@ internal sealed partial class Journey
     public void Back()
     {
         if (Exiting) return;
+        if (Practice != null)
+        {
+            if (Screen is Screen.Inspect or Screen.Log) CloseLog();
+            else LeavePractice();
+            return;
+        }
         if (_parents.TryPop(out var parent))
         {
             if (parent.Screen == Screen.Battle) BattleMenu(parent.Selected);
@@ -264,6 +270,12 @@ internal sealed partial class Journey
         if (Exiting) return;
         var choice = Current;
         if (choice.Blocked != null) return;
+        if (Practice != null)
+        {
+            if (Screen == Screen.Battle) PlayPracticeTurn(Orders!.Action(Selected));
+            else Back();
+            return;
+        }
         if (_equipmentSnapshot != null && (choice.Order != null || choice.Open != null) && !_equipmentSnapshot.IsCurrent(Run!))
         {
             Resume();

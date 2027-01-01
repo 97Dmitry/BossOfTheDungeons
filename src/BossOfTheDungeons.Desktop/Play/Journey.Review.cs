@@ -11,11 +11,11 @@ namespace BossOfTheDungeons.Desktop.Play;
 
 internal sealed partial class Journey
 {
-    public Character? ReviewHero => Current.ReplayHero;
+    public Character? ReviewHero => Current.ReplayHero ?? Practice?.Hero;
     public Dungeon? RecordedRoom { get; private init; }
     public string? RecordingLabel { get; private init; }
     public string ExitLabel { get; private init; } = "В меню";
-    public bool IsTurnList => RecordedRoom != null && !CanGoBack;
+    public bool IsTurnList => RecordedRoom != null && Screen == Screen.Review && !CanGoBack;
     public bool CanReplayTurn => IsTurnList && Current.Replay != null;
 
     public string RecordingAction(bool still) => CanReplayTurn && !still ? "Повторить ход" : AcceptLabel;
@@ -27,10 +27,12 @@ internal sealed partial class Journey
         _readOnly = true;
     }
 
+    public static string EncounterName(Dungeon room) => room.Visit?.Name ?? Dungeon.Describe(room.Route, room.Depth).Name;
+
     public static Journey WatchBattle(BattleRecording recording, bool closeWindow = false, bool exported = false)
     {
         var room = recording.Solo?.Opening.Room ?? (recording.Party?.Battle ?? recording.Party!.LastBattle!).Room;
-        string hall = room.Visit?.Name ?? Dungeon.Describe(room.Route, room.Depth).Name;
+        string hall = EncounterName(room);
         var view = new Journey(recording.Solo?.Seed ?? recording.Party!.Seed)
         {
             RecordedRoom = room,
@@ -111,11 +113,12 @@ internal sealed partial class Journey
             var alternatives = Alternatives(review.Hero, turn, combat).ToArray();
             return Choice.Cycle(alternatives, 0, "Сравнить приём", command =>
             {
-                if (command == turn.Command) return recorded;
+                var row = recorded with { Practice = new(review, i, command) };
+                if (command == turn.Command) return row;
                 string target = command.TargetsEnemy() ? $" → {before.Enemies[command.Target].Name}" : "";
                 string alternative = $"Вариант · {Name(command)}{target}. Прогноз · " +
                     $"{Changes(before, combat.Preview(command)!.Next)}. В повторе вы увидите исходный ход.";
-                return recorded with { Detail = alternative };
+                return row with { Detail = alternative };
             });
         });
         var opening = review.Opening;
@@ -123,7 +126,7 @@ internal sealed partial class Journey
         start += CombatCue.Summary(opening.OpeningEvents, opening.Enemies);
         if (chronological) start += EnemyHealth(opening.Room) + OpeningMoves(opening.Room, opening.OpeningEvents);
         if (opening.Over) start += review.Returned ? " Сработала молитва о возврате." : " Бой завершился до первого решения.";
-        var entrance = new Choice("До первого хода", start, ReplayHero: review.Hero);
+        var entrance = new Choice("До первого хода", start, ReplayHero: review.Hero) { Practice = new(review, 0) };
         return chronological ? [entrance, .. entries] : [.. entries.Reverse(), entrance];
     }
 

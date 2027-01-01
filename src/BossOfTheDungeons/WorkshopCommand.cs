@@ -35,7 +35,8 @@ internal static class WorkshopCommand
                     Console.WriteLine($"Повтор выполнен. Сид {run.Seed} · зал «{run.Current.Name}» · решений {run.Journal.Steps.Length}.");
                     Console.WriteLine(!run.Finished ? "Попытка продолжается." :
                         run.Battle.Won ? "Маршрут пройден." : "Герой пал.");
-                    if (run.LastReward != null) Console.WriteLine("Последняя награда · " + WorkshopText.Prize(run.LastReward));
+                    if (run.LastReward is { } prize && run.LastRewardInfo is { } info)
+                        Console.WriteLine($"Последняя награда · {WorkshopText.Title(info)} · {WorkshopText.Prize(prize)}");
                     return 0;
                 case ["--mod" or "--edit", var path, ..]:
                     return Open(path, args[2..], args[0] == "--edit");
@@ -126,9 +127,14 @@ internal static class WorkshopCommand
         foreach (var hall in pack.Halls)
         {
             Console.WriteLine($"[{hall.Symbol}] {hall.Id} · {hall.Name} · {Dungeon.Region(hall.Depth)}");
-            Console.WriteLine($"  {WorkshopText.Opponents(hall)} · {WorkshopText.Dangers(hall)}");
+            Console.WriteLine($"  {WorkshopText.Title(hall.EncounterInfo)} · {WorkshopText.Opponents(hall)} · {WorkshopText.Dangers(hall)}");
+            Console.WriteLine($"    {hall.EncounterInfo.Description}");
             foreach (var exit in hall.Exits)
-                Console.WriteLine($"  [{exit.Symbol}] {exit.Id} · {exit.Name} → {exit.Target ?? "конец"} · {WorkshopText.Prize(exit.Reward)}");
+            {
+                Console.WriteLine($"  [{exit.Symbol}] {exit.Id} · {exit.Name} → {exit.Target ?? "конец"}");
+                Console.WriteLine($"    {WorkshopText.Title(exit.RewardInfo)} · {WorkshopText.Prize(exit.Reward)}");
+                Console.WriteLine($"    {exit.RewardInfo.Description}");
+            }
         }
     }
 

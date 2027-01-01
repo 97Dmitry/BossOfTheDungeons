@@ -34,7 +34,7 @@ public sealed class WorkshopEditorTests : IDisposable
         Assert.All(editor.Source.Halls[0].Exits, e => Assert.Equal("mine", e.Target));
         Assert.Null(editor.SetHall(0, editor.Source.Halls[0] with { Id = "new-entrance" }));
         Assert.Equal("new-entrance", editor.Source.Start);
-        Assert.Null(editor.RenameEncounter(0, "drill"));
+        Assert.Null(editor.SetEncounter(0, editor.Source.Encounters[0] with { Id = "drill" }));
         Assert.All(editor.Source.Halls, h => Assert.Equal("drill", h.Encounter));
         Assert.Null(editor.SetReward(1, editor.Source.Rewards[1] with { Id = "ore" }));
         Assert.Equal("ore", editor.Source.Halls[0].Exits[1].Reward);
@@ -60,6 +60,57 @@ public sealed class WorkshopEditorTests : IDisposable
         Assert.Equal(2, editor.Source.Halls.Length);
         Assert.False(editor.Dirty);
         Assert.Single(_root.GetFiles());
+    }
+
+    [Fact]
+    public void SharedLabelsSurviveSavingAndCopiedResourcesCanBeEditedIndependently()
+    {
+        var session = ModFile.Edit(PathToMod, 37);
+        var editor = session.Editor!;
+        Assert.Null(editor.AddHall(0, 0));
+        var before = editor.Source;
+        Assert.Contains("sentry", editor.SetEncounter(0, before.Encounters[0] with { Description = "Смена\u202e" }));
+        Assert.Contains("purse", editor.SetReward(0, before.Rewards[0] with { Symbol = " " }));
+        Assert.Same(before, editor.Source);
+        Assert.Null(editor.SetEncounter(0, before.Encounters[0] with
+        {
+            Id = "watch",
+            Name = "Ночная смена",
+            Description = "Часовой проверяет засов.",
+            Symbol = "W"
+        }));
+        Assert.Null(editor.Undo());
+        Assert.Same(before, editor.Source);
+        Assert.Null(editor.Redo());
+        Assert.All(editor.Source.Halls, hall => Assert.Equal("watch", hall.Encounter));
+        Assert.Null(editor.SetReward(0, before.Rewards[0] with
+        {
+            Name = "Выручка",
+            Description = "За день собрали полную кружку медяков.",
+            Symbol = "C"
+        }));
+        Assert.Null(session.Save());
+        var shared = ModFile.Read(PathToMod);
+        Assert.All(shared.Halls, hall =>
+        {
+            var encounter = hall.EncounterInfo;
+            Assert.Equal(("Ночная смена", "Часовой проверяет засов.", "W"),
+                (encounter.Name, encounter.Description, encounter.Symbol));
+            var reward = hall.Exits[0].RewardInfo;
+            Assert.Equal(("Выручка", "За день собрали полную кружку медяков.", "C"),
+                (reward.Name, reward.Description, reward.Symbol));
+        });
+
+        Assert.Null(editor.AddEncounter(1));
+        Assert.Null(editor.AddReward(1, 0));
+        Assert.Null(editor.SetEncounter(1, editor.Source.Encounters[1] with { Name = "Смена у ворот" }));
+        Assert.Null(editor.SetReward(2, editor.Source.Rewards[2] with { Name = "Плата за ключ" }));
+        Assert.Null(session.TryStart());
+        var draft = session.Run!.Pack;
+        Assert.Equal("Смена у ворот", draft.Halls[1].EncounterInfo.Name);
+        Assert.Equal("Плата за ключ", draft.Halls[1].Exits[0].RewardInfo.Name);
+        Assert.Equal(shared.Start.EncounterInfo, draft.Start.EncounterInfo);
+        Assert.Equal(shared.Start.Exits[0].RewardInfo, draft.Start.Exits[0].RewardInfo);
     }
 
     [Fact]

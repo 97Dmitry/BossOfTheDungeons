@@ -46,6 +46,16 @@ public sealed class WorkshopTransportTests : IDisposable
         Assert.Empty(room.HostView().Choices);
         Assert.False(updates.Reader.TryRead(out _));
         gold["gold"] = 25;
+        foreach (var item in new[] { gold, json["encounters"]![0]! })
+        {
+            string original = item["name"]!.GetValue<string>();
+            item["name"] = "Подмена";
+            var other = await client.JoinAsync(Guest());
+            Assert.False(other.Accepted);
+            Assert.Contains(pack.Checksum, other.Message);
+            Assert.Empty(room.HostView().Choices);
+            item["name"] = original;
+        }
         var matched = Guest();
         Assert.Equal(ModStamp.From(pack), matched.Mod);
         Assert.True((await client.JoinAsync(matched)).Accepted);
@@ -84,6 +94,7 @@ public sealed class WorkshopTransportTests : IDisposable
 
         // A running party keeps both the original encounter and its prize.
         gold["gold"] = 50;
+        gold["name"] = "Подмена";
         File.WriteAllText(path, json.ToJsonString());
         for (int i = 0; i < 30 && room.HostView().Battle is { } battle; i++)
             if (battle.ActiveSeat == 0) Host("hit:basic:0");
@@ -95,6 +106,8 @@ public sealed class WorkshopTransportTests : IDisposable
         Assert.Empty(result.Choices);
         Assert.Contains(result.Lines, l => l.Contains("Маршрут пройден"));
         Assert.Contains(result.Lines, l => l.Contains("золото 57"));
+        Assert.Contains(result.Lines, l => l.Contains("[$] Кошель сборщика"));
+        Assert.DoesNotContain(result.Lines, l => l.Contains("Подмена"));
         Assert.Single(_folder.GetFiles());
     }
 }

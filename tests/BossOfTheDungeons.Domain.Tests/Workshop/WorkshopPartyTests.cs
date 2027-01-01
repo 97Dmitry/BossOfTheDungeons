@@ -11,10 +11,15 @@ public sealed class WorkshopPartyTests
     {
         WorkshopStage cellar = new("mine", "Шахта", "В глубине грохот.",
             new(9, [Hazard.Vitality], [new(EnemyKind.Bear, 1, 1)]),
-            [new("end", "Мост", "К свету.", "M", new(4, 0, 3, 0, []), null)]);
+            [new("end", "Мост", "К свету.", "M", new(4, 0, 3, 0, []), null,
+                new("Обломки", "В камне застряли монеты.", "*"))],
+            new("Медведь", "На крепях следы когтей.", "M"));
         return new("fork", "Вход", "Один ключ.", new(1, [], [new(EnemyKind.Guard, 1, 1)]),
-            [new("down", "Лестница", "Вниз.", ">", new(7, 48, 0, 100, []), cellar),
-                new("leave", "Дверь", "Наверх.", "^", new(8, 0, 0, 0, []), null)]);
+            [new("down", "Лестница", "Вниз.", ">", new(7, 48, 0, 100, []), cellar,
+                new("Привал", "В нише есть вода.", "+")),
+                new("leave", "Дверь", "Наверх.", "^", new(8, 0, 0, 0, []), null,
+                    new("Кошель", "У двери рассыпаны медяки.", "$"))],
+            new("Караул", "Страж не пускает в шахту.", "!"));
     }
 
     private static void Win(PartyCampaign run)
@@ -45,8 +50,11 @@ public sealed class WorkshopPartyTests
         Assert.True(run.Play(0, new PartyDecision.Confirm(0, vote)));
         Assert.False(run.Play(0, new PartyDecision.Confirm(0, vote)));
         Assert.Equal(gold, run.Heroes.Select(h => h.Gold));
+        Assert.Null(run.LastRewardInfo);
         Assert.True(run.Play(1, new PartyDecision.Confirm(1, vote)));
         Assert.Equal("mine", run.CurrentHall!.Id);
+        Assert.Equal("Привал", run.LastRewardInfo!.Name);
+        Assert.Equal("Медведь", run.CurrentHall.EncounterInfo.Name);
         Assert.Equal(9, run.DisplayDepth);
         Assert.Equal(EnemyKind.Bear, Assert.Single(run.Battle!.Enemies).Kind);
         Assert.Equal(gold.Select(x => x + 7), run.Heroes.Select(h => h.Gold));
@@ -59,12 +67,14 @@ public sealed class WorkshopPartyTests
         Assert.True(run.Play(1, new PartyDecision.Confirm(1, vote)));
         Assert.True(run.Play(0, new PartyDecision.Confirm(0, vote)));
         Assert.Equal(CampaignState.Victory, run.State);
+        Assert.Equal("Обломки", run.LastRewardInfo!.Name);
         Assert.Equal(2, run.Cleared);
         Assert.False(run.Play(0, new PartyDecision.Passage(0, "mine", "end")));
         Assert.Equal(gold.Select(x => x + 11), run.Heroes.Select(h => h.Gold));
         var replay = PartyCampaign.Start(run.Roster, run.Seed, run.AttemptId, start);
         foreach (var decision in run.History) Assert.True(replay.Play(decision.Seat, decision));
         Assert.Equal(run.State, replay.State);
+        Assert.Equal(run.LastRewardInfo, replay.LastRewardInfo);
         Assert.Equal(run.Heroes.Select(h => (h.Health, h.Gold, h.Shards)),
             replay.Heroes.Select(h => (h.Health, h.Gold, h.Shards)));
         Assert.Equal(run.LastBattle!.Events, replay.LastBattle!.Events);

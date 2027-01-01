@@ -26,6 +26,7 @@ public sealed class WorkshopRunTests
         Assert.False(run.Play(Command.Guard));
         Assert.False(run.Take("missing"));
         Assert.Null(run.LastReward);
+        Assert.Null(run.LastRewardInfo);
         Assert.Equal(gold, run.Hero.Gold);
         var beforeExit = run.Journal;
         Assert.True(run.Take(door.Id));
@@ -35,11 +36,13 @@ public sealed class WorkshopRunTests
         Assert.Equal(gold + door.Reward.Gold, run.Hero.Gold);
         Assert.Equal(shards + door.Reward.Shards, run.Hero.Shards);
         Assert.Equal(door.Reward, run.LastReward);
+        Assert.Equal(door.RewardInfo, run.LastRewardInfo);
 
         var copy = run.Journal.Restore(ModFile.Read(ModFileTests.Example));
         Assert.NotSame(run.Hero, copy.Hero);
         Assert.NotSame(run.Battle.Enemies[0], copy.Battle.Enemies[0]);
         Assert.Equal(37, copy.Seed);
+        Assert.Equal(run.LastRewardInfo, copy.LastRewardInfo);
         Assert.True(copy.Finished);
         Assert.Equal(run.Hero.Gold, copy.Hero.Gold);
         Assert.Equal(run.Hero.Health, copy.Hero.Health);
@@ -64,6 +67,7 @@ public sealed class WorkshopRunTests
         Assert.Equal("cellar", run.Current.Id);
         Assert.Equal(2, run.Hero.Level);
         Assert.False(run.Take("finish"));
+        Assert.Equal("Плата за караул", run.LastRewardInfo!.Name);
         Assert.True(run.Play(Command.Attack(SkillId.Basic, 1)));
         Assert.False(run.Play(Command.Attack(SkillId.Basic, 1)));
         Assert.True(run.Play(Command.Attack(SkillId.Basic)));
@@ -80,6 +84,8 @@ public sealed class WorkshopRunTests
         Assert.True(after.Battle.Enemies[0].Alive);
         Assert.False(after.Battle.Enemies[1].Alive);
         Assert.Equal(11, after.LastReward!.Gold);
+        Assert.Equal("Плата за караул", after.LastRewardInfo!.Name);
+        Assert.Equal("Медяк", run.LastRewardInfo!.Name);
         Assert.Equal(run.Hero.Gold, after.Hero.Gold + 1);
         Assert.False(after.Finished);
         Assert.True(journal.Restore(run.Pack).Finished);
@@ -95,7 +101,7 @@ public sealed class WorkshopRunTests
         void Reject(WorkshopJournal invalid, string reason) =>
             Assert.Contains(reason, Assert.Throws<InvalidDataException>(() => invalid.Restore(pack)).Message);
         Reject(journal with { PackId = "other" }, "«other»");
-        Reject(journal with { Schema = 2 }, "схемы 2");
+        Reject(journal with { Schema = 1 }, "схемы 1");
         Reject(journal with { Checksum = new string('b', 64) }, new string('b', 64));
         var unsafeId = journal with { PackId = "other\u001b[0m" };
         Assert.DoesNotContain('\u001b', Assert.Throws<InvalidDataException>(() => unsafeId.Restore(pack)).Message);
@@ -133,10 +139,14 @@ public sealed class WorkshopRunTests
     private static HallPack RoutePack()
     {
         Hall fork = new("fork", "Развилка", "Лестница вниз.", "F", 1, [], [new(EnemyKind.Guard, 1, 1)],
-            [new("down", "Лестница", "В погреб.", "D", "cellar", new(11, 48, 0, 0, []))]);
-        Hall cellar = new("cellar", "Погреб", "Два стража.", "C", 2, [],
+            [new("down", "Лестница", "В погреб.", "D", "cellar", new(11, 48, 0, 0, []),
+                new("Плата за караул", "Монеты завёрнуты в лист с печатью.", "$"))],
+            new("Караул", "Страж держит ключ.", "!"));
+        Hall cellar = new("cellar", "Погреб", "Вдоль стен бочки.", "C", 2, [],
             [new(EnemyKind.Bear, 1, 1), new(EnemyKind.Bear, 1, 1)],
-            [new("finish", "Выход", "Во двор.", "E", null, new(1, 0, 0, 0, []))]);
+            [new("finish", "Выход", "Во двор.", "E", null, new(1, 0, 0, 0, []),
+                new("Медяк", "Монета закатилась под бочку.", "$"))],
+            new("Два медведя", "Звери учуяли мёд.", "M"));
         return new("route", "Путь", new string('a', 64), "fork", [fork, cellar]);
     }
 }

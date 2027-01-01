@@ -126,11 +126,13 @@ grep -Fq 'Тихий ход' "$work/recording"
         "$game" --edit draft.json --plain > editor.log
     timeout 60 env PATH=/nonexistent "$game" --check-mod draft.json > edited.log
     grep -Fq 'У старой заставы' edited.log
+    grep -Fq '[!] Часовой' edited.log
+    grep -Fq '[$] Кошель сборщика' edited.log
     printf '1\n1\n1\n1\n1\n2\nq\n' | timeout 60 env PATH=/nonexistent \
         "$game" --mod doors.json --seed 37 --plain --record trial.botd > trial.log
     timeout 60 env PATH=/nonexistent "$game" --check-mod doors.json --replay trial.botd > replay.log
     grep -Fq 'Маршрут пройден' replay.log
-    grep -Fq '+3 оск.' replay.log
+    grep -Fq '[*] Осколки породы · +10 опыта · +3 оск.' replay.log
     # Same pack ID, different route. The previous trial must stop before playback.
     bear="$root/examples/bear.json"
     if timeout 60 env PATH=/nonexistent "$game" --check-mod "$bear" --replay trial.botd 2> mismatch.log; then
@@ -141,6 +143,7 @@ grep -Fq 'Тихий ход' "$work/recording"
         "$game" --mod "$bear" --seed 37 --plain --record bear.botd > bear.log
     timeout 60 env PATH=/nonexistent "$game" --check-mod "$bear" --replay bear.botd > second.log
     grep -Fq 'Медвежья штольня' second.log
+    grep -Fq '[$] Кошель сборщика · +25 золота · +10 опыта' second.log
     grep -Fq 'Маршрут пройден' second.log
     test ! -e run.sqlite
 )

@@ -3,10 +3,12 @@ using BossOfTheDungeons.Domain.Workshop;
 
 namespace BossOfTheDungeons.Application.Workshop;
 
-public sealed record Passage(string Id, string Name, string Description, string Symbol, string? Target, Rewards Reward);
+public sealed record Passage(string Id, string Name, string Description, string Symbol, string? Target,
+    Rewards Reward, WorkshopLabel RewardInfo);
 
 public sealed record Hall(string Id, string Name, string Description, string Symbol, int Depth,
-    ImmutableArray<Hazard> Hazards, ImmutableArray<Opponent> Enemies, ImmutableArray<Passage> Exits);
+    ImmutableArray<Hazard> Hazards, ImmutableArray<Opponent> Enemies, ImmutableArray<Passage> Exits,
+    WorkshopLabel EncounterInfo);
 
 // Only the compiler can assemble a playable graph from the author's document.
 public sealed class HallPack

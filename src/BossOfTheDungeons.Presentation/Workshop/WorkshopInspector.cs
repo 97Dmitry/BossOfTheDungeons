@@ -147,7 +147,7 @@ internal sealed partial class WorkshopInspector(WorkshopSession session, Menu me
                 Notice = warning,
                 CanHelp = false,
                 Shortcuts = [Key.E, Key.F, Key.X, Key.R, Key.M],
-                Footer = "↑↓ Enter  E бой  F запись  M меню  Esc"
+                Footer = "↑↓ Enter [ ]  E бой F запись M меню Esc"
             };
             var (index, key) = menu.Select(() => page, selected, refresh: session.Poll);
             selected = index;

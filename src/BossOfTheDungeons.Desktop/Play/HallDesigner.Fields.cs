@@ -9,7 +9,7 @@ internal sealed partial class HallDesigner
     private const string IdRule = "До 32 знаков. Начните со строчной латинской буквы. Далее — строчные латинские буквы, цифры и дефис.";
     private const string SymbolRule = "Один видимый знак ASCII, например #, @, * или Y.";
 
-    public string Guidance => Tab switch
+    public string Guidance => Rows[Cursor].Help ?? Tab switch
     {
         Inspector.Enemies => $"Встреча «{Hall.Encounter}» · залов с ней {Source.Halls.Count(h => h.Encounter == Hall.Encounter)}. Для правки только в этом зале создайте копию.",
         Inspector.Reward => $"Награда «{Exit.Reward}» · выходов с ней {Source.Halls.Sum(h => h.Exits.Count(e => e.Reward == Exit.Reward))}. Для правки только на этом выходе создайте копию.",
@@ -20,6 +20,9 @@ internal sealed partial class HallDesigner
 
     private InspectorRow Text(string label, string value, Func<string, string?> submit, string hint = "До 36 знаков.") =>
         new(label, value, () => { Error = null; Prompt = new(label, value, hint, submit); });
+
+    private InspectorRow Description(string text, Func<string, string?> submit) =>
+        Text("Описание", text, submit, "До 120 знаков.") with { Help = text };
 
     private InspectorRow Number(string label, int value, int min, int max, Func<int, string?> submit) =>
         Text(label, value.ToString(), s => int.TryParse(s, out int n) && n >= min && n <= max
@@ -50,6 +53,7 @@ internal sealed partial class HallDesigner
 
     private string? Set(HallSource value) => _editor.SetHall(HallIndex, value);
     private string? Set(ExitSource value) => _editor.SetExit(HallIndex, ExitIndex, value);
+    private string? Set(EncounterSource value) => _editor.SetEncounter(Roster, value);
     private string? Set(RewardSource value) => _editor.SetReward(Prize, value);
     private string? Set(EnemySource value) => _editor.SetEnemy(Roster, EnemyIndex, value);
 
@@ -58,7 +62,7 @@ internal sealed partial class HallDesigner
         var regions = WorkshopCatalog.Regions.OrderBy(p => p.Value).ToArray();
         return [
             Text("Название", Hall.Name, s => Set(Hall with { Name = s })),
-            Text("Описание", Hall.Description, s => Set(Hall with { Description = s }), "До 120 знаков."),
+            Description(Hall.Description, s => Set(Hall with { Description = s })),
             Text("Знак", Hall.Symbol, s => Set(Hall with { Symbol = s }), SymbolRule),
             Text("Код зала", Hall.Id, s => Set(Hall with { Id = s }), IdRule),
             Choice("Регион", [.. regions.Select(p => new DraftOption(Dungeon.Region(p.Value), p.Key))],
@@ -89,6 +93,13 @@ internal sealed partial class HallDesigner
         });
     }
 
+    private static DraftOption EncounterOption(EncounterSource encounter)
+    {
+        var enemies = encounter.Enemies.Select(e => Bestiary.Get(WorkshopCatalog.Enemies[e.Kind]).Name);
+        return new(WorkshopText.Title(encounter.Name, encounter.Symbol), $"{encounter.Id} · {string.Join(", ", enemies)}",
+            Description: encounter.Description);
+    }
+
     private InspectorRow[] EnemyFields()
     {
         var enemy = Encounter.Enemies[EnemyIndex];
@@ -99,11 +110,13 @@ internal sealed partial class HallDesigner
             return new(Bestiary.Get(kind).Name, $"Жизнь {enemy.Life}   ·   Сила {enemy.Strength}", kind);
         }
         return [
-            Choice("Встреча", [.. Source.Encounters.Select(r => new DraftOption(r.Id,
-                string.Join(" · ", r.Enemies.Select(e => Foe(e).Label))))], Roster,
+            Choice("Встреча", [.. Source.Encounters.Select(EncounterOption)], Roster,
                 i => Apply(Set(Hall with { Encounter = Source.Encounters[i].Id }))),
-            Text("Код встречи", Hall.Encounter, s => _editor.RenameEncounter(Roster, s), IdRule),
             new("Создать копию", "Только для этого зала", () => Apply(_editor.AddEncounter(HallIndex))),
+            Text("Название", Encounter.Name, s => Set(Encounter with { Name = s })),
+            Description(Encounter.Description, s => Set(Encounter with { Description = s })),
+            Text("Знак", Encounter.Symbol, s => Set(Encounter with { Symbol = s }), SymbolRule),
+            Text("Код встречи", Hall.Encounter, s => Set(Encounter with { Id = s }), IdRule),
             Choice($"Враг {EnemyIndex + 1}/{Encounter.Enemies.Length}", [.. Encounter.Enemies.Select(Foe)],
                 EnemyIndex, i => { EnemyIndex = i; Refresh(); }),
             Choice("Вид", [.. kinds.Select(p => new DraftOption(Bestiary.Get(p.Value).Name, p.Key, p.Value))],
@@ -123,20 +136,23 @@ internal sealed partial class HallDesigner
         [.. Hall.Exits.Select(e => new DraftOption(e.Name, e.Description))], ExitIndex,
         i => { ExitIndex = i; Refresh(); });
 
-    private InspectorRow Payout() => Choice("Награда", [.. Source.Rewards.Select(r => new DraftOption(r.Id, PrizeText(r)))],
+    private static DraftOption RewardOption(RewardSource r) =>
+        new(WorkshopText.Title(r.Name, r.Symbol), $"{r.Id} · {PrizeText(r)}", Description: r.Description);
+
+    private InspectorRow Payout() => Choice("Награда", [.. Source.Rewards.Select(RewardOption)],
         Prize, i => Apply(Set(Exit with { Reward = Source.Rewards[i].Id })));
 
-    private static string PrizeText(RewardSource r) =>
+    public static string PrizeText(RewardSource r) =>
         WorkshopText.Prize(new(r.Gold, r.Experience, r.Shards, r.HealPercent, []));
 
-    public string PrizeAt(ExitSource exit) => PrizeText(Source.Rewards.Single(r => r.Id == exit.Reward));
+    public RewardSource PrizeAt(ExitSource exit) => Source.Rewards.Single(r => r.Id == exit.Reward);
     public HallSource? Destination(ExitSource exit) => Source.Halls.FirstOrDefault(h => h.Id == exit.Target);
 
     private InspectorRow[] ExitFields() =>
     [
         Door(),
         Text("Название", Exit.Name, s => Set(Exit with { Name = s })),
-        Text("Описание", Exit.Description, s => Set(Exit with { Description = s }), "До 120 знаков."),
+        Description(Exit.Description, s => Set(Exit with { Description = s })),
         Text("Знак", Exit.Symbol, s => Set(Exit with { Symbol = s }), SymbolRule),
         Text("Код выхода", Exit.Id, s => Set(Exit with { Id = s }), IdRule),
         new("Цель", Destination(Exit)?.Name ?? "Конец пути", () => OpenGraph(true)),
@@ -152,8 +168,11 @@ internal sealed partial class HallDesigner
         return [
             Door(),
             Payout(),
-            Text("Код награды", Exit.Reward, s => Set(prize with { Id = s }), IdRule),
             new("Создать копию", "Только для этого выхода", () => Apply(_editor.AddReward(HallIndex, ExitIndex))),
+            Text("Название", prize.Name, s => Set(prize with { Name = s })),
+            Description(prize.Description, s => Set(prize with { Description = s })),
+            Text("Знак", prize.Symbol, s => Set(prize with { Symbol = s }), SymbolRule),
+            Text("Код награды", Exit.Reward, s => Set(prize with { Id = s }), IdRule),
             Number("Золото", prize.Gold, 0, 500, n => Set(prize with { Gold = n })),
             Number("Опыт", prize.Experience, 0, 500, n => Set(prize with { Experience = n })),
             Number("Осколки", prize.Shards, 0, 50, n => Set(prize with { Shards = n })),
@@ -178,14 +197,23 @@ internal sealed partial class HallDesigner
     private void Unused(bool encounters)
     {
         var free = encounters
-            ? Source.Encounters.Where(e => !Source.Halls.Any(h => h.Encounter == e.Id)).Select(e => e.Id).ToArray()
-            : Source.Rewards.Where(r => !Source.Halls.Any(h => h.Exits.Any(e => e.Reward == r.Id))).Select(r => r.Id).ToArray();
+            ? Enumerable.Range(0, Source.Encounters.Length)
+                .Where(i => !Source.Halls.Any(h => h.Encounter == Source.Encounters[i].Id)).ToArray()
+            : Enumerable.Range(0, Source.Rewards.Length)
+                .Where(i => !Source.Halls.Any(h => h.Exits.Any(e => e.Reward == Source.Rewards[i].Id))).ToArray();
         if (free.Length == 0) { Report(encounters ? "Все встречи назначены залам." : "Все награды назначены выходам."); return; }
         Error = null;
         Highlight = 0;
-        Picker = new(encounters ? "Удалить встречу" : "Удалить награду", [.. free.Select(id => new DraftOption(id))], i =>
-            Ask($"Удалить «{free[i]}»?", () => Apply(encounters
-                ? _editor.RemoveEncounter(Array.FindIndex(Source.Encounters, e => e.Id == free[i]))
-                : _editor.RemoveReward(Array.FindIndex(Source.Rewards, r => r.Id == free[i])))));
+        var choices = free.Select(i => encounters
+            ? EncounterOption(Source.Encounters[i])
+            : RewardOption(Source.Rewards[i])).ToArray();
+        Picker = new(encounters ? "Удалить встречу" : "Удалить награду", choices, i =>
+        {
+            int index = free[i];
+            string id = encounters ? Source.Encounters[index].Id : Source.Rewards[index].Id;
+            Ask($"Удалить «{choices[i].Label}» ({id})?", () => Apply(encounters
+                ? _editor.RemoveEncounter(index)
+                : _editor.RemoveReward(index)));
+        });
     }
 }

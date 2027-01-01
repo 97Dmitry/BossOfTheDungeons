@@ -14,6 +14,7 @@ public sealed class DesignerTests : IDisposable
     private readonly DirectoryInfo _folder = Directory.CreateTempSubdirectory("botd-editor-");
     private readonly Controls _controls = new();
     private readonly GameClient _client;
+    private Rectangle _bounds = Stage.Fit(1440, 810);
     private string FileName => Path.Combine(_folder.FullName, "Пробный зал.json");
     private HallBrowser Browser => _client.Browser!;
     private HallDesigner Designer => Browser.Designer!;
@@ -32,7 +33,7 @@ public sealed class DesignerTests : IDisposable
 
     private void Frame(KeyboardState keys = default, MouseState mouse = default)
     {
-        _controls.Read(_client, Stage.Fit(1440, 810), keys, mouse, true, default);
+        _controls.Read(_client, _bounds, keys, mouse, true, default);
         _client.Poll();
         _controls.BeginInput(_client);
     }
@@ -43,7 +44,9 @@ public sealed class DesignerTests : IDisposable
         Frame();
     }
 
-    private void Mouse(Point p, ButtonState state) => Frame(mouse: new(p.X, p.Y, 0, state, 0, 0, 0, 0));
+    private void Mouse(Point p, ButtonState state) => Frame(mouse: new(
+        _bounds.Left + p.X * _bounds.Width / Stage.Width, _bounds.Top + p.Y * _bounds.Height / Stage.Height,
+        0, state, 0, 0, 0, 0));
 
     private void Click(Rectangle box)
     {
@@ -51,30 +54,145 @@ public sealed class DesignerTests : IDisposable
         Mouse(box.Center, ButtonState.Released);
     }
 
-    private void Fill(int row, string text)
+    private Rectangle Field(string label)
     {
-        Click(Row(row));
+        int index = Array.FindIndex(Designer.Rows, row => row.Label == label);
+        Assert.True(index >= 0, label);
+        return Row(index, Designer.Rows.Length);
+    }
+
+    private void Fill(string label, string text)
+    {
+        Click(Field(label));
         Assert.NotNull(Designer.Prompt);
         foreach (var ch in text) _controls.Type(ch);
         Press(Keys.Enter);
     }
 
     [Fact]
+    public void EncounterAndRewardLabelsSurviveResizingSavingAndStartingATrial()
+    {
+        _bounds = Stage.Fit(1280, 720);
+        Click(Tab((int)Inspector.Enemies));
+        Fill("Название", "Ночная смена");
+        Fill("Описание", "Страж ждёт сменщика у ворот.");
+        Fill("Знак", "@");
+        Fill("Код встречи", "watch");
+        Assert.Equal("watch", Designer.Hall.Encounter);
+        Assert.Equal("[@] Ночная смена", Designer.Rows[0].Value);
+        Click(Field("Встреча"));
+        var encounter = Assert.Single(Designer.Picker!.Items);
+        Assert.Equal("[@] Ночная смена", encounter.Label);
+        Assert.Contains("watch", encounter.Detail);
+        Assert.Equal("Страж ждёт сменщика у ворот.", encounter.Description);
+        Press(Keys.Escape);
+
+        _bounds = Stage.Fit(1920, 1080);
+        Click(Tab((int)Inspector.Reward));
+        Fill("Название", "Жалованье");
+        Fill("Описание", "Монеты завёрнуты в лист караульной книги.");
+        Fill("Знак", "#");
+        Fill("Код награды", "pay");
+        Fill("Лечение, %", "18");
+        Assert.Equal("pay", Designer.Exit.Reward);
+        Assert.Equal("[#] Жалованье", Designer.Rows[1].Value);
+        Click(Field("Награда"));
+        var prize = Designer.Picker!.Items[Designer.Highlight];
+        Assert.Equal("[#] Жалованье", prize.Label);
+        Assert.Contains("pay", prize.Detail);
+        Assert.Contains("18%", prize.Detail);
+        Assert.Equal("Монеты завёрнуты в лист караульной книги.", prize.Description);
+        Press(Keys.Escape);
+
+        Click(Save);
+        var saved = ModFile.Read(FileName).Start;
+        Assert.Equal(("Ночная смена", "Страж ждёт сменщика у ворот.", "@"),
+            (saved.EncounterInfo.Name, saved.EncounterInfo.Description, saved.EncounterInfo.Symbol));
+        var info = saved.Exits[0].RewardInfo;
+        Assert.Equal(("Жалованье", "Монеты завёрнуты в лист караульной книги.", "#"),
+            (info.Name, info.Description, info.Symbol));
+        Press(Keys.F6);
+        Assert.Equal("[@] Ночная смена", Browser.EncounterTitle);
+        for (int i = 0; i < 30 && Browser.Orders != null; i++) Press(Keys.Enter);
+        Assert.Equal("[#] Жалованье", Browser.RewardTitle);
+        Press(Keys.Enter);
+        Assert.Equal(info, Browser.Run!.LastRewardInfo);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void EveryResourceFieldIsVisibleAndHasItsOwnClickTarget(bool reward)
+    {
+        var tab = reward ? Inspector.Reward : Inspector.Enemies;
+        Click(Tab((int)tab));
+        int count = Designer.Rows.Length;
+        var fields = Enumerable.Range(0, count).Select(i => Row(i, count)).ToArray();
+        foreach (var box in fields)
+        {
+            Assert.True(box.Top > Tab((int)tab).Bottom);
+            Assert.True(box.Bottom < 641);
+            Assert.Single(fields, other => other.Intersects(box));
+            Assert.True(box.Contains(Arrow(box, 1)));
+            Assert.True(box.Contains(Arrow(box, -1)));
+        }
+        Fill("Знак", "!!");
+        Assert.NotNull(Designer.Error);
+        Assert.NotNull(Designer.Prompt);
+        Assert.False(Designer.Dirty);
+        Press(Keys.Escape);
+        Fill("Описание", new string('Я', 120));
+        Assert.Null(Designer.Error);
+        Assert.Equal(new string('Я', 120), Designer.Guidance);
+        Press(Keys.LeftControl, Keys.Z);
+        Assert.False(Designer.Dirty);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void WhenTwoCopiesShareANameOnlyTheUnusedCodeCanBeDeleted(bool reward)
+    {
+        Click(Tab((int)(reward ? Inspector.Reward : Inspector.Enemies)));
+        string original = reward ? Designer.Exit.Reward : Designer.Hall.Encounter;
+        Click(Field("Создать копию"));
+        string copy = reward ? Designer.Exit.Reward : Designer.Hall.Encounter;
+        Assert.NotEqual(original, copy);
+        Click(Field(reward ? "Награда" : "Встреча"));
+        var choices = Designer.Picker!.Items;
+        var active = choices[Designer.Highlight];
+        Assert.Equal(choices[0].Label, active.Label);
+        Assert.Contains(copy, active.Detail);
+        Assert.Contains(original, choices[0].Detail);
+        Press(Keys.Escape);
+
+        Click(Tab((int)Inspector.Pack));
+        Click(Field(reward ? "Удалить награду" : "Удалить встречу"));
+        Assert.Equal(choices[0], Assert.Single(Designer.Picker!.Items));
+        Press(Keys.Enter);
+        Assert.Contains(original, Designer.Confirmation!.Question);
+        Press(Keys.Enter);
+        var ids = reward ? Designer.Source.Rewards.Select(r => r.Id) : Designer.Source.Encounters.Select(e => e.Id);
+        Assert.DoesNotContain(original, ids);
+        Assert.Contains(copy, ids);
+    }
+
+    [Fact]
     public void TypedDraftPlaysWithoutWritingAndReturnsToTheInspector()
     {
         byte[] before = File.ReadAllBytes(FileName);
-        Fill(0, "Серебряный мост");
+        Fill("Название", "Серебряный мост");
         Assert.Equal("Серебряный мост", Designer.Hall.Name);
         Assert.True(Designer.Dirty);
         Press(Keys.Tab);
         Assert.Equal(Inspector.Enemies, Designer.Tab);
-        Click(Row(4));
+        Click(Field("Вид"));
         int index = Array.FindIndex(Designer.Picker!.Items, o => o.Enemy == EnemyKind.Bear);
         Click(Option(index, Designer.Picker.Items.Length));
-        Fill(5, "17");
-        Click(Arrow(6, 1));
+        Fill("Жизнь", "17");
+        Click(Arrow(Field("Сила"), 1));
         Click(Tab((int)Inspector.Reward));
-        Fill(4, "246");
+        Fill("Золото", "246");
         Press(Keys.F6);
         Assert.Null(Browser.Designer);
         var trial = Browser.Run!;
@@ -140,12 +258,12 @@ public sealed class DesignerTests : IDisposable
     [Fact]
     public void CancellingReloadOrClosePreservesUnsavedHallEdits()
     {
-        Fill(3, "Нельзя");
+        Fill("Код зала", "Нельзя");
         Assert.NotNull(Designer.Error);
         Assert.NotNull(Designer.Prompt);
         Press(Keys.Escape);
         Assert.False(Designer.Dirty);
-        Fill(0, "Палата");
+        Fill("Название", "Палата");
         Press(Keys.F5);
         Assert.NotNull(Designer.Confirmation);
         Press(Keys.Escape);
@@ -232,15 +350,15 @@ public sealed class DesignerTests : IDisposable
     {
         Click(NewHall);
         Click(Tab((int)Inspector.Enemies));
-        Click(Row(2));
-        Click(Row(7));
+        Click(Field("Создать копию"));
+        Click(Field("Добавить врага"));
         Assert.Equal(2, Designer.Encounter.Enemies.Length);
         Click(Tab((int)Inspector.Reward));
-        Click(Row(3));
-        Fill(4, "299");
+        Click(Field("Создать копию"));
+        Fill("Золото", "299");
         Click(Prev);
         Assert.Single(Designer.Encounter.Enemies);
-        Assert.NotEqual("299", Designer.Rows[4].Value);
+        Assert.NotEqual("299", Assert.Single(Designer.Rows, row => row.Label == "Золото").Value);
         Click(Next);
         for (int i = 2; i < WorkshopCatalog.MaxHalls; i++) Click(NewHall);
         var nodes = Nodes(Designer.Source);

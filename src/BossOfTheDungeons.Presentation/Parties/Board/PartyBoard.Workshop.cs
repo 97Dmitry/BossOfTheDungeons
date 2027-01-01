@@ -8,11 +8,17 @@ public sealed partial class PartyBoard
     private static void DescribeWorkshop(Panel lines, PartyCampaign run, int seat)
     {
         var hall = run.CurrentHall!;
-        lines.Add(hall.Description);
+        // Clients identify votes and pauses by line prefix. Always label author text.
+        lines.Add($"Зал · {hall.Description}");
+        lines.Title(WorkshopText.Title(hall.EncounterInfo));
+        lines.Add($"Встреча · {hall.EncounterInfo.Description}");
         if (!hall.Encounter.Hazards.IsEmpty)
             lines.Add(string.Join(" · ", hall.Encounter.Hazards.Select(h => Dungeon.Describe(h).Name)));
-        if (run.LastRewards[seat] is { } reward)
-            lines.Add($"Последняя награда · {WorkshopText.Prize(reward)}");
+        if (run.LastRewards[seat] is { } reward && run.LastRewardInfo is { } info)
+        {
+            lines.Add($"Последняя награда · {WorkshopText.Title(info)} · {WorkshopText.Prize(reward)}");
+            lines.Add($"Награда · {info.Description}");
+        }
         if (run.Battle != null) return;
 
         if (run.State == CampaignState.Victory)
@@ -21,7 +27,10 @@ public sealed partial class PartyBoard
         {
             lines.Add("Лидер предлагает выход. Путь и награду подтверждают все живые герои.");
             foreach (var exit in hall.Exits)
-                lines.Add($"[{exit.Symbol}] {exit.Name} → {Destination(exit)} · {WorkshopText.Prize(exit.Reward)}");
+            {
+                lines.Add($"[{exit.Symbol}] {exit.Name} → {Destination(exit)}");
+                lines.Add($"{WorkshopText.Title(exit.RewardInfo)} · {WorkshopText.Prize(exit.Reward)}");
+            }
         }
         var hero = run.Heroes[seat];
         lines.Add($"Уровень {hero.Level} · золото {hero.Gold} · осколки {hero.Shards} · фляга {hero.Flasks}");
@@ -34,12 +43,18 @@ public sealed partial class PartyBoard
         var lines = new Panel
         {
             $"[{exit.Symbol}] {exit.Name} → {Destination(exit)}",
-            exit.Description,
-            $"Каждому живому герою · {WorkshopText.Prize(exit.Reward)}"
+            WorkshopText.Title(exit.RewardInfo),
+            $"Каждому живому герою · {WorkshopText.Prize(exit.Reward)}",
+            $"Выход · {exit.Description}",
+            $"Награда · {exit.RewardInfo.Description}"
         };
         if (exit.Next is { } next)
+        {
+            lines.Add(WorkshopText.Title(next.EncounterInfo));
+            lines.Add($"Встреча · {next.EncounterInfo.Description}");
             lines.Add("Следующий бой · " + string.Join(", ",
                 next.Encounter.Enemies.Select(e => Bestiary.Get(e.Kind).Name)));
+        }
         return lines;
     }
 }

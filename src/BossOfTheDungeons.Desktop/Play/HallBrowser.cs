@@ -19,6 +19,13 @@ internal sealed class HallBrowser(WorkshopSession session, bool recording = fals
     public int Seed => session.Seed;
     public WorkshopRun? Run => session.Run;
     public Hall Current => Run?.Current ?? _preview;
+    public string EncounterTitle => WorkshopText.Title(Current.EncounterInfo);
+    public string RewardTitle => Run switch
+    {
+        { Finished: true, Battle.Won: true, LastRewardInfo: { } prize } => WorkshopText.Title(prize),
+        { Finished: true } or { Battle.Over: false } => string.Empty,
+        _ => WorkshopText.Title(Current.Exits[Selected].RewardInfo)
+    };
     public BattleOrders? Orders { get; private set; }
     public int Selected { get; private set; }
     public bool Exiting { get; private set; }

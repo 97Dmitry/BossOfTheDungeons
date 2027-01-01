@@ -22,13 +22,14 @@ public sealed partial class WorkshopEditor
         return Change(Source with { Encounters = Without(Source.Encounters, encounter) });
     }
 
-    public string? RenameEncounter(int encounter, string id)
+    public string? SetEncounter(int encounter, EncounterSource value)
     {
-        var old = Source.Encounters[encounter];
+        string old = Source.Encounters[encounter].Id;
         return Change(Source with
         {
-            Encounters = Put(Source.Encounters, encounter, old with { Id = id }),
-            Halls = [.. Source.Halls.Select(h => h.Encounter == old.Id ? h with { Encounter = id } : h)]
+            Encounters = Put(Source.Encounters, encounter, value),
+            Halls = old == value.Id ? Source.Halls :
+                [.. Source.Halls.Select(h => h.Encounter == old ? h with { Encounter = value.Id } : h)]
         });
     }
 
@@ -42,10 +43,7 @@ public sealed partial class WorkshopEditor
         Roster(encounter, Put(Source.Encounters[encounter].Enemies, enemy, value));
 
     private string? Roster(int encounter, EnemySource[] enemies) =>
-        Change(Source with
-        {
-            Encounters = Put(Source.Encounters, encounter, Source.Encounters[encounter] with { Enemies = enemies })
-        });
+        SetEncounter(encounter, Source.Encounters[encounter] with { Enemies = enemies });
 
     public string? AddReward(int hall, int exit)
     {

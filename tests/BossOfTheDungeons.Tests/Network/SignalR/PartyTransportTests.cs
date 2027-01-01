@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Net;
 using System.Net.WebSockets;
 using System.Threading.Channels;
+using BossOfTheDungeons.Application.Workshop;
 
 namespace BossOfTheDungeons.Tests.Network;
 
@@ -42,7 +43,7 @@ public sealed class PartyTransportTests
         var updates = Channel.CreateUnbounded<RoomView>();
         await using var client = await PartyClient.ConnectAsync(server.Address, server.Fingerprint,
             v => updates.Writer.TryWrite(v), () => { }, TestContext.Current.CancellationToken);
-        var local = new ModStamp("fork", 1, new string('a', 64));
+        var local = new ModStamp("fork", WorkshopCatalog.Schema, new string('a', 64));
         var join = await client.JoinAsync(new("Лис", CharacterClassEnum.Warrior, Mod: local));
         Assert.True(join.Accepted);
         var key = Assert.Single(endpoint.Names).Key;

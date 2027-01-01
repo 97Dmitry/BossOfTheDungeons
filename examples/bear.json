@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "id": "two-doors",
   "name": "У заставы",
   "start": "fork",
@@ -52,11 +52,41 @@
     }
   ],
   "encounters": [
-    {"id": "sentry", "enemies": [{"kind": "guard", "life": 42, "strength": 6}]},
-    {"id": "beast", "enemies": [{"kind": "bear", "life": 28, "strength": 5}]}
+    {
+      "id": "sentry",
+      "name": "Часовой",
+      "description": "Страж обмотал цепочку от ключа вокруг запястья.",
+      "symbol": "!",
+      "enemies": [{ "kind": "guard", "life": 42, "strength": 6 }]
+    },
+    {
+      "id": "beast",
+      "name": "Медведь в забое",
+      "description": "Зверь поднялся на задние лапы и задел головой свод.",
+      "symbol": "M",
+      "enemies": [{ "kind": "bear", "life": 28, "strength": 5 }]
+    }
   ],
   "rewards": [
-    {"id": "purse", "gold": 25, "experience": 10, "shards": 0, "healPercent": 0},
-    {"id": "crystals", "gold": 0, "experience": 10, "shards": 3, "healPercent": 0}
+    {
+      "id": "purse",
+      "name": "Кошель сборщика",
+      "description": "На шнурке висит свинцовая пломба с городской печатью.",
+      "symbol": "$",
+      "gold": 25,
+      "experience": 10,
+      "shards": 0,
+      "healPercent": 0
+    },
+    {
+      "id": "crystals",
+      "name": "Осколки породы",
+      "description": "Острой гранью такого камня можно резать стекло.",
+      "symbol": "*",
+      "gold": 0,
+      "experience": 10,
+      "shards": 3,
+      "healPercent": 0
+    }
   ]
 }

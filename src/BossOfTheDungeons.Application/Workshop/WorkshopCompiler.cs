@@ -54,10 +54,10 @@ public static class WorkshopCompiler
                 ValidateLabel(exit.Name, exit.Description, exit.Symbol, origin);
                 if (exit.Target != null) Resolve(halls, exit.Target, origin, "цель");
                 var reward = Resolve(rewards, exit.Reward, origin, "награда");
-                exits.Add(new(exit.Id, exit.Name, exit.Description, exit.Symbol, exit.Target, reward));
+                exits.Add(new(exit.Id, exit.Name, exit.Description, exit.Symbol, exit.Target, reward.Prize, reward.Info));
             }
             compiled.Add(new(hall.Id, hall.Name, hall.Description, hall.Symbol,
-                depth, conditions, roster, exits.MoveToImmutable()));
+                depth, conditions, roster.Enemies, exits.MoveToImmutable(), roster.Info));
         }
         if (requirePaths) ValidateRoutes(halls, source.Start);
         return new HallPack(source.Id, source.Name, checksum, source.Start, compiled.MoveToImmutable());
@@ -79,9 +79,10 @@ public static class WorkshopCompiler
         return result;
     }
 
-    private static ImmutableArray<Opponent> Encounter(EncounterSource encounter)
+    private static (ImmutableArray<Opponent> Enemies, WorkshopLabel Info) Encounter(EncounterSource encounter)
     {
         string context = $"Встреча «{encounter.Id}»";
+        ValidateLabel(encounter.Name, encounter.Description, encounter.Symbol, context);
         if (encounter.Enemies is not { Length: >= 1 and <= 3 })
             throw new InvalidDataException($"{context}. Выберите от одного до трёх противников.");
         var opponents = ImmutableArray.CreateBuilder<Opponent>(encounter.Enemies.Length);
@@ -91,15 +92,18 @@ public static class WorkshopCompiler
                 throw new InvalidDataException($"{context}. Задайте противнику жизнь от 1 до 5000 и силу от 1 до 200.");
             opponents.Add(new(Resolve(Enemies, enemy.Kind, context, "противник"), enemy.Life, enemy.Strength));
         }
-        return opponents.MoveToImmutable();
+        return (opponents.MoveToImmutable(), new(encounter.Name, encounter.Description, encounter.Symbol));
     }
 
-    private static Rewards Reward(RewardSource value)
+    private static (Rewards Prize, WorkshopLabel Info) Reward(RewardSource value)
     {
+        string context = $"Награда «{value.Id}»";
+        ValidateLabel(value.Name, value.Description, value.Symbol, context);
         if (value is not { Gold: >= 0 and <= 500, Experience: >= 0 and <= 500, Shards: >= 0 and <= 50, HealPercent: >= 0 and <= 100 }
             || value.Gold + value.Experience + value.Shards + value.HealPercent == 0)
-            throw new InvalidDataException($"Награда «{value.Id}» пуста или выходит за допустимые пределы.");
-        return new(value.Gold, value.Experience, value.Shards, value.HealPercent, []);
+            throw new InvalidDataException($"{context} пуста или выходит за допустимые пределы.");
+        return (new(value.Gold, value.Experience, value.Shards, value.HealPercent, []),
+            new(value.Name, value.Description, value.Symbol));
     }
 
     private static void ValidateRoutes(Dictionary<string, HallSource> halls, string start)

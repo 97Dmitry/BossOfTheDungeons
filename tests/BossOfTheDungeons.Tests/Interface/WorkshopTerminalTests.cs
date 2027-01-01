@@ -38,11 +38,13 @@ public sealed class WorkshopTerminalTests
     private static HallPack Fork(string name = "Развилка")
     {
         Passage[] exits = [
-            new("safe", "К фонарю", "Выйти у реки.", "L", null, new(7, 0, 0, 0, [])),
-            new("mine", "В шахту", "Пройти под мостом.", "M", null, new(23, 0, 0, 0, []))
+            new("safe", "К фонарю", "Выйти у реки.", "L", null, new(7, 0, 0, 0, []),
+                new("Плата за лодку", "Монеты лежат под веслом.", "$")),
+            new("mine", "В шахту", "Пройти под мостом.", "M", null, new(23, 0, 0, 0, []),
+                new("Жалованье", "Старшина выдал деньги за смену.", "#"))
         ];
         Hall hall = new("fork", name, "Над рекой два огня.", "F", 1, [Hazard.Drought],
-            [new(EnemyKind.Guard, 1, 1)], [.. exits]);
+            [new(EnemyKind.Guard, 1, 1)], [.. exits], new("На переправе", "Страж проверяет лодки.", "!"));
         return new("gates", "У врат", new string('a', 64), hall.Id, [hall]);
     }
 
@@ -67,6 +69,42 @@ public sealed class WorkshopTerminalTests
         foreach (string part in new[] { "Сид 37", "Развилка", "Ржавый страж", "Засуха", "К фонарю", "В шахту" })
             Assert.Contains(part, text);
         Assert.DoesNotContain('\u001b', text);
+        Assert.All(terminal.Frames, frame =>
+            Assert.All(frame.Split('\n'), line => Assert.True(line.Length < width)));
+    }
+
+    [Theory]
+    [InlineData(42, 16, true)]
+    [InlineData(75, 24, false)]
+    [InlineData(76, 16, true)]
+    [InlineData(120, 36, false)]
+    public void TheMapNamesTheEncounterAndEachDoorShowsItsOwnPrizeBeforePayment(int width, int height, bool ascii)
+    {
+        var session = new WorkshopSession(() => Fork(), 37);
+        var terminal = new ScriptedTerminal("1", "1", "s", "enter", "q")
+        {
+            Width = width,
+            Height = height,
+            Ascii = ascii
+        };
+        WorkshopScreen.Open(session, new Menu(terminal));
+
+        Assert.Equal(0, terminal.Remaining);
+        Assert.Contains("[!] На переправе", terminal.Frames[0]);
+        Assert.Contains("Страж проверяет лодки.", terminal.Frames[0]);
+        Assert.Contains("Ржавый страж", terminal.Frames[0]);
+        Assert.Contains("[$] Плата за лодку", terminal.Frames[2]);
+        Assert.Contains("Монеты лежат под веслом.", terminal.Frames[2]);
+        Assert.Contains("+7 золота", terminal.Frames[2]);
+        Assert.DoesNotContain("Жалованье", terminal.Frames[2]);
+        foreach (var frame in terminal.Frames.Skip(3))
+        {
+            Assert.Contains("[#] Жалованье", frame);
+            Assert.Contains("Старшина выдал деньги за смену.", frame);
+            Assert.Contains("+23 золота", frame);
+            Assert.DoesNotContain("Плата за лодку", frame);
+        }
+        Assert.Equal(23, session.Run!.LastReward!.Gold);
         Assert.All(terminal.Frames, frame =>
             Assert.All(frame.Split('\n'), line => Assert.True(line.Length < width)));
     }

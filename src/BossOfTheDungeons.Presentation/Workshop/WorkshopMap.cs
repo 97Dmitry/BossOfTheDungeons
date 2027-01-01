@@ -117,9 +117,11 @@ internal static class WorkshopMap
         var panel = new Panel
         {
             { $"{hall.Symbol} {hall.Name}", Tone.Gold },
-            hall.Description,
+            { WorkshopText.Title(hall.EncounterInfo), Tone.Red },
             { $"Враги · {WorkshopText.Opponents(hall)}", Tone.Red },
-            { hall.Hazards.IsEmpty ? "Без условий" : $"Условия · {WorkshopText.Dangers(hall)}", Tone.Violet }
+            { hall.Hazards.IsEmpty ? "Без условий" : $"Условия · {WorkshopText.Dangers(hall)}", Tone.Violet },
+            hall.EncounterInfo.Description,
+            hall.Description
         };
         Branches(panel, pack, hall, prizes: true);
         panel.Space();
@@ -144,7 +146,8 @@ internal static class WorkshopMap
             bool last = i == hall.Exits.Length - 1;
             string branch = last ? "└─" : "├─";
             panel.Add($"{branch} {exit.Symbol} {exit.Name} → {WorkshopText.Destination(pack, exit)}", Tone.Teal);
-            if (prizes) panel.Add($"{(last ? " " : "│")}  {WorkshopText.Prize(exit.Reward)}", Tone.Gold);
+            if (prizes)
+                panel.Add($"{(last ? " " : "│")}  {WorkshopText.Title(exit.RewardInfo)} · {WorkshopText.Prize(exit.Reward)}", Tone.Gold);
         }
     }
 
@@ -165,7 +168,9 @@ internal static class WorkshopMap
             var panel = new Panel
             {
                 { $"{exit.Symbol} {exit.Name} → {WorkshopText.Destination(pack, exit)}", Tone.Teal },
+                { WorkshopText.Title(exit.RewardInfo), Tone.Gold },
                 { WorkshopText.Prize(exit.Reward), Tone.Gold },
+                exit.RewardInfo.Description,
                 exit.Description
             };
             if (exit.Target is { } next)

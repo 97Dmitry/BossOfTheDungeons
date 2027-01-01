@@ -38,13 +38,15 @@ internal sealed class BattleView
     public void Adjust(int _, int delta) =>
         Target = _battle.Provoker ?? _alive[(Array.IndexOf(_alive, Target) + delta + _alive.Length) % _alive.Length];
 
-    public int Choose(Menu menu, int selected, bool fresh = false)
+    public int Choose(Menu menu, int selected, bool fresh = false) => Select(menu, selected, fresh, Build).Index;
+
+    public (int Index, Key Key) Select(Menu menu, int selected, bool fresh, Func<Page> create)
     {
         while (true)
         {
-            var (index, key) = menu.Select(Build, selected, Adjust, fresh && !_review);
+            var (index, key) = menu.Select(create, selected, Adjust, fresh && !_review);
             fresh = false;
-            if (key is not (Key.X or Key.F)) return index;
+            if (key is not (Key.X or Key.F)) return (index, key);
             var requested = key == Key.X ? ActionKind.Interrupt : ActionKind.Empower;
             _mode = _mode == requested ? ActionKind.Attack : requested;
             selected = index <= Hero.Skills.Count ? index : 0;

@@ -118,7 +118,7 @@ public static class WorkshopScreen
             if (selected >= commands.Length)
             {
                 if (selected == commands.Length) view.Inspect(menu);
-                else Review(menu, opening, turns);
+                else BattleLog.Review(menu, opening, turns);
                 target = view.Target;
                 selected = 0;
                 continue;
@@ -132,25 +132,5 @@ public static class WorkshopScreen
             if (!command.TargetsEnemy()) selected = 0;
         }
         return true;
-    }
-
-    private static void Review(Menu menu, Battle opening, List<PlayedTurn> turns)
-    {
-        var panel = new Panel();
-        BattleLog.Opening(panel, opening);
-        if (turns.Count == 0)
-        {
-            menu.Show("До первого хода", panel);
-            return;
-        }
-        var options = turns.Select(t => new Option(Labels.ActionName(t.Command), $"Такт {t.Before.Round}")).ToArray();
-        menu.Choose(new Page("Разбор боя", options, i =>
-        {
-            var log = new Panel();
-            if (i == 0) log.AddRange(panel);
-            log.Title(Labels.ActionName(turns[i].Command));
-            BattleLog.Append(log, turns[i].Result);
-            return log;
-        }), turns.Count - 1);
     }
 }

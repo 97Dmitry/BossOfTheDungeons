@@ -1,5 +1,6 @@
 using BossOfTheDungeons.Application.Rooms.Contracts;
 using BossOfTheDungeons.Desktop.Play;
+using BossOfTheDungeons.Domain.Heroes;
 using BossOfTheDungeons.Infrastructure.Multiplayer;
 using BossOfTheDungeons.Presentation.Parties.Board;
 
@@ -129,6 +130,12 @@ internal sealed partial class NetworkSession
             || line.StartsWith("Передано", StringComparison.Ordinal) || line.StartsWith("Заявка", StringComparison.Ordinal)
             || line.StartsWith("Предлагает", StringComparison.Ordinal) || line.StartsWith("Ход ·", StringComparison.Ordinal))
             ?? string.Join(" · ", view.Lines.Take(3));
+        if (view is { IsPractice: true, Battle: { } practice } && practice.Heroes.Any(hero => !hero.Online))
+        {
+            var waiting = practice.Heroes.Where(hero => !hero.Online)
+                .Select(hero => $"{hero.Name} · {Archetypes.For(hero.Class).Name}");
+            status = $"Свободные места · {string.Join(", ", waiting)}. Сообщите друзьям имена и классы из записи.";
+        }
         int proposal = Array.FindIndex(view.Lines, line => line.StartsWith("Предлагает", StringComparison.Ordinal));
         if (proposal >= 0)
         {
@@ -147,7 +154,7 @@ internal sealed partial class NetworkSession
         }
         string? receipt = PartyBoard.CoordinationNotice(view.Battle);
         foreach (var item in view.Choices) rows.Add(RoomAction(item, view.Story, status, receipt));
-        rows.Add(new("Сведения об отряде", status));
+        rows.Add(new(view is { IsPractice: true, FinalBattle: not null } ? "Сравнить с записью" : "Сведения об отряде", status));
         rows.Add(new("Проверить запрос", view.LastRequest is { } id
             ? $"Ваш запрос {id:N} принят · ревизия {view.LastAppliedAt}." : "Узнать, записано ли действие в журнал."));
         string?[]? copy = null;
@@ -159,7 +166,8 @@ internal sealed partial class NetworkSession
             copy[^2] = server.Address.ToString();
             copy[^1] = server.Fingerprint;
         }
-        string title = view.Battle == null ? $"Отряд · место {view.Seat + 1}" : $"Бой · место {view.Seat + 1}";
+        string title = view.IsPractice ? $"Проба отряда · место {view.Seat + 1}" :
+            view.Battle == null ? $"Отряд · место {view.Seat + 1}" : $"Бой · место {view.Seat + 1}";
         return new(title, [.. rows], Notice: notice, Initial: Math.Clamp(selection, 0, rows.Count - 1), Room: view, Copy: copy);
     }
 
@@ -169,6 +177,8 @@ internal sealed partial class NetworkSession
             return new(item.Label, consequence) { ProposesAnswer = true };
         string note = item.Id.StartsWith("handoff:", StringComparison.Ordinal) ? HandoffWarning
             : item.Id.StartsWith("signal:", StringComparison.Ordinal) ? "Отряд увидит сигнал. Вы сохраните ход и цель атаки."
+            : item.Id == "practice:compare" ? "Посмотрите здоровье и запасы героев в записи и в пробе."
+            : item.Id is "practice:undo" or "practice:retry" ? "Каждый игрок должен подтвердить отмену."
             : item.PreviewOnly() ? "Примерка без оплаты." : status;
         string detail = $"{item.Label.TrimEnd('.')}. {note}";
         return new(item.Label, receipt == null ? detail : $"{receipt} {detail}");

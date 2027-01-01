@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Application.Journals;
 using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Campaigns;
@@ -10,7 +11,8 @@ internal enum Screen
 {
     Classes, Camp, Gear, Talents, Battle, Log, Loot, Victory, Defeat, Replace, Error,
     Inspect, Crowned, Completed, Crossroads, Skills, Forge, Shop, Hero, Path,
-    Contracts, Atlas, Trial, Review, Archive, Confirmation, Cache, Bargain, Story, PracticeResult
+    Contracts, Atlas, Trial, Review, Archive, Confirmation, Cache, Bargain, Story, PracticeResult,
+    PartyPractice, PartyNotes, PartyComparison, PartyResult
 }
 
 // Only the selected branch is built. No screen keeps a journal or resolves a decision.
@@ -23,6 +25,7 @@ internal sealed record Choice(string Name, string Detail, string? Blocked = null
 {
     public Action? OnAccept { get; init; }
     public PracticePoint? Practice { get; init; }
+    public PartyPracticePoint? PartyPoint { get; init; }
     public SkillId? PageSkill { get; init; }
     public Fitting? Fitting { get; init; }
     public bool SharedSlot { get; init; }

@@ -72,6 +72,7 @@ internal sealed partial class Controls
     {
         if (game.Screen == Screen.Camp && HandleCamp(game, input)) return;
         if (input.Back) { game.Back(); return; }
+        if (game.PartyPractice != null) { PlayParty(game, input); return; }
         if (game.CanPractice && (input.Key(Keys.T) || input.Pad(Buttons.Y) || input.Hit(MenuPainter.Practice)))
         {
             game.StartPractice();

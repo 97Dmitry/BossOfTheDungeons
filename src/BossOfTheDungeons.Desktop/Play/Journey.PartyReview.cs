@@ -26,7 +26,10 @@ internal sealed partial class Journey
             string label = $"{i + 1} · {party.Heroes[order.Seat].Name}";
             string action = OrderName(order, i > firstEchoProposal);
             return new Choice($"{label} · {action}", $"{action}.{note} Посмотрите, что изменилось в отряде.",
-                Open: () => PartyResult(cursor, i + 1, $"Решение {i + 1}").Page);
+                Open: () => PartyResult(cursor, i + 1, $"Решение {i + 1}").Page)
+            {
+                PartyPoint = PartyPracticePoint.At(party, i)
+            };
         }).Reverse();
         view.Show(Screen.Review, "Разбор отряда", [.. orders, new("Состав", $"Сид {party.Seed}. Начало похода.",
             Open: () => PartyResult(cursor, 0, "Состав отряда").Page), FieldGuide.Link(() => Discoveries.Empty.Include(party))]);
@@ -45,7 +48,10 @@ internal sealed partial class Journey
             var (page, detail) = PartyResult(cursor, position + 1, title);
             var actor = source.Heroes[order.Seat];
             string label = entrance ? title : $"{actor.Name} · {OrderName(order, source.EnteredEcho)}";
-            turns.Add(new(label, detail, Open: () => page, ReplayHero: actor));
+            turns.Add(new(label, detail, Open: () => page, ReplayHero: actor)
+            {
+                PartyPoint = PartyPracticePoint.At(source, position)
+            });
         }
         return [.. turns];
     }

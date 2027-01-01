@@ -51,7 +51,8 @@ internal sealed partial class DungeonGame
 
     private Soundscape Scene()
     {
-        var party = _client.Network?.FeedbackRoom?.Battle ?? _room.Ending;
+        var local = _client.Solo?.PartyPractice?.View;
+        var party = _client.Network?.FeedbackRoom?.Battle ?? local?.Battle ?? local?.FinalBattle ?? _room.Ending;
         var run = _client.Solo?.Run;
         var editor = _client.Browser;
         var room = _battle.Room ?? _client.Solo?.Practice?.Battle.Room ?? _client.Solo?.RecordedRoom ??

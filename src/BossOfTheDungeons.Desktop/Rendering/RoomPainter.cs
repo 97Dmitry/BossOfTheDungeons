@@ -1,18 +1,19 @@
 using BossOfTheDungeons.Application.Rooms.Contracts;
 using BossOfTheDungeons.Desktop.Audio;
-using BossOfTheDungeons.Desktop.Network;
 using BossOfTheDungeons.Desktop.Play;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Enemies;
 using BossOfTheDungeons.Domain.Expeditions;
+using BossOfTheDungeons.Domain.Heroes;
+using BossOfTheDungeons.Domain.Parties;
 using Microsoft.Xna.Framework;
 using static BossOfTheDungeons.Desktop.Rendering.Canvas;
 
 namespace BossOfTheDungeons.Desktop.Rendering;
 
 // A room is authoritative. Never run a guessed party simulation to stage an effect.
-internal sealed class RoomPainter(BattlePainter actors, Canvas c)
+internal sealed partial class RoomPainter(BattlePainter actors, Canvas c)
 {
     public const int Height = 492;
     public const int Rows = 5;
@@ -47,11 +48,15 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
         int Find(string id) => Array.FindIndex(view.Choices, item => item.Id == id);
         foreach (var enemy in battle.Enemies)
             if (enemy.Health > 0 && Card(enemy.Index, battle.Enemies.Length).Contains(point))
-                return Find(mine?.Enemy == enemy.Index ? "signal:clear" : $"signal:{enemy.Index}");
+                return Find(view.IsPractice ? $"hit:basic:{enemy.Index}" :
+                    mine?.Enemy == enemy.Index ? "signal:clear" : $"signal:{enemy.Index}");
         foreach (var hero in battle.Heroes)
-            if (hero.Online && hero.Life > 0 && Card(~hero.Seat, battle.Heroes.Length).Contains(point))
-                return Find(hero.Seat != view.Seat ? $"brace:{hero.Seat}" :
-                    mine?.Ready == true ? "signal:wait" : "signal:ready");
+        {
+            if (!hero.Online || !Card(~hero.Seat, battle.Heroes.Length).Contains(point)) continue;
+            if (hero.Life == 0) return Find($"revive:{hero.Seat}");
+            return Find(hero.Seat != view.Seat ? $"brace:{hero.Seat}" :
+                view.IsPractice ? "guard" : mine?.Ready == true ? "signal:wait" : "signal:ready");
+        }
         return -1;
     }
 
@@ -66,24 +71,40 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
         battle.Enemies is [{ Kind: EnemyKind.Tollkeeper }] ? Dungeon.Describe(Route.Secret, battle.Depth).Name :
         battle.Atlas ? "Атлас" : Dungeon.Region(battle.Depth);
 
-    public void Draw(NetworkSession net, RoomBattle battle, float time, bool still)
+    internal static string TurnLabel(RoomView view, RoomBattle battle)
+    {
+        if (view.IsPractice)
+        {
+            if (battle.Heroes.Any(hero => !hero.Online)) return "Ждём отряд";
+            if (view.Choices.Any(choice => choice.Id is "yes" or "practice:agree")) return "Ваш голос";
+            if (view.Choices.Any(choice => choice.Id is "no" or "practice:cancel")) return "Ждём ответа";
+        }
+        if (battle.Brace != null) return "Щит к щиту";
+        if (battle.ActiveSeat is not { } active) return "Отряд";
+        return active == view.Seat ? "Ваш ход" : $"Ходит {battle.Heroes[active].Name}";
+    }
+
+    public void Draw(GameClient client, RoomView view, RoomBattle battle, float time, bool still)
     {
         if (Entrance != null)
         {
             actors.DrawEntrance(Entrance, time);
             return;
         }
+        var net = client.Network;
+        var game = client.Solo;
         int heroes = battle.Heroes.Length, foes = battle.Enemies.Length;
         // A high volley or a wide afterglow must not cover the public HUD.
         _motion.Draw(actors, battle, time, still);
         c.Fill(0, 0, Stage.Width, 62, Ink * .95f);
         c.Fill(0, 61, Stage.Width, 1, Gold);
-        c.Label(net.Room?.HallTitle ?? Location(battle), 36, 11, 34, Gold, 430, title: true);
-        string who = battle.Brace != null ? "Щит к щиту" :
-            Ending != null ? "Завершение боя" : battle.ActiveSeat is not { } active ? "Отряд" :
-            active == net.Room!.Seat ? "Ваш ход" : $"Ходит {battle.Heroes[active].Name}";
+        if (game != null) PracticeButtons(game);
+        else c.Label(view.IsPractice ? "Проба · Без сохранения" : view.HallTitle ?? Location(battle),
+            36, 11, 34, Gold, 430, title: true);
+        string who = Ending != null ? "Завершение боя" : game?.Title ?? TurnLabel(view, battle);
         c.Label(who, 720, 15, 29, Teal, 465, true, true);
-        c.Label($"Место {net.Room!.Seat + 1}   ·   Такт {battle.Round}/{Battle.RoundLimit}", 1190, 17, 26, Paper, 400, true);
+        string seat = game != null ? "Проба без сохранения" : $"Место {view.Seat + 1}";
+        c.Label($"{seat}   ·   Такт {battle.Round}/{Battle.RoundLimit}", 1190, 17, 26, Paper, 400, true);
 
         foreach (var h in battle.Heroes)
         {
@@ -97,8 +118,15 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
                 badge = $"−{pair.Cost} М   ·   +{gain} Б";
                 highlighted = true;
             }
+            if (game?.PartyPractice?.Practice.Run.Pending?.Decision is PartyDecision.Revive revival)
+            {
+                highlighted = h.Seat == view.Seat;
+                if (h.Seat == revival.To) badge = "Вернуться в бой";
+                else if (h.Seat == revival.Seat) badge = "Искра жизни · −1";
+            }
             var card = Card(~h.Seat, heroes);
-            Panel(card, $"Г{h.Seat + 1}  {h.Name}", h.Life, h.MaxLife, h.Initiative,
+            string name = view.IsPractice && h.Name == $"Герой {h.Seat + 1}" ? Archetypes.For(h.Class).Name : h.Name;
+            Panel(card, $"Г{h.Seat + 1}  {name}", h.Life, h.MaxLife, h.Initiative,
                 h.Readiness, h.Guarded ? "Защита · " + state : state, h.Effects, highlighted, badge, portrait: true);
             actors.ClassPortrait(h.Class, new(card.Left + 5, badge.Length > 0 ? 69 : 78, 22, 22),
                 time + h.Seat * .6f, still || !h.Online || h.Life == 0);
@@ -124,30 +152,40 @@ internal sealed class RoomPainter(BattlePainter actors, Canvas c)
             c.Label("Нажмите, чтобы пропустить", Stage.Width / 2, 678, 26, Muted, 488, true);
             return;
         }
-        int start = First(net.Selected, net.Choices.Count);
-        for (int i = start; i < Math.Min(net.Choices.Count, start + Rows); i++)
+        var choices = net?.Choices ?? game!.Choices;
+        int selected = net?.Selected ?? game!.Selected;
+        int start = First(selected, choices.Count);
+        for (int i = start; i < Math.Min(choices.Count, start + Rows); i++)
         {
             var box = Option(i - start);
-            if (i == net.Selected)
+            if (i == selected)
             {
                 c.Fill(box.X, box.Y, box.Width, box.Height, new Color(65, 42, 27));
                 c.Frame(box, Gold);
             }
-            c.Label($"{i + 1:D2}    {net.Choices[i].Name}", box.X + 11, box.Y + 9, 25,
-                i == net.Selected ? Gold : Paper, box.Width - 22);
+            c.Label($"{i + 1:D2}    {choices[i].Name}", box.X + 11, box.Y + 9, 25,
+                i == selected ? Gold : Paper, box.Width - 22);
         }
-        c.Label(c.Hints($"↑ ↓   Выбор    {net.Selected + 1} / {net.Choices.Count}      Enter   Подтвердить"), 42, 767, 22, Muted, 576);
-        var current = net.Choices[net.Selected];
+        var current = choices[selected];
+        string accept = net?.Busy == true ? "Подождите…" :
+            game?.PartyPractice?.Practice.Run.Pending != null || net?.ActionId is "no" or "practice:cancel"
+                ? current.Name : "Подтвердить";
+        c.Label(c.Hints($"↑ ↓   Выбор    {selected + 1} / {choices.Count}      Enter   {accept}"), 42, 767, 22, Muted, 576);
         c.Paragraph(current.Detail, 675, 518, 714, 25, Paper, 142);
-        if (net.CanPreview) c.Button(Preview, "P   Прогноз", false);
-        else if (net.ClipboardText != null) c.Button(Preview, "Ctrl+C   Скопировать", false);
+        if (net?.CanPreview == true || game?.CanForecastParty == true) c.Button(Preview, "P   Прогноз", false);
+        else if (net?.ClipboardText != null) c.Button(Preview, "Ctrl+C   Скопировать", false);
         else if (battle.Brace is { } offer)
             c.Label($"По {offer.Cost} маны · ход Г{offer.Seat + 1}", Preview.Center.X, Preview.Y + 14, 26, Gold, Preview.Width, true);
-        else if (net.ActionId?.StartsWith("signal:", StringComparison.Ordinal) == true)
+        else if (net?.ActionId?.StartsWith("signal:", StringComparison.Ordinal) == true)
             c.Label("Сигнал без траты хода", Preview.Center.X, Preview.Y + 14, 24, Teal, Preview.Width, true);
-        if (battle.Brace == null)
+        if (game != null)
+        {
+            c.Button(Compare, "C   Сравнить", false);
+            c.Button(Details, "J   Отряд", false);
+        }
+        else if (battle.Brace == null)
             c.Label("Щёлкните по карточке, чтобы выбрать действие", 670, 766, 22, Muted, 488);
-        c.Button(Accept, net.Busy ? "Подождите…" : "Подтвердить", true);
+        c.Button(Accept, accept, true);
         c.Button(Back, "Esc   Назад", false);
     }
 

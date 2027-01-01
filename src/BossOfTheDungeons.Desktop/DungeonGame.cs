@@ -154,7 +154,7 @@ internal sealed partial class DungeonGame : Game
             }
             else if (workshop != null) _feedback.Reset();
             _client.Poll();
-            _room.Update(_client.Network?.FeedbackRoom, delta, _client.Still, _feedback);
+            _room.Update(_client.Network?.FeedbackRoom ?? _client.Solo?.PartyPractice?.View, elapsed, _client.Still, _feedback);
             _audio.Update(Scene(), _settings.Options, delta);
             _controls.BeginInput(_client);
             if (_client.Exiting) Exit();
@@ -166,7 +166,8 @@ internal sealed partial class DungeonGame : Game
     {
         var game = _client.Solo;
         var net = _client.Network;
-        var party = net?.Room is { } view ? view.Battle ?? _room.Ending : null;
+        var view = net?.Room ?? game?.PartyPractice?.View;
+        var party = view == null || game?.ReadingPartyNotes == true ? null : view.Battle ?? _room.Ending;
         var editor = _client.Browser;
         bool battle = _battle.Playing || game?.Screen == Screen.Battle || editor?.Orders != null;
         var entrance = _battle.Entrance ?? _room.Entrance;
@@ -192,8 +193,9 @@ internal sealed partial class DungeonGame : Game
         else if (battle) _battle.Draw(game!, seconds, still);
         else if (game?.Screen == Screen.PracticeResult) _battle.DrawPracticeResult(game, seconds, still);
         else if (walking) _camp.Draw(game!, seconds, still, _client.WatchStatus);
+        else if (party != null) _room.Draw(_client, view!, party, seconds, still);
+        else if (game?.PartyPractice != null) _room.DrawReport(game);
         else if (game != null) _menu.Draw(game, seconds, still, _client.WatchStatus, _controls.DragPosition);
-        else if (party != null) _room.Draw(net!, party, seconds, still);
         else _menu.Landing(_client, _controls, seconds);
         if (entrance == null && options.Captions && _feedback.Caption is { } caption &&
             (battle || party != null || net?.Room?.FinalBattle != null ||

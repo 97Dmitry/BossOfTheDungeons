@@ -243,6 +243,8 @@ internal sealed partial class Journey
     public void Back()
     {
         if (Exiting) return;
+        if (Filter != null) { EndTalentSearch(cancel: true); return; }
+        if (TalentChart != null) { CloseTalentChart(cancel: true); return; }
         if (Screen is Screen.PartyPractice or Screen.PartyResult) PartyPractice = null;
         if (Practice != null)
         {
@@ -269,6 +271,13 @@ internal sealed partial class Journey
     public void Confirm()
     {
         if (Exiting) return;
+        if (Filter != null) { EndTalentSearch(cancel: false); return; }
+        if (TalentChart != null)
+        {
+            if (TalentChart.Link >= 0) TakeLink(TalentChart.Link);
+            else CloseTalentChart(cancel: false);
+            return;
+        }
         var choice = Current;
         if (choice.Blocked != null) return;
         if (PartyPractice != null)

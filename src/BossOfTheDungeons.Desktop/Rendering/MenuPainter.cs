@@ -12,6 +12,7 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
 {
     private static readonly string Brand = $"BOSS OF THE DUNGEONS     ·     {typeof(MenuPainter).Assembly.GetName().Version!.Major}";
     private readonly FittingPainter _fitting = new(actors, c);
+    private readonly TalentChartPainter _chart = new(actors, c);
     private readonly GrowthPainter _growth = new(actors, c);
     private readonly RoutePainter _route = new(c);
     private readonly StoryPainter _story = new(c);
@@ -22,12 +23,18 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
     public static Rectangle Extra => Stage.Adjust;
 
     private void List(string title, IReadOnlyList<Choice> choices, int selected, bool home = false,
-        Journey? recording = null, bool still = false)
+        Journey? recording = null, bool still = false, bool talents = false)
     {
         c.Fill(0, 0, Stage.Width, Stage.Height, Ink * .24f);
         c.Fill(0, 0, 665, Stage.Height, Ink * .89f);
         c.Fill(664, 0, 1, Stage.Height, Brass);
-        c.Label(recording?.RecordingLabel ?? (home ? Brand : "СОБОР БЕЗЫМЯННЫХ"), 78, 42, 25, Gold, 536, title: true);
+        if (talents)
+        {
+            c.Button(TalentMap.Overview, "O   Карта", true);
+            c.Button(TalentMap.Crossings, "K   Переходы", false);
+            c.Button(TalentMap.ShowAvailable, "V   Доступные", false);
+        }
+        else c.Label(recording?.RecordingLabel ?? (home ? Brand : "СОБОР БЕЗЫМЯННЫХ"), 78, 42, 25, Gold, 536, title: true);
         c.Label(title, 75, 83, 48, Paper, 538, title: true);
         c.Fill(78, 154, 532, 1, Brass);
         c.Gem(78, 154, 5, Gold);
@@ -82,21 +89,27 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
 
     public void Draw(Journey game, float time, bool still, string? watch, Point? drag = null)
     {
+        if (game.Filter is { } filter)
+        {
+            TalentMap.DrawSearch(c, game, filter);
+            return;
+        }
+        if (game.TalentChart is { } chart)
+        {
+            _chart.Draw(game, chart, time, still);
+            return;
+        }
         var run = game.Run;
         bool classes = game.Screen == Screen.Classes;
         var chosen = game.Choices[game.Selected];
         var hero = classes ? (CharacterClassEnum)game.Selected : game.ReviewHero?.Class ?? run?.Hero.Class;
         bool map = game.Screen == Screen.Camp;
         List(map ? $"Карта · {game.Title}" : game.Title, game.Choices, game.Selected,
-            recording: game.RecordedRoom == null ? null : game, still: still);
+            recording: game.RecordedRoom == null ? null : game, still: still, talents: game.Screen == Screen.Talents);
         if (map && game.AtGate is { } page) StoryPainter.Plaque(c, page, map: true);
         if (game.Choices.Count > 8 && game.Notice == null)
-            c.Label(c.Hints("PgUp / PgDn   Листать список"), 78, 745, 21, Muted, 532);
-        if (game.Filter is { } filter)
-        {
-            TalentMap.DrawSearch(c, game, filter);
-            return;
-        }
+            c.Label(game.Screen == Screen.Talents
+                ? c.Hints("Tab   Обзор групп") : c.Hints("PgUp / PgDn   Листать список"), 78, 745, 21, Muted, 532);
         if (game.HasLog) c.Button(Stage.Journal, "J   Журнал", false);
         if (watch != null && (chosen.Replay == null || still) && !game.CanPractice && game.Practice == null)
         {

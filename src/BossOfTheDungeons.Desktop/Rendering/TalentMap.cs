@@ -17,6 +17,10 @@ internal static class TalentMap
     public static Rectangle LeftLink => new(765, 329, 282, 36);
     public static Rectangle RightLink => new(1057, 329, 282, 36);
 
+    public static Rectangle Overview => new(72, 23, 140, 47);
+    public static Rectangle Crossings => new(222, 23, 192, 47);
+    public static Rectangle ShowAvailable => new(424, 23, 192, 47);
+    public static Rectangle Available => Stage.Adjust;
     public static Rectangle Home => new(700, 727, 277, 48);
     public static Rectangle Search => new(990, 727, 170, 48);
 
@@ -24,10 +28,33 @@ internal static class TalentMap
 
     public static void DrawSearch(Canvas c, Journey game, TalentFilter filter)
     {
+        c.Fill(0, 0, Stage.Width, Stage.Height, Ink * .37f);
+        c.Fill(0, 0, 665, Stage.Height, Ink * .89f);
+        c.Fill(664, 0, 1, Stage.Height, Brass);
+        c.Label(game.Title, 75, 80, 46, Paper, 538, title: true);
+        c.Fill(78, 154, 532, 1, Brass);
+        c.Gem(78, 154, 5, Gold);
+        c.Gem(610, 154, 5, Gold);
+        if (filter.Matches.Length != 0)
+        {
+            var match = game.Choices[game.Selected];
+            var area = Talents.AreaOf(game.CurrentBranch);
+            c.Label($"{area.Name}   ·   {game.CurrentBranch.Name}", 78, 209, 24, Muted, 532);
+            c.Label(match.Name, 75, 249, 40, Gold, 532, title: true);
+            c.Paragraph(match.Detail, 78, 322, 532, 25, Paper, 289);
+            if (match.Blocked != null) c.Label(match.Blocked, 78, 632, 25, Coral, 532);
+            c.Label(c.Hints("↑ ↓   Выбор      PgUp / PgDn   Листать список"), 78, 736, 23, Muted, 532);
+        }
+        else
+        {
+            c.Paragraph("Введите «броня», чтобы найти талант или целую группу. Переключите фильтр, чтобы оставить только открытые узлы.",
+                78, 209, 532, 26, Paper, 243);
+        }
         c.Fill(698, 64, 708, 643, Ink * .95f);
         c.Frame(new(698, 64, 708, 643), Brass);
-        c.Label("Поиск талантов", 1052, 87, 32, Gold, 650, true, true);
-        c.Label("Введите часть названия таланта или группы.", 1052, 134, 23, Paper, 650, true);
+        c.Label(filter.AvailableOnly ? "Доступные таланты" : "Поиск талантов", 1052, 87, 32, Gold, 650, true, true);
+        c.Label(filter.AvailableOnly && game.Run!.Hero.Points == 0 ? "На следующем уровне можно взять один из этих талантов." :
+            "Введите часть названия таланта или группы.", 1052, 134, 23, Paper, 650, true);
         c.Fill(730, 169, 645, 54, Ink);
         c.Frame(new(730, 169, 645, 54), Teal);
         c.Label(filter.Draft, 745, 181, 26, Paper, 615);
@@ -54,6 +81,7 @@ internal static class TalentMap
         }
         else if (!string.IsNullOrWhiteSpace(filter.Draft.Trim('│')))
             c.Label("Ничего не найдено.", 1052, 356, 26, Coral, 635, true);
+        c.Button(Available, filter.AvailableOnly ? "Tab   Все таланты" : "Tab   Только доступные", filter.AvailableOnly);
         c.Button(Stage.Back, "Esc   Назад", false);
     }
 

@@ -16,7 +16,8 @@ internal sealed partial class Controls
             {
                 Edit(input, input.KeysNow.IsKeyDown(Keys.LeftControl) || input.KeysNow.IsKeyDown(Keys.RightControl));
                 int delta = input.Page != 0 ? input.Page * filter.Visible : input.Scroll;
-                filter.Update(game, Text, DisplayText(false), delta);
+                bool toggle = input.Key(Keys.Tab) || input.Pad(Buttons.Back) || input.Hit(TalentMap.Available);
+                filter.Update(game, Text, DisplayText(false), delta, toggle);
                 if (input.Submit || input.Hit(Stage.Accept)) game.EndTalentSearch(cancel: false);
                 else if (input.Clicked)
                     for (int i = 0; i < filter.Visible; i++)
@@ -29,8 +30,21 @@ internal sealed partial class Controls
             }
             return true;
         }
-        if (input.Key(Keys.F) || input.Pad(Buttons.LeftStick) || input.Hit(TalentMap.Search)) game.BeginTalentSearch();
-        else if (input.Key(Keys.Home) || input.Pad(Buttons.Back) || input.Hit(TalentMap.Home)) game.GoToClassBranch();
+        bool map = game.TalentChart != null;
+        if (input.Key(Keys.F) || input.Pad(Buttons.LeftStick) ||
+            input.Hit(map ? TalentChartPainter.Search : TalentMap.Search)) game.BeginTalentSearch();
+        else if (input.Key(Keys.V) || input.Pad(Buttons.RightShoulder) ||
+            input.Hit(map ? TalentChartPainter.Available : TalentMap.ShowAvailable)) game.BeginTalentSearch(availableOnly: true);
+        else if (input.Key(Keys.Home) || input.Pad(Buttons.Back) ||
+            input.Hit(map ? TalentChartPainter.Home : TalentMap.Home)) game.GoToClassBranch();
+        else if (input.Key(Keys.O) || input.Key(Keys.Tab) || input.Pad(Buttons.LeftShoulder))
+        {
+            if (map) game.CloseTalentChart(cancel: false);
+            else game.OpenTalentChart();
+        }
+        else if (game.TalentChart is { } chart) NavigateChart(game, chart, input);
+        else if (input.Hit(TalentMap.Overview)) game.OpenTalentChart();
+        else if (input.Key(Keys.K) || input.Hit(TalentMap.Crossings)) game.OpenTalentChart(links: true);
         else if (input.Key(Keys.Q) || input.Pad(Buttons.X) || input.Hit(TalentMap.LeftLink)) game.FollowLink(-1);
         else if (input.Key(Keys.E) || input.Pad(Buttons.Y) || input.Hit(TalentMap.RightLink)) game.FollowLink(1);
         else if (input.Key(Keys.OemPlus) || input.Key(Keys.Add) || input.Pad(Buttons.RightTrigger)) game.ZoomTalents(1);

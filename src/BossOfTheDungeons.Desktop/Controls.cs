@@ -20,6 +20,8 @@ internal sealed partial class Controls
     {
         var input = Sample(bounds, keys, mouse, pad, active);
         bool handled = false;
+        if (!active || animating || game?.TalentChart == null || game.Filter != null)
+            _chartPress = _dragAnchor = null;
         if (_drag != null && (game == null || input.Back))
         {
             _drag = null;

@@ -7,9 +7,33 @@ namespace BossOfTheDungeons.Desktop;
 
 internal sealed partial class Controls
 {
-    private static bool HandleTree(Journey game, Input input)
+    private bool HandleTree(Journey game, Input input)
     {
-        if (input.Key(Keys.OemPlus) || input.Key(Keys.Add) || input.Pad(Buttons.RightTrigger)) game.ZoomTalents(1);
+        if (game.Filter is { } filter)
+        {
+            if (input.Back || input.Hit(Stage.Back)) game.EndTalentSearch(cancel: true);
+            else
+            {
+                Edit(input, input.KeysNow.IsKeyDown(Keys.LeftControl) || input.KeysNow.IsKeyDown(Keys.RightControl));
+                int delta = input.Page != 0 ? input.Page * filter.Visible : input.Scroll;
+                filter.Update(game, Text, DisplayText(false), delta);
+                if (input.Submit || input.Hit(Stage.Accept)) game.EndTalentSearch(cancel: false);
+                else if (input.Clicked)
+                    for (int i = 0; i < filter.Visible; i++)
+                        if (input.Hit(TalentMap.Match(i)))
+                        {
+                            game.Select(filter.Matches[filter.First + i]);
+                            game.EndTalentSearch(cancel: false);
+                            break;
+                        }
+            }
+            return true;
+        }
+        if (input.Key(Keys.F) || input.Pad(Buttons.LeftStick) || input.Hit(TalentMap.Search)) game.BeginTalentSearch();
+        else if (input.Key(Keys.Home) || input.Pad(Buttons.Back) || input.Hit(TalentMap.Home)) game.GoToClassBranch();
+        else if (input.Key(Keys.Q) || input.Pad(Buttons.X) || input.Hit(TalentMap.LeftLink)) game.FollowLink(-1);
+        else if (input.Key(Keys.E) || input.Pad(Buttons.Y) || input.Hit(TalentMap.RightLink)) game.FollowLink(1);
+        else if (input.Key(Keys.OemPlus) || input.Key(Keys.Add) || input.Pad(Buttons.RightTrigger)) game.ZoomTalents(1);
         else if (input.Key(Keys.OemMinus) || input.Key(Keys.Subtract) || input.Pad(Buttons.LeftTrigger)) game.ZoomTalents(-1);
         else if (input.Point is not { } p || !TalentMap.Bounds.Contains(p)) return false;
         else if (input.Wheel != 0) game.ZoomTalents(input.Wheel);

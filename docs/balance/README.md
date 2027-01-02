@@ -19,6 +19,7 @@ dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --filt
 
 | Вопрос | Класс симуляции |
 | --- | --- |
+| [Успеет ли воин взять броню](talent-routes.md) до «Рассечения»? | [TalentRouteTests](../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/TalentRouteTests.cs) |
 | Сколько ходов и фляг стоит [совместная защита](joint-defense.md) для двух, трёх и четырёх героев? | [BraceComparisonTests](../../tests/BossOfTheDungeons.Simulation.Tests/Parties/BraceComparisonTests.cs) |
 | Как [тайник у колодца](camp-cache.md) влияет на доход, кузню и победы над Ключником? | [CacheEconomyTests](../../tests/BossOfTheDungeons.Simulation.Tests/Economy/CacheEconomyTests.cs) |
 | Чем отличается риск в [Затопленном склепе](flooded-crypt.md) и Сокровищнице? | [CryptBalanceTests](../../tests/BossOfTheDungeons.Simulation.Tests/Economy/CryptBalanceTests.cs) |

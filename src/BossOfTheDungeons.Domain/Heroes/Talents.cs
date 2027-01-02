@@ -68,7 +68,7 @@ public sealed record TalentBranch(string Name, Talent Root, Talent Junction,
 
 public sealed record TalentRule(ImmutableArray<Talent> Parents, Talent? Excludes = null, bool Keystone = false);
 
-public static class Talents
+public static partial class Talents
 {
     public const int PointsPerBranch = 4;
     internal static TalentBranch Initiative { get; } =
@@ -114,6 +114,7 @@ public static class Talents
         new("Расход маны", Pockets, Frugality, Bread, Scoundrel, Smokescreen, EmptyWell)
     ];
 
+    private static readonly Dictionary<Talent, ImmutableArray<TalentBranch>> Links = BuildLinks();
     private static readonly Dictionary<Talent, TalentRule> Rules = BuildGraph();
 
     private static Dictionary<Talent, TalentRule> BuildGraph()
@@ -122,7 +123,9 @@ public static class Talents
         foreach (var b in Branches)
         {
             rules.Add(b.Root, new([]));
-            rules.Add(b.Junction, new([b.Root]));
+            var adjacent = Neighbours(b);
+            rules.Add(b.Junction, new([b.Root, adjacent[0].Keystone, adjacent[0].OtherKeystone,
+                adjacent[1].Keystone, adjacent[1].OtherKeystone]));
             rules.Add(b.Focus, new([b.Junction], b.OtherFocus));
             rules.Add(b.OtherFocus, new([b.Junction], b.Focus));
             rules.Add(b.Keystone, new([b.Focus, b.OtherFocus], b.OtherKeystone, true));
@@ -137,29 +140,6 @@ public static class Talents
         Rules.TryGetValue(talent, out var rule) && !learned.Contains(talent) &&
         !(rule.Excludes is { } other && learned.Contains(other)) &&
         (rule.Parents.IsEmpty || rule.Parents.Any(learned.Contains));
-
-    // Every edge costs one point. Search backwards to the first node we can learn now.
-    public static ImmutableArray<Talent> ShortestPath(Talent goal, IReadOnlySet<Talent> learned)
-    {
-        var next = new Dictionary<Talent, Talent?> { [goal] = null };
-        var queue = new Queue<Talent>();
-        queue.Enqueue(goal);
-        while (queue.TryDequeue(out var node))
-        {
-            if (!Rules.TryGetValue(node, out var rule) || learned.Contains(node) ||
-                rule.Excludes is { } other && learned.Contains(other)) continue;
-            if (CanReach(node, learned))
-            {
-                var path = new List<Talent>();
-                for (Talent? step = node; step is { } id; step = next[id])
-                    path.Add(id);
-                return [.. path];
-            }
-            foreach (var parent in rule.Parents)
-                if (next.TryAdd(parent, node)) queue.Enqueue(parent);
-        }
-        return [];
-    }
 
     public static Node Describe(Talent talent) => talent switch
     {

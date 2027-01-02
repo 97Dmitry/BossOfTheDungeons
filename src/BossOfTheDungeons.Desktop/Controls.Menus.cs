@@ -1,3 +1,4 @@
+using BossOfTheDungeons.Desktop.Play;
 using BossOfTheDungeons.Desktop.Rendering;
 using Microsoft.Xna.Framework.Input;
 
@@ -26,12 +27,13 @@ internal sealed partial class Controls
     public void BeginInput(GameClient client)
     {
         var field = client.Browser?.Designer?.Prompt;
-        object? page = client.Browser != null ? field : client.Solo != null ? null : client.Network is { } net
-            ? net.Prompt == null ? null : net.Choices
+        object? page = client.Browser != null ? field :
+            client.Solo is { } solo ? solo.Filter :
+            client.Network is { } net ? net.Prompt == null ? null : net.Choices
             : client.Page.Prompt == null ? null : client.Page;
         if (ReferenceEquals(page, _editPage)) return;
         _editPage = page;
-        Text = page == null ? "" : field?.Initial ?? client.Network?.DefaultValue ?? client.Page.Initial;
+        Text = page is null or TalentFilter ? "" : field?.Initial ?? client.Network?.DefaultValue ?? client.Page.Initial;
         _caret = Text.Length;
         _replace = true;
     }
@@ -40,7 +42,7 @@ internal sealed partial class Controls
     {
         if (_editPage == null || char.IsControl(ch) || char.IsSurrogate(ch)) return;
         if (_replace) { Text = ""; _caret = 0; _replace = false; }
-        if (Text.Length < 1024) Text = Text.Insert(_caret++, ch.ToString());
+        if (Text.Length < (_editPage is TalentFilter ? 32 : 1024)) Text = Text.Insert(_caret++, ch.ToString());
     }
 
     private void Menu(GameClient client, Input input)

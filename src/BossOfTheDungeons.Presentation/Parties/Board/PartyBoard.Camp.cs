@@ -80,6 +80,21 @@ public sealed partial class PartyBoard
         }
     }
 
+    private static IEnumerable<(Talent Id, string Kind)> TalentOptions(Character hero)
+    {
+        var start = hero.Learned.Count == 0 ? Talents.Start(hero.Class) : null;
+        var ordinary = new List<Talent>();
+        foreach (var branch in Talents.Branches)
+            foreach (var talent in branch.Nodes)
+            {
+                if (!Talents.CanReach(talent, hero.Learned)) continue;
+                if (talent == start?.Root) yield return (talent, "Старт");
+                else if (talent == branch.Junction && !hero.Has(branch.Root)) yield return (talent, "Переход");
+                else ordinary.Add(talent);
+            }
+        foreach (var talent in ordinary) yield return (talent, "Талант");
+    }
+
     private static IEnumerable<BoardChoice> Preparation(PartyCampaign run, int seat, int bagPage)
     {
         var hero = run.Heroes[seat];
@@ -113,8 +128,8 @@ public sealed partial class PartyBoard
 
         foreach (var choice in Bag(run, seat, bagPage)) yield return choice;
         if (hero.Points > 0)
-            foreach (var talent in Enum.GetValues<Talent>().Where(t => Talents.CanReach(t, hero.Learned)))
-                yield return Personal($"learn:{talent}", $"Талант · {Talents.Describe(talent).Name}", new Decision.Learn(talent));
+            foreach (var (talent, kind) in TalentOptions(hero))
+                yield return Personal($"learn:{talent}", $"{kind} · {Talents.Describe(talent).Name}", new Decision.Learn(talent));
         if (hero.Path == Ascendancy.None && run.Cleared >= Dungeon.BossInterval)
             foreach (var path in Talents.Paths(hero.Class))
                 yield return Personal($"path:{path}", $"Выбрать подкласс · {Talents.Describe(path).Name} · до конца похода", new Decision.Specialize(path));

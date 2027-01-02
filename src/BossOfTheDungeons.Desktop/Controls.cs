@@ -71,6 +71,7 @@ internal sealed partial class Controls
     private void Play(Journey game, Input input)
     {
         if (game.Screen == Screen.Camp && HandleCamp(game, input)) return;
+        if (game.Screen == Screen.Talents && HandleTree(game, input)) return;
         if (input.Back) { game.Back(); return; }
         if (game.PartyPractice != null) { PlayParty(game, input); return; }
         if (game.CanPractice && (input.Key(Keys.T) || input.Pad(Buttons.Y) || input.Hit(MenuPainter.Practice)))
@@ -103,7 +104,6 @@ internal sealed partial class Controls
             }
         }
         if (game.Screen == Screen.Battle) { Fight(game, input); return; }
-        if (game.Screen == Screen.Talents && HandleTree(game, input)) return;
         if (game.Choices[game.Selected].Conversation is { } line)
         {
             if (input.Key(Keys.Home) || input.Pad(Buttons.Y) || input.Hit(StoryPainter.First))

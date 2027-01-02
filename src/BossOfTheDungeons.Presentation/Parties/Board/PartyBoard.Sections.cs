@@ -91,6 +91,8 @@ public sealed partial class PartyBoard
         if (section == "hero")
         {
             lines.Add($"Опыт {hero.Experience}/{hero.NextLevel} · очки талантов {hero.Points} · подкласса {hero.PathPoints}");
+            if (hero.Learned.Count == 0)
+                lines.Add($"Старт для вашего класса · {Talents.Start(hero.Class).Name}. Можно начать с любой группы.");
             lines.Add($"Фляга · {Infusions.Describe(hero.Infusion).Name}");
             lines.Add(Labels.Flask(hero, hero.Infusion));
             if (run.Atlas != null) lines.Add($"Оберег · {Keepsakes.Describe(hero.Keepsake).Name}");

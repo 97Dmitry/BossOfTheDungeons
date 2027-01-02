@@ -4,6 +4,7 @@ using BossOfTheDungeons.Domain.Enemies;
 using BossOfTheDungeons.Domain.Equipment;
 using BossOfTheDungeons.Domain.Heroes;
 using BossOfTheDungeons.Domain.Trading;
+using BossOfTheDungeons.Presentation.Heroes;
 
 namespace BossOfTheDungeons.Desktop.Play;
 
@@ -43,30 +44,50 @@ internal static class Growth
                 blocked, new Decision.Infuse(infusion));
         }).ToArray());
 
+    public static int FirstNode(TalentBranch branch) => Talents.Branches.IndexOf(branch) * branch.Nodes.Length;
+
     public static Sheet TalentsFor(Character hero)
     {
         var rows = Talents.Branches.SelectMany(branch => branch.Nodes.Select(id =>
         {
             var node = Talents.Describe(id);
             var pair = Talents.Rule(id).Excludes;
-            var path = Talents.ShortestPath(id, hero.Learned);
+            var routes = Talents.Routes(id, hero.Learned);
+            int cost = routes.IsEmpty ? 0 : routes[0].Length;
             string? blocked = hero.Has(id) ? "Уже изучено." :
                 pair is { } taken && hero.Has(taken) ? $"Уже выбран «{Talents.Describe(taken).Name}»." :
-                path.Length > 1 ? $"Стоимость пути в очках — {path.Length}." :
+                cost > 1 ? $"Стоимость пути в очках — {cost}." :
                 hero.Points == 0 ? "Нет свободных очков." : null;
             string detail = node.Effect;
-            if (pair is { } other)
+            if (pair is { } other && cost > 0)
                 detail += $" Выберите этот талант или «{Talents.Describe(other).Name}».";
-            if (path.Length > 1)
-                detail += " Путь · " + string.Join(" → ", path.Select(t => Talents.Describe(t).Name));
-            else if (blocked == null) detail += " Цена · 1 очко.";
+            if (cost > 1)
+            {
+                string Step(int i)
+                {
+                    var names = routes.Select(route => route[i]).Distinct().Select(t => Talents.Describe(t).Name).ToArray();
+                    return names.Length == 1 ? names[0] : $"({string.Join(" или ", names)})";
+                }
+
+                detail += " Путь · " + string.Join(" → ", Enumerable.Range(0, cost).Select(Step));
+            }
+            else if (cost == 1)
+            {
+                if (id == branch.Junction && !hero.Has(branch.Root))
+                {
+                    var source = Talents.Rule(id).Parents.First(hero.Has);
+                    detail += $" «{Talents.Describe(source).Name}» позволяет пропустить «{Talents.Describe(branch.Root).Name}».";
+                }
+                if (blocked == null) detail += " Цена · 1 очко.";
+                if (TalentPreview.Describe(hero, id) is { Length: > 0 } preview) detail += " Примерка · " + preview;
+            }
             string? warning = pair is { } excluded && blocked == null
                 ? $"Изучить «{node.Name}»? В этой ветви станет недоступен талант «{Talents.Describe(excluded).Name}»."
                 : null;
             return new Choice(node.Name, detail, blocked, new Decision.Learn(id), Confirmation: warning);
         })).ToArray();
         return new(Screen.Talents, $"Таланты · очков {hero.Points}", rows,
-            Math.Max(0, Array.FindIndex(rows, row => row.Blocked == null)));
+            FirstNode(Talents.Start(hero.Class)));
     }
 
     public static Sheet Path(Character hero)
@@ -84,8 +105,9 @@ internal static class Growth
         var choices = PathTalents.For(hero.Path).Select(id =>
         {
             var node = PathTalents.Describe(id);
-            return new Choice(node.Name, $"Свободных очков {hero.PathPoints}. {node.Effect}",
-                PathTalents.Blocked(hero, id), new Decision.Train(id));
+            string detail = $"Свободных очков {hero.PathPoints}. {node.Effect}";
+            if (TalentPreview.Caution(hero, id) is { } caution) detail += " " + caution;
+            return new Choice(node.Name, detail, PathTalents.Blocked(hero, id), new Decision.Train(id));
         });
         string question = $"Вернуть очки пути за {PathTalents.RefundPrice} золота? Подкласс сохранится.";
         return new(Screen.Path, Talents.Describe(hero.Path).Name, [.. choices,

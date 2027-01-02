@@ -1,3 +1,6 @@
+using BossOfTheDungeons.Tests.Persistence;
+using BossOfTheDungeons.Tests.Progression;
+
 namespace BossOfTheDungeons.Tests.Network;
 
 public sealed class PartyRoomTests
@@ -56,6 +59,98 @@ public sealed class PartyRoomTests
         var reply = _room.Send(who, request);
         Assert.True(reply.Accepted, reply.Message);
         return request;
+    }
+
+    private void OpenGuestHero()
+    {
+        var reply = _room.Send(Guest, Request(Guest, "section-hero"));
+        Assert.True(reply.Accepted, reply.Message);
+        _guest = reply.State!;
+    }
+
+    [Fact]
+    public void TheFirstTalentIsSuggestedByClassButTheGuestCanStillOpenTheWarriorsBranch()
+    {
+        OpenGuestHero();
+        var suggested = Assert.Single(_guest.Choices, choice => choice.Id == "learn:Spark");
+        Assert.Equal(suggested, _guest.Choices.First(choice => choice.Id.StartsWith("learn:", StringComparison.Ordinal)));
+        Assert.Contains("Старт", suggested.Label);
+        Assert.Contains("Пиромант", suggested.Label);
+        Assert.Contains(_guest.Lines, line => line.Contains("Урон огнём"));
+        Assert.Single(_guest.Choices, choice => choice.Label.StartsWith("Старт", StringComparison.Ordinal));
+        var preview = _room.Send(Guest, Request(Guest, "learn:Might", preview: true));
+        Assert.Contains(preview.Preview!, line => line.Contains("Сила и удары") && line.Contains("1 очко"));
+        Assert.Empty(_disk!.Commits);
+        Take(Guest, "learn:Might");
+        var restored = _disk.Restore();
+        Assert.True(restored.Heroes[1].Has(Talent.Might));
+        Assert.DoesNotContain(_guest.Choices, choice => choice.Label.StartsWith("Старт", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void OnlyTheWarriorWhoLearnedMeteorCanSkipTemperedBladeAndKeepTheShortcutAfterReload()
+    {
+        // Earn enough points to finish a branch and buy the neighbouring talent.
+        var run = PartyCampaign.Start([new("Лис", CharacterClassEnum.Warrior), new("Ива", CharacterClassEnum.Warrior)], 348);
+        PartyCampaignTests.Through(run, 5);
+        for (int seat = 0; seat < 2; seat++)
+            Assert.True(run.Play(seat, new PartyDecision.Personal(seat, new Decision.Refund())));
+        foreach (var talent in new[] { Talent.Might, Talent.Edge, Talent.Crusher })
+            Assert.True(run.Play(1, new PartyDecision.Personal(1, new Decision.Learn(talent))));
+        _disk = PartyHistory.Journal(run);
+        _room = Create(resume: true);
+        Assert.True(_room.Join(Guest, new("Ива", CharacterClassEnum.Warrior)).Accepted);
+        Take(Owner, "allow-");
+        Take(Guest, "resume-");
+        Take(Owner, "resume-");
+
+        const string shortcut = "learn:SawEdge";
+        OpenGuestHero();
+        Assert.DoesNotContain(_guest.Choices, choice => choice.Id == shortcut);
+        var meteor = _room.Send(Guest, Request(Guest, "learn:Meteor", preview: true));
+        Assert.True(meteor.Accepted, meteor.Message);
+        Assert.Contains(meteor.Preview!, line => line.Contains("Зубчатая кромка"));
+        Assert.Contains(meteor.Preview!, line => line.Contains("Вдребезги"));
+        Take(Guest, "learn:Meteor");
+
+        var before = _disk;
+        Take(Owner, "section-hero");
+        OpenGuestHero();
+        Assert.DoesNotContain(_room.HostView().Choices, choice => choice.Id == shortcut);
+        Assert.False(_room.Send(Owner, Request(Owner, shortcut)).Accepted);
+        Assert.False(_room.Send(Owner, Request(Owner, shortcut, preview: true)).Accepted);
+        var offer = Assert.Single(_guest.Choices, choice => choice.Id == shortcut);
+        var firstTwo = _guest.Choices.Where(choice => choice.Id.StartsWith("learn:", StringComparison.Ordinal)).Take(2);
+        Assert.All(firstTwo, choice => Assert.Contains("Переход", choice.Label));
+        Assert.Contains("Зубчатая кромка", offer.Label);
+        var preview = _room.Send(Guest, Request(Guest, shortcut, preview: true));
+        Assert.True(preview.Accepted, preview.Message);
+        Assert.Contains(preview.Preview!, line => line.Contains("Метеор") && line.Contains("Закалённое лезвие"));
+        Assert.Contains(preview.Preview!, line => line.Contains("+2 физического урона"));
+        var page = PartyTerminal.PageFor(_guest, null, preview.Preview);
+        int selected = Array.IndexOf(_guest.Choices, offer);
+        foreach (var (width, height) in new[] { (42, 16), (75, 24), (76, 16), (120, 36) })
+        {
+            string text = Layout.Render(page, selected, 0, width, height, false, ascii: true).Text;
+            Assert.Contains("Переход", text);
+            Assert.Contains("1 очко", text);
+            Assert.All(text.Split('\n'), line => Assert.True(line.Length < width));
+        }
+        Assert.Same(before, _disk);
+
+        var request = Take(Guest, shortcut);
+        Assert.True(_room.Send(Guest, request).Accepted);
+        Assert.Equal(before.Revision + 1, _disk.Revision);
+        var learned = Assert.Single(_disk.Commits[^1].Decisions);
+        Assert.Equal(new PartyDecision.Personal(1, new Decision.Learn(Talent.SawEdge)), learned);
+        var restored = _disk.Restore();
+        Assert.Empty(restored.Heroes[0].Learned);
+        var hero = restored.Heroes[1];
+        Assert.Equal(hero.Level - 5, hero.Points);
+        Assert.True(hero.Has(Talent.SawEdge));
+        Assert.False(hero.Has(Talent.Temper));
+        Assert.Contains(_guest.Choices, choice => choice.Id == "learn:SteelGrip");
+        Assert.Contains(_guest.Choices, choice => choice.Id == "learn:Temper");
     }
 
     [Fact]

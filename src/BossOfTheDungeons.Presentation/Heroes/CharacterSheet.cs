@@ -70,7 +70,7 @@ internal static class CharacterSheet
         {
             var node = Talents.Describe(id);
             panel.Add($"{node.Name} · {node.Effect}", Talents.Rule(id).Keystone ? Tone.Gold : Tone.Paper);
-            if (TalentScreen.Caution(hero, id) is { } caution) panel.Add($"↳ {caution}", Tone.Red);
+            if (TalentPreview.Caution(hero, id) is { } caution) panel.Add($"↳ {caution}", Tone.Red);
         }
         return panel;
     }

@@ -395,6 +395,25 @@ public sealed class ReplayTests
     }
 
     [Fact]
+    public void AShortcutSurvivesTwoReloadsWithoutGrantingTheSkippedTalent()
+    {
+        var run = EchoCheckpoint.Before(17);
+        Assert.True(run.Play(new Decision.Refund()));
+        foreach (var id in new[] { Talent.Might, Talent.Edge, Talent.Crusher, Talent.Meteor })
+            Assert.True(run.Play(new Decision.Learn(id)));
+        var camp = SaveFile.Reload(run);
+        Assert.True(camp.Play(new Decision.Learn(Talent.SawEdge)));
+        Assert.True(camp.Play(new Decision.Enter(Route.Shelter)));
+        var expected = PlayAndCheck(camp, Command.Attack(SkillId.Sunder));
+        var restored = SaveFile.Reload(camp);
+        Assert.True(restored.Hero.Has(Talent.SawEdge));
+        Assert.False(restored.Hero.Has(Talent.Temper));
+        Assert.Equal(restored.Hero.Level - 5, restored.Hero.Points);
+        Assert.Equal(camp.History, restored.History);
+        Assert.Equal(expected.Events, new BattleReview(restored, 17).Turns[^1].Result.Events);
+    }
+
+    [Fact]
     public void ARefundAndNewBranchAreReplayedBeforeTheNextFight()
     {
         var run = EchoCheckpoint.Before(17);

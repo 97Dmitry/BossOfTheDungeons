@@ -32,7 +32,7 @@
 ## Команде
 
 - [Как писать тексты и выбирать имена в игре, коде и тестах](development/writing.md)
-- [План v25 · Проба хода](design/roadmap.md) · [Интерфейс и бой в MonoGame](design/specs/interface/desktop.md)
+- [План v26–v31 · Развитие героя и отряда](design/roadmap.md) · [Интерфейс и бой в MonoGame](design/specs/interface/desktop.md)
 - [Игровой цикл и экономика](design/game-loop.md) · [Спецификации механик](design/README.md)
 - [Методика проверки баланса](balance/README.md)
 - [Сборка и тестирование](development/README.md) · [Работа по спецификации](development/workflow.md)

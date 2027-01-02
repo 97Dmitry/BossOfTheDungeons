@@ -168,10 +168,12 @@ internal static class PartyBattleView
                 panel.Add($"{at} · Герой {e.Owner + 1} → {hero}", Tone.Teal);
                 panel.Add($"{Skill.Get(e.Skill).Name} · {(e.Skill == SkillId.Bandage ? "жизнь" : "барьер")} +{e.Amount}", Tone.Green);
             }
+            else if (e.Kind == EventKind.Antidote)
+                panel.Add($"{at} · {hero} · Противоядие · снято доз яда с цели «{battle.Enemies[e.Subject].Name}» — {e.Amount}", Tone.Teal);
             else if (e.Kind == EventKind.PathEffect)
             {
                 string who = e.ProtectedSeat is int ally ? $"{hero} прикрывает героя {ally + 1}" : hero;
-                panel.Add($"{at} · {who} · {foe} · {PathEffectText.Describe(e.Source, e.Amount)}", Tone.Teal);
+                panel.Add($"{at} · {who} · {foe} · {PathEffectText.Describe(e.Source, e.Amount, e.Status)}", Tone.Teal);
             }
             else if (e.Kind == EventKind.Braced)
                 panel.Add($"{at} · Щит к щиту · {battle.Heroes[seat].Name} и {battle.Heroes[e.Subject].Name} · по {e.Amount} м.", Tone.Teal);

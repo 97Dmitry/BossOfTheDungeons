@@ -11,6 +11,7 @@ public sealed partial class Character
     public Archetype Profile { get; private set; }
     private HashSet<Talent> _learned = [];
     internal SchoolTraining Training { get; private set; } = SchoolTraining.Empty;
+    internal ImmutableArray<PathRule> PathRules { get; private set; } = [];
     private HashSet<Discipline> _disciplines = [];
     private readonly HashSet<SkillId> _trophies = [];
     private readonly HashSet<SkillId> _purchased = [];
@@ -193,18 +194,24 @@ public sealed partial class Character
     {
         var preview = (Character)MemberwiseClone();
         preview._disciplines = [.. choices];
+        preview.PathRules = PathTalents.RulesFor(preview);
         preview.Disciplines = new ReadOnlySet<Discipline>(preview._disciplines);
         return preview;
     }
 
-    internal bool Train(Discipline choice) =>
-        PathTalents.Blocked(this, choice) == null && _disciplines.Add(choice);
+    internal bool Train(Discipline choice)
+    {
+        if (PathTalents.Blocked(this, choice) != null || !_disciplines.Add(choice)) return false;
+        PathRules = PathTalents.RulesFor(this);
+        return true;
+    }
 
     internal bool RefundPath()
     {
         if (Disciplines.Count == 0 || Gold < PathTalents.RefundPrice) return false;
         Gold -= PathTalents.RefundPrice;
         _disciplines.Clear();
+        PathRules = [];
         return true;
     }
 

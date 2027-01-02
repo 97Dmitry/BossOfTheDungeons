@@ -11,7 +11,7 @@ public sealed record PathPreview(string Name, string Effect, string Branch, stri
         var node = PathTalents.Describe(id);
         var other = PathTalents.Excludes(id);
         string? exclusion = other == Discipline.None || hero.Has(id) || hero.Has(other) ? null :
-            $"Выбор закроет «{PathTalents.Describe(other).Name}» до сброса.";
+            $"До сброса станет недоступен талант «{PathTalents.Describe(other).Name}».";
         return new(node.Name, node.Effect, branch.Name, branch.Advice, TalentPreview.Caution(hero, id),
             exclusion, PathTalents.Blocked(hero, id));
     }
@@ -25,7 +25,7 @@ public sealed record PathPreview(string Name, string Effect, string Branch, stri
         panel.Add(Effect);
         if (Warning != null) panel.Add(Warning, Tone.Red);
         if (Blocked == null) panel.Add(Price, Tone.Teal);
-        if (Advice.Length > 0) panel.Hint(Advice);
+        panel.Hint(Advice);
     }
 
     public string Detail

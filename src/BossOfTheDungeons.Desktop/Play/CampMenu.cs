@@ -55,7 +55,9 @@ internal static class CampMenu
         { Site = CampSite.Fire };
         yield return new("Герой", $"{run.Rules.Name} · {run.Rules.Goal}. Проверьте характеристики, снимите вещь, смените настой или сбросьте таланты.",
             Open: () => Growth.Hero(run));
-        yield return new("Путь героя", $"Очков пути {hero.PathPoints}. Подкласс определяет, чему можно научиться.",
+        yield return new("Путь героя", hero.Path == Ascendancy.None
+            ? "Сравните таланты трёх подклассов. Выбор останется с вами до конца похода."
+            : $"{Talents.Describe(hero.Path).Name} · Очки: {hero.PathPoints}. За {PathTalents.RefundPrice} золота можно вернуть все очки подкласса.",
             run.Cleared < Dungeon.BossInterval ? "Победите Ключника." : null, Open: () => Growth.Path(hero));
         yield return new("Умения", $"Набор {hero.ActiveSet.Number} · Связи, грани и ауры. Измените набор перед боем.",
             Open: () => Growth.Abilities(hero));

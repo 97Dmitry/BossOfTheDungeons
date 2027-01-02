@@ -130,7 +130,7 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
         if (facet == Facet.Shelter) hit *= .9;
         if (facet == Facet.Grace) hit *= .88;
         if (hero.Has(Discipline.BloodOath) && lifeCost > 0) hit *= 1.35;
-        if (hero.Has(Discipline.Torment)) hit *= .9;
+        if (hero.Has(Discipline.Torment)) hit *= .95;
         if (hero.Has(Discipline.Broadside) && area) hit *= 1.22;
         if (burnToPoison) hit *= .8;
         if (hero.Has(Talent.Haste)) hit *= .85;

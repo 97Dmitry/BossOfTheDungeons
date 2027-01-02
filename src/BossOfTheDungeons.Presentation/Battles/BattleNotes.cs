@@ -13,7 +13,7 @@ internal static class BattleNotes
         var events = turn?.Result.Events ?? battle.OpeningEvents;
         // The solo result already reports the attack, guard and net life/barrier deltas.
         return Summary(events.Select(e => e.Kind == EventKind.PathEffect
-            ? new Note(Priority.Path, PathEffectText.Describe(e.Source, e.Amount), Tone.Teal)
+            ? new Note(Priority.Path, PathEffectText.Describe(e.Source, e.Amount, e.Status), Tone.Teal)
             : Describe(e.Kind, e.Status, e.Subject >= 0 ? battle.Enemies[e.Subject].Name : null, "Вы")));
     }
 
@@ -33,9 +33,9 @@ internal static class BattleNotes
                 EventKind.Strike when foe != null => new(Priority.Hit, $"Удар · {foe} −{e.Amount}", Tone.Teal),
                 EventKind.Guard => new(Priority.Block, $"Защита · {hero}", Tone.Blue),
                 EventKind.PathEffect when e.ProtectedSeat is int ally => new(Priority.Path,
-                    $"Г{e.Seat + 1} прикрывает Г{ally + 1} · {PathEffectText.Describe(e.Source, e.Amount)}", Tone.Teal),
+                    $"Г{e.Seat + 1} прикрывает Г{ally + 1} · {PathEffectText.Describe(e.Source, e.Amount, e.Status)}", Tone.Teal),
                 EventKind.PathEffect => new(Priority.Path,
-                    $"Г{e.Seat + 1} · {PathEffectText.Describe(e.Source, e.Amount)}", Tone.Teal),
+                    $"Г{e.Seat + 1} · {PathEffectText.Describe(e.Source, e.Amount, e.Status)}", Tone.Teal),
                 EventKind.Braced => new(Priority.Block, $"Щит к щиту · Г{e.Seat + 1} и Г{e.Subject + 1} · по {e.Amount} маны", Tone.Teal),
                 _ => Describe(e.Kind, e.Status, foe, hero)
             };

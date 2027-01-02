@@ -1,4 +1,5 @@
 using System.Threading.Channels;
+using BossOfTheDungeons.Presentation.Parties.Board;
 
 namespace BossOfTheDungeons.Presentation.Parties;
 
@@ -189,6 +190,7 @@ public sealed partial class PartyTerminal(bool ascii, bool plain = false, Cancel
                 continue;
             }
             GameRequest? request;
+            bool inspect = false;
             if (confirm != null)
             {
                 request = confirm;
@@ -214,6 +216,8 @@ public sealed partial class PartyTerminal(bool ascii, bool plain = false, Cancel
                     confirm = request;
                     continue;
                 }
+                inspect = !request.Preview && PartyBoard.NeedsPathReview(request.Action);
+                if (inspect) request = request with { Preview = true };
             }
             if (!request.Preview) _unanswered = request;
             var reply = await send(request);
@@ -225,7 +229,12 @@ public sealed partial class PartyTerminal(bool ascii, bool plain = false, Cancel
                 reply.Preview is { } forecast && Current.Choices.FirstOrDefault(c => c.Id == request.Action) is { } choice)
             {
                 foreach (var detail in forecast) Print(detail);
-                if (!choice.PreviewOnly()) Print("Чтобы выполнить действие, введите номер без знака вопроса.");
+                if (inspect && reply.Accepted && forecast.Length > 0 && Current.Sequence == request.Sequence)
+                {
+                    confirm = Current.Request(choice.Id);
+                    Print("Чтобы подтвердить выбор, введите «да». Enter отменит его.");
+                }
+                else if (!choice.PreviewOnly()) Print("Чтобы выполнить действие, введите номер без знака вопроса.");
             }
         }
     }

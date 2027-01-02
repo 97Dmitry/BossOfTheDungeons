@@ -43,7 +43,10 @@ internal sealed record BattleOrders(Character Hero, Battle Battle, Combat Combat
                 var effects = forecast?.Events.Where(e => e.Kind == EventKind.Afflicted)
                     .Select(e => e.Status).OfType<Status>().Distinct().Select(EffectName) ?? [];
                 string effect = string.Join(", ", effects);
-                hint = $"{price}   ·   {target}" + (effect.Length > 0 ? $"   ·   {effect}" : "");
+                string bonuses = forecast == null ? "" : PathChanges(forecast.Events);
+                hint = $"{price} · {target}";
+                if (bonuses.Length > 0) hint += $" · {bonuses}";
+                if (effect.Length > 0) hint += $" · {effect}";
             }
             else if (command.Kind == ActionKind.Guard)
                 hint = forecast == null ? "" : GuardHint(hero, combat.Stats, battle.Enemies, forecast.Events, party: false);
@@ -55,13 +58,22 @@ internal sealed record BattleOrders(Character Hero, Battle Battle, Combat Combat
             [Attack(SkillId.Basic), .. hero.Skills.Select(Attack), Describe(Command.Guard), Describe(Command.Flask)]);
     }
 
+    internal static string PathChanges(IEnumerable<BattleEvent> events) =>
+        string.Join(" / ", events.Where(e => e.Kind == EventKind.PathEffect)
+            .Select(e => PathEffectText.Describe(e.Source, e.Amount, e.Status)).Distinct());
+
     internal static string GuardHint(Character hero, HeroStats stats, IReadOnlyList<Enemy> enemies,
         IEnumerable<BattleEvent> events, bool party)
     {
         var immediate = events.Where(e => e.Kind == EventKind.PathEffect)
-            .GroupBy(e => PathEffectText.Describe(e.Source, e.Amount), e => enemies[e.Subject].Name)
+            .GroupBy(e => PathEffectText.Describe(e.Source, e.Amount, e.Status), e => enemies[e.Subject].Name)
             .Select(g => $"{g.Key} · {string.Join(", ", g)}").ToArray();
-        if (immediate.Length > 0) return string.Join(" / ", immediate);
+        if (immediate.Length > 0)
+        {
+            string hint = string.Join(" / ", immediate);
+            return hero.Has(Discipline.Antidote)
+                ? $"{PathEffectText.OnGuard(hero, stats.HasShield, party)} / {hint}" : hint;
+        }
         return PathEffectText.OnGuard(hero, stats.HasShield, party) ?? "Защита до следующего хода";
     }
 

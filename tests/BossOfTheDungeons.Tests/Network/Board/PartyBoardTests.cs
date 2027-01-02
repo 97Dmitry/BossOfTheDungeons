@@ -61,7 +61,14 @@ public sealed class PartyBoardTests(ITestOutputHelper output)
         var run = PartyCampaign.Start([new("Борис", CharacterClassEnum.Warrior), new("Ива", CharacterClassEnum.Warrior)], 29);
         PartyCampaignTests.Through(run, Dungeon.BossInterval);
         var path = Find(run, 1, "path:Guardian");
-        Assert.Contains(Board.Preview(run, 1, path)!, line => line.Contains("Передышка"));
+        var overview = Board.Preview(run, 1, path)!;
+        Assert.Contains(overview, line => line.Contains(Uniques.For(Ascendancy.Guardian).Name));
+        foreach (var branch in PathTalents.Branches(Ascendancy.Guardian))
+        {
+            Assert.Contains(branch.Advice, overview);
+            foreach (var id in branch.Nodes)
+                Assert.Contains(overview, line => line.Contains(PathTalents.Describe(id).Name));
+        }
         Play(run, 1, path.Id);
         var hero = run.Heroes[1];
         hero.GuardiansDefeated = 4;
@@ -75,6 +82,10 @@ public sealed class PartyBoardTests(ITestOutputHelper output)
         Assert.Equal(1, hero.PathPoints);
         Play(run, 1, standFirm.Id);
         Assert.DoesNotContain(Board.Choices(run, 1), c => c.Id == "train:Relief");
+        var talents = Board.Describe(run, 1, section: "hero");
+        Assert.Contains(talents, line => line.Contains("Изучено · Устоять"));
+        Assert.Contains(talents, line => line.Contains("Закрыто до сброса · Передышка"));
+        Assert.DoesNotContain(Board.Describe(run, 0, section: "hero"), line => line.Contains("Передышка"));
         var refund = Find(run, 1, "reset:path");
         var details = Board.Preview(run, 1, refund)!;
         Assert.Contains(details, line => line.Contains("Устоять"));

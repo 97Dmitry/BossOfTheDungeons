@@ -1,0 +1,438 @@
+using static BossOfTheDungeons.Domain.Heroes.Discipline;
+
+namespace BossOfTheDungeons.Domain.Heroes;
+
+public static partial class PathTalents
+{
+    private static DisciplineBranch Branch(string name, Discipline first, Discipline second, string advice,
+        PathRule third, PathRule left, PathRule right) =>
+        new(name, [first, second, third.Source, left.Source, right.Source], advice) { Rules = [third, left, right] };
+
+    private static ImmutableArray<DisciplineBranch> Build(Ascendancy path) => path switch
+    {
+        Ascendancy.Berserker =>
+        [
+            Branch("Цена раны", BloodOath, LastWall,
+                "«Жажда» лечит за удары по кровоточащей цели. С поясом «Красная клятва» чередуйте «Стальной удар» за кровь и «Сбор дани» за ману.",
+                new(BloodWedge, "Клин в ране", Trigger.BloodPrice, PathBonus.Damage, 19),
+                new(PayInKind, "Взять своё", Trigger.BloodPrice, PathBonus.Leech, 24),
+                new(Clot, "Сгусток", Trigger.Desperate, PathBonus.Ward, 14)),
+            Branch("Рубка", Rend, Feast,
+                "«Стальной удар» открывает кровотечение. «Рассечение» усилит следующий удар, а «Красная клятва» вернёт ману при тяжёлой ране.",
+                new(GoreLine, "По старой ране", Trigger.Bleed, PathBonus.WoundPower, 55),
+                new(ButchersHook, "Крюк мясника", Trigger.Bleed, PathBonus.Fracture, 4),
+                new(WolfsHunger, "Волчий голод", Trigger.Bleed, PathBonus.MissingLife, 19)),
+            Branch("Ярость", Bloodlust, Frenzy,
+                "Возьмите «Соль на рану» и накопите ярость «Стальным ударом». С «Красной клятвой» при малом запасе здоровья хватит маны на второй.",
+                new(RedMist, "В глазах темно", Trigger.Desperate, PathBonus.Damage, 24),
+                new(BreakRanks, "Ломать строй", Trigger.Empowered, PathBonus.Shock, 4),
+                new(BloodDrum, "Барабанный бой", Trigger.Empowered, PathBonus.Damage, 38))
+        ],
+        Ascendancy.Guardian =>
+        [
+            new("Бой щитом", [ShieldBash, Counter, ShieldRim, IronRim, ShieldHook],
+                "«Железная стена» тоже даёт излом. Талант «Вдребезги» усилит «Стальной удар» по цели с изломом. Щит «Гул бастиона» усиливает отражение."),
+            new("Перехват", [Shelter, Mirror, Intercept, StandFirm, Relief],
+                "В отряде «Окрик» на ход отвлечёт врага без иммунитета к провокации. «Клёпаная сталь» добавит брони, а «Гул бастиона» превратит её в урон."),
+            new("Ответный удар", [ThunderGuard, Discharge, Aftershock, LightningRod, Thunderclap],
+                "«Отбой» усиливает отражение вместе с «Гулом бастиона». После защиты ударьте «Кандалами».")
+        ],
+        Ascendancy.Inquisitor =>
+        [
+            Branch("Допрос", Stigma, Penance,
+                "«Благословение» добавит святой урон «Стальному удару». Наложите ещё одно состояние, чтобы сработал «Лик дознавателя».",
+                new(Deposition, "Показания", Trigger.Bleed, PathBonus.Ward, 7),
+                new(Corroboration, "Очная ставка", Trigger.Mixed, PathBonus.WoundPower, 75),
+                new(SeizePapers, "Изъять письма", Trigger.Mixed, PathBonus.Slow, 22)),
+            Branch("Суд", Judgment, Verdict,
+                "«Грозовая сеть» наложит шок. «Грозовая жила» усилит удар, а со вторым состоянием «Лик дознавателя» пробьёт блок.",
+                new(Summons, "Повестка", Trigger.Shock, PathBonus.Damage, 16),
+                new(BurningSeal, "Горячая печать", Trigger.Shock, PathBonus.Burn, 11),
+                new(Reprieve, "Отсрочка", Trigger.Mixed, PathBonus.Heal, 9)),
+            Branch("Обвинение", Indictment, Condemn,
+                "Разбейте броню «Разломом». С «Заряженным клинком» крит добавит шок. «Лик дознавателя» усилит следующий удар.",
+                new(CrossExamination, "На допросе", Trigger.Fracture, PathBonus.Leech, 14),
+                new(IronSentence, "Тиски", Trigger.Fracture, PathBonus.Armour, 35),
+                new(Confinement, "Под стражу", Trigger.Shock, PathBonus.Slow, 26))
+        ],
+        Ascendancy.Assassin =>
+        [
+            Branch("Лезвие", Incision, Bounty,
+                "Начните «Двойным ударом» по невредимой цели. «Игла рассвета» добавит шок при крите, «Продолжение серии» усилит второе попадание.",
+                new(NotchedKnife, "Нож с насечкой", Trigger.Bleed, PathBonus.Poison, 7),
+                new(NerveSever, "Рассечь жилу", Trigger.Sepsis, PathBonus.Slow, 30),
+                new(BlackDrop, "Чёрная капля", Trigger.Poison, PathBonus.Damage, 22)),
+            Branch("Добивание", Clarity, Execute,
+                "«Прицел» повышает шанс крита. Начните бой «Иглой рассвета», а для добивания оставьте «Стальной удар» по одной цели.",
+                new(KeenSight, "Уязвимое место", Trigger.Critical, PathBonus.Ward, 7),
+                new(LastInch, "Последний дюйм", Trigger.Dying, PathBonus.Damage, 48),
+                new(CleanExit, "Замести следы", Trigger.Dying, PathBonus.Heal, 14)),
+            Branch("Засада", AmbushPoison, Retreat,
+                "Для «Двойного удара» выбирайте невредимых врагов. «Удар исподтишка» усилит крит, «Игла рассвета» добавит шок.",
+                new(WindowKnife, "Из окна", Trigger.Full, PathBonus.Damage, 18),
+                new(VanishingAct, "За угол", Trigger.NewTarget, PathBonus.Ward, 11),
+                new(DawnVenom, "Утренний яд", Trigger.Full, PathBonus.Poison, 11))
+        ],
+        Ascendancy.Raider =>
+        [
+            Branch("Смена рук", Weave, Paired,
+                "«Парные клинки» удешевят «Двойной удар». «Шпоры налётчика» усилят его сразу после обычного «Удара».",
+                new(PassingCut, "На проходе", Trigger.Change, PathBonus.Bleed, 8),
+                new(RightFoot, "С правой ноги", Trigger.AfterBasic, PathBonus.Damage, 34),
+                new(LeftFoot, "С левой ноги", Trigger.Change, PathBonus.Slow, 20)),
+            Branch("Круг", Cycle, Slipstream,
+                "Повторяйте «Двойной удар» с «Продолжением серии». Если мана кончится, после «Удара» сработают «Шпоры налётчика».",
+                new(ReturnStroke, "На возврате", Trigger.Repeat, PathBonus.Damage, 17),
+                new(CloseFormation, "Сомкнуть строй", Trigger.Repeat, PathBonus.Ward, 10),
+                new(Flywheel, "Маховик", Trigger.Empowered, PathBonus.Leech, 28)),
+            Branch("Второй клинок", LiveWire, Relentless,
+                "После «Удара» примените «Двойной удар». «Шпоры налётчика» усилят всю серию. С «Лишним выпадом» третий удар придётся по цели под шоком.",
+                new(WireTrap, "Струна", Trigger.Series, PathBonus.Poison, 6),
+                new(ScissorCut, "Ножницы", Trigger.Shock, PathBonus.Bleed, 12),
+                new(HiltBlow, "Рукоятью", Trigger.Series, PathBonus.Fracture, 3))
+        ],
+        Ascendancy.Trickster =>
+        [
+            Branch("Долгий яд", Lingering, VenomBlade,
+                "«Долгое эхо» продлит яд от «Двойного удара». Кольцо «Тонкий лёд» вернёт ману, когда яд подействует.",
+                new(NumbTongue, "Онемение", Trigger.Poison, PathBonus.Slow, 15),
+                new(SecondVial, "Вторая склянка", Trigger.Poison, PathBonus.Poison, 12),
+                new(DrawVenom, "Вытяжка", Trigger.Poison, PathBonus.WoundPower, 65)),
+            Branch("Едкий дым", Erosion, Shroud,
+                "«Споровый дождь» отравит цель с изломом. «Пролом щита» пробьёт блок, а «Тонкий лёд» вернёт ману за яд.",
+                new(AcidEtch, "Травление", Trigger.Chaos, PathBonus.Poison, 7),
+                new(ClingingMist, "Липкий туман", Trigger.Fracture, PathBonus.Extend, 2),
+                new(Lacquer, "Едкий лак", Trigger.Acid, PathBonus.Damage, 35)),
+            Branch("Обман", FalseTrail, Siphon,
+                "«Ядовитый дым» даёт барьер. Под ним работает «Маяк», а «Тонкий лёд» возвращает ману за раны отравленного врага.",
+                new(FogBank, "Полоса тумана", Trigger.Barrier, PathBonus.Damage, 15),
+                new(Ditch, "В канаву", Trigger.Barrier, PathBonus.Slow, 18),
+                new(ShedSkin, "Сбросить кожу", Trigger.Poison, PathBonus.Ward, 9))
+        ],
+        Ascendancy.Elementalist =>
+        [
+            Branch("Горн", Kindle, Prism,
+                "«Огненный шар» сразу подожжёт врагов и наложит шок. «Пиромант» усилит огонь, «Грозовое стекло» — повторный удар.",
+                new(HotSplinters, "Брызги шлака", Trigger.Flame, PathBonus.Damage, 17),
+                new(MoltenGlass, "Расплав", Trigger.Burning, PathBonus.Fracture, 4),
+                new(CoalBed, "Слой углей", Trigger.Burning, PathBonus.Extend, 2)),
+            Branch("Разряд", Thunder, Wildfire,
+                "Бейте «Грозовой сетью» по горящей цели. «Грозовая жила» и «Грозовое стекло» усилят следующее попадание.",
+                new(PilotArc, "Короткая дуга", Trigger.Shock, PathBonus.Burn, 7),
+                new(ArcFlash, "Вспышка дуги", Trigger.Plasma, PathBonus.Damage, 36),
+                new(Insulator, "Изолятор", Trigger.Shock, PathBonus.Ward, 10)),
+            Branch("Кипение", HeatExchange, Plasma,
+                "После «Огненного шара» бейте снова, пока цель горит и под шоком. «Грозовое стекло» усилит удар, «Живое пламя» вылечит вас.",
+                new(BoilingPoint, "Кипяток", Trigger.Burning, PathBonus.WoundPower, 50),
+                new(SteamJet, "Струя пара", Trigger.Burning, PathBonus.Slow, 20),
+                new(HeatSink, "Теплоотвод", Trigger.Plasma, PathBonus.Heal, 12))
+        ],
+        Ascendancy.Necromancer =>
+        [
+            Branch("Моровой ров", Infection, SoulDrain,
+                "С «Прицелом» чаще срабатывает «Трупный яд». «Споровый дождь» оставит ещё одну рану для «Костяного фонаря».",
+                new(RotFever, "Лихорадка", Trigger.Poison, PathBonus.Bleed, 7),
+                new(MassGrave, "Общая яма", Trigger.Wounds, PathBonus.WoundPower, 70),
+                new(UndertakersFee, "Грош могильщика", Trigger.Wounds, PathBonus.Mana, 3)),
+            Branch("Могильщик", Tithe, Detonation,
+                "«Огненный шар» подожжёт толпу. «Погребальный костёр» заденет соседей, «Костяной фонарь» даст барьер за смерть горящего.",
+                new(GraveSpade, "Лопата", Trigger.Crowd, PathBonus.Damage, 19),
+                new(EarthClods, "Комья земли", Trigger.Crowd, PathBonus.Fracture, 4),
+                new(Pallbearer, "Нести гроб", Trigger.Dying, PathBonus.Ward, 15)),
+            Branch("Костяной щит", Pestilence, BoneArmor,
+                "После «Огненного шара» бейте по горящим. «Доспех из шрамов» даст барьер за раны, «Костяной фонарь» — за гибель врага.",
+                new(BoneNeedle, "Костяная игла", Trigger.Burning, PathBonus.Poison, 8),
+                new(Ossuary, "Костница", Trigger.Wounds, PathBonus.Damage, 23),
+                new(RibCage, "Рёбра", Trigger.Wounds, PathBonus.Ward, 9))
+        ],
+        Ascendancy.Occultist =>
+        [
+            Branch("Порча", Blight, Torment,
+                "Начните «Стальным ударом». «Долгое эхо» продлит раны, а «Звезда тления» добавит яд, когда ударите хаосом по горящей цели.",
+                new(OldCurse, "Старая порча", Trigger.Marked, PathBonus.WoundPower, 40),
+                new(FesteringCut, "Гнойная рана", Trigger.Bleed, PathBonus.Leech, 18),
+                new(Pox, "Оспа", Trigger.Sepsis, PathBonus.Damage, 36)),
+            Branch("Плата огнём", BlackFlame, Discipline.Void,
+                "«Споровый дождь» подожжёт врага. Тратьте ману «До последней капли», а для второй дозы яда наденьте «Звезду тления».",
+                new(BlackCandle, "Чёрная свеча", Trigger.Chaos, PathBonus.Damage, 14),
+                new(CandleEnd, "Огарок", Trigger.LowMana, PathBonus.WoundPower, 80),
+                new(EmptyCup, "Пустая чаша", Trigger.Empty, PathBonus.Ward, 17)),
+            Branch("Обряд", Hex, BlackRite,
+                "Отравите цель «Споровым дождём». «Заземление» вернёт ману после шока, «Звезда тления» даст вторую дозу по горящей цели.",
+                new(CircleOfSalt, "Круг из соли", Trigger.Shock, PathBonus.WoundPower, 55),
+                new(BloodBowl, "Чаша с кровью", Trigger.Shock, PathBonus.Leech, 20),
+                new(CorpseWax, "Могильный воск", Trigger.Poison, PathBonus.Shock, 5))
+        ],
+        Ascendancy.Alchemist =>
+        [
+            Branch("Перегонный куб", Solvent, Distillation,
+                "«Споровый дождь» оставит излом. Возьмите «Дистилляцию» для яда и «Ртутную реторту» для лечения ударами по отравленной цели.",
+                new(Mash, "Закваска", Trigger.Poison, PathBonus.Extend, 1),
+                new(DistillersCut, "Первая фракция", Trigger.Poison, PathBonus.Leech, 19),
+                new(Sediment, "На дне колбы", Trigger.Acid, PathBonus.WoundPower, 80)),
+            Branch("Снадобья", Concentrate, Panacea,
+                "Дайте врагу несколько доз «Тремя иглами». «Чужая боль» лечит от ран, а «Ртутная реторта» — от ударов.",
+                new(Mortar, "Пестик", Trigger.Chaos, PathBonus.Ward, 7),
+                new(StrongSpirit, "Крепкий настой", Trigger.Wounds, PathBonus.Heal, 9),
+                new(DoubleMeasure, "Двойная мера", Trigger.Chaos, PathBonus.Poison, 10)),
+            Branch("Кислота", Reagent, Caustic,
+                "«Разлом» подготовит первую дозу. «Трещина» усилит удар по цели с изломом. С «Ртутной ретортой» удар по яду ещё и лечит.",
+                new(GlassShards, "Стеклянный щит", Trigger.Fracture, PathBonus.Ward, 11),
+                new(LeadSalt, "Свинцовая соль", Trigger.Acid, PathBonus.Slow, 30),
+                new(AcidBath, "Кислотная ванна", Trigger.Fracture, PathBonus.WoundPower, 76))
+        ],
+        Ascendancy.EclipseWeaver =>
+        [
+            Branch("Затмение", Starlight, NightSun,
+                "«Ночная метка» добавит урон хаосом «Грозовой пике». Бейте по цели под шоком, чтобы «Чёрная орбита» вернула ману.",
+                new(Sundial, "Солнечные часы", Trigger.Shock, PathBonus.Slow, 22),
+                new(DarkMeridian, "Чёрный полдень", Trigger.Empowered, PathBonus.Damage, 42),
+                new(Umbra, "Полная тень", Trigger.Empowered, PathBonus.Ward, 14)),
+            Branch("Небосвод", AstralBody, Absence,
+                "«Маяк» усилит первый «Споровый дождь», пока цел барьер. Наложите шок «Грозовой сетью», чтобы сработала «Чёрная орбита».",
+                new(StarField, "Звёздное поле", Trigger.Area, PathBonus.Shock, 4),
+                new(MoonBow, "Лунная дуга", Trigger.Barrier, PathBonus.ManaCost, 5),
+                new(StarShower, "Звездопад", Trigger.Area, PathBonus.Damage, 19)),
+            Branch("Сумрак", Afterglow, Corona,
+                "Начните «Грозовой сетью». «Грозовая жила» усилит удар по цели под шоком. С «Чёрной орбитой» выбирайте приём с уроном хаосом.",
+                new(Perihelion, "Ближний круг", Trigger.Shock, PathBonus.Poison, 7),
+                new(FadingLight, "Гаснущий свет", Trigger.Empowered, PathBonus.WoundPower, 105),
+                new(Moonrise, "Восход луны", Trigger.Shock, PathBonus.Heal, 9))
+        ],
+        Ascendancy.VoidCaller =>
+        [
+            Branch("За завесой", DuskHarvest, RendVeil,
+                "«Споровый дождь» и «Огненный шар» дадут разные состояния. «Двойной изъян» усилит попадание, «Пустой панцирь» вылечит вас.",
+                new(LooseThread, "Спустить петлю", Trigger.Mixed, PathBonus.Extend, 1),
+                new(TornCloth, "Рваная завеса", Trigger.Mixed, PathBonus.Damage, 23),
+                new(Stitch, "Заштопать", Trigger.Mixed, PathBonus.Ward, 10)),
+            Branch("Обратная волна", NullBlade, GraveTide,
+                "Защититесь и ударьте «Кандалами». Возьмите «Ответный выпад», а для лечения «Пустым панцирем» наложите ещё одно состояние.",
+                new(DarkWake, "Кильватер", Trigger.Guarded, PathBonus.Shock, 4),
+                new(Undertow, "Обратное течение", Trigger.Guarded, PathBonus.WoundPower, 105),
+                new(DeadWater, "Мёртвая вода", Trigger.Guarded, PathBonus.Mana, 3)),
+            Branch("Залог", Oblivion, DarkExchange,
+                "С «Ядовитым покрытием» пустите в ход «Огненный шар». Яд и поджог включат лечение «Пустого панциря».",
+                new(HollowBrand, "Полое клеймо", Trigger.Poison, PathBonus.Fracture, 3),
+                new(BlackDebt, "Чёрный долг", Trigger.Charred, PathBonus.ManaCost, 7),
+                new(Forfeit, "Неустойка", Trigger.Charred, PathBonus.Leech, 27))
+        ],
+        Ascendancy.Breaker =>
+        [
+            Branch("Пролом", Battering, Pulse,
+                "Разбейте броню «Разломом». «Сбитые заклёпки» полезны против блока, а «Костолом» оставит рану на месте излома.",
+                new(BreachingMaul, "Кувалда", Trigger.Fracture, PathBonus.Armour, 19),
+                new(KnockHinges, "Снести с петель", Trigger.Blocking, PathBonus.Damage, 65),
+                new(Wedge, "Распорка", Trigger.Fracture, PathBonus.Slow, 20)),
+            Branch("Зубчатый клинок", IronTeeth, Ruins,
+                "«Костолом» открывает рану на месте излома. «Рассечение» усилит «Рубку» по кровоточащей цели.",
+                new(IronFile, "Напильник", Trigger.Bleed, PathBonus.Armour, 20),
+                new(SawThrough, "Перепилить", Trigger.Cut, PathBonus.Damage, 31),
+                new(IronCage, "Клетка", Trigger.Cut, PathBonus.Slow, 28)),
+            Branch("Землетрясение", Quake, Rampart,
+                "Начните «Разломом» и ударьте «Тараном». «Костолом» добавит кровотечение, а «Мародёр» повысит шанс крита.",
+                new(CrackedFloor, "Трещины в полу", Trigger.Fracture, PathBonus.Ward, 7),
+                new(StoneFall, "Камнепад", Trigger.Shock, PathBonus.Armour, 32),
+                new(DustCloud, "Щебень", Trigger.Fracture, PathBonus.Shock, 5))
+        ],
+        Ascendancy.Corsair =>
+        [
+            Branch("Доля добычи", Plunder, SeaWolf,
+                "Выберите слабого врага для «Сбора дани». С «Солью на рану» чаще сработает «Чёрный парус» по кровоточащей цели.",
+                new(Grapeshot, "Картечь", Trigger.Crowd, PathBonus.Bleed, 8),
+                new(PrizeCrew, "Призовая команда", Trigger.Dying, PathBonus.Mana, 3),
+                new(Salvage, "Взять на буксир", Trigger.Wounded, PathBonus.Ward, 8)),
+            Branch("Канонада", Bloodguard, Broadside,
+                "Начните «Разломом» и возьмите «Эпицентр». После «Стального удара» крит по раненому врагу с «Чёрным парусом» лечит вас.",
+                new(ChainShot, "Книппель", Trigger.Area, PathBonus.Slow, 14),
+                new(HotShot, "Калёное ядро", Trigger.Area, PathBonus.Burn, 10),
+                new(ShortFuse, "Короткий фитиль", Trigger.Bleed, PathBonus.Damage, 23)),
+            Branch("На абордаж", Boarding, BlackFlag,
+                "«Соль на рану» повысит шанс крита. После «Стального удара» крит с «Чёрным парусом» вернёт здоровье.",
+                new(BoardingAxe, "Топор на поясе", Trigger.Critical, PathBonus.Fracture, 3),
+                new(SeaLegs, "Качка", Trigger.Bleed, PathBonus.Ward, 10),
+                new(Cutlass, "Тесак", Trigger.Critical, PathBonus.Bleed, 13))
+        ],
+        Ascendancy.Swashbuckler =>
+        [
+            Branch("Поединок", Razor, Clinch,
+                "«Один на один» усилит «Стальной удар» против последнего врага. Для «Двойного шага» чередуйте его со «Сбором дани».",
+                new(PointFirst, "Остриём вперёд", Trigger.Alone, PathBonus.Damage, 18),
+                new(Pommel, "Тяжёлое навершие", Trigger.Alone, PathBonus.Slow, 19),
+                new(FirstToBlood, "До первой крови", Trigger.Critical, PathBonus.Damage, 22)),
+            Branch("Отход", Backstep, Feint,
+                "Смените «Удар» на «Стальной удар». «Ритм боя» вернёт ману, «Двойной шаг» даст барьер, если цель прежняя.",
+                new(LowParry, "Нижняя защита", Trigger.Basic, PathBonus.Ward, 9),
+                new(Disarm, "Обезоружить", Trigger.AfterBasic, PathBonus.Slow, 26),
+                new(QuickThrust, "Укол в темп", Trigger.Change, PathBonus.Damage, 21)),
+            Branch("Ложный выпад", Lunge, Flourish,
+                "Чередуйте «Крюк» и «Удар» по одной цели. За смену приёма «Шаг в сторону» лечит, а «Двойной шаг» даёт барьер.",
+                new(CrossLunge, "Скрестить клинки", Trigger.Duel, PathBonus.Fracture, 4),
+                new(WristCut, "По запястью", Trigger.Duel, PathBonus.Bleed, 13),
+                new(SecondIntention, "Смена линии", Trigger.Duel, PathBonus.Damage, 30))
+        ],
+        Ascendancy.Pickpocket =>
+        [
+            Branch("Ловкость рук", Scrape, Fingers,
+                "«Грозовая сеть» с «Брешью» стоит 4 маны. «Быстрые руки» вернут 2 маны за первый крит. При нехватке маны лечит «Пустой кошель».",
+                new(SleeveBlade, "Нож в рукаве", Trigger.Series, PathBonus.Bleed, 8),
+                new(LoosePurse, "Срезать ремешок", Trigger.Costly, PathBonus.ManaCost, 6),
+                new(FleetingHand, "Лёгкая рука", Trigger.Critical, PathBonus.Slow, 23)),
+            Branch("Запасной ход", Reserve, Escape,
+                "Подберите «Двойной удар» так, чтобы потратить всю ману. Сработают «До последней капли» и «Пустой кошель».",
+                new(SpareKey, "Запасной ключ", Trigger.LowMana, PathBonus.Damage, 17),
+                new(StashedCoin, "Зашитый грош", Trigger.Empty, PathBonus.Mana, 4),
+                new(BackAlley, "Проходной двор", Trigger.LowMana, PathBonus.Ward, 10)),
+            Branch("Медная мелочь", TaintedGold, EasyPrey,
+                "«Ядовитое покрытие» отравит жертву «Кражи». При малом запасе маны пригодится «Пустой кошель».",
+                new(GreenCopper, "Медянка", Trigger.Marked, PathBonus.Poison, 6),
+                new(FalseWeight, "Фальшивый вес", Trigger.Poison, PathBonus.ManaCost, 5),
+                new(GreasedPalm, "Смазать ладонь", Trigger.Poison, PathBonus.Heal, 8))
+        ],
+        Ascendancy.Arsonist =>
+        [
+            Branch("Порох", SmokeBlast, Gleam,
+                "«Рукавицы углежога» отравят врага после «Огненного шара». Добейте горящего, чтобы взорвать и «Погребальный костёр».",
+                new(FirePot, "Горшок с огнём", Trigger.Crowd, PathBonus.Burn, 9),
+                new(CinderBomb, "Угольная бомба", Trigger.Burning, PathBonus.Damage, 22),
+                new(BlastWave, "Взрывная волна", Trigger.Crowd, PathBonus.Slow, 19)),
+            Branch("Жаровня", Torch, Oil,
+                "С «Ровным пламенем» поджигайте врагов «Огненным шаром». По горящей цели «Рукавицы углежога» добавят яд.",
+                new(BurningPitch, "Горящая смола", Trigger.Burning, PathBonus.Extend, 1),
+                new(BankFire, "Раздуть угли", Trigger.Burning, PathBonus.WoundPower, 70),
+                new(Firebreak, "Огненный ров", Trigger.Burning, PathBonus.Ward, 9)),
+            Branch("Копоть", Fumes, AshMantle,
+                "«Ядовитый дым» и «Рукавицы углежога» добавляют яд к поджогу. Возьмите «Чужую боль» для лечения от ран.",
+                new(ChokingSmoke, "Чад", Trigger.Charred, PathBonus.Slow, 23),
+                new(SmokeScreen, "Завеса дыма", Trigger.Charred, PathBonus.Ward, 13),
+                new(SootPrint, "Сажа на коже", Trigger.Charred, PathBonus.WoundPower, 80))
+        ],
+        Ascendancy.Acrobat =>
+        [
+            Branch("Бросок ножей", FanKnives, Dance,
+                "«Круговая оборона» даст барьер за «Разлом». «Алый шёлк» вернёт ману за первый крит до оплаты реакции.",
+                new(KnifeArc, "По дуге", Trigger.Area, PathBonus.Bleed, 8),
+                new(BlindThrow, "Не глядя", Trigger.Reaction, PathBonus.Damage, 30),
+                new(CatchKnife, "Поймать нож", Trigger.Critical, PathBonus.Heal, 8)),
+            Branch("Кувырок", Balance, Tumble,
+                "После защиты ударьте «Двойным ударом». «Лишний выпад» добавит попадание, «Алый шёлк» вернёт ману за крит.",
+                new(Tightrope, "По канату", Trigger.Guarded, PathBonus.Ward, 10),
+                new(Vault, "Через голову", Trigger.Guarded, PathBonus.Fracture, 5),
+                new(HeelKick, "Удар пяткой", Trigger.Guarded, PathBonus.Damage, 29)),
+            Branch("Отскок", Rebound, Grasp,
+                "Свяжите «Сбор дани» с реакцией. «Защитный рефлекс» даст барьер, а «Алый шёлк» вернёт ману за первый крит.",
+                new(SnapBack, "Обратный бросок", Trigger.Reaction, PathBonus.Mana, 2),
+                new(LockArm, "Заломить руку", Trigger.Reaction, PathBonus.Slow, 26),
+                new(Twist, "С разворота", Trigger.Barrier, PathBonus.Bleed, 11))
+        ],
+        Ascendancy.Templar =>
+        [
+            Branch("Щит храма", ShieldVow, Reprisal,
+                "Поднимите «Набат храма» после «Заслона». «Щитовик» усилит барьер, щит вылечит вас, если враг не успел пробить защиту.",
+                new(SteelBoss, "Умбон", Trigger.Guarded, PathBonus.Armour, 26),
+                new(StaveOff, "Оттеснить", Trigger.Guarded, PathBonus.Slow, 24),
+                new(RingOut, "Удар в колокол", Trigger.Shielded, PathBonus.Armour, 29)),
+            Branch("Свет за щитом", ArmorOfLight, Providence,
+                "«Молот солнца» усилит «Кару» под барьером. Защищайтесь с «Набатом храма», пока барьер ещё цел.",
+                new(GiltRim, "Позолота", Trigger.Barrier, PathBonus.Armour, 18),
+                new(VotiveLight, "Лампада", Trigger.Holy, PathBonus.Ward, 9),
+                new(SanctuaryLamp, "Неугасимый свет", Trigger.Barrier, PathBonus.Leech, 18)),
+            Branch("Дозор", SacredSeal, Vigil,
+                "«Благословение» добавит святой урон «Заслону». «Набат храма» вылечит на следующей защите при целом барьере.",
+                new(WatchFire, "Сторожевой огонь", Trigger.Holy, PathBonus.Burn, 8),
+                new(WakeCall, "Побудка", Trigger.Shock, PathBonus.Armour, 35),
+                new(VesperBell, "Вечерний звон", Trigger.Shock, PathBonus.Mana, 2))
+        ],
+        Ascendancy.Justicar =>
+        [
+            Branch("Оковы", Chains, Exalt,
+                "Бейте «Грозовой сетью» по горящей цели. «Грозовая жила» усилит следующий удар, а «Кадило суда» вернёт здоровье.",
+                new(ChainWeight, "Тяжёлая цепь", Trigger.Shock, PathBonus.Slow, 16),
+                new(HotChains, "Калёные цепи", Trigger.Plasma, PathBonus.Fracture, 5),
+                new(IronLock, "Железный замок", Trigger.Plasma, PathBonus.WoundPower, 80)),
+            Branch("Приговор", Inquest, Sentence,
+                "С «Шаровой молнией» повторный «Огненный шар» наложит шок. Следующий удар с «Кадилом суда» вылечит вас.",
+                new(LastWitness, "Последняя улика", Trigger.Shock, PathBonus.Ward, 7),
+                new(Gavel, "Судейский молот", Trigger.Holy, PathBonus.Damage, 20),
+                new(Pardon, "Помилование", Trigger.Dying, PathBonus.Leech, 38)),
+            Branch("Клеймо", Penalty, Fervor,
+                "Возьмите «Благословение» для «Огненного шара». Затем наложите шок «Грозовой сетью», чтобы сработало «Кадило суда».",
+                new(HotIron, "Железо в горне", Trigger.Burning, PathBonus.Shock, 4),
+                new(ScorchedNames, "Выжечь имя", Trigger.Fracture, PathBonus.Burn, 13),
+                new(BrandScar, "След клейма", Trigger.Burning, PathBonus.Armour, 30))
+        ],
+        Ascendancy.Cantor =>
+        [
+            Branch("Клирос", Choir, Liturgy,
+                "Под аурой свяжите «Освящение» с реакцией. «Защитный рефлекс» даст барьер, а «Кольцо запевалы» снизит цену.",
+                new(LeadVoice, "Запев", Trigger.Aura, PathBonus.Ward, 6),
+                new(Antiphon, "Антифон", Trigger.Reaction, PathBonus.ManaCost, 9),
+                new(DeepBreath, "Глубокий вдох", Trigger.Aura, PathBonus.Heal, 7)),
+            Branch("Размер", Refrain, Harmonize,
+                "Под аурой защититесь, чтобы набрать веру. С «Ответным выпадом» ударьте «Карой». Для реакции наденьте «Кольцо запевалы».",
+                new(Downbeat, "Сильная доля", Trigger.Guarded, PathBonus.Mana, 2),
+                new(TwoVoices, "На два голоса", Trigger.Empowered, PathBonus.Extend, 2),
+                new(Rest, "Пауза", Trigger.Aura, PathBonus.Slow, 14)),
+            Branch("Огненный гимн", FireHymn, Chord,
+                "«Благословение» добавит святой урон «Грозовой сети». Включите ауру и наденьте «Кольцо запевалы», чтобы сэкономить на реакции.",
+                new(Taper, "Восковая свеча", Trigger.Aura, PathBonus.Damage, 14),
+                new(ChoirStall, "За свечами", Trigger.Burning, PathBonus.Heal, 9),
+                new(GreatBell, "Большой колокол", Trigger.Holy, PathBonus.Shock, 4))
+        ],
+        Ascendancy.Marksman =>
+        [
+            Branch("Пристрелка", EagleEye, Bolt,
+                "«Пристрелка» усилит повторный «Удар» по той же цели. С «Луком слепого оракула» для второго выстрела возьмите «Пригвоздить».",
+                new(RangeNotch, "Зарубка на луке", Trigger.Aimed, PathBonus.Damage, 16),
+                new(PinSleeve, "Пришпилить рукав", Trigger.Aimed, PathBonus.Slow, 22),
+                new(DeepShaft, "По оперение", Trigger.Aimed, PathBonus.Bleed, 11)),
+            Branch("Засада", FirstBlood, Heartshot,
+                "«Удар исподтишка» усилит крит. С «Луком слепого оракула» дважды бейте «Стальным ударом» по одной цели.",
+                new(Startle, "Вспугнуть", Trigger.Full, PathBonus.Slow, 16),
+                new(ThroatShot, "В горло", Trigger.Full, PathBonus.Bleed, 12),
+                new(LastArrow, "Последняя стрела", Trigger.Single, PathBonus.MissingLife, 15)),
+            Branch("Слабое место", WeakSpot, ThroughShot,
+                "«Натяжение» поможет нанести крит «Стальным ударом». С «Луком слепого оракула» снова бейте по той же цели.",
+                new(SplitRing, "Разбить кольцо", Trigger.Critical, PathBonus.Damage, 17),
+                new(ThroughPlate, "Сквозь латы", Trigger.Fracture, PathBonus.Damage, 25),
+                new(BarbedHead, "Крючок на острие", Trigger.Fracture, PathBonus.Poison, 12))
+        ],
+        Ascendancy.Falconer =>
+        [
+            Branch("Загон", Crosswind, Swift,
+                "«Шквал» усилит «Залп» по краям стаи. «Соколиный коготь» оставит на этих целях кровотечение.",
+                new(LowPass, "Бреющий полёт", Trigger.Area, PathBonus.Damage, 15),
+                new(WingBeat, "Взмах крыла", Trigger.Area, PathBonus.Fracture, 4),
+                new(WingCover, "Под крылом", Trigger.Crowd, PathBonus.Ward, 9)),
+            Branch("Смена цели", Kite, Discipline.Hunt,
+                "После «Залпа» смените цель ради «Маскировки». С «Соколиным когтем» на новой цели уже будет кровотечение.",
+                new(FalconHood, "Клобучок", Trigger.NewTarget, PathBonus.Slow, 16),
+                new(StoopingStrike, "С высоты", Trigger.NewTarget, PathBonus.Damage, 24),
+                new(HeelSpur, "Шпора", Trigger.NewTarget, PathBonus.Poison, 10)),
+            Branch("Когти", Talons, Roundup,
+                "Дайте врагам кровотечение «Соколиным когтем». Затем ударьте «Снопом искр» с талантом «Рассечение».",
+                new(BloodScent, "Чутьё", Trigger.Bleed, PathBonus.Slow, 16),
+                new(DoubleGrip, "Обеими лапами", Trigger.Bleed, PathBonus.WoundPower, 80),
+                new(FeatherCoat, "Оперение", Trigger.Area, PathBonus.Ward, 9))
+        ],
+        Ascendancy.Trapper =>
+        [
+            Branch("Ловчая яма", Serration, Net,
+                "После «Стального удара» повторите атаку. «Кровавый след» и «Колючая петля» пригодятся против истекающего кровью врага.",
+                new(TightenSnare, "Затянуть силок", Trigger.Bleed, PathBonus.Slow, 17),
+                new(FangTrap, "Капкан", Trigger.Sepsis, PathBonus.WoundPower, 85),
+                new(SkinningKnife, "Снять шкуру", Trigger.Bleed, PathBonus.Heal, 8)),
+            Branch("Приманка", Snare, Toxic,
+                "Начните со «Стального удара» ради «Колючей петли» и «Двойной дозы». Затем пустите «Три иглы». Вторая наложит шок.",
+                new(BitterBait, "Горькая приманка", Trigger.Poison, PathBonus.WoundPower, 44),
+                new(SnaresBell, "Бубенец", Trigger.Shock, PathBonus.Poison, 11),
+                new(SnareWeight, "Грузило", Trigger.Poison, PathBonus.Slow, 24)),
+            Branch("Выживание", VenomTrail, Antidote,
+                "«Чёрный сок» усилит яд от «Трёх игл». Если цель кровоточит, поможет и «Колючая петля». «Противоядие» тратит до двух доз на барьер.",
+                new(HerbalPoultice, "Лист подорожника", Trigger.Alone, PathBonus.Heal, 6),
+                new(BitterDraught, "Горький отвар", Trigger.Guarded, PathBonus.Poison, 14),
+                new(SpareLoop, "Запасная петля", Trigger.Alone, PathBonus.Ward, 8))
+        ],
+        _ => []
+    };
+}

@@ -111,7 +111,7 @@ internal static class Growth
                         var other = PathTalents.Excludes(id);
                         detail = $"{branch.Name} · {page}/{nodes.Length}. {lesson.Name} · {lesson.Effect}";
                         if (other != Discipline.None) detail += $" Альтернатива — «{PathTalents.Describe(other).Name}».";
-                        if (branch.Advice.Length > 0) detail += " " + branch.Advice;
+                        detail += " " + branch.Advice;
                     }
                     return new Choice(node.Name, detail, Order: new Decision.Specialize(path),
                         Confirmation: $"Выбрать путь «{node.Name}»? Сменить его можно только в новом походе.");
@@ -124,7 +124,7 @@ internal static class Growth
                 Confirmation: lesson.Confirmation);
         });
         var refund = PathRefund.Inspect(hero);
-        string title = $"{Talents.Describe(hero.Path).Name} · очков {hero.PathPoints}";
+        string title = $"{Talents.Describe(hero.Path).Name} · Очки: {hero.PathPoints}";
         return new(Screen.Path, title, [.. choices,
             new("Сбросить очки", refund.Detail, refund.Blocked, new Decision.RefundPath(), Confirmation: refund.Detail)]);
     }

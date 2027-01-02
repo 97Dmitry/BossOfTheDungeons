@@ -2,6 +2,8 @@ namespace BossOfTheDungeons.Presentation.Heroes;
 
 internal static class PathScreen
 {
+    private const string BranchOrder = "1→2→3→[4 или 5]";
+
     public static string? Available(Character hero) => hero switch
     {
         { PathPoints: 0 } => null,
@@ -21,21 +23,21 @@ internal static class PathScreen
         panel.Hint("По очку за прохождение этажей 4, 8, 12 и 16.");
     }
 
-    public static void Branches(Panel panel, Ascendancy path)
+    public static void Branches(Panel panel, Ascendancy path, Character? hero = null)
     {
         panel.Title("Три ветви · 4 очка на весь поход");
         foreach (var branch in PathTalents.Branches(path))
         {
-            panel.Add(branch.HasFork ? $"{branch.Name} · 1→2→3→[4 или 5]" :
-                string.Join(" → ", branch.Nodes.Select(id => PathTalents.Describe(id).Name)), Tone.Violet);
-            foreach (var id in branch.Nodes)
+            panel.Add($"{branch.Name} · {BranchOrder}", Tone.Violet);
+            for (int i = 0; i < branch.Nodes.Length; i++)
             {
+                var id = branch.Nodes[i];
                 var node = PathTalents.Describe(id);
-                panel.Add($"{node.Name} · {node.Effect}");
-                var other = PathTalents.Excludes(id);
-                if (other != Discipline.None && branch.Nodes.IndexOf(id) < branch.Nodes.IndexOf(other))
-                    panel.Hint("или");
+                string status = hero == null ? "" : hero.Has(id) ? "Изучено · " :
+                    hero.Has(PathTalents.Excludes(id)) ? "Закрыто до сброса · " : "";
+                panel.Add($"{i + 1}. {status}{node.Name} · {node.Effect}");
             }
+            panel.Hint(branch.Advice);
         }
     }
 
@@ -43,43 +45,24 @@ internal static class PathScreen
     {
         var hero = session.Hero;
         var branches = PathTalents.Branches(hero.Path);
-        bool paged = branches.Any(b => b.HasFork);
         int branch = 0, selected = 0;
-        var all = PathTalents.For(hero.Path);
         Page Create()
         {
             var group = branches[branch];
-            var ids = paged ? group.Nodes : all;
-            var options = ids.Select(id =>
-            {
-                string? blocked = PathTalents.Blocked(hero, id);
-                bool learned = hero.Has(id);
-                var other = PathTalents.Excludes(id);
-                bool excluded = other != Discipline.None && hero.Has(other);
-                var parent = PathTalents.Parent(hero.Path, id);
-                string from = parent == Discipline.None ? "" : $"от {ids.IndexOf(parent) + 1}";
-                return new Option(PathTalents.Describe(id).Name, from, learned ? Tone.Teal : Tone.Paper,
-                    blocked, learned ? "●" : blocked == null ? "◇" : excluded ? "×" : "·");
-            }).ToArray();
-            string title = paged ? $"{branch + 1}/{branches.Length} · {group.Name}" : Talents.Describe(hero.Path).Name;
+            var ids = group.Nodes;
+            var options = ids.Select(id => Row(hero, group, id)).ToArray();
+            string title = $"{branch + 1}/{branches.Length} · {group.Name}";
             return new Page(title, options, i => Details(hero, ids[i]))
             {
-                Tag = $"Очки: {hero.PathPoints}",
                 Shortcuts = [Key.R],
-                Draw = view =>
-                {
-                    view.Heading();
-                    view.Controls = paged ? "←→ ветвь  R сброс  [] текст  Esc назад"
-                        : "1–6  R сброс  [ ] текст  Esc назад";
-                    view.ListAndDetails(1, paged ? "1→2→3→[4 или 5]" : "1→2  ·  3→4  ·  5→6", "ТАЛАНТ ПОДКЛАССА");
-                }
+                Draw = view => Draw(view, hero, branch)
             };
         }
 
         void ChangeBranch(int _, int delta) => branch = (branch + delta + branches.Length) % branches.Length;
         while (!session.Menu.Exiting)
         {
-            var (index, key) = session.Menu.Select(Create, selected, paged ? ChangeBranch : null);
+            var (index, key) = session.Menu.Select(Create, selected, ChangeBranch);
             if (index < 0) return;
             selected = index;
             if (key == Key.R)
@@ -87,10 +70,67 @@ internal static class PathScreen
                 Refund(session);
                 continue;
             }
-            var pick = paged ? branches[branch].Nodes[index] : all[index];
+            var pick = branches[branch].Nodes[index];
             if (session.Menu.Confirm(PathTalents.Describe(pick).Name, Details(hero, pick), "Изучить за 1 очко"))
                 session.Play(new Decision.Train(pick));
         }
+    }
+
+    private static Option Row(Character hero, DisciplineBranch branch, Discipline id)
+    {
+        string? blocked = PathTalents.Blocked(hero, id);
+        bool learned = hero.Has(id);
+        var other = PathTalents.Excludes(id);
+        bool excluded = other != Discipline.None && hero.Has(other);
+        var parent = PathTalents.Parent(hero.Path, id);
+        string from = parent == Discipline.None ? "" : $"от {branch.Nodes.IndexOf(parent) + 1}";
+        return new(PathTalents.Describe(id).Name, from, learned ? Tone.Teal : Tone.Paper,
+            blocked, learned ? "●" : blocked == null ? "◇" : excluded ? "×" : "·");
+    }
+
+    private static void Draw(Layout view, Character hero, int selected)
+    {
+        view.Heading($"Очки: {hero.PathPoints}");
+        view.Controls = "←→ ветвь  R сброс  [] текст  Esc назад";
+        var branches = PathTalents.Branches(hero.Path);
+        int height = view.Page.Options.Count + 2;
+        if (!view.Wide || view.Bottom < 1 + height * branches.Length)
+        {
+            view.ListAndDetails(1, BranchOrder, "ТАЛАНТ ПОДКЛАССА");
+            return;
+        }
+
+        // The number keys always refer to the current branch, even when all three fit.
+        int left = Math.Clamp(view.Width * 39 / 100, 32, 46);
+        view.Screen.Fill(0, 1, left, view.Bottom - 1, Tone.Slate);
+        for (int i = 0; i < branches.Length; i++)
+        {
+            var branch = branches[i];
+            int top = 2 + i * height;
+            view.Caption(2, top, left - 4, branch.Name, selected == i ? Tone.Gold : Tone.Copper);
+            if (i == selected)
+            {
+                view.Choices(0, top + 1, left, branch.Nodes.Length);
+                continue;
+            }
+            for (int j = 0; j < branch.Nodes.Length; j++)
+            {
+                var item = Row(hero, branch, branch.Nodes[j]);
+                view.Screen.Text(5, top + j + 1, left - 6, $"{item.Marker} {item.Label}",
+                    item.Blocked != null && item.Color != Tone.Teal ? Tone.Dim : item.Color);
+            }
+        }
+
+        int right = view.Width - left - 1;
+        view.Caption(left + 3, 2, right - 4, $"{Talents.Describe(hero.Path).Name} · {BranchOrder}");
+        int used = view.Details(left + 1, 3, right, view.Bottom - 3);
+        int free = view.Bottom - 3 - used;
+        var portrait = Illustrations.Hero(hero.Class);
+        int scale = portrait.Image.Height * 2 + 2 <= free && portrait.Image.Width * 2 <= right - 4 ? 2 : 1;
+        int heightUsed = portrait.Image.Height * scale;
+        if (heightUsed + 2 <= free && portrait.Image.Width <= right - 4)
+            portrait.Image.Paint(view.Screen, left + 1 + right / 2, view.Bottom - 1 - (free - heightUsed) / 2,
+                portrait.Accent, portrait.Light, scale);
     }
 
     private static Panel Details(Character hero, Discipline id)

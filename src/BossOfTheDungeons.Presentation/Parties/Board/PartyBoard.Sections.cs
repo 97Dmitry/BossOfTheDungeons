@@ -99,9 +99,9 @@ public sealed partial class PartyBoard
             if (run.Cleared < Dungeon.BossInterval)
                 lines.Add($"Подкласс и первая настойка откроются после этажа {Dungeon.BossInterval}.");
             foreach (var talent in hero.Learned.Order()) lines.Add($"Талант · {Talents.Describe(talent).Name}");
-            foreach (var node in hero.Disciplines.Order()) lines.Add($"Талант подкласса · {PathTalents.Describe(node).Name}");
             if (hero.Learned.Count > 0) lines.Add($"Сброс талантов · {hero.RefundCost} з.");
             if (hero.Disciplines.Count > 0) lines.Add($"Сброс талантов подкласса · {PathTalents.RefundPrice} з.");
+            if (hero.Path != Ascendancy.None) PathScreen.Branches(lines, hero.Path, hero);
             if (run.Contracts[seat] is { } contract)
                 lines.AddRange(GearInfo.Compare(hero, contract.Reward, contract.Order.Slot));
         }

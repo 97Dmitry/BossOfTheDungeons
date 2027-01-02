@@ -2,15 +2,6 @@ namespace BossOfTheDungeons.Domain.Battles.Resolution;
 
 internal sealed partial class TurnResolver
 {
-    // Explain the change separately from the damage, mana or status event.
-    private void PathEffect(Discipline source, int index, int amount, int? protectedSeat = null) =>
-        _events.Add(new(EventKind.PathEffect, index, amount)
-        {
-            Owner = state.Seat,
-            Source = source,
-            ProtectedSeat = protectedSeat
-        });
-
     private void RestoreGuardMana(Discipline source, int index)
     {
         if (!hero.Has(source)) return;

@@ -20,6 +20,8 @@ internal sealed partial class TurnResolver
             power -= prevented;
             if (prevented > 0) PathEffect(Discipline.ShieldRim, index, prevented);
         }
+        if (state.Guarded && !state.AntidoteSpent && power > state.Barrier && hero.Has(Discipline.Antidote))
+            Antidote(index, enemy, power - state.Barrier);
         int lost = HurtHero(power, EventKind.EnemyStrike, index);
         DrainAid(index, enemy, lost);
         if (state.Life <= 0) return;
@@ -55,6 +57,17 @@ internal sealed partial class TurnResolver
         }
         if (intent.Effect is { } effect) Wound(index, enemy, effect);
         if (enemy.Inherited is { } legacy) Wound(index, enemy, legacy);
+    }
+
+    private void Antidote(int index, Enemy enemy, int exposed)
+    {
+        int needed = Math.Min(exposed, state.BarrierCapacity(stats.Life));
+        if (needed <= 0 || !enemy.Effects.Has(Status.Poison) || state.Enemies.Count(e => e.Alive) != 1) return;
+        int limit = needed <= stats.Life * 8 / 100 ? 1 : 2;
+        var doses = enemy.Effects.TakeDoses(limit);
+        state.AntidoteSpent = true;
+        _events.Add(new BattleEvent(EventKind.Antidote, index, doses.Length).By(state.Seat, doses));
+        GrantBarrier(stats.Life * 8 * doses.Length / 100);
     }
 
     private void Wound(int index, Enemy enemy, Status status)

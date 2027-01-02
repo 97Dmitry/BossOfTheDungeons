@@ -29,10 +29,11 @@
 [Карта в терминале](docs/player/controls.md#карта-талантов-в-терминале) ·
 [Примеры боёв](docs/balance/crossings.md)
 
-В исходниках **v27.0.0-alpha.1** попробуйте Стража. Победите первого
-хранителя воином, выберите Стража и откройте [три ветви подкласса](docs/design/specs/progression/free-builds.md#страж).
-После победы над хранителем двенадцатого этажа можно научиться принимать удар за мага.
-Начните поход в [отдельном файле](docs/player/saves.md) с `--save v27.sqlite`.
+В исходниках **v27.0.0** у каждого из [24 подклассов](docs/player/builds/README.md#подкласс)
+три ветви по пять талантов. Всего 360, отдельно от общего дерева.
+Хранители на этажах 4, 8, 12 и 16 дают по очку. Потратьте все четыре
+на одну ветвь и выберите её концовку или [совместите две](docs/balance/paths.md).
+Начните поход в [отдельном файле](docs/player/saves.md) с `--save v27-final.sqlite`.
 Используйте записи из каталога [examples](examples) этой ветви и одну сборку
 у всех участников [сетевой игры](docs/player/network.md).
 
@@ -100,6 +101,16 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --no-save
 ```sh
 dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --watch-battle examples/guardian.botd
 dotnet run --project src/BossOfTheDungeons -c Release -- --watch-battle examples/guardian.botd
+```
+
+У [Зверолова](examples/antidote.botd) осталось 42 здоровья. Вдова моста
+сейчас ударит на 17, потом на 56. На третьем действии нажмите **T**,
+поставьте защиту и ответьте обычным ударом. Останется 6 здоровья.
+[Откуда взялись 37 единиц барьера](docs/balance/antidote.md) и сколько яда это стоило?
+
+```sh
+dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --watch-battle examples/antidote.botd
+dotnet run --project src/BossOfTheDungeons -c Release -- --watch-battle examples/antidote.botd
 ```
 
 В [записи боя мага](examples/fireball.botd) «Огненный шар» наносит 41 единицу урона.

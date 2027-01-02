@@ -2,6 +2,10 @@ namespace BossOfTheDungeons.Presentation.Parties.Board;
 
 public sealed partial class PartyBoard
 {
+    // A client needs the host's current forecast to name the lost talents and remaining gold.
+    public static bool NeedsPathReview(string action) => action == "reset:path" ||
+        action.StartsWith("path:", StringComparison.Ordinal) || action.StartsWith("train:", StringComparison.Ordinal);
+
     private static void Fit(Panel lines, Character hero, Item item, Item? original = null)
     {
         foreach (var slot in Inventory.Slots(item))
@@ -159,6 +163,7 @@ public sealed partial class PartyBoard
             case Decision.Specialize path:
                 details.Add(Talents.Describe(path.Path).Effect);
                 details.Add("До конца похода сменить подкласс нельзя.");
+                TalentScreen.AppendPathItem(details, path.Path);
                 PathScreen.Branches(details, path.Path);
                 break;
             case Decision.Train train:

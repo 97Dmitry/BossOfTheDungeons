@@ -111,6 +111,7 @@ public sealed record Battle
     public bool Raised { get; internal set; }
     public bool Guarded { get; internal set; }
     internal bool InterceptSpent { get; set; }
+    internal bool AntidoteSpent { get; set; }
     internal bool CanIntercept(Character hero) => Life > 0 && Guarded && !InterceptSpent && hero.Has(Discipline.Intercept);
     public bool Drank { get; internal set; }
     public bool InterruptSpent { get; internal set; }

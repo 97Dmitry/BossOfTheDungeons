@@ -11,7 +11,7 @@ internal static class DisciplineMap
     private const int Columns = 5;
 
     public static bool Visible(Journey game) => game.Screen == Screen.Path &&
-        game.Run?.Hero.Path is { } path && PathTalents.Branches(path).Any(b => b.HasFork);
+        game.Run?.Hero is { Path: not Ascendancy.None };
 
     public static Rectangle Tile(int index)
     {

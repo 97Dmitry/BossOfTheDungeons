@@ -15,8 +15,8 @@
 
 ## Запуск на Windows и Linux
 
-[Стабильный выпуск v26.0.0](https://github.com/97Dmitry/BossOfTheDungeons/releases/tag/v26.0.0)
-для Windows и Linux открывает [записи из того же выпуска](https://github.com/97Dmitry/BossOfTheDungeons/tree/v26.0.0/examples).
+[Стабильный выпуск v27.0.0](https://github.com/97Dmitry/BossOfTheDungeons/releases/tag/v27.0.0)
+для Windows и Linux открывает [записи из того же выпуска](https://github.com/97Dmitry/BossOfTheDungeons/tree/v27.0.0/examples).
 Выберите действие и нажмите **T**, чтобы переиграть бой с этого места.
 
 В лагере откройте «Таланты» и нажмите **O**. На [карте](docs/player/builds/README.md#общие-таланты)
@@ -29,11 +29,15 @@
 [Карта в терминале](docs/player/controls.md#карта-талантов-в-терминале) ·
 [Примеры боёв](docs/balance/crossings.md)
 
-В исходниках **v27.0.0** у каждого из [24 подклассов](docs/player/builds/README.md#подкласс)
+У каждого из [24 подклассов](docs/player/builds/README.md#подкласс)
 три ветви по пять талантов. Всего 360, отдельно от общего дерева.
 Хранители на этажах 4, 8, 12 и 16 дают по очку. Потратьте все четыре
 на одну ветвь и выберите её концовку или [совместите две](docs/balance/paths.md).
-Начните поход в [отдельном файле](docs/player/saves.md) с `--save v27-final.sqlite`.
+
+В исходниках **v28.0.0-alpha.1** можно изменить «Огненный шар»,
+«Стальной удар» и «Двойной удар». С третьего уровня [выберите грань](docs/player/builds/README.md#грани-трёх-приёмов)
+в меню умений. Начните поход в [отдельном файле](docs/player/saves.md)
+с `--save v28.sqlite`.
 Используйте записи из каталога [examples](examples) этой ветви и одну сборку
 у всех участников [сетевой игры](docs/player/network.md).
 
@@ -93,10 +97,20 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --no-save
 
 ## Последний бой
 
+В [бою на Паучьих мостах](examples/detonation.botd) нажмите **T**,
+выберите «Огненный шар» и укажите на Костяного пса. «Эхо» повторит удар
+по обоим врагам. Взрыв нанесёт псу ещё 22 урона, а химера останется гореть.
+Нажмите **U**, смените цель и сравните, у кого остался поджог.
+
+```sh
+dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --watch-battle examples/detonation.botd
+dotnet run --project src/BossOfTheDungeons -c Release -- --watch-battle examples/detonation.botd --still
+```
+
 В [бою Стража с Вдовой моста](examples/guardian.botd) выберите первый ход
 и нажмите **T**. Поставьте защиту. Вдова пробьёт её на 10 единиц,
 «Устоять» снимет ещё 5, оставшийся урон поглотит барьер. Нажмите **U**
-и попробуйте атаковать первым. Запись открывается в v27.
+и попробуйте атаковать первым.
 
 ```sh
 dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --watch-battle examples/guardian.botd

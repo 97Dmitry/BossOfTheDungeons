@@ -22,6 +22,20 @@ internal static class ClassBuilds
         Blight, Venom, .. style
     ];
 
+    // Keep the class loadout and the last fifteen purchases fixed while comparing
+    // all four routes through a group in the starting area.
+    public static IEnumerable<Build> AreaPlans(TalentArea area)
+    {
+        var baseline = For(area.Class, Talents.Paths(area.Class)[0]);
+        foreach (var group in area.Branches.Skip(4))
+            foreach (var focus in new[] { group.Focus, group.OtherFocus })
+                foreach (var key in new[] { group.Keystone, group.OtherKeystone })
+                    yield return baseline with
+                    {
+                        Priorities = [Vigor, group.Root, group.Junction, focus, key, .. baseline.Priorities[5..]]
+                    };
+    }
+
     public static Build For(CharacterClassEnum kind, Ascendancy path)
     {
         var profile = Archetypes.For(kind);

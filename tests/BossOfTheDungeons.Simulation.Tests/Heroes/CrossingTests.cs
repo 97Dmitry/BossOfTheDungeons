@@ -7,6 +7,27 @@ namespace BossOfTheDungeons.Tests.Simulation;
 public sealed class CrossingTests(ITestOutputHelper output)
 {
     [Fact]
+    public void EveryAreaPlanReachesItsFirstKeystoneInTheCampaign()
+    {
+        const int seed = 74000;
+        foreach (var area in Talents.Areas)
+        {
+            int trained = 0, campaign = 0, echo = 0;
+            foreach (var plan in ClassBuilds.AreaPlans(area))
+            {
+                var run = new Expedition(area.Class, seed, Strategy.Tactical, plan).Play(training: Training.Path);
+                var purchases = run.History.OfType<Decision.Learn>().Select(d => d.Talent).ToArray();
+                Assert.Equal(plan.Priorities.Take(purchases.Length), purchases);
+                if (run.Hero.Has(plan.Priorities[4])) trained++;
+                if (run.Cleared >= Dungeon.CampaignDepth) campaign++;
+                if (run.State == CampaignState.Completed) echo++;
+            }
+            output.WriteLine($"{area.Name} | trained {trained} | campaign {campaign} | echo {echo}");
+            Assert.Equal(20, trained);
+        }
+    }
+
+    [Fact]
     public void TheWarriorKeepsBleedingAndChoosesBetweenArmourAndStrongerPoison()
     {
         const CharacterClassEnum kind = CharacterClassEnum.Warrior;

@@ -1,5 +1,6 @@
 using BossOfTheDungeons.Desktop.Play;
 using BossOfTheDungeons.Domain.Heroes;
+using BossOfTheDungeons.Presentation.Heroes;
 using Microsoft.Xna.Framework;
 using static BossOfTheDungeons.Desktop.Rendering.Canvas;
 
@@ -93,17 +94,15 @@ internal static class TalentMap
         c.Label(c.Hints("← →  ветвь   +/−  масштаб") + $" {zoom}%", 874, 124, 19, Muted, 307, true);
 
         var neighbours = Talents.Neighbours(branch);
-        bool unlocked = hero.Has(branch.Keystone) || hero.Has(branch.OtherKeystone);
-        c.Label(unlocked ? "Можно пропустить первый узел" : "Ключевой талант откроет",
-            874, 270, 20, unlocked ? Teal : Muted, 310, true);
-        c.Label(unlocked ? "в обеих соседних ветвях." : "второй узел у обоих соседей.",
-            874, 292, 20, unlocked ? Teal : Muted, 310, true);
+        var hint = TalentPreview.NeighbourHint(hero, branch);
+        c.Label(hint.First, 874, 270, 20, Muted, 310, true);
+        c.Label(hint.Second, 874, 292, 20, Muted, 310, true);
         Link(LeftLink, "Q", neighbours[0]);
         Link(RightLink, "E", neighbours[1]);
 
         void Link(Rectangle rect, string key, TalentBranch next)
         {
-            bool shortcut = !hero.Has(next.Root) && Talents.CanReach(next.Junction, hero.Learned);
+            bool shortcut = TalentPreview.CanSkipRoot(hero, next);
             bool leadsHere = Step(next.Keystone) > 0 || Step(next.OtherKeystone) > 0;
             var tone = shortcut ? Teal : leadsHere ? Gold : Paper;
             c.Fill(rect.X, rect.Y, rect.Width, rect.Height, shortcut ? new Color(14, 53, 56) : Ink);

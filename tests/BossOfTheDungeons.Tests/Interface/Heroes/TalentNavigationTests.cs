@@ -136,6 +136,14 @@ public sealed class TalentNavigationTests
         TalentScreen.Map(panel, hero, Talent.Bastion);
         Assert.Contains(panel, line => line.Text == "N ← Лечение и фляги");
         Assert.Contains(panel, line => line.Text == "M → Бой со щитом · с узла 2");
+        Assert.Contains(panel, line => line.Text == "Слева группа уже начата.");
+        Assert.Contains(panel, line => line.Text == "Справа можно начать с узла 2.");
+
+        Assert.True(hero.Learn(Talent.Alchemy));
+        Assert.True(hero.Learn(Talent.Rivets));
+        panel = new Panel();
+        TalentScreen.Map(panel, hero, Talent.Bastion);
+        Assert.Contains(panel, line => line.Text == "Справа группа уже начата.");
     }
 
     [Fact]

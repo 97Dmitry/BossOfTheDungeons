@@ -2,6 +2,25 @@ namespace BossOfTheDungeons.Presentation.Heroes;
 
 public static class TalentPreview
 {
+    public static bool CanSkipRoot(Character hero, TalentBranch branch) =>
+        !hero.Has(branch.Root) && Talents.CanReach(branch.Junction, hero.Learned);
+
+    public static (string First, string Second) NeighbourHint(Character hero, TalentBranch branch)
+    {
+        var neighbours = Talents.Neighbours(branch);
+        string? Status(TalentBranch other)
+        {
+            if (hero.Has(other.Root) || hero.Has(other.Junction)) return "группа уже начата.";
+            return CanSkipRoot(hero, other) ? "можно начать с узла 2." : null;
+        }
+
+        var left = Status(neighbours[0]);
+        var right = Status(neighbours[1]);
+        if (left == null && right == null) return ("Ключевой талант откроет", "второй узел у обоих соседей.");
+        const string locked = "нужен ключевой талант.";
+        return ($"Слева {left ?? locked}", $"Справа {right ?? locked}");
+    }
+
     // Use the same calculations as the detailed comparison, including the active skill set.
     public static string Describe(Character hero, Talent id)
     {

@@ -75,7 +75,8 @@ internal sealed class TalentScreen(Session session)
             };
             if (Reason(id) is { } reason) panel.Hint(reason);
             return panel;
-        }) { Tag = query });
+        })
+        { Tag = query });
         return picked < 0 ? null : results[picked];
     }
 
@@ -152,9 +153,6 @@ internal sealed class TalentScreen(Session session)
         return Talents.CanReach(id, hero.Learned) ? "◇" : "·";
     }
 
-    private static bool Shortcut(Character hero, TalentBranch branch) =>
-        !hero.Has(branch.Root) && Talents.CanReach(branch.Junction, hero.Learned);
-
     private static bool SkippedRoot(Character hero, TalentBranch branch) =>
         !hero.Has(branch.Root) && hero.Has(branch.Junction);
 
@@ -173,7 +171,7 @@ internal sealed class TalentScreen(Session session)
 
             bool fromNeighbour = !path.IsEmpty && !b.Nodes.Contains(path[0]);
             if (fromNeighbour) panel.Hint($"1 · {Talents.Describe(path[0]).Name}");
-            string entry = fromNeighbour || Shortcut(hero, b) || SkippedRoot(hero, b) ? "  " : "──";
+            string entry = fromNeighbour || TalentPreview.CanSkipRoot(hero, b) || SkippedRoot(hero, b) ? "  " : "──";
             panel.Add($"{Symbol(b.Root)}{entry}{Symbol(b.Junction)}──[{Symbol(b.Focus)}│{Symbol(b.OtherFocus)}]" +
                 $"──[{Symbol(b.Keystone)}│{Symbol(b.OtherKeystone)}]", Tone.Gold);
         }
@@ -186,20 +184,21 @@ internal sealed class TalentScreen(Session session)
         var neighbours = Talents.Neighbours(b);
         void Link(string key, TalentBranch other)
         {
-            if (Shortcut(hero, other)) panel.Add($"{key} {other.Name} · с узла 2", Tone.Teal);
+            if (TalentPreview.CanSkipRoot(hero, other)) panel.Add($"{key} {other.Name} · с узла 2", Tone.Teal);
             else panel.Add($"{key} {other.Name}", Tone.Copper);
         }
         Link("N ←", neighbours[0]);
         Link("M →", neighbours[1]);
-        panel.Hint("Возьмите 5 или 6, чтобы открыть");
-        panel.Hint("второй узел в обеих группах.");
+        var hint = TalentPreview.NeighbourHint(hero, b);
+        panel.Hint(hint.First);
+        panel.Hint(hint.Second);
     }
 
     private Panel Description(int index)
     {
         var panel = new Panel();
         var branch = _branches[index];
-        panel.Title(Shortcut(Hero, branch) || SkippedRoot(Hero, branch)
+        panel.Title(TalentPreview.CanSkipRoot(Hero, branch) || SkippedRoot(Hero, branch)
             ? "Сразу к узлу 2 → 3 или 4 → 5 или 6"
             : "1 → 2 → 3 или 4 → 5 или 6");
         panel.Hint($"T — начало для класса · {Talents.Start(Hero.Class).Name}");
@@ -245,7 +244,7 @@ internal sealed class TalentScreen(Session session)
             var id = nodes[index];
             var node = Talents.Describe(id);
             var panel = new Panel { { node.Name, Tone.Gold } };
-            if (id == tree.Junction && Shortcut(Hero, tree))
+            if (id == tree.Junction && TalentPreview.CanSkipRoot(Hero, tree))
                 panel.Add("Сразу к узлу 2 за 1 очко.", Tone.Teal);
             panel.Add(node.Effect);
             if (TalentPreview.Caution(Hero, id) is { } caution) panel.Add(caution, Tone.Red);
@@ -291,7 +290,7 @@ internal sealed class TalentScreen(Session session)
     private Talent Neighbour(TalentBranch branch, Key key)
     {
         var other = Talents.Neighbours(branch)[key is Key.N or Key.E ? 0 : 1];
-        return Shortcut(Hero, other) ? other.Junction : other.Root;
+        return TalentPreview.CanSkipRoot(Hero, other) ? other.Junction : other.Root;
     }
 
     private Talent? Follow(TalentBranch branch, Talent current, Key key)
@@ -309,7 +308,7 @@ internal sealed class TalentScreen(Session session)
     {
         var page = Branch(branch);
         var group = _branches[branch];
-        int start = Shortcut(Hero, group) || SkippedRoot(Hero, group) ? 1 : 0;
+        int start = TalentPreview.CanSkipRoot(Hero, group) || SkippedRoot(Hero, group) ? 1 : 0;
         while (start < page.Options.Count && page.Options[start].Blocked != null) start++;
         int selected = start < page.Options.Count ? start : 0;
         if (focus is { } id) selected = group.Nodes.IndexOf(id);

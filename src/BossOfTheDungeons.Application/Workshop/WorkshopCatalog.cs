@@ -1,4 +1,5 @@
 using System.Collections.Frozen;
+using System.Text;
 using BossOfTheDungeons.Domain.Enemies;
 
 namespace BossOfTheDungeons.Application.Workshop;
@@ -7,11 +8,30 @@ namespace BossOfTheDungeons.Application.Workshop;
 // The depth is the first floor of each backdrop and sets the usual hazard intensity.
 public static class WorkshopCatalog
 {
-    public const int Schema = 2;
+    public const int Schema = 3;
     public const int MaxBytes = 64 * 1024;
     public const int MaxHalls = 32;
     public const int MaxExits = 4;
     public const int MaxTransitions = 64;
+
+    public const int MaxGroups = 16;
+    public const int MaxParents = 4;
+    public const int MaxPoints = Character.LevelCap;
+    public const int MaxTalents = 64;
+
+    public static string EffectId(Talent talent)
+    {
+        var id = new StringBuilder();
+        foreach (char c in talent.ToString())
+        {
+            if (id.Length > 0 && char.IsAsciiLetterUpper(c)) id.Append('-');
+            id.Append(char.ToLowerInvariant(c));
+        }
+        return id.ToString();
+    }
+
+    public static FrozenDictionary<string, Talent> Effects { get; } =
+        Enum.GetValues<Talent>().ToFrozenDictionary(EffectId, StringComparer.Ordinal);
 
     public static FrozenDictionary<string, int> Regions { get; } = new Dictionary<string, int>
     {

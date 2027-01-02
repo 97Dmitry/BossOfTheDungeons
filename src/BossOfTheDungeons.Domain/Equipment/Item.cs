@@ -30,7 +30,7 @@ public sealed record Modifier(ItemPropertyType Stat, int Value, int Tier = 0, bo
     };
 
     private string Amount => Stat == ItemPropertyType.Initiative
-        ? (Value / 100f).ToString("+0.00", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))
+        ? (Value / 100f).ToString("+0.00;−0.00;0.00", System.Globalization.CultureInfo.GetCultureInfo("ru-RU"))
         : $"{Value:+0;−0;0}";
 
     public override string ToString() => Amount + (Stat switch

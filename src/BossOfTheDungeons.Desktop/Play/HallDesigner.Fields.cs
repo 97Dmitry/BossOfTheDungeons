@@ -15,6 +15,8 @@ internal sealed partial class HallDesigner
         Inspector.Reward => $"Награда «{Exit.Reward}» · выходов с ней {Source.Halls.Sum(h => h.Exits.Count(e => e.Reward == Exit.Reward))}. Для правки только на этом выходе создайте копию.",
         Inspector.Exit => Exit.Description,
         Inspector.Hall => Hall.Description,
+        Inspector.Talents when EditingGroups => "Таланты можно переносить между группами. Удалить можно только пустую группу.",
+        Inspector.Talents => "За выход из зала отряд платит общими очками. Каждый выживший получает свойство таланта.",
         _ => "Чтобы удалить встречу или награду, сначала замените её во всех залах."
     };
 
@@ -48,6 +50,7 @@ internal sealed partial class HallDesigner
         Inspector.Exit => ExitFields(),
         Inspector.Enemies => EnemyFields(),
         Inspector.Reward => RewardFields(),
+        Inspector.Talents => EditingGroups ? GroupFields() : TalentFields(),
         _ => PackFields()
     };
 
@@ -157,6 +160,7 @@ internal sealed partial class HallDesigner
         Text("Код выхода", Exit.Id, s => Set(Exit with { Id = s }), IdRule),
         new("Цель", Destination(Exit)?.Name ?? "Конец пути", () => OpenGraph(true)),
         Payout(),
+        AssignExitTalent(),
         new("Добавить выход", "Новый путь", AddExit),
         new("Удалить выход", Exit.Name, () => Ask($"Удалить выход «{Exit.Name}»?",
             () => Apply(_editor.RemoveExit(HallIndex, ExitIndex))))

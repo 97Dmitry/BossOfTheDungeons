@@ -22,7 +22,7 @@ internal static class TrainingExamples
         // at once would hide effects such as poison -> shock and shock -> burn.
         var statuses = Enum.GetValues<Status>();
         int extra = 6 + statuses.Length;
-        for (int mode = 0; mode < extra + 3; mode++)
+        for (int mode = 0; mode < extra + 4; mode++)
         {
             var first = Foe(mode == extra ? EnemyKind.Keeper : EnemyKind.Guard,
                 life: 3000, blocking: mode == 2 || mode == extra + 1) with
@@ -42,7 +42,10 @@ internal static class TrainingExamples
                 first.Effects.Apply(Status.Fracture, 0, 3);
                 first.Effects.Apply(Status.Burn, 5, 3);
             }
-            var targets = mode == 1 ? new[] { first } : [first, Foe(life: 3000)];
+            // A lone shield tests bypassing the block on a repeated spell.
+            bool repeat = mode == extra + 3;
+            if (repeat) first.Blocking = true;
+            var targets = mode == 1 || repeat ? new[] { first } : [first, Foe(life: 3000)];
             var state = Fight(before, targets);
             // Exercise a response before the next decision and periodic damage for fast heroes.
             first.Readiness = Initiative.Threshold / 3;
@@ -51,7 +54,7 @@ internal static class TrainingExamples
             state.Mana = mode switch { 4 => 4, 6 => 0, _ => before.Stats().Mana };
             state.Barrier = mode == 5 ? 10 : 0;
             state.Guarded = mode == 2;
-            state.LastAttack = mode == 1 ? SkillId.Basic : before.Profile.Second;
+            state.LastAttack = repeat ? before.Skills[0] : mode == 1 ? SkillId.Basic : before.Profile.Second;
             state.LastTarget = mode switch { 0 => null, 4 => 1, _ => 0 };
             state.BuffTurns = mode == 5 ? 1 : 0;
             if (mode == extra + 2) state.Charge = Rhythm.For(before.Class).Limit;

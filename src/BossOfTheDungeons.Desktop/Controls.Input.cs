@@ -30,6 +30,16 @@ internal sealed partial class Controls
             "Q" => "X",
             "E" => "Y",
             "Home   Ветвь класса" => "View   Ветвь класса",
+            "Home   К классу" => "View   К классу",
+            "O   Карта" => "LB   Карта",
+            "K   Переходы" => "Переходы",
+            "Tab   Обзор групп" => "LB   Обзор групп",
+            "V   Доступные" => "RB   Доступные",
+            "Tab   Только доступные" => "View   Только доступные",
+            "Tab   Все таланты" => "View   Все таланты",
+            "PgUp / PgDn   Класс" => "X / Y   Класс",
+            "0   Вся карта" => "Вся карта",
+            "+/−   Масштаб     Колесо над узлом" or "+/−   Масштаб     Тяните карту мышью" => "RT / LT   Масштаб",
             "F   Поиск" => "L3   Поиск",
             "−" => "LT",
             "+" => "RT",
@@ -44,7 +54,7 @@ internal sealed partial class Controls
     }
 
     private readonly record struct Input(KeyboardState KeysNow, KeyboardState Before, Buttons Pressed,
-        Point? Point, int Wheel, bool Clicked)
+        Point? Point, int Wheel, bool Clicked, bool Down)
     {
         public bool Key(Keys key) => KeysNow.IsKeyDown(key) && Before.IsKeyUp(key);
         public bool Pad(Buttons button) => (Pressed & button) != 0;
@@ -103,6 +113,6 @@ internal sealed partial class Controls
         else if (active && pressed != 0) UsingPad = true;
         else if (active && (clicked || wheel != 0 || keys != _keys && keys.GetPressedKeys().Any(_keys.IsKeyUp)))
             UsingPad = false;
-        return new(keys, _keys, pressed, point, wheel, clicked);
+        return new(keys, _keys, pressed, point, wheel, clicked, mouse.LeftButton == ButtonState.Pressed);
     }
 }

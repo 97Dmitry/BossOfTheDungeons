@@ -1,15 +1,15 @@
-using System.Collections.Immutable;
-
 namespace BossOfTheDungeons.Presentation.Heroes;
 
-internal sealed class TalentScreen(Session session)
+internal sealed partial class TalentScreen(Session session)
 {
     private Character Hero => session.Hero;
     private Menu Menu => session.Menu;
     private static readonly (string Name, Talent Root)[] Sections =
     [
         ("Основы", Talent.Vigor), ("Типы урона", Talent.Temper), ("Состояния", Talent.Barb),
-        ("Способы атаки", Talent.Bodkin), ("Снаряжение и ресурсы", Talent.IronFrame)
+        ("Способы атаки", Talent.Bodkin), ("Снаряжение и ресурсы", Talent.IronFrame),
+        // The first four groups of each area also appear in the subject index above.
+        .. Talents.Areas.Select(area => (area.Name, area.Branches[4].Root))
     ];
 
     private readonly TalentBranch[] _branches = Talents.Branches.ToArray();
@@ -39,45 +39,73 @@ internal sealed class TalentScreen(Session session)
             if (key == Key.R) Refund();
             else
             {
-                Talent? target = key switch
-                {
-                    Key.T => Talents.Start(Hero.Class).Root,
-                    Key.G => Search(),
-                    _ => _branches[Start(section) + index].Root
-                };
+                var current = key == Key.O ? Talents.Start(Hero.Class) : _branches[Start(section) + index];
+                var target = key == Key.Pick ? current.Root : Destination(current, key);
                 if (target == null) continue;
-                int group = Learn(BranchOf(target.Value), key == Key.G ? target : null);
+                int group = Learn(BranchOf(target.Value), key is Key.Pick or Key.T ? null : target);
                 section = SectionOf(group);
                 selected = group - Start(section);
             }
         }
     }
 
-    private Talent? Search()
+    private Talent? Destination(TalentBranch branch, Key key) => key switch
     {
-        var query = Menu.Edit("Поиск талантов", "", 32, "Введите часть названия таланта или группы.");
-        if (query == null) return null;
-        var results = TalentSearch.Find(query).ToArray();
-        if (results.Length == 0)
+        Key.T => Talents.Start(Hero.Class).Root,
+        Key.G => Search(false),
+        Key.V => Search(true),
+        Key.O => BrowseAreas(branch),
+        Key.K => Connections(branch),
+        _ => null
+    };
+
+    private Talent? Search(bool available)
+    {
+        string? query = available ? "" : EditQuery("");
+        Talent? focus = null;
+        while (query != null && !Menu.Exiting)
         {
-            Menu.Show("Поиск талантов", new Panel { $"По запросу «{query}» ничего не найдено." });
-            return null;
-        }
-        var options = results.Select(id => new Option(Talents.Describe(id).Name, Marker: Mark(Hero, id))).ToArray();
-        int picked = Menu.Choose(new Page("Поиск талантов", options, i =>
-        {
-            var id = results[i];
-            var panel = new Panel
+            var results = query.Length == 0 && !available
+                ? Talents.Branches.SelectMany(b => b.Nodes).ToArray()
+                : TalentSearch.Find(query, available ? Hero : null).ToArray();
+            int first = focus is { } talent ? Math.Max(0, Array.IndexOf(results, talent)) : 0;
+            var options = results.Length == 0
+                ? [new Option("Назад")]
+                : results.Select(id => new Option(Talents.Describe(id).Name, Marker: Mark(Hero, id))).ToArray();
+            Panel Details(int i)
             {
-                { _branches[BranchOf(id)].Name, Tone.Gold },
-                "Enter — показать на карте.",
-                Talents.Describe(id).Effect
+                if (results.Length == 0)
+                    return new Panel { available ? $"По запросу «{query}» нет доступных талантов." :
+                        $"По запросу «{query}» ничего не найдено." };
+                var id = results[i];
+                var panel = new Panel
+                {
+                    { _branches[BranchOf(id)].Name, Tone.Gold },
+                    "Enter — показать на карте.",
+                    Talents.Describe(id).Effect
+                };
+                if (Reason(id) is { } reason) panel.Hint(reason);
+                return panel;
+            }
+
+            var page = new Page(available ? "Доступные таланты" : "Поиск талантов", options, Details)
+            {
+                Tag = query.Length == 0 ? $"Очки: {Hero.Points}" : query,
+                Shortcuts = [Key.V, Key.G],
+                Footer = (available ? "V все" : "V доступные") +
+                    (results.Length == 0 ? "  G поиск  Esc назад" : "  G поиск  Enter  [] Esc")
             };
-            if (Reason(id) is { } reason) panel.Hint(reason);
-            return panel;
-        })
-        { Tag = query });
-        return picked < 0 ? null : results[picked];
+            var (index, key) = Menu.Select(() => page, first);
+            if (index < 0) return null;
+            focus = results.Length == 0 ? null : results[index];
+            if (key == Key.Pick) return focus;
+            if (key == Key.V) available = !available;
+            if (key == Key.G) query = EditQuery(query) ?? query;
+        }
+        return null;
+
+        string? EditQuery(string current) =>
+            Menu.Edit("Поиск талантов", current, 32, "Введите часть названия таланта или группы.");
     }
 
     private Page Overview(int section)
@@ -93,7 +121,7 @@ internal sealed class TalentScreen(Session session)
             Tag = $"Очки: {Hero.Points}",
             Aside = _ => Illustrations.Hero(Hero.Class),
             Adjust = "раздел",
-            Shortcuts = [Key.R, Key.T, Key.G],
+            Shortcuts = [Key.R, Key.T, Key.G, Key.O, Key.K, Key.V],
             Draw = view => DrawOverview(view, section)
         };
     }
@@ -108,7 +136,7 @@ internal sealed class TalentScreen(Session session)
             if (spent > 0) panel.Add($"{group.Name} · {spent}/{Talents.PointsPerBranch}", Tone.Teal);
         }
         panel.Add($"Групп талантов — {branches.Length}. Начните с любой, независимо от класса.");
-        panel.Hint("←→ разделы: " + string.Join(", ", Sections.Select(s => s.Name)) + ".");
+        panel.Hint("O — карта областей. K — соседние группы. V — доступные таланты.");
         panel.Hint("За каждый новый уровень вы получаете 1 очко. R — сброс общих талантов.");
     }
 
@@ -137,61 +165,19 @@ internal sealed class TalentScreen(Session session)
         view.Controls = view.Wide
             ? $"←→ раздел  1–{count}  T класс  G поиск  R сброс  [ ] текст  Esc назад"
             : $"←→ раздел 1–{count} G поиск R сброс [] Esc";
-        if (view.Wide) view.ListAndDetails(view.Bottom >= 22 ? 2 : 1, groups, "ТАЛАНТЫ ГРУППЫ");
+        const string shortcuts = "O карта   K связи   V доступные";
+        if (view.Wide)
+        {
+            view.Screen.Text(2, 1, view.Width - 4, shortcuts, Tone.Teal, true);
+            view.ListAndDetails(2, groups, "ТАЛАНТЫ ГРУППЫ");
+        }
         else
         {
             view.Caption(2, 1, view.Width - 4, groups + "  T класс");
-            view.Choices(0, 2, view.Width, count);
-            view.Details(0, 2 + count, view.Width, view.Bottom - 2 - count);
+            view.Screen.Text(2, 2, view.Width - 4, shortcuts, Tone.Teal);
+            view.Choices(0, 3, view.Width, count);
+            view.Details(0, 3 + count, view.Width, view.Bottom - 3 - count);
         }
-    }
-
-    private static string Mark(Character hero, Talent id)
-    {
-        if (hero.Has(id)) return "●";
-        if (Talents.Rule(id).Excludes is { } other && hero.Has(other)) return "×";
-        return Talents.CanReach(id, hero.Learned) ? "◇" : "·";
-    }
-
-    private static bool SkippedRoot(Character hero, TalentBranch branch) =>
-        !hero.Has(branch.Root) && hero.Has(branch.Junction);
-
-    internal static void Map(Panel panel, Character hero, Talent goal)
-    {
-        var b = Talents.Branches.First(g => g.Nodes.Contains(goal));
-        var routes = Talents.Routes(goal, hero.Learned);
-        panel.Title(b.Name);
-        void DrawRoute(ImmutableArray<Talent> path)
-        {
-            string Symbol(Talent id)
-            {
-                int step = path.Length > 1 ? path.IndexOf(id) : -1;
-                return step < 0 ? Mark(hero, id) : (step + 1).ToString();
-            }
-
-            bool fromNeighbour = !path.IsEmpty && !b.Nodes.Contains(path[0]);
-            if (fromNeighbour) panel.Hint($"1 · {Talents.Describe(path[0]).Name}");
-            string entry = fromNeighbour || TalentPreview.CanSkipRoot(hero, b) || SkippedRoot(hero, b) ? "  " : "──";
-            panel.Add($"{Symbol(b.Root)}{entry}{Symbol(b.Junction)}──[{Symbol(b.Focus)}│{Symbol(b.OtherFocus)}]" +
-                $"──[{Symbol(b.Keystone)}│{Symbol(b.OtherKeystone)}]", Tone.Gold);
-        }
-
-        if (routes.IsEmpty) DrawRoute([]);
-        foreach (var route in routes) DrawRoute(route);
-        if (!routes.IsEmpty && routes[0].Length > 1) panel.Hint($"1–{routes[0].Length} — порядок изучения");
-        panel.Hint("● взят ◇ открыт · закрыт × исключён");
-        panel.Hint("В паре [·│·] выберите один талант.");
-        var neighbours = Talents.Neighbours(b);
-        void Link(string key, TalentBranch other)
-        {
-            if (TalentPreview.CanSkipRoot(hero, other)) panel.Add($"{key} {other.Name} · с узла 2", Tone.Teal);
-            else panel.Add($"{key} {other.Name}", Tone.Copper);
-        }
-        Link("N ←", neighbours[0]);
-        Link("M →", neighbours[1]);
-        var hint = TalentPreview.NeighbourHint(hero, b);
-        panel.Hint(hint.First);
-        panel.Hint(hint.Second);
     }
 
     private Panel Description(int index)
@@ -257,7 +243,7 @@ internal sealed class TalentScreen(Session session)
         return new Page(tree.Name, choices, Details)
         {
             Adjust = "группа",
-            Shortcuts = [Key.E, Key.F, Key.X, Key.C, Key.N, Key.M, Key.T, Key.G],
+            Shortcuts = [Key.E, Key.F, Key.X, Key.C, Key.N, Key.M, Key.T, Key.G, Key.O, Key.K, Key.V],
             Tag = $"Очки: {Hero.Points}",
             Aside = _ => Illustrations.Hero(Hero.Class),
             Draw = view => DrawBranch(view, branch)
@@ -275,7 +261,9 @@ internal sealed class TalentScreen(Session session)
         view.Heading();
         int section = SectionOf(branch);
         string name = Sections[section].Name;
-        view.Screen.Text(1, 1, view.Width - 2, $"← {name} · {branch - Start(section) + 1}/{GroupCount(section)} →", Tone.Copper, true);
+        string position = $"← {name} · {branch - Start(section) + 1}/{GroupCount(section)} →";
+        view.Screen.Text(1, 1, view.Width - 2,
+            view.Wide ? position + "   O карта   K связи   V доступные" : position, Tone.Copper, true);
         var id = _branches[branch].Nodes[view.Choice];
         var other = Talents.Rule(id).Excludes;
         string impact = other is { } pair
@@ -283,20 +271,19 @@ internal sealed class TalentScreen(Session session)
             : "ЭФФЕКТ И ПУТЬ";
         view.Controls = view.Wide
             ? "E/F ветви  X вверх  C назад  N/M соседи  T класс  G поиск  ←→ [ ] Esc"
-            : "E/F X C N/M соседи T G поиск ←→ [] Esc";
+            : "E/F X C N/M T G O карта V K связи []";
         view.ListAndDetails(view.Bottom >= 22 ? 3 : 2, "3 или 4  ·  5 или 6", impact);
     }
 
     private Talent Neighbour(TalentBranch branch, Key key)
     {
         var other = Talents.Neighbours(branch)[key is Key.N or Key.E ? 0 : 1];
-        return TalentPreview.CanSkipRoot(Hero, other) ? other.Junction : other.Root;
+        return Entry(other);
     }
 
     private Talent? Follow(TalentBranch branch, Talent current, Key key)
     {
-        if (key == Key.T) return Talents.Start(Hero.Class).Root;
-        if (key == Key.G) return Search();
+        if (key is Key.T or Key.G or Key.O or Key.K or Key.V) return Destination(branch, key);
         var rule = Talents.Rule(current);
         if (key == Key.X) return rule.Parents.OrderByDescending(Hero.Has).FirstOrDefault(current);
         if (key is Key.N or Key.M || rule.Keystone) return Neighbour(branch, key);

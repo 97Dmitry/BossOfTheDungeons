@@ -16,7 +16,7 @@ public static class TalentPreview
 
         var left = Status(neighbours[0]);
         var right = Status(neighbours[1]);
-        if (left == null && right == null) return ("Ключевой талант откроет", "второй узел у обоих соседей.");
+        if (left == null && right == null) return ("Ключевой талант откроет", "второй узел у всех соседей.");
         const string locked = "нужен ключевой талант.";
         return ($"Слева {left ?? locked}", $"Справа {right ?? locked}");
     }

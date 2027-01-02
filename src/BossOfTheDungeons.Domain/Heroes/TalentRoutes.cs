@@ -2,25 +2,68 @@ using static BossOfTheDungeons.Domain.Heroes.Talent;
 
 namespace BossOfTheDungeons.Domain.Heroes;
 
+public sealed record TalentArea(CharacterClassEnum Class, string Name, ImmutableArray<TalentBranch> Branches);
+
 public static partial class Talents
 {
-    // Menu order groups similar effects. Map order connects builds that share a weapon or condition.
+    public static TalentArea AreaOf(TalentBranch branch) => AreaByRoot[branch.Root];
+
+    // The catalogue is ordered by effect. The map follows the eight starting areas.
+    private static ImmutableArray<TalentArea> BuildAreas()
+    {
+        var branches = Branches.ToDictionary(b => b.Root);
+        TalentArea Area(CharacterClassEnum kind, string name, params Talent[] roots) =>
+            new(kind, name, [.. roots.Select(root => branches[root])]);
+
+        return
+        [
+            Area(CharacterClassEnum.Warrior, "Арсенал", Barb, Temper, Might, Haft,
+                Spearhead, RamHead, Lint, Drill, Headsman),
+            Area(CharacterClassEnum.Shadow, "Аптекарский двор", VenomSac, Blight, CrossCut, Flurry,
+                MilkFang, Lancet, Alembic, SoftSoles, Mortar),
+            Area(CharacterClassEnum.Mage, "Литейная", Arc, Insight, Spark, Tinder,
+                CopperRod, Firebox, SandGlass, CopperPlate, PageMark),
+            Area(CharacterClassEnum.ShadowMage, "Скрипторий", WeaponSparks, DarkInk, Alloy, DeepWell,
+                CurseSeal, Parchment, LampWick, CipherInk, Wax),
+            Area(CharacterClassEnum.Rogue, "Каменоломня", Balance, Fault, Gust, Nimble,
+                PickHead, SmithArm, FlankStep, Cleaver, Wrestler),
+            Area(CharacterClassEnum.Thief, "Рынок", Pockets, Reflex, Agility, Static,
+                BootKnife, Wire, Knucklebones, BrassKnuckles, Lining),
+            Area(CharacterClassEnum.Paladin, "Лазарет", Blood, Vigor, IronFrame, Decree,
+                Bandage, Mail, ChoirBoy, Watchman, Witness),
+            Area(CharacterClassEnum.Ranger, "Сторожевая башня", Fleet, Archer, Bodkin, Resolve,
+                BowStave, Quiver, Snare, Scout, HuntingBlind)
+        ];
+    }
+
     private static Dictionary<Talent, ImmutableArray<TalentBranch>> BuildLinks()
     {
-        Talent[] ring =
-        [
-            Vigor, IronFrame, Resolve, Decree, Static, Arc, Insight, Spark,
-            Tinder, WeaponSparks, VenomSac, Blight, DarkInk, CrossCut, Barb, Temper,
-            Might, Haft, Fault, Gust, Alloy, DeepWell, Pockets, Nimble,
-            Fleet, Archer, Bodkin, Agility, Flurry, Balance, Reflex, Blood
-        ];
-        var branches = Branches.ToDictionary(b => b.Root);
+        var ring = Areas.SelectMany(area => area.Branches).ToArray();
+        var branches = ring.ToDictionary(b => b.Root);
         var links = new Dictionary<Talent, ImmutableArray<TalentBranch>>();
         for (int i = 0; i < ring.Length; i++)
+            links.Add(ring[i].Root, [ring[(i + ring.Length - 1) % ring.Length], ring[(i + 1) % ring.Length]]);
+
+        // A junction is the same purchase from either direction. Keep the two ring
+        // edges first so a complete circuit never depends on which crossings are open.
+        (Talent From, Talent To)[] crossings =
+        [
+            (Barb, VenomSac), (VenomSac, Blood), (Blood, Barb),
+            (Temper, BowStave), (Might, PickHead), (Haft, SmithArm), (Spearhead, Bodkin),
+            (RamHead, Fault), (Lint, Bandage), (Drill, Watchman), (Headsman, Scout),
+            (Blight, CurseSeal), (CrossCut, LampWick), (Flurry, BrassKnuckles),
+            (MilkFang, Snare), (Lancet, Parchment), (Alembic, Firebox),
+            (SoftSoles, BootKnife), (Mortar, Wax), (Arc, Static),
+            (Insight, DeepWell), (Spark, LampWick), (Tinder, WeaponSparks), (CopperRod, ChoirBoy),
+            (SandGlass, Resolve), (CopperPlate, Wire), (PageMark, CipherInk),
+            (DarkInk, Witness), (Alloy, Quiver), (Balance, Agility), (Gust, Archer),
+            (Nimble, Fleet), (FlankStep, Reflex), (Cleaver, Knucklebones),
+            (Wrestler, Vigor), (Pockets, Mail), (IronFrame, Lining), (Decree, HuntingBlind)
+        ];
+        foreach (var (from, to) in crossings)
         {
-            var previous = branches[ring[(i + ring.Length - 1) % ring.Length]];
-            var next = branches[ring[(i + 1) % ring.Length]];
-            links.Add(ring[i], [previous, next]);
+            links[from] = links[from].Add(branches[to]);
+            links[to] = links[to].Add(branches[from]);
         }
         return links;
     }

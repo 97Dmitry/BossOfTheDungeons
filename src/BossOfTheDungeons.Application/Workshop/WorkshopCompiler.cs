@@ -4,7 +4,7 @@ using static BossOfTheDungeons.Application.Workshop.WorkshopCatalog;
 
 namespace BossOfTheDungeons.Application.Workshop;
 
-public static class WorkshopCompiler
+public static partial class WorkshopCompiler
 {
     public static HallPack Compile(WorkshopSource source, string checksum) => Compile(source, checksum, true);
 
@@ -28,6 +28,7 @@ public static class WorkshopCompiler
         if (!halls.ContainsKey(source.Start))
             throw new InvalidDataException($"Стартовый зал «{source.Start}» не найден.");
 
+        var talents = CompileTalents(source.Tree, requirePaths);
         int transitionCount = 0;
         var compiled = ImmutableArray.CreateBuilder<Hall>(halls.Count);
         foreach (var hall in source.Halls)
@@ -54,19 +55,23 @@ public static class WorkshopCompiler
                 ValidateLabel(exit.Name, exit.Description, exit.Symbol, origin);
                 if (exit.Target != null) Resolve(halls, exit.Target, origin, "цель");
                 var reward = Resolve(rewards, exit.Reward, origin, "награда");
-                exits.Add(new(exit.Id, exit.Name, exit.Description, exit.Symbol, exit.Target, reward.Prize, reward.Info));
+                var talent = exit.Talent == null ? null : Resolve(talents, exit.Talent, origin, "талант");
+                exits.Add(new(exit.Id, exit.Name, exit.Description, exit.Symbol, exit.Target, reward.Prize, reward.Info, talent));
             }
             compiled.Add(new(hall.Id, hall.Name, hall.Description, hall.Symbol,
                 depth, conditions, roster.Enemies, exits.MoveToImmutable(), roster.Info));
         }
         if (requirePaths) ValidateRoutes(halls, source.Start);
-        return new HallPack(source.Id, source.Name, checksum, source.Start, compiled.MoveToImmutable());
+        var pack = new HallPack(source.Id, source.Name, checksum, source.Start, compiled.MoveToImmutable(),
+            source.Tree.Budget, [.. talents.Values]);
+        if (requirePaths && talents.Count != 0) ValidatePurchases(pack);
+        return pack;
     }
 
-    private static Dictionary<string, T> Index<T>(T[] items, Func<T, string> key, string section, int limit)
+    private static Dictionary<string, T> Index<T>(T[] items, Func<T, string> key, string section, int limit, int min = 1)
     {
-        if (items == null || items.Length < 1 || items.Length > limit)
-            throw new InvalidDataException($"{section}. Укажите от 1 до {limit} объектов.");
+        if (items == null || items.Length < min || items.Length > limit)
+            throw new InvalidDataException($"{section}. Укажите от {min} до {limit} объектов.");
         var result = new Dictionary<string, T>(StringComparer.Ordinal);
         for (int i = 0; i < items.Length; i++)
         {

@@ -30,6 +30,7 @@ internal sealed partial class WorkshopInspector(WorkshopSession session, Menu me
                 new("Вернуть правку", "R", Blocked: Editor.CanRedo ? null : "Нет отменённой правки."),
                 new("Сохранить копию", Color: Editor.Conflict ? Tone.Gold : Tone.Paper),
                 new("Перечитать файл"),
+                new("Таланты", $"T · {pack.Tree.Nodes.Length}", Tone.Teal),
                 new("К мастерской")
             ];
             string[] hints = [
@@ -44,6 +45,7 @@ internal sealed partial class WorkshopInspector(WorkshopSession session, Menu me
                 "Повторить отменённую правку.",
                 "Сохранить черновик в соседний файл и продолжить правку оригинала.",
                 "Снова открыть файл с диска. Несохранённые изменения и история правок пропадут.",
+                "Соберите группы талантов. Задайте цену, входы, исключения и привяжите таланты к выходам.",
                 "Закрыть редактор и вернуться к схеме залов."
             ];
             int choice = Pick($"Редактор · {pack.Name}", actions, i => new Panel
@@ -53,7 +55,7 @@ internal sealed partial class WorkshopInspector(WorkshopSession session, Menu me
                 { $"Вход · {HallName(pack.Start)}", Tone.Teal },
                 { $"Набор · {pack.Id}", Tone.Dim },
                 "E бой · F сохранить · X отменить · R вернуть · M к редактору"
-            }, selected);
+            }, selected, talents: 11);
             if (_home) continue;
             if (choice < 0 || choice == actions.Length - 1)
             {
@@ -83,6 +85,7 @@ internal sealed partial class WorkshopInspector(WorkshopSession session, Menu me
                     if (!Editor.Dirty || menu.Confirm("Перечитать набор?", "Несохранённые правки будут потеряны.", "Перечитать"))
                         Apply(session.Reload(), "Файл перечитан");
                     break;
+                case 11: BrowseTalents(); break;
             }
         }
     }
@@ -127,7 +130,7 @@ internal sealed partial class WorkshopInspector(WorkshopSession session, Menu me
     }
 
     private int Pick(string title, IReadOnlyList<Option> options, Func<int, Panel> details,
-        int selected = 0, Func<int, Portrait?>? aside = null)
+        int selected = 0, Func<int, Portrait?>? aside = null, int talents = -1)
     {
         while (Active)
         {
@@ -146,13 +149,14 @@ internal sealed partial class WorkshopInspector(WorkshopSession session, Menu me
                 Aside = aside,
                 Notice = warning,
                 CanHelp = false,
-                Shortcuts = [Key.E, Key.F, Key.X, Key.R, Key.M],
-                Footer = "↑↓ Enter [ ]  E бой F запись M меню Esc"
+                Shortcuts = talents >= 0 ? [Key.E, Key.F, Key.X, Key.R, Key.M, Key.T] : [Key.E, Key.F, Key.X, Key.R, Key.M],
+                Footer = talents >= 0 ? "T таланты  E бой  F запись  X R  Esc" : "↑↓ Enter [ ]  E бой F запись M меню Esc"
             };
             var (index, key) = menu.Select(() => page, selected, refresh: session.Poll);
             selected = index;
             switch (key)
             {
+                case Key.T: return talents;
                 case Key.E: TestRoute(); break;
                 case Key.F: Save(); break;
                 // After a history change or external reload, any nested index may

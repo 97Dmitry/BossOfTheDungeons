@@ -59,7 +59,9 @@ public sealed record HeroStats(
             if (item.RequiredPath == Ascendancy.None || item.RequiredPath == hero.Path) uniques |= item.Unique;
         var active = Sigils.Active(items, aura);
         bool Has(Sigil rune) => (active & rune) != 0;
-        var modifiers = items.SelectMany(i => i.Affixes.Append(i.Base)).ToLookup(m => m.Stat, m => m.Value);
+        var bonuses = items.SelectMany(i => i.Affixes.Append(i.Base));
+        if (!hero.Training.Modifiers.IsEmpty) bonuses = bonuses.Concat(hero.Training.Modifiers);
+        var modifiers = bonuses.ToLookup(m => m.Stat, m => m.Value);
         int Sum(ItemPropertyType stat) => modifiers[stat].Sum();
         int Bonus(Talent talent, int value) => hero.Has(talent) ? value : 0;
         bool Wears(Relic relic) => items.Any(i => i.Relic == relic);
@@ -94,7 +96,7 @@ public sealed record HeroStats(
         var chaos = dex / 2 + Sum(ItemPropertyType.ChaosResistance) + shelter
             + Bonus(Talent.Venom, 22) - (Wears(Relic.Cinder) ? 15 : 0) - hero.ResistancePenalty;
         if (Has(Sigil.Bastion)) magic += 12;
-        var defense = new Defense(hero.Has(Talent.Conduit) ? 0 : armor, Math.Min(75, magic), Math.Min(75, chaos));
+        var defense = new Defense(hero.Has(Talent.Conduit) ? 0 : Math.Max(0, armor), Math.Min(75, magic), Math.Min(75, chaos));
         int barrier = hero.Class switch
         {
             CharacterClassEnum.Mage => 12 + hero.Level * 2,

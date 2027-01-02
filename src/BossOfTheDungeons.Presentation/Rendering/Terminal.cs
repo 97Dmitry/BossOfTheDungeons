@@ -6,7 +6,7 @@ namespace BossOfTheDungeons.Presentation.Rendering;
 internal enum Key
 {
     Ignore, Up, Down, Left, Right, First, Last, ScrollUp, ScrollDown, Pick, Back, Help, Quit, Text, Erase, Delete,
-    E, F, R, X, C, M, N, T, G, U, Refresh
+    E, F, R, X, C, M, N, T, G, U, O, K, V, Refresh
 }
 
 internal readonly record struct Input(Key Key, int? Index = null, string? Text = null, int MaxScroll = 0, int Columns = 1)
@@ -34,6 +34,9 @@ internal readonly record struct Input(Key Key, int? Index = null, string? Text =
         "t" or "е" => new(Key.T),
         "g" or "п" => new(Key.G),
         "u" or "г" => new(Key.U),
+        "o" or "щ" or "map" => new(Key.O),
+        "k" or "л" or "links" => new(Key.K),
+        "v" or "м" or "available" => new(Key.V),
         "" or "enter" => new(Key.Pick),
         var text when int.TryParse(text, out int number) && number > 0 => new(Key.Pick, number - 1),
         _ => new(Key.Ignore)

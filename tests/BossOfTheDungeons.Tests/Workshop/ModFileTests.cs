@@ -24,7 +24,7 @@ public sealed class ModFileTests : IDisposable
         var pack = ModFile.Read(Example);
         var hall = Assert.Single(pack.Halls);
         Assert.Same(hall, pack.Start);
-        Assert.Equal(2, pack.Schema);
+        Assert.Equal(3, pack.Schema);
         Assert.Equal("fork", hall.Id);
         Assert.Equal("Часовой", hall.EncounterInfo.Name);
         Assert.Equal(EnemyKind.Guard, Assert.Single(hall.Enemies).Kind);
@@ -181,7 +181,7 @@ public sealed class ModFileTests : IDisposable
         var padded = json + new string(' ', remaining);
         Assert.Equal("two-doors", Read(padded).Id);
         Assert.Throws<InvalidDataException>(() => Read(padded + " "));
-        Assert.Throws<InvalidDataException>(() => Read("{\"schema\":2," + json[1..]));
+        Assert.Throws<InvalidDataException>(() => Read("{\"schema\":3," + json[1..]));
         Assert.Throws<InvalidDataException>(() => Read("null"));
         Assert.Throws<InvalidDataException>(() => Read(new string('[', 50)));
         var doc = Source();

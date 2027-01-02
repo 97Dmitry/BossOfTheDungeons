@@ -3,6 +3,7 @@ using BossOfTheDungeons.Application.Workshop;
 using BossOfTheDungeons.Cli.Multiplayer;
 using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Enemies;
+using BossOfTheDungeons.Domain.Heroes;
 using BossOfTheDungeons.Infrastructure.Workshop;
 using BossOfTheDungeons.Presentation.Campaigns;
 using BossOfTheDungeons.Presentation.Workshop;
@@ -118,12 +119,29 @@ internal static class WorkshopCommand
         Console.WriteLine("Противники");
         foreach (var (id, kind) in WorkshopCatalog.Enemies.OrderBy(p => p.Key, StringComparer.Ordinal))
             Console.WriteLine($"  {id,-12} {Bestiary.Get(kind).Name}");
+        Console.WriteLine("Эффекты талантов");
+        foreach (var branch in Talents.Branches)
+        {
+            Console.WriteLine($"  {branch.Name}");
+            foreach (var talent in branch.Nodes)
+            {
+                var node = Talents.Describe(talent);
+                Console.WriteLine($"    {WorkshopCatalog.EffectId(talent)} · {node.Name} · {node.Effect}");
+            }
+        }
     }
 
     private static void PrintRoute(HallPack pack)
     {
         Console.WriteLine($"Набор «{pack.Name}» ({pack.Id}) проверен. Схема {pack.Schema} · залов {pack.Halls.Length} · вход {pack.Start.Id}.");
         Console.WriteLine($"SHA-256 {pack.Checksum}");
+        if (!pack.Talents.IsEmpty) Console.WriteLine($"Очки талантов · {pack.Budget}");
+        foreach (var talent in pack.Talents)
+        {
+            Console.WriteLine($"  {talent.Id} · {WorkshopText.Offer(talent)}");
+            Console.WriteLine($"    {WorkshopText.Effect(talent)}");
+            Console.WriteLine($"    {WorkshopText.Requirements(talent)}");
+        }
         foreach (var hall in pack.Halls)
         {
             Console.WriteLine($"[{hall.Symbol}] {hall.Id} · {hall.Name} · {Dungeon.Region(hall.Depth)}");
@@ -134,6 +152,7 @@ internal static class WorkshopCommand
                 Console.WriteLine($"  [{exit.Symbol}] {exit.Id} · {exit.Name} → {exit.Target ?? "конец"}");
                 Console.WriteLine($"    {WorkshopText.Title(exit.RewardInfo)} · {WorkshopText.Prize(exit.Reward)}");
                 Console.WriteLine($"    {exit.RewardInfo.Description}");
+                if (exit.Talent is { } talent) Console.WriteLine($"    Талант · {talent.Id} · {WorkshopText.Offer(talent)}");
             }
         }
     }

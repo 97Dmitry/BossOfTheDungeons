@@ -70,6 +70,15 @@ public sealed class ClassBalanceTests
             Assert.Equal(0, hero.Points);
             learned.UnionWith(hero.Learned);
         }
+        foreach (var area in Talents.Areas)
+            foreach (var build in ClassBuilds.AreaPlans(area))
+            {
+                var hero = Campaign.Start("Сокол", area.Class, Start).Hero;
+                hero.GainExperience(10000);
+                foreach (var talent in build.Priorities) Assert.True(hero.Learn(talent), $"{build.Path}: {talent}");
+                Assert.Equal(0, hero.Points);
+                learned.UnionWith(hero.Learned);
+            }
         Assert.All(Talents.Branches, group => Assert.Contains(group.Root, learned.Union(ClassBuilds.Shared(CharacterClassEnum.Warrior))));
     }
 }

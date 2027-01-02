@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using BossOfTheDungeons.Domain.Battles;
+using BossOfTheDungeons.Domain.Workshop;
 
 namespace BossOfTheDungeons.Application.Workshop;
 
@@ -48,6 +49,7 @@ public sealed record WorkshopJournal(string PackId, int Schema, string Checksum,
             throw new InvalidDataException("Неверное число решений в журнале мастерской.");
 
         Hall? hall = pack.Start;
+        var progress = new WorkshopProgress(pack.Budget);
         for (int i = 0; i < Steps.Length; i++)
         {
             var step = Steps[i];
@@ -59,6 +61,7 @@ public sealed record WorkshopJournal(string PackId, int Schema, string Checksum,
                 continue;
             }
             var exit = hall.Exits.FirstOrDefault(e => e.Id == step.ExitId) ?? throw InvalidStep(i);
+            progress = progress.After(exit.Talent) ?? throw InvalidStep(i);
             hall = exit.Target == null ? null : pack.Find(exit.Target);
         }
     }

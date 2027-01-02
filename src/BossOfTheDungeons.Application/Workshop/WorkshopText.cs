@@ -18,6 +18,25 @@ public static class WorkshopText
         return string.Join(" · ", parts);
     }
 
+    public static string Effect(TalentSource node)
+    {
+        var effect = Talents.Describe(WorkshopCatalog.Effects[node.Effect]);
+        return $"«{effect.Name}» · {effect.Effect}";
+    }
+
+    public static string Offer(WorkshopTalent talent) =>
+        $"{talent.Group} · {talent.Name} · {talent.Cost} очк.";
+
+    public static string Requirements(WorkshopTalent talent)
+    {
+        string entry = talent.Parents.IsEmpty ? "Без условий" :
+            "Сначала изучите " + string.Join(" или ", talent.Parents.Select(p => $"«{p.Name}»"));
+        return talent.Excludes.IsEmpty ? entry :
+            entry + ". Исключает " + string.Join(", ", talent.Excludes.Select(p => $"«{p.Name}»"));
+    }
+
+    public static string Effect(WorkshopTalent talent) => Talents.Describe(talent.Effect).Effect;
+
     public static string Dangers(Hall hall) => hall.Hazards.IsEmpty ? "Без условий" :
         string.Join(", ", hall.Hazards.Select(h => Dungeon.Describe(h).Name));
 

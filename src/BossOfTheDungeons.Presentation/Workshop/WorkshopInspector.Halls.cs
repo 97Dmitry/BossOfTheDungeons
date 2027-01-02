@@ -184,13 +184,17 @@ internal sealed partial class WorkshopInspector
                 new("Название"), new("Описание"), new("Знак", door.Symbol),
                 new("Связать с залом", Color: Tone.Teal), new("Вставить новый зал"),
                 new("Изменить награду", reward.Symbol, Tone.Gold), new("Назначить награду"),
-                new("Своя копия награды"), new("Идентификатор"), new("Удалить выход", Color: Tone.Ember)
+                new("Своя копия награды"), new("Идентификатор"),
+                new("Талант", door.Talent is { } talent ? Source.Tree.Find(talent).Name : "Нет", Tone.Teal),
+                new("Удалить выход", Color: Tone.Ember)
             ];
             string[] hints = [
                 door.Name, door.Description, door.Symbol, "Выберите зал или завершите здесь маршрут.",
                 "Добавить зал за этой дверью. Из него можно будет попасть туда, куда дверь ведёт сейчас.",
                 "Правка общей награды затронет все связанные выходы.", "Выбрать награду из списка.",
-                "Изменить награду только за этот выход.", door.Id, "Дверь исчезнет со схемы. Сами залы останутся."
+                "Изменить награду только за этот выход.", door.Id,
+                door.Talent is { } key ? WorkshopText.Effect(Source.Tree.Find(key)) : "Добавить талант к награде за этот выход.",
+                "Дверь исчезнет со схемы. Сами залы останутся."
             ];
             selected = Pick($"Выход · {door.Name}", options, i =>
             {
@@ -214,7 +218,8 @@ internal sealed partial class WorkshopInspector
                 case 6: BrowseRewards(h, e); break;
                 case 7: if (Apply(Editor.AddReward(h, e))) EditReward(Source.Rewards.Length - 1); break;
                 case 8: EditText("Идентификатор выхода", door.Id, 32, x => Editor.SetExit(h, e, door with { Id = x })); break;
-                case 9:
+                case 9: ChooseExitTalent(h, e); break;
+                case 10:
                     if (menu.Confirm("Удалить выход?", door.Name, "Удалить") && Apply(Editor.RemoveExit(h, e))) return;
                     break;
                 default: return;

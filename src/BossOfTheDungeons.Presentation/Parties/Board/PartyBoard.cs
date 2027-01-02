@@ -121,7 +121,7 @@ public sealed partial class PartyBoard : IPartyBoard
     private static Panel Terms(PartyCampaign run, int seat, PartyDecision decision)
     {
         if (decision is PartyDecision.Passage passage)
-            return WorkshopTerms(run.CurrentHall!.Exits.Single(e => e.Id == passage.ExitId));
+            return WorkshopTerms(run, run.CurrentHall!.Exits.Single(e => e.Id == passage.ExitId));
         // Only the recipient may see a comparison against their gear.
         if (decision is PartyDecision.OfferGift gift)
         {
@@ -204,7 +204,8 @@ public sealed partial class PartyBoard : IPartyBoard
         }
         if (run.CurrentHall is { } hall)
             return run.State == CampaignState.Crossroads && seat == run.Leader
-                ? [.. hall.Exits.Select(e => new BoardChoice($"exit:{e.Id}", $"[{e.Symbol}] {e.Name}",
+                ? [.. hall.Exits.Where(e => run.WorkshopProgress.Blocked(e.Talent) == null)
+                    .Select(e => new BoardChoice($"exit:{e.Id}", $"[{e.Symbol}] {e.Name}",
                     new PartyDecision.Passage(seat, hall.Id, e.Id)))] : [];
         var choices = new List<BoardChoice>();
         if (seat == run.Leader) choices.AddRange(Routes(run, seat));

@@ -211,4 +211,27 @@ public sealed class WorkshopInspectorTests : IDisposable
             return Read(page, selected, scroll, editing);
         }
     }
+
+    [Theory]
+    [InlineData(42, 16, true)]
+    [InlineData(75, 24, false)]
+    public void TheAuthorCanPutALessonOnTheFirstDoorWithoutEditingJson(int width, int height, bool ascii)
+    {
+        var session = ModFile.Edit(FileName, 37);
+        var terminal = new ScriptedTerminal(
+            "t", "1", "3", "2", "1", "1", "Заклёпка", "2", "bolt", "4", "2", "7", "1", "0", "m", "f", "q")
+        { Width = width, Height = height, Ascii = ascii };
+        WorkshopScreen.Open(session, new Menu(terminal), edit: true);
+
+        Assert.Equal(0, terminal.Remaining);
+        Assert.Null(session.Editor!.Error);
+        Assert.False(session.Editor.Dirty);
+        var pack = ModFile.Read(FileName);
+        Assert.Equal(3, pack.Budget);
+        var node = pack.Start.Exits[0].Talent!;
+        Assert.Equal(("bolt", "Заклёпка", 2), (node.Id, node.Name, node.Cost));
+        Assert.Null(pack.Start.Exits[1].Talent);
+        Assert.Contains(terminal.Frames, frame => frame.Contains("Заклёпка") && frame.Contains("bolt"));
+        Assert.All(terminal.Frames, frame => Assert.All(frame.Split('\n'), line => Assert.True(line.Length < width)));
+    }
 }

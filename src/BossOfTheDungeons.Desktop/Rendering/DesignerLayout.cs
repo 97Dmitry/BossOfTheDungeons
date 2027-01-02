@@ -1,4 +1,5 @@
 using BossOfTheDungeons.Application.Workshop;
+using BossOfTheDungeons.Desktop.Play;
 using Microsoft.Xna.Framework;
 
 namespace BossOfTheDungeons.Desktop.Rendering;
@@ -12,7 +13,31 @@ internal static class DesignerLayout
     public static Rectangle Save => new(755, 18, 226, 49);
     public static Rectangle PlayTrial => new(991, 18, 213, 49);
     public static Rectangle Back => new(1214, 18, 201, 49);
-    public static Rectangle Tab(int i) => new(876 + 109 * i, 101, 104, 45);
+    public const int TabCount = 6;
+    public static Rectangle Tab(int i) => new(876 + 91 * i, 101, 87, 45);
+    public static Rectangle TalentCard(int column, int index, int count) =>
+        new(28 + column * 281, 391 + (index * 2 - count + 1) * 47, 237, 78);
+    public static IEnumerable<(TalentSource Node, Rectangle Box)> TalentCards(HallDesigner desk)
+    {
+        if (desk.EditingGroups && desk.SelectedGroup is { } group)
+        {
+            int index = 0;
+            foreach (var member in desk.Tree.Nodes.Where(n => n.Group == group.Id).Take(12))
+            {
+                yield return (member, TalentCard(index % 3, index / 3, 4));
+                index++;
+            }
+            yield break;
+        }
+        if (desk.SelectedTalent is not { } node) yield break;
+        yield return (node, TalentCard(1, 0, 1));
+        for (int i = 0; i < node.Parents.Length; i++)
+            yield return (desk.Tree.Find(node.Parents[i]), TalentCard(0, i, node.Parents.Length));
+        var children = desk.Tree.ChildrenOf(node.Id).Take(4).ToArray();
+        for (int i = 0; i < children.Length; i++)
+            yield return (children[i], TalentCard(2, i, children.Length));
+    }
+
     public static Rectangle Row(int index, int count)
     {
         int spacing = Math.Min(52, 468 / count);

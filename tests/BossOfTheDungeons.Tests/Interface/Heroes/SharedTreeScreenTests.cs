@@ -61,12 +61,13 @@ public sealed class SharedTreeScreenTests
         foreach (var kind in Enum.GetValues<CharacterClassEnum>())
         {
             var run = Campaign.Start("Весна", kind, 37);
-            var terminal = Open(run, width, height, "d", "d", "d", "d", "6", "d", "0", "q");
+            int[] sizes = [6, 6, 7, 7, 6, .. Enumerable.Repeat(5, 8)];
+            var terminal = Open(run, width, height, [.. Enumerable.Repeat("d", sizes.Length - 1), "5", "d", "0", "q"]);
             Assert.Contains("Общие таланты", terminal.Frames[0]);
             Assert.Contains("←→ раздел", terminal.Frames[0]);
             Assert.Contains("R сброс", terminal.Frames[0]);
             int index = 0, section = 0;
-            foreach (int count in new[] { 6, 6, 7, 7, 6 })
+            foreach (int count in sizes)
             {
                 Assert.Contains($"1–{count}", terminal.Frames[section]);
                 for (int number = 1; number <= count; number++)
@@ -74,9 +75,9 @@ public sealed class SharedTreeScreenTests
                 section++;
             }
             Assert.Equal(Talents.Branches.Length, index);
-            Assert.Contains(Talents.Branches[^1].Name, terminal.Frames[5]);
-            Assert.Contains(Talents.Branches[0].Name, terminal.Frames[6]);
-            Assert.Contains("1/5", terminal.Frames[7]);
+            Assert.Contains(Talents.Branches[^1].Name, terminal.Frames[^3]);
+            Assert.Contains(Talents.Branches[0].Name, terminal.Frames[^2]);
+            Assert.Contains("1/13", terminal.Frames[^1]);
             Assert.Empty(run.History);
             Assert.Equal(1, run.Hero.Points);
             var first = Talents.Branches[7];

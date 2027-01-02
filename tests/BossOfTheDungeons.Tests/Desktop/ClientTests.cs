@@ -2,6 +2,7 @@ using BossOfTheDungeons.Desktop;
 using BossOfTheDungeons.Desktop.Play;
 using BossOfTheDungeons.Desktop.Rendering;
 using BossOfTheDungeons.Tests.Interface;
+using BossOfTheDungeons.Tests.Simulation;
 using Point = Microsoft.Xna.Framework.Point;
 using Rectangle = Microsoft.Xna.Framework.Rectangle;
 using Microsoft.Xna.Framework.Input;
@@ -89,6 +90,53 @@ public class ClientTests
         game.Select(1);
         Assert.NotNull(game.Preview);
         Assert.DoesNotContain("Поджог", game.Choices[game.Selected].Hint);
+    }
+
+    [Fact]
+    public void TheTerminalCanUseAShortcutOpenedInMonoGameAndKeepTheRootForLater()
+    {
+        var directory = Directory.CreateTempSubdirectory("botd-talents-");
+        try
+        {
+            var store = new SaveStore(Path.Combine(directory.FullName, "game.sqlite"));
+            var camp = EchoCheckpoint.Before(17);
+            Assert.True(camp.Play(new Decision.Refund()));
+            foreach (var id in new[] { Talent.Might, Talent.Edge, Talent.Crusher })
+                Assert.True(camp.Play(new Decision.Learn(id)));
+            store.Write(camp);
+
+            void LearnInWindow(Talent id)
+            {
+                using var session = CampaignSession.Open(store);
+                var game = new Journey(session, -1);
+                game.Select(game.Choices.ToList().FindIndex(c => c.Name == "Таланты"));
+                game.Confirm();
+                game.Select(game.Choices.ToList().FindIndex(c => c.Order == new Decision.Learn(id)));
+                game.Confirm();
+                if (game.Screen == Screen.Confirmation)
+                {
+                    game.Select(1);
+                    game.Confirm();
+                }
+                Assert.True(game.Run!.Hero.Has(id));
+            }
+
+            LearnInWindow(Talent.Meteor);
+            var terminal = new ScriptedTerminal("1", "3", "g", "Зубчатая", "enter", "enter", "q");
+            Assert.Equal(0, new Game(new Menu(terminal), store, null).Run());
+            var after = store.Read()!;
+            Assert.True(after.Hero.Has(Talent.SawEdge));
+            Assert.False(after.Hero.Has(Talent.Temper));
+
+            LearnInWindow(Talent.Temper);
+            var final = store.Read()!;
+            Assert.Equal(camp.AttemptId, final.AttemptId);
+            Assert.True(final.Hero.Has(Talent.SawEdge));
+            Assert.True(final.Hero.Has(Talent.Temper));
+            Assert.Equal(camp.Hero.Points - 3, final.Hero.Points);
+            Assert.Equal(camp.History.Count + 3, final.History.Count);
+        }
+        finally { directory.Delete(recursive: true); }
     }
 
     [Theory]

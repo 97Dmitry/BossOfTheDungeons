@@ -56,7 +56,8 @@ internal readonly record struct CombatCue(Cue Sound, string Text, float At = 0, 
     internal static CombatCue Fallen(string hero) => new(Cue.Bell, $"{hero} · звон по павшему", Heavy: true);
 
     public static string Summary(IEnumerable<BattleEvent> events, IReadOnlyList<Enemy> enemies) =>
-        Summary(events.Select(e => new PartyEvent(0, 0, e)), enemies, _ => "Герой");
+        // The solo report already lists Guard alongside the changes to the hero's resources.
+        Summary(events.Where(e => e.Kind != EventKind.Guard).Select(e => new PartyEvent(0, 0, e)), enemies, _ => "Герой");
 
     public static string Summary(IEnumerable<PartyEvent> events, IReadOnlyList<Enemy> enemies, Func<int, string> hero)
     {

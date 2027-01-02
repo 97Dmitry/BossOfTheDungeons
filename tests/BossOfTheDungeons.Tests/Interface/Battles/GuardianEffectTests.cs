@@ -57,7 +57,9 @@ public sealed class GuardianEffectTests
         var effect = Assert.Single(result.Events, e => e.Kind == EventKind.PathEffect);
         Assert.Equal(0, effect.Amount);
         Assert.Null(effect.ProtectedSeat);
-        Assert.Contains("перехват потрачен", CombatCue.Summary(result.Events, before.Enemies));
+        var summary = CombatCue.Summary(result.Events, before.Enemies);
+        Assert.Contains("перехват потрачен", summary);
+        Assert.DoesNotContain("Герой · защита", summary);
         Assert.Equal([2, 2], result.Events.Where(e => e.Kind == EventKind.EnemyStrike).Select(e => e.Amount));
     }
 

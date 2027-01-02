@@ -92,7 +92,13 @@ internal sealed partial class Journey
                 CombatCue.Summary(turn.Result.Events, before.Enemies);
             int periodic = turn.Result.Events.Where(e => e.Kind == EventKind.Ailment).Sum(e => e.Amount);
             if (periodic > 0) detail += $" Урон от состояний {periodic}.";
-            if (forecast != null) detail += $" Прогноз · {Changes(before, forecast.Next)}.";
+            string Prediction(Command command, Forecast predicted)
+            {
+                string guard = command.Kind == ActionKind.Guard
+                    ? $" {GuardHint(review.Hero, combat.Stats, before.Enemies, predicted.Events, party: false)}." : "";
+                return $"Прогноз · {Changes(before, predicted.Next)}.{guard}";
+            }
+            if (forecast != null) detail += " " + Prediction(turn.Command, forecast);
             if (review.Defeat is { } defeat && defeat.Fatal == turn)
             {
                 var cause = defeat.Cause;
@@ -116,8 +122,8 @@ internal sealed partial class Journey
                 var row = recorded with { Practice = new(review, i, command) };
                 if (command == turn.Command) return row;
                 string target = command.TargetsEnemy() ? $" → {before.Enemies[command.Target].Name}" : "";
-                string alternative = $"Вариант · {Name(command)}{target}. Прогноз · " +
-                    $"{Changes(before, combat.Preview(command)!.Next)}. В повторе вы увидите исходный ход.";
+                string alternative = $"Вариант · {Name(command)}{target}. " +
+                    $"{Prediction(command, combat.Preview(command)!)} В повторе вы увидите исходный ход.";
                 return row with { Detail = alternative };
             });
         });

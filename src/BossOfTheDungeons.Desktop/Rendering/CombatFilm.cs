@@ -162,7 +162,7 @@ internal class CombatFilm
             {
                 EventKind.Braced => clip.Target,
                 EventKind.EnemyMove or EventKind.Slowed when clip.Move == Move.Slow => clip.Target,
-                EventKind.EnemyStrike or EventKind.Wound or EventKind.WoundDamage or EventKind.Wave or
+                EventKind.EnemyStrike or EventKind.PathEffect or EventKind.Wound or EventKind.WoundDamage or EventKind.Wave or
                     EventKind.Collapse or EventKind.Prayer or EventKind.Guard or EventKind.Flask or
                     EventKind.Barrier or EventKind.Leech or EventKind.Empowered or EventKind.Revived => beat.Hero,
                 _ => (uint)e.Subject < EnemyCount ? e.Subject : clip.Target

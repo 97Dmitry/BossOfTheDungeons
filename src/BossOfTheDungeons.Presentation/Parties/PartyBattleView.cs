@@ -143,6 +143,9 @@ internal static class PartyBattleView
         }
         else
         {
+            if (action.Kind == ActionKind.Guard &&
+                PathEffectText.OnGuard(battle.Heroes[seat], battle.StatsFor(seat).HasShield, party: true) is { } condition)
+                panel.Add(condition, Tone.Teal);
             Events(panel, turn.Next, turn.Events);
             for (int n = 0; n < battle.Enemies.Count; n++)
                 if (battle.Enemies[n].Health != turn.Next.Enemies[n].Health)
@@ -155,7 +158,7 @@ internal static class PartyBattleView
 
     internal static void Events(Panel panel, PartyBattle battle, IReadOnlyList<PartyEvent> events)
     {
-        foreach (var (time, seat, e) in events)
+        foreach (var (time, seat, e) in BattleLog.Entries(events, entry => entry.Event))
         {
             string at = TacticalInfo.Time(time);
             string hero = $"Герой {seat + 1}";
@@ -164,6 +167,11 @@ internal static class PartyBattleView
             {
                 panel.Add($"{at} · Герой {e.Owner + 1} → {hero}", Tone.Teal);
                 panel.Add($"{Skill.Get(e.Skill).Name} · {(e.Skill == SkillId.Bandage ? "жизнь" : "барьер")} +{e.Amount}", Tone.Green);
+            }
+            else if (e.Kind == EventKind.PathEffect)
+            {
+                string who = e.ProtectedSeat is int ally ? $"{hero} прикрывает героя {ally + 1}" : hero;
+                panel.Add($"{at} · {who} · {foe} · {PathEffectText.Describe(e.Source, e.Amount)}", Tone.Teal);
             }
             else if (e.Kind == EventKind.Braced)
                 panel.Add($"{at} · Щит к щиту · {battle.Heroes[seat].Name} и {battle.Heroes[e.Subject].Name} · по {e.Amount} м.", Tone.Teal);

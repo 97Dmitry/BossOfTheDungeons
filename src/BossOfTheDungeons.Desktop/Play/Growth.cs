@@ -98,21 +98,35 @@ internal static class Growth
                 var node = Talents.Describe(path);
                 var item = Uniques.For(path);
                 string sources = string.Join(", ", MonsterLoot.SourcesFor(path).Select(kind => Bestiary.Get(kind).Name));
-                return new Choice(node.Name, $"{node.Effect} Добыча · {item.Name}. {item.Effect} Где искать · {sources}.",
-                    Order: new Decision.Specialize(path),
-                    Confirmation: $"Выбрать путь «{node.Name}»? Сменить его можно только в новом походе.");
+                var nodes = PathTalents.For(path);
+                string overview = $"{node.Effect} Добыча · {item.Name}. {item.Effect} Где искать · {sources}.";
+                return Choice.Cycle(Enumerable.Range(0, nodes.Length + 1).ToArray(), 0, "Таланты подкласса", page =>
+                {
+                    string detail = overview;
+                    if (page > 0)
+                    {
+                        var id = nodes[page - 1];
+                        var branch = PathTalents.Branches(path).Single(b => b.Nodes.Contains(id));
+                        var lesson = PathTalents.Describe(id);
+                        var other = PathTalents.Excludes(id);
+                        detail = $"{branch.Name} · {page}/{nodes.Length}. {lesson.Name} · {lesson.Effect}";
+                        if (other != Discipline.None) detail += $" Альтернатива — «{PathTalents.Describe(other).Name}».";
+                        if (branch.Advice.Length > 0) detail += " " + branch.Advice;
+                    }
+                    return new Choice(node.Name, detail, Order: new Decision.Specialize(path),
+                        Confirmation: $"Выбрать путь «{node.Name}»? Сменить его можно только в новом походе.");
+                });
             }).ToArray());
         var choices = PathTalents.For(hero.Path).Select(id =>
         {
-            var node = PathTalents.Describe(id);
-            string detail = $"Свободных очков {hero.PathPoints}. {node.Effect}";
-            if (TalentPreview.Caution(hero, id) is { } caution) detail += " " + caution;
-            return new Choice(node.Name, detail, PathTalents.Blocked(hero, id), new Decision.Train(id));
+            var lesson = PathPreview.Inspect(hero, id);
+            return new Choice(lesson.Name, lesson.Detail, lesson.Blocked, new Decision.Train(id),
+                Confirmation: lesson.Confirmation);
         });
-        string question = $"Вернуть очки пути за {PathTalents.RefundPrice} золота? Подкласс сохранится.";
-        return new(Screen.Path, Talents.Describe(hero.Path).Name, [.. choices,
-            new("Сбросить очки", question, hero.Disciplines.Count == 0 ? "Нет вложенных очков." :
-                EquipmentMenu.Shortfall(hero.Gold, PathTalents.RefundPrice), new Decision.RefundPath(), Confirmation: question)]);
+        var refund = PathRefund.Inspect(hero);
+        string title = $"{Talents.Describe(hero.Path).Name} · очков {hero.PathPoints}";
+        return new(Screen.Path, title, [.. choices,
+            new("Сбросить очки", refund.Detail, refund.Blocked, new Decision.RefundPath(), Confirmation: refund.Detail)]);
     }
 
     public static Choice Switch(Character hero)

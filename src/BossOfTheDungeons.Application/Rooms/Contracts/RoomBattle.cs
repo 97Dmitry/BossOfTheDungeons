@@ -15,7 +15,11 @@ public sealed record RoomHero(int Seat, string Name, CharacterClassEnum Class, i
 public sealed record RoomEnemy(int Index, string Name, EnemyKind Kind, int Health, int MaxHealth,
     int Phase, float Initiative, int Readiness, bool Blocking, RoomEffect[] Effects);
 public sealed record RoomEvent(int Time, int Seat, EventKind Kind, int Subject, int Amount,
-    Status? Status, SkillId Skill, bool Critical, int? Owner, Move? ExecutedMove = null);
+    Status? Status, SkillId Skill, bool Critical, int? Owner, Move? ExecutedMove = null)
+{
+    public Discipline Source { get; init; }
+    public int? ProtectedSeat { get; init; }
+}
 public sealed record RoomBattle(int Depth, int Round, int Time, int? ActiveSeat, RoomHero[] Heroes,
     RoomEnemy[] Enemies, RoomEvent[] Events, bool Atlas, bool Trial, District? District)
 {
@@ -41,11 +45,30 @@ public sealed record RoomBattle(int Depth, int Round, int Time, int? ActiveSeat,
                 Enum.IsDefined(e.Kind) && e.Name == Bestiary.Get(e.Kind).Name && e.Phase is >= 1 and <= 3 &&
                 e.MaxHealth > 0 && e.Health >= 0 && e.Health <= e.MaxHealth && ValidEffects(e.Effects)).All(ok => ok) &&
             ValidCoordination() &&
-            Events is { Length: <= 48 } && Events.All(e => e != null && Enum.IsDefined(e.Kind) &&
+            Events is { Length: <= 48 } && Events.All(e => e != null && Enum.IsDefined(e.Kind) && ValidEffect(e) &&
                 (e.Kind != EventKind.Braced || (uint)e.Seat < Heroes.Length &&
                     (uint)e.Subject < Heroes.Length && e.Seat != e.Subject && e.Amount == BracePlan.ManaCost) &&
                 Enum.IsDefined(e.Skill) && (e.ExecutedMove == null || Enum.IsDefined(e.ExecutedMove.Value)) &&
                 (e.Status == null || Enum.IsDefined(e.Status.Value)));
+    }
+
+    private bool ValidEffect(RoomEvent entry)
+    {
+        if (entry.Kind != EventKind.PathEffect)
+            return entry.Source == Discipline.None && entry.ProtectedSeat == null;
+        if ((uint)entry.Seat >= Heroes.Length || entry.Owner != entry.Seat ||
+            (uint)entry.Subject >= Enemies.Length || entry.Status != null || entry.ExecutedMove != null ||
+            entry.Skill != SkillId.Basic || entry.Critical) return false;
+        if (entry.ProtectedSeat is { } partner && ((uint)partner >= Heroes.Length || partner == entry.Seat ||
+            entry.Source is not (Discipline.Intercept or Discipline.StandFirm))) return false;
+        return entry.Source switch
+        {
+            Discipline.Intercept or Discipline.StandFirm => entry.Amount >= 0,
+            Discipline.ShieldRim or Discipline.IronRim or Discipline.Aftershock => entry.Amount > 0,
+            Discipline.ShieldHook => entry.Amount == 1,
+            Discipline.Relief or Discipline.LightningRod or Discipline.Thunderclap => entry.Amount is 1 or 2,
+            _ => false
+        };
     }
 
     private bool ValidCoordination()
@@ -106,7 +129,8 @@ public sealed record RoomBattle(int Depth, int Round, int Time, int? ActiveSeat,
             var move = entry.Kind == EventKind.EnemyStrike && enemyMove is { } source && source.Subject == entry.Subject
                 ? source.ExecutedMove : entry.ExecutedMove;
             yield return new(time, seat, entry.Kind, entry.Subject, entry.Amount, entry.Status,
-                skill, entry.Critical, entry.Owner, move);
+                skill, entry.Critical, entry.Owner, move)
+            { Source = entry.Source, ProtectedSeat = entry.ProtectedSeat };
         }
     }
 }

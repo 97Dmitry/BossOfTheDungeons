@@ -14,6 +14,7 @@ internal sealed class GrowthPainter(BattlePainter actors, Canvas c)
         var option = game.Choices[game.Selected];
         if (game.Run?.Hero is not { } hero) return false;
         if (game.Screen == Screen.Talents) TalentMap.Draw(c, game);
+        else if (DisciplineMap.Visible(game)) DisciplineMap.Draw(c, game, hero);
         else if (game.Screen == Screen.Path || game.Screen == Screen.Hero && hero.Path != Ascendancy.None)
         {
             var path = option.Order is Decision.Specialize pick ? pick.Path : hero.Path;

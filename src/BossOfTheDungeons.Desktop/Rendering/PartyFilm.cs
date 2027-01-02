@@ -40,10 +40,10 @@ internal sealed class PartyFilm(RoomBattle? before, RoomBattle battle)
             if ((uint)e.Subject >= battle.Enemies.Length && e.Kind is EventKind.Strike or EventKind.EnemyStrike or
                 EventKind.EnemyMove or EventKind.Interrupted or EventKind.EnemyBlocked or EventKind.Reaction or
                 EventKind.Death or EventKind.Afflicted or EventKind.Ailment or EventKind.Harvest or
-                EventKind.Reflection or EventKind.Execution or EventKind.Explosion) continue;
+                EventKind.Reflection or EventKind.Execution or EventKind.Explosion or EventKind.PathEffect) continue;
             var entry = new BattleEvent(e.Kind, e.Subject, e.Amount, e.Status, e.Critical, e.Skill,
                 ExecutedMove: e.ExecutedMove)
-            { Owner = e.Owner };
+            { Owner = e.Owner, Source = e.Source, ProtectedSeat = e.ProtectedSeat };
             list.Add(new(entry, ~e.Seat));
         }
         return [.. list];

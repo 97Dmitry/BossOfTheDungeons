@@ -24,9 +24,13 @@ internal sealed class FeedbackTrack(Action<Cue> emit)
             string? name = (uint)e.Subject < film.EnemyCount ? film.Actor(e.Subject).Name : null;
             var hero = film.Actor(mark.Target < 0 ? mark.Target : -1).Name;
             if (e.Kind == EventKind.Braced) hero = $"{film.Actor(mark.Origin.Actor).Name} и {hero}";
-            var cue = e.Kind == EventKind.Death && mark.Target < 0
-                ? CombatCue.Fallen(hero)
-                : CombatCue.Describe(e.Kind, e.Status, name, hero, e.Amount, e.Critical);
+            var cue = e.Kind switch
+            {
+                EventKind.Death when mark.Target < 0 => CombatCue.Fallen(hero),
+                EventKind.PathEffect => CombatCue.PathEffect(e, hero,
+                    e.ProtectedSeat is int ally && (uint)ally < -film.First ? film.Actor(~ally).Name : null),
+                _ => CombatCue.Describe(e.Kind, e.Status, name, hero, e.Amount, e.Critical)
+            };
             if (cue is { } hit)
                 _marks.Add(hit with
                 {

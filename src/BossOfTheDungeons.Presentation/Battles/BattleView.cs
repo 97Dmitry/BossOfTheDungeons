@@ -166,8 +166,13 @@ internal sealed class BattleView
             string barrier = battle.Barrier != after.Barrier ? $"   Барьер {battle.Barrier} → {after.Barrier}" : "";
             panel.Add($"{life}{barrier}   Мана {battle.Mana} → {after.Mana}",
                 after.Life < battle.Life ? Tone.Red : Tone.Teal, $"{life}  Б {after.Barrier}  М {after.Mana}");
+            if (action.Kind == ActionKind.Guard &&
+                PathEffectText.OnGuard(Hero, combat.Stats.HasShield, party: false) is { } condition)
+                panel.Add(condition, Tone.Teal);
             foreach (var e in turn.Events)
             {
+                if (e.Kind == EventKind.PathEffect)
+                    panel.Add($"{after.Enemies[e.Subject].Name} · {PathEffectText.Describe(e.Source, e.Amount)}", Tone.Teal);
                 if (e.Kind == EventKind.Purge) panel.Add($"Чистильщик снимет раны у врагов. Всего — {e.Amount}.", Tone.Red);
                 if (e.Kind == EventKind.Antidote) panel.Add($"Противоядие · расход доз яда — {e.Amount}.", Tone.Teal);
                 if (e.Kind is EventKind.WoundSpent or EventKind.CopiedPoison || e is { Kind: EventKind.Extend, Status: Status.Burn })

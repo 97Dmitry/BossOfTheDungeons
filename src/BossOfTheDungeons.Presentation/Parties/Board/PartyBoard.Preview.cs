@@ -159,17 +159,19 @@ public sealed partial class PartyBoard
             case Decision.Specialize path:
                 details.Add(Talents.Describe(path.Path).Effect);
                 details.Add("До конца похода сменить подкласс нельзя.");
+                PathScreen.Branches(details, path.Path);
                 break;
             case Decision.Train train:
-                details.Add(PathTalents.Describe(train.Choice).Effect);
-                if (TalentPreview.Caution(hero, train.Choice) is { } warning) details.Add(warning);
+                var preview = PathPreview.Inspect(hero, train.Choice);
+                details.Title(preview.Branch);
+                preview.Append(details);
                 Learn(hero.PreviewLearning(train.Choice)!);
                 break;
             case Decision.Refund:
                 details.Add($"Сбросятся все общие таланты. Развитие подкласса сохранится. Очков к возврату · {hero.Learned.Count}.");
                 break;
             case Decision.RefundPath:
-                details.Add($"Сбросятся все таланты подкласса. Сам подкласс и общие таланты сохранятся. Очков к возврату · {hero.Disciplines.Count}.");
+                PathRefund.Inspect(hero).Append(details);
                 break;
             case Decision.Carry keepsake:
                 details.Add(Keepsakes.Describe(keepsake.Keepsake).Effect);

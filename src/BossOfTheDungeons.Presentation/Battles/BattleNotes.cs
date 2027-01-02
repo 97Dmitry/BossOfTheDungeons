@@ -4,7 +4,7 @@ namespace BossOfTheDungeons.Presentation.Battles;
 // the player moves the cursor, without altering the strip or starting a timer.
 internal static class BattleNotes
 {
-    private enum Priority { Fallen, Phase, Death, Interrupt, Block, Fire, Hit }
+    private enum Priority { Fallen, Phase, Death, Interrupt, Path, Block, Fire, Hit }
     private readonly record struct Note(Priority Priority, string Text, Tone Color);
 
     public static Line? Solo(Battle battle, PlayedTurn? turn)
@@ -12,8 +12,9 @@ internal static class BattleNotes
         if (turn == null && (battle.HeroActions != 0 || battle.Drank)) return null;
         var events = turn?.Result.Events ?? battle.OpeningEvents;
         // The solo result already reports the attack, guard and net life/barrier deltas.
-        return Summary(events.Select(e => Describe(e.Kind, e.Status,
-            e.Subject >= 0 ? battle.Enemies[e.Subject].Name : null, "Вы")));
+        return Summary(events.Select(e => e.Kind == EventKind.PathEffect
+            ? new Note(Priority.Path, PathEffectText.Describe(e.Source, e.Amount), Tone.Teal)
+            : Describe(e.Kind, e.Status, e.Subject >= 0 ? battle.Enemies[e.Subject].Name : null, "Вы")));
     }
 
     public static Line? Party(RoomBattle battle)
@@ -31,6 +32,10 @@ internal static class BattleNotes
                 EventKind.EnemyStrike when foe != null => new(Priority.Hit, $"Удар · {foe} → {hero} · {e.Amount}", Tone.Red),
                 EventKind.Strike when foe != null => new(Priority.Hit, $"Удар · {foe} −{e.Amount}", Tone.Teal),
                 EventKind.Guard => new(Priority.Block, $"Защита · {hero}", Tone.Blue),
+                EventKind.PathEffect when e.ProtectedSeat is int ally => new(Priority.Path,
+                    $"Г{e.Seat + 1} прикрывает Г{ally + 1} · {PathEffectText.Describe(e.Source, e.Amount)}", Tone.Teal),
+                EventKind.PathEffect => new(Priority.Path,
+                    $"Г{e.Seat + 1} · {PathEffectText.Describe(e.Source, e.Amount)}", Tone.Teal),
                 EventKind.Braced => new(Priority.Block, $"Щит к щиту · Г{e.Seat + 1} и Г{e.Subject + 1} · по {e.Amount} маны", Tone.Teal),
                 _ => Describe(e.Kind, e.Status, foe, hero)
             };

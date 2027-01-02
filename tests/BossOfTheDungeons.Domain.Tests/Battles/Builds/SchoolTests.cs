@@ -7,6 +7,14 @@ namespace BossOfTheDungeons.Tests.Battles;
 public sealed class SchoolTests
 {
     [Theory]
+    [InlineData(Overhand, "−0,15")]
+    [InlineData(Pavise, "−0,08")]
+    public void TheInitiativePenaltyShowsOnlyTheMinusSign(Talent talent, string amount)
+    {
+        Assert.Contains($"{amount} к инициативе", Talents.Describe(talent).Effect);
+    }
+
+    [Theory]
     [InlineData(false, false)]
     [InlineData(true, false)]
     [InlineData(false, true)]

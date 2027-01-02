@@ -5,7 +5,7 @@ namespace BossOfTheDungeons.Tests.Progression;
 public sealed class PathTalentTests
 {
     [Fact]
-    public void EveryPathOffersThreeBranchesAndSixWaysToSpendFourPoints()
+    public void EveryPathOffersThreeBranchesAndOnlyLegalFourPointAllocations()
     {
         var seen = new HashSet<Discipline>();
         var paths = new HashSet<Ascendancy>();
@@ -17,41 +17,42 @@ public sealed class PathTalentTests
                 Assert.True(paths.Add(path));
                 Assert.NotEqual(Talents.Describe(Ascendancy.None), Talents.Describe(path));
                 var choices = PathTalents.For(path);
-                Assert.Equal(6, choices.Length);
+                var branches = PathTalents.Branches(path);
+                Assert.Equal(3, branches.Length);
+                Assert.All(branches, b => Assert.Equal(path == Ascendancy.Guardian ? 5 : 2, b.Nodes.Length));
+                Assert.Equal(choices, branches.SelectMany(b => b.Nodes));
                 Assert.All(choices, d =>
                 {
                     Assert.True(seen.Add(d));
                     Assert.NotEmpty(PathTalents.Describe(d).Effect);
                 });
                 int builds = 0;
-                for (int a = 0; a <= 2; a++)
-                    for (int b = 0; b <= 2; b++)
+                foreach (var plan in PathPlans.Allocate(path, 4))
+                {
+                    var hero = Character.Create("Путь", kind);
+                    hero.GuardiansDefeated = 4;
+                    Assert.False(hero.Train(choices[0]));
+                    Assert.True(hero.Specialize(path, 16));
+                    Assert.Equal(4, hero.PathPoints);
+                    foreach (var branch in branches)
+                        foreach (var node in branch.Nodes.Skip(1)) Assert.False(hero.Train(node));
+                    foreach (var d in plan)
                     {
-                        int c = 4 - a - b;
-                        if (c > 2) continue;
-                        var hero = Character.Create("Путь", kind);
-                        hero.GuardiansDefeated = 4;
-                        Assert.False(hero.Train(choices[0]));
-                        Assert.True(hero.Specialize(path, 16));
-                        Assert.Equal(4, hero.PathPoints);
-                        foreach (int start in new[] { 0, 2, 4 }) Assert.False(hero.Train(choices[start + 1]));
-                        foreach (var d in choices.Take(a).Concat(choices.Skip(2).Take(b)).Concat(choices.Skip(4).Take(c)))
-                        {
-                            Assert.True(hero.Train(d));
-                            Assert.False(hero.Train(d));
-                        }
-                        Assert.Equal(0, hero.PathPoints);
-                        Assert.Equal(4, hero.Disciplines.Count);
-                        Assert.All(choices, d => Assert.False(hero.Train(d)));
-                        Assert.Equal(1, hero.Points);
-                        Assert.Equal(32, hero.Gold);
-                        builds++;
+                        Assert.True(hero.Train(d));
+                        Assert.False(hero.Train(d));
                     }
-                Assert.Equal(6, builds);
+                    Assert.Equal(0, hero.PathPoints);
+                    Assert.Equal(4, hero.Disciplines.Count);
+                    Assert.All(choices, d => Assert.False(hero.Train(d)));
+                    Assert.Equal(1, hero.Points);
+                    Assert.Equal(32, hero.Gold);
+                    builds++;
+                }
+                Assert.Equal(path == Ascendancy.Guardian ? 18 : 6, builds);
             }
         }
         Assert.Equal(24, paths.Count);
-        Assert.Equal(144, seen.Count);
+        Assert.Equal(153, seen.Count);
         Assert.Equal(Enum.GetValues<Discipline>().Skip(1), seen.Order());
         Assert.Equal(Enum.GetValues<Ascendancy>().Skip(1), paths.Order());
     }

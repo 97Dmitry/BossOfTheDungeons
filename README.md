@@ -15,11 +15,11 @@
 
 ## Запуск на Windows и Linux
 
-[Стабильный выпуск v25.0.0](https://github.com/97Dmitry/BossOfTheDungeons/releases/tag/v25.0.0)
-для Windows и Linux открывает [записи из того же выпуска](https://github.com/97Dmitry/BossOfTheDungeons/tree/v25.0.0/examples).
+[Стабильный выпуск v26.0.0](https://github.com/97Dmitry/BossOfTheDungeons/releases/tag/v26.0.0)
+для Windows и Linux открывает [записи из того же выпуска](https://github.com/97Dmitry/BossOfTheDungeons/tree/v26.0.0/examples).
 Выберите действие и нажмите **T**, чтобы переиграть бой с этого места.
 
-При запуске из исходников **v26.0.0** откройте «Таланты» и нажмите **O**. На [карте](docs/player/builds/README.md#общие-таланты)
+В лагере откройте «Таланты» и нажмите **O**. На [карте](docs/player/builds/README.md#общие-таланты)
 432 таланта. Возьмите «Кровавый след», чтобы перейти к яду или лечению.
 В [мастерской](docs/player/workshop.md) можно собрать своё дерево и назначить
 цену каждому таланту. Попробуйте [«Плату за ученье»](examples/apprentice.json)
@@ -29,7 +29,10 @@
 [Карта в терминале](docs/player/controls.md#карта-талантов-в-терминале) ·
 [Примеры боёв](docs/balance/crossings.md)
 
-Начните поход в [отдельном файле](docs/player/saves.md).
+В исходниках **v27.0.0-alpha.1** попробуйте Стража. Победите первого
+хранителя воином, выберите Стража и откройте [три ветви подкласса](docs/design/specs/progression/free-builds.md#страж).
+После победы над хранителем двенадцатого этажа можно научиться принимать удар за мага.
+Начните поход в [отдельном файле](docs/player/saves.md) с `--save v27.sqlite`.
 Используйте записи из каталога [examples](examples) этой ветви и одну сборку
 у всех участников [сетевой игры](docs/player/network.md).
 
@@ -88,6 +91,16 @@ dotnet run --project src/BossOfTheDungeons -c Release -- --seed 37 --no-save
 для проверки базы, журнала решений и Хроники. Подставьте путь к своему файлу.
 
 ## Последний бой
+
+В [бою Стража с Вдовой моста](examples/guardian.botd) выберите первый ход
+и нажмите **T**. Поставьте защиту. Вдова пробьёт её на 10 единиц,
+«Устоять» снимет ещё 5, оставшийся урон поглотит барьер. Нажмите **U**
+и попробуйте атаковать первым. Запись открывается в v27.
+
+```sh
+dotnet run --project src/BossOfTheDungeons.Desktop -c Release -- --watch-battle examples/guardian.botd
+dotnet run --project src/BossOfTheDungeons -c Release -- --watch-battle examples/guardian.botd
+```
 
 В [записи боя мага](examples/fireball.botd) «Огненный шар» наносит 41 единицу урона.
 К следующему ходу враги теряют ещё 10 от поджога. Откройте запись

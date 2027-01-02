@@ -4,6 +4,7 @@ namespace BossOfTheDungeons.Domain.Battles;
 internal readonly record struct EnemyAction(Move Kind, int Target = -1)
 {
     internal int Victim { get; init; }
+    internal int? ProtectedSeat { get; init; }
     internal bool Attacks => Target < 0 && Kind is not (Move.Block or Move.Taunt or Move.Slow);
     internal int Cost => Kind switch
     {

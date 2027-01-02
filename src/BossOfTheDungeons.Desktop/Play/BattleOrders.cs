@@ -1,7 +1,9 @@
 using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Campaigns;
+using BossOfTheDungeons.Domain.Enemies;
 using BossOfTheDungeons.Domain.Heroes;
+using BossOfTheDungeons.Presentation.Battles;
 
 namespace BossOfTheDungeons.Desktop.Play;
 
@@ -43,12 +45,24 @@ internal sealed record BattleOrders(Character Hero, Battle Battle, Combat Combat
                 string effect = string.Join(", ", effects);
                 hint = $"{price}   ·   {target}" + (effect.Length > 0 ? $"   ·   {effect}" : "");
             }
-            else hint = command.Kind == ActionKind.Guard ? "Защита до следующего хода" : "Фляга не расходует ход";
+            else if (command.Kind == ActionKind.Guard)
+                hint = forecast == null ? "" : GuardHint(hero, combat.Stats, battle.Enemies, forecast.Events, party: false);
+            else hint = "Фляга не расходует ход";
             return new Choice(Name(command), detail, blocked, new Decision.Act(command), Forecast: forecast, Hint: hint);
         }
         Choice Attack(SkillId skill) => Describe(new Command(mode, skill, targetIndex));
         return new(hero, battle, combat, targetIndex,
             [Attack(SkillId.Basic), .. hero.Skills.Select(Attack), Describe(Command.Guard), Describe(Command.Flask)]);
+    }
+
+    internal static string GuardHint(Character hero, HeroStats stats, IReadOnlyList<Enemy> enemies,
+        IEnumerable<BattleEvent> events, bool party)
+    {
+        var immediate = events.Where(e => e.Kind == EventKind.PathEffect)
+            .GroupBy(e => PathEffectText.Describe(e.Source, e.Amount), e => enemies[e.Subject].Name)
+            .Select(g => $"{g.Key} · {string.Join(", ", g)}").ToArray();
+        if (immediate.Length > 0) return string.Join(" / ", immediate);
+        return PathEffectText.OnGuard(hero, stats.HasShield, party) ?? "Защита до следующего хода";
     }
 
     internal static string EffectName(Status effect) => effect switch

@@ -67,9 +67,27 @@ internal static class BattleLog
 
     public static void Append(Panel panel, Forecast turn) => Append(panel, turn.Next, turn.Events);
 
+    // A mana refund and its explanation refer to the same gain. Show the named entry once.
+    internal static IEnumerable<T> Entries<T>(IEnumerable<T> events, Func<T, BattleEvent> read)
+    {
+        using var cursor = events.GetEnumerator();
+        if (!cursor.MoveNext()) yield break;
+        var current = cursor.Current;
+        while (cursor.MoveNext())
+        {
+            var e = read(current);
+            if (e.Kind != EventKind.Mana ||
+                read(cursor.Current) is not { Kind: EventKind.PathEffect, Source: Discipline.Relief or Discipline.LightningRod } next ||
+                e.Owner != next.Owner || e.Amount != next.Amount)
+                yield return current;
+            current = cursor.Current;
+        }
+        yield return current;
+    }
+
     public static void Append(Panel panel, Battle battle, IEnumerable<BattleEvent> events)
     {
-        foreach (var e in events)
+        foreach (var e in Entries(events, entry => entry))
         {
             var name = e.Subject < 0 ? "" : battle.Enemies[e.Subject].Name;
             string effect = e.Status is { } status ? Labels.StatusName(status) : "";
@@ -85,6 +103,7 @@ internal static class BattleLog
                 EventKind.Explosion => ($"{name}: −{n} от взрыва", Tone.Gold),
                 EventKind.Execution => ($"{name}: казнь (−{n})", Tone.Gold),
                 EventKind.Leech => ($"Лечение +{n}", Tone.Green),
+                EventKind.PathEffect => ($"{name} · {PathEffectText.Describe(e.Source, n)}", Tone.Teal),
                 EventKind.Reflection => ($"{name}: −{n} от отражения", Tone.Teal),
                 EventKind.EnemyMove when e.ExecutedMove == Move.Siphon => ($"{name} · Сглаз", Tone.Copper),
                 EventKind.EnemyMove when e.ExecutedMove is { } executed =>

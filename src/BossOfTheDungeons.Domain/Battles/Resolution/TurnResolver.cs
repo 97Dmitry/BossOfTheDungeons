@@ -58,6 +58,7 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
 
     private void Guard()
     {
+        state.InterceptSpent = false;
         GainMana(hero.GuardManaGain);
         foreach (var enemy in state.Enemies)
         {
@@ -83,8 +84,12 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
             if (!enemy.Alive) continue;
             if (fracture && enemy.Effects.Apply(Status.Fracture, 0, 3, owner: state.Seat))
                 _events.Add(new(EventKind.Afflicted, i, Status: Status.Fracture) { Owner = state.Seat });
-            if (shock && enemy.Effects.Apply(Status.Shock, 0, 2, owner: state.Seat))
-                _events.Add(new(EventKind.Afflicted, i, Status: Status.Shock) { Owner = state.Seat });
+            if (shock) ThunderGuard(i, enemy);
+            if (enemy.Blocking && stats.HasShield && hero.Has(Discipline.ShieldHook))
+            {
+                enemy.Blocking = false;
+                PathEffect(Discipline.ShieldHook, i, 1);
+            }
             if (embers && enemy.Effects.ExtendDamage(1, Infusions.ExtensionLimit, Status.Burn) > 0)
                 _events.Add(new(EventKind.Extend, i, 1, Status.Burn));
             if (antidote && enemy.Effects.TakeDoses(2) is { Length: > 0 } doses)

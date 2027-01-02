@@ -109,7 +109,8 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
         if (map && game.AtGate is { } page) StoryPainter.Plaque(c, page, map: true);
         if (game.Choices.Count > 8 && game.Notice == null)
             c.Label(game.Screen == Screen.Talents
-                ? c.Hints("Tab   Обзор групп") : c.Hints("PgUp / PgDn   Листать список"), 78, 745, 21, Muted, 532);
+                ? c.Hints("Tab   Обзор групп") : DisciplineMap.Visible(game)
+                    ? c.Hints("← →   Ветвь      R   Сброс очков") : c.Hints("PgUp / PgDn   Листать список"), 78, 745, 21, Muted, 532);
         if (game.HasLog) c.Button(Stage.Journal, "J   Журнал", false);
         if (watch != null && (chosen.Replay == null || still) && !game.CanPractice && game.Practice == null)
         {

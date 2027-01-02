@@ -56,6 +56,34 @@ public sealed class PartyBoardTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void TheGuardianCanCompareBothEndsOfInterceptionBeforeSpendingTheLastPoint()
+    {
+        var run = PartyCampaign.Start([new("Борис", CharacterClassEnum.Warrior), new("Ива", CharacterClassEnum.Warrior)], 29);
+        PartyCampaignTests.Through(run, Dungeon.BossInterval);
+        var path = Find(run, 1, "path:Guardian");
+        Assert.Contains(Board.Preview(run, 1, path)!, line => line.Contains("Передышка"));
+        Play(run, 1, path.Id);
+        var hero = run.Heroes[1];
+        hero.GuardiansDefeated = 4;
+        hero.Gold = 85;
+        Play(run, 1, "train:Shelter");
+        Play(run, 1, "train:Mirror");
+        Play(run, 1, "train:Intercept");
+        var standFirm = Find(run, 1, "train:StandFirm");
+        Assert.Contains(Board.Preview(run, 1, standFirm)!, line => line.Contains("Передышка"));
+        Assert.Contains(Board.Preview(run, 1, Find(run, 1, "train:Relief"))!, line => line.Contains("Устоять"));
+        Assert.Equal(1, hero.PathPoints);
+        Play(run, 1, standFirm.Id);
+        Assert.DoesNotContain(Board.Choices(run, 1), c => c.Id == "train:Relief");
+        var refund = Find(run, 1, "reset:path");
+        var details = Board.Preview(run, 1, refund)!;
+        Assert.Contains(details, line => line.Contains("Устоять"));
+        Assert.Contains(details, line => line.Contains("45 золота"));
+        Assert.Null(Board.Preview(run, 0, refund));
+        Assert.Equal(85, hero.Gold);
+    }
+
+    [Fact]
     public void NeitherAnotherSeatsBagNorTheRandomStreamLeaveTheHost()
     {
         var run = Camp();

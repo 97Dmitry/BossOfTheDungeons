@@ -1,5 +1,6 @@
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Enemies;
+using BossOfTheDungeons.Presentation.Battles;
 
 namespace BossOfTheDungeons.Desktop.Audio;
 
@@ -7,10 +8,13 @@ namespace BossOfTheDungeons.Desktop.Audio;
 // A caption always names the actor or target, even on a silent client.
 internal readonly record struct CombatCue(Cue Sound, string Text, float At = 0, bool Heavy = false)
 {
+    private bool ProtectsAlly { get; init; }
+
     public int Priority => Sound switch
     {
         Cue.Bell => 5,
         Cue.Phase => 4,
+        Cue.Block when ProtectsAlly => 3,
         Cue.Revive or Cue.Death or Cue.Interrupt => 3,
         Cue.Burn or Cue.Shock or Cue.Block => 2,
         _ => 1
@@ -42,18 +46,37 @@ internal readonly record struct CombatCue(Cue Sound, string Text, float At = 0, 
             _ => null
         };
 
+    internal static CombatCue PathEffect(BattleEvent entry, string guardian, string? ally)
+    {
+        string action = ally == null ? guardian : $"{guardian} → {ally}";
+        return new(Cue.Block, $"{action} · {PathEffectText.Describe(entry.Source, entry.Amount)}")
+        { ProtectsAlly = ally != null };
+    }
+
     internal static CombatCue Fallen(string hero) => new(Cue.Bell, $"{hero} · звон по павшему", Heavy: true);
 
     public static string Summary(IEnumerable<BattleEvent> events, IReadOnlyList<Enemy> enemies) =>
-        Summary(events.Select(e => new PartyEvent(0, 0, e)), enemies, _ => "Герой");
+        // The solo report already lists Guard alongside the changes to the hero's resources.
+        Summary(events.Where(e => e.Kind != EventKind.Guard).Select(e => new PartyEvent(0, 0, e)), enemies, _ => "Герой");
 
     public static string Summary(IEnumerable<PartyEvent> events, IReadOnlyList<Enemy> enemies, Func<int, string> hero)
     {
-        var highlights = events.Select(entry => Describe(entry.Event.Kind, entry.Event.Status,
-                (uint)entry.Event.Subject < enemies.Count ? enemies[entry.Event.Subject].Name : null,
-                entry.Event.Kind == EventKind.Braced ? $"{hero(entry.Seat)} и {hero(entry.Event.Subject)}" : hero(entry.Seat)))
-            .OfType<CombatCue>().Where(c => c.Priority >= 2).DistinctBy(c => c.Text)
-            .OrderByDescending(c => c.Priority).Take(3).Select(c => c.Text).ToArray();
-        return highlights.Length == 0 ? "" : $" {string.Join(". ", highlights)}.";
+        var effects = new List<string>();
+        var highlights = new List<CombatCue>();
+        foreach (var (_, seat, entry) in events)
+        {
+            if (entry.Kind == EventKind.PathEffect)
+            {
+                effects.Add(PathEffect(entry, hero(seat), entry.ProtectedSeat is int ally ? hero(ally) : null).Text);
+                continue;
+            }
+            var cue = Describe(entry.Kind, entry.Status,
+                (uint)entry.Subject < enemies.Count ? enemies[entry.Subject].Name : null,
+                entry.Kind == EventKind.Braced ? $"{hero(seat)} и {hero(entry.Subject)}" : hero(seat));
+            if (cue is { Priority: >= 2 } hit) highlights.Add(hit);
+        }
+        var lines = effects.Distinct().Concat(highlights.DistinctBy(c => c.Text)
+            .OrderByDescending(c => c.Priority).Take(3).Select(c => c.Text)).ToArray();
+        return lines.Length == 0 ? "" : $" {string.Join(". ", lines)}.";
     }
 }

@@ -42,10 +42,14 @@ public static class TalentPreview
         return summary;
     }
 
-    public static string? Caution(Character hero, Discipline id) =>
-        hero.Has(Talent.IronWall) && id is Discipline.ShieldBash or Discipline.Pulse
-            ? "Со щитом «Железная стена» уже даёт излом на 3 такта. Срок не увеличится."
-            : null;
+    public static string? Caution(Character hero, Discipline id) => id switch
+    {
+        Discipline.ShieldBash or Discipline.Pulse when hero.Has(Talent.IronWall) =>
+            "Со щитом «Железная стена» уже даёт излом на 3 такта. Срок не увеличится.",
+        Discipline.ShieldBash or Discipline.ShieldRim or Discipline.IronRim or Discipline.ShieldHook
+            when !hero.Stats().HasShield => "Сейчас щит не надет.",
+        _ => null
+    };
 
     // Keep conditional talents available: the player can change skills and equipment in camp.
     public static string? Caution(Character hero, Talent id)

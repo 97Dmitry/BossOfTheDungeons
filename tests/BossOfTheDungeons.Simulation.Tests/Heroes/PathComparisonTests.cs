@@ -21,7 +21,6 @@ public sealed class PathComparisonTests(ITestOutputHelper output)
                 .SelectMany(run => new[] { 16, 20, 24 }.Where(depth => run.Depth >= depth)
                     .Select(depth => new BattleReview(run, depth))).ToArray();
             Assert.NotEmpty(openings);
-            var choices = PathTalents.For(path);
             int changed = 0;
             foreach (var group in openings.GroupBy(o => o.Hero.GuardiansDefeated))
             {
@@ -29,7 +28,7 @@ public sealed class PathComparisonTests(ITestOutputHelper output)
                 foreach (var opening in reached) Reset(opening.Hero);
                 var controls = reached.Select(Fight).ToArray();
                 int combinations = 0;
-                foreach (var split in Splits(group.Key))
+                foreach (var split in PathPlans.Allocate(path, group.Key))
                 {
                     combinations++;
                     int saved = 0, lost = 0, rounds = 0, wins = 0;
@@ -37,9 +36,7 @@ public sealed class PathComparisonTests(ITestOutputHelper output)
                     {
                         var opening = reached[i];
                         var hero = opening.Hero;
-                        for (int branch = 0; branch < split.Length; branch++)
-                            for (int step = 0; step < split[branch]; step++)
-                                Assert.True(hero.Train(choices[branch * 2 + step]));
+                        foreach (var choice in split) Assert.True(hero.Train(choice));
                         Assert.Equal(0, hero.PathPoints);
                         var result = Fight(opening);
                         Reset(hero);
@@ -52,17 +49,18 @@ public sealed class PathComparisonTests(ITestOutputHelper output)
                     output.WriteLine($"{path} {string.Join('/', split)}: {controls.Count(c => c.Won)} → {wins}/{reached.Length}" +
                         $" (+{saved} -{lost}), {rounds} rounds");
                 }
-                Assert.Equal(group.Key == 3 ? 7 : 6, combinations);
+                int expected = (path, group.Key) switch
+                {
+                    (Ascendancy.Guardian, 3) => 10,
+                    (Ascendancy.Guardian, 4) => 18,
+                    (_, 3) => 7,
+                    (_, 4) => 6,
+                    _ => throw new InvalidOperationException($"Unexpected gate after {group.Key} guardians.")
+                };
+                Assert.Equal(expected, combinations);
             }
             Assert.True(changed > 0, path.ToString());
         }
-    }
-
-    private static IEnumerable<int[]> Splits(int points)
-    {
-        for (int a = 0; a <= 2; a++)
-            for (int b = 0; b <= 2; b++)
-                if (points - a - b is >= 0 and <= 2) yield return [a, b, points - a - b];
     }
 
     // Only the copy in BattleReview receives a refund; keep the recorded loadout and life fraction.

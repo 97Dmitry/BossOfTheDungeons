@@ -28,6 +28,17 @@ public sealed partial class PartyBattle
         var enemy = Enemies[index];
         var random = _random.BattleEvent(StreamId.Tactics, Room.Depth, index, enemy.TurnsTaken);
         var action = EnemyOption.Select(Options(index), random);
+        // The enemy chooses its intended victim before a guardian can step in.
+        // A stopped heavy blow spends no interception and keeps its original target.
+        if (action.Attacks && !Members[action.Victim].Guarded && !(enemy.Marked && Intent.IsHeavy(action.Kind)))
+        {
+            for (int seat = 0; seat < Members.Count; seat++)
+            {
+                if (!Members[seat].CanIntercept(Heroes[seat])) continue;
+                action = action with { ProtectedSeat = action.Victim, Victim = seat };
+                break;
+            }
+        }
         var resolver = Resolver(action.Victim);
         resolver.EnemyTurn(index, action);
         enemy.Readiness -= Initiative.Threshold;

@@ -113,6 +113,12 @@ internal sealed partial class Journey
     private static string PartyForecastText(PartyBattle before, PartyBattle after, PartyDecision.Act act)
     {
         string changes = Changes(before.Members[act.Seat], after.Members[act.Seat]);
+        if (act.Action.Kind == ActionKind.Guard)
+        {
+            string hint = GuardHint(before.Heroes[act.Seat], before.StatsFor(act.Seat), before.Enemies,
+                after.Events.Select(e => e.Event), party: true);
+            return $"{changes}. {hint}.";
+        }
         int target = act.Action.Target;
         if (act.Action.Skill is SkillId.Cover or SkillId.Bandage)
         {

@@ -75,6 +75,20 @@ internal sealed partial class Controls
         if (game.Screen == Screen.Camp && HandleCamp(game, input)) return;
         if (game.Screen == Screen.Talents && HandleTree(game, input)) return;
         if (input.Back) { game.Back(); return; }
+        if (DisciplineMap.Visible(game))
+        {
+            int refund = game.Choices.Count - 1;
+            if (input.Key(Keys.R) || input.Pad(Buttons.X)) { game.Select(refund); return; }
+            if (input.Left || input.Right || input.Key(Keys.A) || input.Key(Keys.D))
+            {
+                int delta = input.Left || input.Key(Keys.A) ? -1 : 1;
+                game.Select(DisciplineMap.Shift(game.Selected, delta, refund));
+                return;
+            }
+            if (input.Clicked)
+                for (int i = 0; i < refund; i++)
+                    if (input.Hit(DisciplineMap.Tile(i))) { game.Select(i); return; }
+        }
         if (game.PartyPractice != null) { PlayParty(game, input); return; }
         if (game.CanPractice && (input.Key(Keys.T) || input.Pad(Buttons.Y) || input.Hit(MenuPainter.Practice)))
         {

@@ -96,7 +96,7 @@ public sealed record Rhythm(string Resource, int Limit, string Name, string Buil
             CharacterClassEnum.Shadow => (changed ? 1 : 0) + (events.Any(e => e.Critical) ? 1 : 0),
             CharacterClassEnum.Mage => spent,
             CharacterClassEnum.ShadowMage => Math.Min(2, events
-                .Where(e => e.Kind is EventKind.Ailment or EventKind.Harvest).Select(e => e.Subject).Distinct().Count()),
+                .Where(e => e.Kind is EventKind.Ailment or EventKind.Harvest or EventKind.Discharge).Select(e => e.Subject).Distinct().Count()),
             CharacterClassEnum.Rogue => (events.Any(e => e.Kind == EventKind.Afflicted &&
                 e.Status is Status.Fracture or Status.Bleed) ? 1 : 0) + (events.Any(e => e.Kind == EventKind.Death) ? 1 : 0),
             CharacterClassEnum.Thief when attack => lowMana ? 2 : 1,

@@ -159,6 +159,7 @@ public sealed partial class PartyBoard : IPartyBoard
     {
         var events = new Panel();
         PartyBattleView.Events(events, fight, fight.Events);
+        if (events.Count > LastEvents) lines.AddRange(HitReport.Party(fight, fight.Events).Take(events.Count - LastEvents));
         lines.AddRange(events.TakeLast(LastEvents));
     }
 

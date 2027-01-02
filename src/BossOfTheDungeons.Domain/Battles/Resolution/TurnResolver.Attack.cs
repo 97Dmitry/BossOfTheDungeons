@@ -36,11 +36,12 @@ internal sealed partial class TurnResolver
         if (!skill.Area && hero.Has(Talent.Isolation) && state.Enemies.Count(e => e.Alive) == 1) multiplier *= 1.35;
         // A kill can remove protection for the next cast, never halfway through this one.
         var aura = state.AuraBearer?.Catalyst;
-        ApplyOnce(skill, command.Target, low);
+        var targets = AttackTargets.Select(skill, state.Enemies, command.Target);
+        ApplyOnce(skill, targets, low);
         bool distilled = ExchangeWounds(skill, command.Target);
-        for (int i = 0; i < state.Enemies.Count; i++)
+        for (int position = 0; position < targets.Count; position++)
         {
-            if (!skill.Area && i != command.Target) continue;
+            int i = targets.Index(position);
             var enemy = state.Enemies[i];
             if (!enemy.Alive) continue;
             if (enemy.Resonance is { } type && skill.Parts[type] > 0 && skill.Id != SkillId.Overtone)
@@ -60,13 +61,18 @@ internal sealed partial class TurnResolver
                 if (state.BuffTurns > 0 && hero.Class == CharacterClassEnum.Ranger) targetBonus *= 1.5;
                 if (i == state.LastTarget && skill.Id == SkillId.Volley) targetBonus *= 1.6;
             }
-            for (int n = 0; n < skill.Hits && enemy.Alive; n++)
+            var (first, hitCount) = targets.Series(skill, i);
+            if (skill.Facet == Facet.Cleave && i == targets.Neighbour) targetBonus *= .55;
+            for (int n = 0; n < hitCount && enemy.Alive; n++)
             {
-                double bonus = n > 0 && hero.Has(Talent.FollowThrough) ? targetBonus * 1.4 : targetBonus;
-                if (n > 0 && hero.Has(Discipline.Relentless) && enemy.Effects.Has(Status.Shock)) bonus *= 1.3;
-                Strike(skill, i, enemy, bonus, manual, aimed, aura == Catalyst.Bulwark, i != command.Target,
+                bool repeat = n > 0 || skill.Facet == Facet.Crosscut && first > 0;
+                double bonus = repeat && hero.Has(Talent.FollowThrough) ? targetBonus * 1.4 : targetBonus;
+                if (repeat && hero.Has(Discipline.Relentless) && enemy.Effects.Has(Status.Shock)) bonus *= 1.3;
+                Strike(skill, i, enemy, bonus, manual, aimed, aura == Catalyst.Bulwark, command.Target, first + n,
                     distilled && n == 0 && i == command.Target);
             }
+            if (i == command.Target && enemy.Alive && skill.Spends is { } wound)
+                Discharge(skill.Id, i, enemy, wound);
             // Resonance is per action. An echoed or double hit always uses the same protection.
             if (enemy.Kind == EnemyKind.Ringer) enemy.Resonance = skill.Type;
             if (enemy.Alive && skill.Id == SkillId.Harvest)
@@ -86,10 +92,17 @@ internal sealed partial class TurnResolver
     }
 
     // Effects of the cast, independent of hit count, living targets and critical rolls.
-    private void ApplyOnce(SkillPlan skill, int target, bool low)
+    private void ApplyOnce(SkillPlan skill, AttackTargets targets, bool low)
     {
-        bool Affected(Func<Enemy, bool> condition) => skill.Area
-            ? state.Enemies.Any(e => e.Alive && condition(e)) : condition(state.Enemies[target]);
+        bool Affected(Func<Enemy, bool> condition)
+        {
+            for (int position = 0; position < targets.Count; position++)
+            {
+                var enemy = state.Enemies[targets.Index(position)];
+                if (enemy.Alive && condition(enemy)) return true;
+            }
+            return false;
+        }
         int percent = (skill.Id == SkillId.Bulwark ? 12 : 0) + (skill.Facet == Facet.Shelter ? 6 : 0)
             + skill.TalentBarrierPercent;
         if (hero.Has(Talent.VeinTap) && Affected(e => e.Effects.HasDifferentKinds)) GainMana(1, report: true);
@@ -151,8 +164,9 @@ internal sealed partial class TurnResolver
     }
 
     private void Strike(SkillPlan skill, int i, Enemy enemy, double multiplier, bool manual, bool aimed, bool bulwark,
-        bool secondary, bool distilled)
+        int primary, int hitIndex, bool distilled)
     {
+        bool secondary = i != primary;
         _hitShocked |= enemy.Effects.Has(Status.Shock);
         _pathCharge |= hero.Has(Discipline.Bloodlust) && enemy.Effects.Has(Status.Bleed) ||
             hero.Has(Discipline.Fervor) && enemy.Effects.Has(Status.Burn);
@@ -172,8 +186,13 @@ internal sealed partial class TurnResolver
         bool firstCritical = hit.Critical && !_events.Any(e => e.Critical);
         bool fullHealth = enemy.Health == enemy.MaxHealth;
         var rules = MatchDisciplines(skill, enemy, manual, hit.Critical, aimed, secondary);
-        int damage = rules == null ? HurtEnemy(i, hit.Damage, EventKind.Strike, hit.Critical)
-            : HitWithDisciplines(rules, hit, skill, enemy, i);
+        int power = rules == null ? hit.Damage : HitWithDisciplines(rules, hit, skill, enemy, i);
+        int damage = HurtEnemy(new BattleEvent(EventKind.Strike, i, power, Critical: hit.Critical, Skill: skill.Id)
+        {
+            PrimaryTarget = primary,
+            HitIndex = hitIndex,
+            Owner = state.Seat
+        });
         if (hit.Barrier > 0) GrantBarrier(hit.Barrier);
         if (hit.Mana > 0) GainMana(hit.Mana, report: true);
         if (firstCritical && hero.Has(Talent.QuickHands)) GainMana(2, report: true);

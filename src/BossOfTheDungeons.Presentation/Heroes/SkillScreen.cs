@@ -104,32 +104,25 @@ internal sealed class SkillScreen(Session session)
 
     private void Shape(SkillId id)
     {
-        var (a, b) = Facets.For(id);
-        Facet[] choices = [a, b, Facet.None];
+        var choices = Facets.Options(id).Select(facet => FacetPreview.Inspect(Hero, id, facet)).ToArray();
+        if (choices.Length == 0) return;
         var current = Hero.ActiveSet.FacetOf(id);
-        var stats = Hero.Stats();
-        var before = SkillPlan.Build(Hero, stats, id);
-        var options = choices.Select(f => new Option(Facets.Describe(f).Name, f == current ? "сейчас" : "",
-            f == current ? Tone.Teal : Tone.Paper)).ToArray();
+        var options = choices.Select(c => c.Selected == current
+            ? new Option(c.Name, "сейчас", Tone.Teal)
+            : new Option(c.Name, Blocked: c.Blocked)).ToArray();
         var page = new Page($"Грань · {Skill.Get(id).Name}", options, i =>
         {
-            var after = SkillPlan.Preview(Hero, stats, id, Hero.Supports(id), choices[i]);
-            var panel = new Panel
-            {
-                { Facets.Describe(choices[i]).Effect, Tone.Teal },
-                $"Сейчас: {SkillScene.Summary(before)}",
-                $"Выбор:  {SkillScene.Summary(after)}"
-            };
-            panel.Space();
-            SkillInfo.Append(panel, Hero, after);
+            var panel = new Panel();
+            choices[i].Append(panel, Hero);
             return panel;
         })
         {
-            Header = new Panel { { "Одна грань на приём · бесплатно", Tone.Copper } },
+            Tag = "ОДНА ГРАНЬ · БЕСПЛАТНО",
+            Footer = "↑↓ грань  Enter выбрать  [ ]  Esc назад",
             Aside = _ => SkillScene.Portrait(id)
         };
         int index = Menu.Choose(page);
-        if (index >= 0 && choices[index] != current) session.Play(new Decision.Shape(id, choices[index]));
+        if (index >= 0 && choices[index].Selected != current) session.Play(new Decision.Shape(id, choices[index].Selected));
     }
 
     private int Edit(int slot)
@@ -211,22 +204,23 @@ internal sealed class SkillScreen(Session session)
             return new Option(skill.Name, Hero.Profile.StartsWith(id) ? "старт" : Hero.Knows(id) ? "изучено" : "лавка", Blocked:
                 Hero.Skills.Contains(id) ? "Уже на панели." : !Hero.Knows(id) ? $"В лавке за {Domain.Trading.Shop.SkillPrice} золота." : null);
         }).ToArray();
+        var warning = SkillPreview.ReplacementWarning(Hero.ActiveSet, slot);
         int index = Menu.Choose(new Page("Выберите умение", options, i =>
         {
             var panel = new Panel();
+            if (options[i].Blocked == null && warning != null) panel.Add(warning, Tone.Red);
             var plan = SkillPlan.Preview(Hero, Hero.Stats(), skills[i], [], Facet.None);
             if (Skill.Get(skills[i]).Source != null)
                 panel.Add("Трофей · " + string.Join(", ", Grimoire.Sources(skills[i]).Select(k => Bestiary.Get(k).Name)), Tone.Gold);
             SkillInfo.Append(panel, Hero, plan, []);
-            if (slot < Hero.Skills.Count)
-            {
-                panel.Space();
-                panel.Hint($"Заменит «{Skill.Get(Hero.Skills[slot]).Name}». Умение потеряет связи и грань.");
-            }
+            if (slot < Hero.Skills.Count && warning == null)
+                panel.Hint($"Заменит «{Skill.Get(Hero.Skills[slot]).Name}» в этом наборе.");
             return panel;
         })
         { Aside = i => SkillScene.Portrait(skills[i]), Tag = $"ТРОФЕИ  {Hero.Trophies.Count}/{Grimoire.All.Length}" });
-        if (index >= 0) session.Play(new Decision.SetSkill(slot, skills[index]));
+        if (index < 0) return;
+        if (warning != null && !Menu.Confirm(Skill.Get(skills[index]).Name, warning, "Заменить умение")) return;
+        session.Play(new Decision.SetSkill(slot, skills[index]));
     }
 
     private Panel Preview(SkillId id, Support support, Support[] current, bool blocked)

@@ -127,6 +127,7 @@ public static partial class DiscoveryGuide
         [EventKind.Antidote] = new("Противоядие", $"Талант подкласса «{Talents.Describe(Ascendancy.Trapper).Name}». {PathTalents.Describe(Discipline.Antidote).Effect}"),
         [EventKind.CopiedPoison] = new("Копирование яда", $"Наденьте амулет «{Uniques.Get(UniqueId.TwinFangs).Name}». {Uniques.Get(UniqueId.TwinFangs).Effect}"),
         [EventKind.WoundSpent] = new("Расход ран", "«Пепельный заслон» тратит одно срабатывание поджога на барьер. Чтобы вернуть ману «Перегоном яда», накопите на цели хотя бы две дозы и оплатите приём маной."),
+        [EventKind.Discharge] = new("Урон за снятую рану", "После попаданий по выбранному врагу «Взрыв» гасит поджог, «Вскрыть рану» снимает кровотечение, а «Выжать яд» тратит одну дозу яда. Враг сразу получает урон за оставшиеся такты, но не больше чем за два."),
         [EventKind.Explosion] = new("Взрыв при гибели", "С талантом «Пороховой дым» горящий враг при гибели взрывается. Добейте его, пока рядом есть другие враги."),
         [EventKind.Execution] = Skill.Describe(Support.Cull),
         [EventKind.Marked] = new("Метка срыва", $"Доплатите {Battle.InterruptCost} маны при атаке, чтобы поставить метку на одно действие хранителя. Заряд один на бой, даже у парных врат."),

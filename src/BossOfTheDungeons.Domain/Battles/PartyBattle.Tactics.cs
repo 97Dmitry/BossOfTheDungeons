@@ -13,7 +13,7 @@ public sealed partial class PartyBattle
             int owner = entry.Owner ?? seat;
             _events.Add(new(Time, owner, entry));
             if (entry.Kind is EventKind.Strike or EventKind.Ailment or EventKind.Harvest or
-                EventKind.Reflection or EventKind.Explosion or EventKind.Execution)
+                EventKind.Reflection or EventKind.Explosion or EventKind.Execution or EventKind.Discharge)
                 _threat.Add(new(Time, owner, entry.Subject, 2 * entry.Amount));
             if (entry.Kind is EventKind.EnemyStrike or EventKind.Ailment or EventKind.Death or EventKind.Afflicted)
             {

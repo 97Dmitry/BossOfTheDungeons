@@ -86,7 +86,8 @@ public class GrimoireTests
     {
         var run = Campaign.Start("Яр", CharacterClassEnum.Warrior, 42);
         var id = SkillId.SteelStrike;
-        var (a, b) = Facets.For(id);
+        var facets = Facets.For(id);
+        var (a, b) = (facets[0], facets[1]);
         Assert.NotEqual(a, b);
         Assert.False(run.Play(new Decision.Shape(id, a)));
         run.Hero.GainExperience(1000);

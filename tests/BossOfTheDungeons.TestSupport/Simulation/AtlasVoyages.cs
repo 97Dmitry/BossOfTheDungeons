@@ -24,7 +24,7 @@ internal static class AtlasVoyages
         var city = run.Atlas!;
         retrain?.Invoke(run);
         foreach (var skill in run.Hero.Skills)
-            Assert.True(run.Play(new Decision.Shape(skill, Facets.For(skill).First)));
+            Assert.True(run.Play(new Decision.Shape(skill, Facets.For(skill)[0])));
 
         for (int rank = 0; rank < circles; rank++)
         {

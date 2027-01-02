@@ -2,6 +2,7 @@ using BossOfTheDungeons.Desktop.Play;
 using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Heroes;
+using BossOfTheDungeons.Presentation.Heroes;
 using Microsoft.Xna.Framework;
 using static BossOfTheDungeons.Desktop.Rendering.Canvas;
 
@@ -25,13 +26,41 @@ internal sealed class GrowthPainter(BattlePainter actors, Canvas c)
         }
         else if (game.Screen == Screen.Skills)
         {
-            if (option.Order is Decision.SwitchSkills) Compare(hero);
+            if (option.Facet is { } preview) CompareFacet(preview);
+            else if (option.Order is Decision.SwitchSkills) Compare(hero);
             else if (option.Order is Decision.Attune attune) Attune(hero, attune.Aura, time, still);
             else if (option.PageSkill is { } id) Book(hero, id, option.Order is Decision.SetSkill);
             else return false;
         }
         else return false;
         return true;
+    }
+
+    private void CompareFacet(FacetPreview preview)
+    {
+        Column(preview.Before, 698, "Сейчас", Gold);
+        Column(preview.After, 1058, "После смены", Teal);
+
+        void Column(SkillPlan? plan, int x, string title, Color tone)
+        {
+            var box = new Rectangle(x, 64, 348, 306);
+            c.Fill(box.X, box.Y, box.Width, box.Height, Ink * .95f);
+            c.Frame(box, tone * .6f);
+            int center = box.Center.X;
+            c.Label(title, center, 76, 24, tone, 310, true, true);
+            c.Label(Facets.Describe(plan?.Facet ?? preview.Selected).Name, center, 114, 28, Paper, 320, true, true);
+            c.Fill(x + 24, 158, 300, 1, Brass);
+            if (plan == null)
+            {
+                c.Paragraph(preview.Blocked!, x + 24, 192, 300, 23, Coral, 130);
+                return;
+            }
+            c.Label($"Цена · {SkillPreview.Cost(plan)}", center, 177, 24, plan.Cost > preview.Mana ? Coral : Paper, 320, true);
+            c.Label(SkillPreview.Strength(plan), center, 218, 27, Paper, 320, true);
+            c.Label(plan.TargetDescription, center, 264, 24, Paper, 320, true);
+            c.Label($"Расход · {SkillPreview.Spent(plan) ?? "нет"}", center, 309, 22,
+                plan.Spends == null ? Muted : Gold, 320, true);
+        }
     }
 
     private void Compare(Character hero)
@@ -84,8 +113,8 @@ internal sealed class GrowthPainter(BattlePainter actors, Canvas c)
         c.Label(replacing ? "Без связей и грани" : "В активном наборе", 1212, 107, 25, Gold, 258, true, true);
         c.Label(hero.Knows(id) ? "Изучено" : "Не изучено", 1212, 149, 23, hero.Knows(id) ? Teal : Coral, 263, true);
         c.Fill(1092, 193, 244, 1, Brass);
-        c.Label($"Удар {plan.Hit} × {plan.Hits}", 1212, 209, 31, Paper, 244, true);
-        c.Label(plan.Area ? "Все враги" : "Одна цель", 1212, 253, 23, Paper, 246, true);
+        c.Label(SkillPreview.Strength(plan), 1212, 209, 31, Paper, 244, true);
+        c.Label(plan.TargetDescription, 1212, 253, 23, Paper, 246, true);
         c.Label(Auras.Describe(plan.Aura).Name, 1212, 295, 21, Teal, 246, true);
     }
 

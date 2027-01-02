@@ -233,7 +233,9 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
             bool active = slot == target;
             string phase = enemy.Boss ? " " + TacticalInfo.Phase(enemy) : "";
             if (active) c.Fill(x, top, w, 1, Tone.Rust);
-            c.Text(x, top, w, (active ? "▸ " : "") + enemy.Name + phase, active ? Tone.Gold : Tone.Paper, true);
+            string enemyLabel = (active ? "▸ " : "") + enemy.Name + phase;
+            if (battle.Enemies.Count > 1 && enemyLabel.Length + 2 <= w) enemyLabel = $"{slot + 1} {enemyLabel}";
+            c.Text(x, top, w, enemyLabel, active ? Tone.Gold : Tone.Paper, true);
             Health(c, x + 1, top + 1, w - 2, enemy.Health, enemy.MaxHealth, after?.Enemies[slot].Health, Tone.Red);
             string intent = Labels.Readiness(battle.Enemies[slot]);
             c.Text(x, top + 2, w, intent, Tone.Teal, true);
@@ -305,8 +307,9 @@ internal sealed class BattleScene(Character hero, Battle battle, HeroStats stats
             string name = e.Catalyst == Catalyst.None ? e.Name : $"◆{e.Name}";
             string label = Layout.Clip(name, c.Width - action.Length - phase.Length - 12) + phase;
             if (slot == target) c.Fill(0, y, c.Width, 1, Tone.Rust);
-            c.Text(1, y++, c.Width - 2, $"{(slot == target ? "▸" : " ")} {label} {e.Health} → {action}",
-                slot == target ? Tone.Gold : Tone.Paper);
+            string row = $"{(slot == target ? "▸" : " ")} {label} {e.Health} → {action}";
+            if (battle.Enemies.Count > 1) c.Put(0, y, (char)('1' + slot), Tone.Copper);
+            c.Text(1, y++, c.Width - 2, row, slot == target ? Tone.Gold : Tone.Paper);
             string condition = Condition(e, c.Width - 4);
             if (condition != "" && (statusRows >= alive.Length || slot == target && statusRows > 0))
                 c.Text(3, y++, c.Width - 4, condition, Tone.Violet);

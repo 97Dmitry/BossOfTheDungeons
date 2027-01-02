@@ -51,7 +51,7 @@ internal sealed partial class TurnResolver
             damage += extra;
             PathEffect(rule.Source, index, extra);
         }
-        return HurtEnemy(index, damage, EventKind.Strike, hit.Critical);
+        return damage;
     }
 
     private void ApplyDisciplines(List<PathRule> rules, SkillPlan skill, bool manual, Enemy enemy,

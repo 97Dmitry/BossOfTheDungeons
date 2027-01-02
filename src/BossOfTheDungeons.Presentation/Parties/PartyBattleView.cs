@@ -130,8 +130,9 @@ internal static class PartyBattleView
         if (action.TargetsEnemy())
         {
             var hero = battle.Heroes[seat];
-            int lifeCost = SkillPlan.Build(hero, battle.StatsFor(seat), action.Skill).LifeCost;
-            if (lifeCost > 0) panel.Add($"Кровная цена · {lifeCost} жизни", Tone.Red);
+            var plan = SkillPlan.Build(hero, battle.StatsFor(seat), action.Skill);
+            if (plan.LifeCost > 0) panel.Add($"Кровная цена · {plan.LifeCost} жизни", Tone.Red);
+            if (!Skill.IsPartyOnly(action.Skill)) panel.Hint(plan.TargetDescription);
         }
         if (aid)
         {
@@ -158,6 +159,7 @@ internal static class PartyBattleView
 
     internal static void Events(Panel panel, PartyBattle battle, IReadOnlyList<PartyEvent> events)
     {
+        panel.AddRange(HitReport.Party(battle, events));
         foreach (var (time, seat, e) in BattleLog.Entries(events, entry => entry.Event))
         {
             string at = TacticalInfo.Time(time);
@@ -204,7 +206,7 @@ internal static class PartyBattleView
                 {
                     EventKind.EnemyHeal or EventKind.EnemyBlocked or EventKind.AllyCleanse or EventKind.Boost
                         or EventKind.ThirdPhase or EventKind.Enrage => foe,
-                    EventKind.Strike or EventKind.Ailment or EventKind.Execution or EventKind.Death or EventKind.Harvest
+                    EventKind.Strike or EventKind.Discharge or EventKind.Ailment or EventKind.Execution or EventKind.Death or EventKind.Harvest
                         or EventKind.WoundSpent or EventKind.CopiedPoison or EventKind.Afflicted => $"{hero} → {foe}",
                     _ => hero
                 };

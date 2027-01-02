@@ -12,11 +12,14 @@ internal readonly record struct FlightPath(ActionClip Clip, Vector2 Hand, Vector
     // Released missiles leave the grip at a fixed point. Continuous effects
     // such as breath and the burning mantle track a second, moving joint.
     public Vector2 Joint { get; private init; } = Hand;
+    internal const float Split = .43f;
+    internal Vector2? Fork { get; private init; }
+    private int? LaunchSlot { get; init; }
+    internal bool Lead => Slot == (LaunchSlot ?? Clip.Target);
+    internal bool Visible(float t) => Lead || Fork == null || t > Split;
 
     public static FlightPath For(CombatFilm film, Mark mark, in StrikePath path)
     {
-        var victim = film.Position(mark.Target);
-        bool party = film.First < -1;
         var hand = mark.Origin.Art switch
         {
             RangedArt.Storm or RangedArt.Shock or RangedArt.Lance or RangedArt.Cauterize or
@@ -28,9 +31,30 @@ internal readonly record struct FlightPath(ActionClip Clip, Vector2 Hand, Vector
             RangedArt.EmberWard => path.Joint(.5f, .53f),
             _ => hand
         };
-        return new(mark.Origin, hand, victim.Centre, mark.Target, mark.Hit, victim.Floor,
-            party ? 208 : 92, party ? .74f : 1)
-        { Joint = joint };
+        return FromHand(film, mark, hand) with { Joint = joint };
+    }
+
+    internal static FlightPath FromHand(CombatFilm film, Mark mark, Vector2 hand)
+    {
+        var victim = film.Position(mark.Target);
+        bool party = film.First < -1;
+        var path = new FlightPath(mark.Origin, hand, victim.Centre, mark.Target, mark.Hit,
+            victim.Floor, party ? 208 : 92, party ? .74f : 1);
+        if (mark.Origin.Art != RangedArt.Fireball) return path;
+        if (mark.ForkSlot is not int first) return path with { LaunchSlot = mark.Target };
+        var nearest = film.Position(first).Centre;
+        var fork = Vector2.Lerp(hand, nearest, .59f);
+        fork.Y = Math.Max(path.Top + 35 * path.Scale, Math.Min(hand.Y, nearest.Y) - 74 * path.Scale);
+        return path with { Fork = fork, LaunchSlot = first };
+    }
+
+    public Vector2 Fireball(float t)
+    {
+        if (Fork is not { } fork) return Comet.At(t);
+        if (t <= Split)
+            return new Trail(Hand, fork, -Vector2.UnitY * (12 * Scale)).At(t / Split);
+        float loft = Lead ? -25 * Scale : Math.Min(fork.Y - Top - 16, (26 + Slot * 25) * Scale);
+        return new Trail(fork, Target, -Vector2.UnitY * loft).At((t - Split) / (1 - Split));
     }
 
     public Trail Comet
@@ -93,7 +117,7 @@ internal readonly record struct FlightPath(ActionClip Clip, Vector2 Hand, Vector
     // the formation. Never sweep a moving lamp across empty air for them.
     public Vector2 Emitter(float t) => Clip.Art switch
     {
-        RangedArt.Fireball => Comet.At(t),
+        RangedArt.Fireball => Fireball(t),
         RangedArt.Arrow or RangedArt.Pin or RangedArt.Needles or RangedArt.Volley or RangedArt.GlassHail => Arrow().At(t),
         RangedArt.Shadow or RangedArt.Nightfall => Arc(63).At(t),
         RangedArt.Arcane => Arc(Clip.Foe switch

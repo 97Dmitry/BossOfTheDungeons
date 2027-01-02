@@ -11,6 +11,8 @@ internal sealed record Fighter(int Slot, string Name, Spot Home, CharacterClassE
 
 internal readonly record struct Mark(BattleEvent Event, int Target, float At, ActionClip Origin, int Hit = 0)
 {
+    public int? ForkSlot { get; init; }
+
     // Slow has no damage event. Animate the cast once even when the target
     // resists, without synthesising a strike, a recoil or a damage label.
     public bool Launches => Origin.Art != RangedArt.None &&
@@ -19,7 +21,7 @@ internal readonly record struct Mark(BattleEvent Event, int Target, float At, Ac
 
     public bool Hurts => Event.Kind is EventKind.Strike or EventKind.Ailment or EventKind.Harvest
         or EventKind.Reflection or EventKind.Execution or EventKind.Explosion or EventKind.EnemyStrike
-        or EventKind.WoundDamage or EventKind.Wave or EventKind.Collapse;
+        or EventKind.WoundDamage or EventKind.Wave or EventKind.Collapse or EventKind.Discharge;
 }
 
 // A formation is frozen until the whole action has played. Heroes keep their
@@ -109,6 +111,8 @@ internal class CombatFilm
         var skill = command?.Skill ?? e.Skill;
         var kind = command?.Kind ?? ActionKind.Guard;
         int nearest = EnemyCount, count = 0, hits = 0;
+        int? primary = command?.Target;
+        (int Hit, Spot To)? follow = null;
         Span<int> strikes = stackalloc int[EnemyCount];
         strikes.Clear();
         foreach (var beat in group)
@@ -118,8 +122,14 @@ internal class CombatFilm
                 return ActionClip.Brace(beat.Hero, ~entry.Subject, start, Actor(beat.Hero).Home, Actor(~entry.Subject).Home);
             if (entry.Kind == EventKind.Strike)
             {
-                if (strikes[entry.Subject]++ == 0) count++;
-                hits = Math.Max(hits, strikes[entry.Subject]);
+                if (strikes[entry.Subject]++ == 0)
+                {
+                    count++;
+                    if (entry.PrimaryTarget is int chosen && chosen != entry.Subject && entry.HitIndex > 0)
+                        follow = (entry.HitIndex, Actor(entry.Subject).Home);
+                }
+                primary ??= entry.PrimaryTarget;
+                hits = Math.Max(hits, entry.PrimaryTarget.HasValue ? entry.HitIndex + 1 : strikes[entry.Subject]);
                 nearest = Math.Min(nearest, entry.Subject);
                 if (command == null && e.Kind != EventKind.Reaction)
                 {
@@ -143,14 +153,15 @@ internal class CombatFilm
                 };
             }
         }
-        if (count > 0) target = nearest;
+        if (count > 0) target = primary is int slot && (uint)slot < EnemyCount && strikes[slot] > 0 ? slot : nearest;
         else if (kind is ActionKind.Guard or ActionKind.Flask || target < First || target >= EnemyCount) target = hero;
         return ActionClip.Player(hero, target, Actor(hero).Class, skill, kind, start,
-            Actor(hero).Home, Actor(target).Home, hits, count > 1);
+            Actor(hero).Home, Actor(target).Home, hits, count > 1, count == 2 ? follow : null);
     }
 
     private float Schedule(ActionClip clip, ReadOnlySpan<Beat> group)
     {
+        int first = _marks.Count;
         float at = clip.Hit, latest = at;
         Span<int> hits = stackalloc int[EnemyCount];
         hits.Clear();
@@ -170,10 +181,11 @@ internal class CombatFilm
             int pass = 0;
             if (e.Kind == EventKind.Strike)
             {
-                // Resolution visits A1,A2,B1,B2. Animate in passes instead.
-                pass = hits[target]++;
+                // A fan lands on several targets in one pass. A second cut can change target mid-combo.
+                pass = e.PrimaryTarget.HasValue ? e.HitIndex : hits[target]++;
                 at = clip.Contact(pass, Actor(target).Home);
             }
+            else if (e.Kind == EventKind.Discharge) at += .24f;
             else if (!periodic && e.Kind is EventKind.Ailment or EventKind.WoundDamage or EventKind.Wave)
             {
                 at = latest + .21f;
@@ -187,7 +199,28 @@ internal class CombatFilm
             _marks.Add(new(e, target, at, clip, pass));
             latest = Math.Max(latest, at);
         }
+        if (clip.Art == RangedArt.Fireball && clip.MultipleTargets) ForkFireballs(first);
         return latest;
+    }
+
+    private void ForkFireballs(int first)
+    {
+        // A victim killed on the first pass has no projectile on the echo.
+        for (int i = first; i < _marks.Count; i++)
+        {
+            var shot = _marks[i];
+            if (!shot.Launches) continue;
+            int nearest = shot.Target;
+            bool split = false;
+            for (int j = first; j < _marks.Count; j++)
+            {
+                var other = _marks[j];
+                if (!other.Launches || other.Hit != shot.Hit || other.Target == shot.Target) continue;
+                nearest = Math.Min(nearest, other.Target);
+                split = true;
+            }
+            if (split) _marks[i] = shot with { ForkSlot = nearest };
+        }
     }
 
     public Pose Sample(int slot)

@@ -4,12 +4,11 @@ internal static class SkillInfo
 {
     public const string ReactionPrice = "Реакция требует маны. Урон ударов и состояний ×0,7 даже при ручном применении.";
 
-    public static void Append(Panel panel, Character hero, SkillPlan plan, Support[]? links = null)
+    public static void Append(Panel panel, Character hero, SkillPlan plan, Support[]? links = null, bool showFacet = true)
     {
         var skill = Skill.Get(plan.Id);
-        string area = plan.Area ? "все цели" : "одна цель";
         string cost = plan.Id == SkillId.Basic ? $"+{hero.ManaGain} м." : Labels.Cost(plan);
-        panel.Title($"{skill.Name}  ·  {cost}  ·  {area}");
+        panel.Title($"{skill.Name}  ·  {cost}  ·  {plan.TargetDescription}");
         if (Skill.IsPartyOnly(plan.Id))
         {
             panel.Add(skill.Description, Tone.Teal);
@@ -31,7 +30,7 @@ internal static class SkillInfo
             panel.Add(plan.NoEffects ? "Удары ×0,8. Замена поджога отключена." : "Удары ×0,8. Вместо поджога — доза яда.", Tone.Red);
         if (plan.Id != SkillId.Basic && hero.Has(Talent.VenomFocus))
             panel.Hint("Если основная цель уже отравлена, после приёма вы вернёте 1 ману.");
-        if (plan.Facet != Facet.None)
+        if (showFacet && plan.Facet != Facet.None)
         {
             var node = Facets.Describe(plan.Facet);
             panel.Add($"Грань · {node.Name}: {node.Effect}", Tone.Copper);

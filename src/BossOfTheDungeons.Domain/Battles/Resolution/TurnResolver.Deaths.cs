@@ -2,12 +2,16 @@ namespace BossOfTheDungeons.Domain.Battles.Resolution;
 
 internal sealed partial class TurnResolver
 {
-    private int HurtEnemy(int i, int damage, EventKind cause, bool critical = false, ReadOnlySpan<Effect> spent = default)
+    private int HurtEnemy(int i, int damage, EventKind cause, ReadOnlySpan<Effect> spent = default) =>
+        HurtEnemy(new BattleEvent(cause, i, damage).By(state.Seat, spent));
+
+    private int HurtEnemy(BattleEvent cause)
     {
+        int i = cause.Subject;
         var target = state.Enemies[i];
         if (!target.Alive) return 0;
-        int dealt = target.Hurt(damage);
-        _events.Add(new BattleEvent(cause, i, dealt, Critical: critical).By(state.Seat, spent));
+        int dealt = target.Hurt(cause.Amount);
+        _events.Add(cause with { Amount = dealt });
         // Effects can expire before the queue is drained. Evaluate death conditions now.
         if (!target.Alive)
         {

@@ -51,9 +51,12 @@ internal sealed class ActionClip
     private readonly float _follow;
     private readonly float _lane;
     private readonly bool _quick;
+    private readonly int _nextHit, _nextTravel;
+    private readonly float _shiftStart, _shiftTime;
+    public bool ChangesTarget => _shiftTime > 0;
 
     public static ActionClip Player(int actor, int target, CharacterClassEnum hero, SkillId skill, ActionKind kind,
-        float start, Spot from, Spot to, int hits = 1, bool multiple = false)
+        float start, Spot from, Spot to, int hits = 1, bool multiple = false, (int Hit, Spot To)? follow = null)
     {
         var style = skill switch
         {
@@ -86,7 +89,7 @@ internal sealed class ActionClip
             _ => null
         };
         return new(actor, target, skill, null, style, start, from, to, hits, multiple, support,
-            hero is CharacterClassEnum.Shadow or CharacterClassEnum.Thief, RangedMotion.Player(hero, skill));
+            hero is CharacterClassEnum.Shadow or CharacterClassEnum.Thief, RangedMotion.Player(hero, skill), follow: follow);
     }
 
     public static ActionClip Brace(int actor, int partner, float start, Spot from, Spot to) =>
@@ -124,7 +127,8 @@ internal sealed class ActionClip
     }
 
     private ActionClip(int actor, int target, SkillId skill, Move? move, AttackStyle style, float start,
-        Spot home, Spot to, int hits, bool multiple, Gesture? support, bool quick, RangedArt art, EnemyKind? foe = null)
+        Spot home, Spot to, int hits, bool multiple, Gesture? support, bool quick, RangedArt art, EnemyKind? foe = null,
+        (int Hit, Spot To)? follow = null)
     {
         Actor = actor;
         Target = target;
@@ -156,13 +160,15 @@ internal sealed class ActionClip
                 AttackStyle.Hook => .56f,
                 _ => .445f
             };
-            Travel = Math.Max(0, gap - (int)(home.Size * reach + to.Size * .19f));
+            int Distance(Spot stop) => Math.Max(0, Math.Abs(stop.X - home.X) - (int)(home.Size * reach + stop.Size * .19f));
+            Travel = Distance(to);
+            _nextTravel = follow.HasValue ? Distance(follow.Value.To) : Travel;
             Steps = Travel > 0 ? Math.Max(1, (int)MathF.Round(Travel / (home.Size * .54f))) : 0;
             _lane = Math.Min(1, Travel / 270f) * (home.Size > 245 ? 15 : 8);
         }
 
-        float run = Travel == 0 ? 0 : (.14f + Travel / (quick ? 2040f : foe == EnemyKind.Bear ? 1330f : 1560f));
-        Arrival = start + run;
+        float RunTime(int distance) => distance == 0 ? 0 : .14f + distance / (quick ? 2040f : foe == EnemyKind.Bear ? 1330f : 1560f);
+        Arrival = start + RunTime(Travel);
         Art = Gesture is Gesture.Cast or Gesture.Bow ? art : RangedArt.None;
         Motion = RangedMotion.Timing(Art, gap);
         Cadence = Art != RangedArt.None ? Motion.Interval : quick ? .235f : .27f;
@@ -187,13 +193,20 @@ internal sealed class ActionClip
             Gesture.Swing => strike?.Recovery ?? (heavy ? .29f : .21f),
             _ => .25f
         };
-        Departure = Hit + (Hits - 1) * Cadence + _follow + (multiple && Melee ? .16f : 0);
-        End = Departure + run * .85f;
+        if (Melee && follow.HasValue)
+        {
+            _nextHit = follow.Value.Hit;
+            _shiftStart = Hit + (_nextHit - .75f) * Cadence;
+            _shiftTime = RunTime(Math.Abs(_nextTravel - Travel));
+        }
+        Departure = Hit + (Hits - 1) * Cadence + _follow + (ChangesTarget ? _shiftTime : multiple && Melee ? .16f : 0);
+        End = Departure + RunTime(_nextTravel) * .85f;
     }
 
     public float Progress(float time) => (time - Start) / Length;
     public float Contact(int hit, Spot target)
     {
+        if (ChangesTarget) return Hit + hit * Cadence + (hit >= _nextHit ? _shiftTime : 0);
         // A sweep propagates from the first struck rank through the rest.
         float delay = Melee ? Math.Min(Math.Abs(target.X - _targetX) / 4000f, .16f) : 0;
         return Hit + hit * Cadence + delay;
@@ -230,11 +243,21 @@ internal sealed class ActionClip
     public Spot Position(float time)
     {
         float p = Approach(time);
+        float shift = ChangesTarget ? Run((time - _shiftStart) / _shiftTime) : 0;
+        float travel = Travel + (_nextTravel - Travel) * shift;
         return _home with
         {
-            X = _home.X + Direction * (int)MathF.Round(Travel * p),
-            Floor = _home.Floor + (int)MathF.Round(_lane * MathF.Sin(p * 2.45f))
+            X = _home.X + Direction * (int)MathF.Round(travel * p),
+            Floor = _home.Floor + (int)MathF.Round(_lane * MathF.Sin(p * 2.45f) + 15 * MathF.Sin(shift * MathF.PI))
         };
+    }
+
+    public bool Crossing(float time, out float distance)
+    {
+        distance = 0;
+        if (!ChangesTarget || time < _shiftStart || time >= _shiftStart + _shiftTime) return false;
+        distance = Run((time - _shiftStart) / _shiftTime) * (_nextTravel - Travel) / (_home.Size * .54f);
+        return true;
     }
 
     public float Focus(float time) => Pose.Ease(Start, Start + .16f, time) * (1 - Pose.Ease(End - .18f, End, time));
@@ -243,6 +266,7 @@ internal sealed class ActionClip
     {
         float t = Progress(time);
         if (t is <= 0 or >= 1) return default;
+        if (Crossing(time, out float distance)) return Pose.Run(distance, 1, distance < 0, _quick);
         if (Melee && (time < Arrival || time > Departure))
         {
             float p = Approach(time);
@@ -269,6 +293,7 @@ internal sealed class ActionClip
     // and on release for projectiles, including overlapping flights.
     public (float Phase, int Hit) StrikeTiming(float time)
     {
+        if (ChangesTarget) time -= Math.Clamp(time - _shiftStart, 0, _shiftTime);
         float peak = Melee ? .55f : .32f;
         float first = Melee ? Hit : Hit - Flight;
         int hit = Math.Clamp((int)MathF.Floor((time - first) / Cadence + .75f), 0, Hits - 1);

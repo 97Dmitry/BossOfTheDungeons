@@ -5,6 +5,21 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
     Status? Effect, int Hits, bool Area, int Cost, int LifeCost, int Leech, bool Cull, bool NoEffects, Facet Facet,
     Sigil ActiveSigils, Aura Aura, bool Confluence, bool Fortify, bool Breach, bool Contagion)
 {
+    public Status? Spends => Facet switch
+    {
+        Facet.Detonation => Status.Burn,
+        Facet.OpenWound => Status.Bleed,
+        Facet.VenomBurst => Status.Poison,
+        _ => null
+    };
+
+    public string TargetDescription => Facet switch
+    {
+        Facet.Cleave => "Цель и следующий враг",
+        Facet.Crosscut => "Последний удар по соседу",
+        _ => Area ? "Все враги" : "Одна цель"
+    };
+
     public int SlowPercent => NoEffects ? 0 : Id switch
     {
         SkillId.Slow => 20,
@@ -72,9 +87,14 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
             Support.Thrift => -2,
             _ => 0
         });
-        if (facet == Facet.Grace) cost--;
+        cost += facet switch
+        {
+            Facet.Grace or Facet.Firebolt or Facet.Crosscut => -1,
+            Facet.Detonation or Facet.Cleave or Facet.OpenWound or Facet.VenomBurst => 1,
+            _ => 0
+        };
         bool reaction = links.Any(Skill.IsReaction);
-        bool area = skill.Area || Has(Support.Fan);
+        bool area = facet != Facet.Firebolt && (skill.Area || Has(Support.Fan) || Facets.Redirects(facet));
         int hits = Has(Support.Echo) ? 2 : skill.Hits;
         if (physical) cost -= Bonus(Talent.SteelGrip, 1);
         if (sourceMagic) cost -= Bonus(Talent.Capacitor, 1);
@@ -92,6 +112,7 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
         if (cost >= 5) cost -= Bonus(Talent.Frugality, 1);
         int lifeCost = Has(Support.BloodPrice) ? DamageCalculation.Round(stats.Life * .12) : 0;
         double basis = skill.Percent / 100.0;
+        if (facet == Facet.Firebolt) basis *= 1.4;
         if (Has(Support.Echo)) basis *= area ? .56 : .68;
         if (Has(Support.Fan)) basis *= .7;
         if (Has(Support.Thrift)) basis *= .8;
@@ -127,7 +148,7 @@ public sealed record SkillPlan(SkillId Id, DamageType Type, DamageParts Parts, i
         }
         if (Has(Support.Brutality)) hit *= 1.45;
         if (Has(Support.Fortify)) hit *= .9;
-        if (facet == Facet.Shelter) hit *= .9;
+        if (facet is Facet.Shelter or Facet.Crosscut) hit *= .9;
         if (facet == Facet.Grace) hit *= .88;
         if (hero.Has(Discipline.BloodOath) && lifeCost > 0) hit *= 1.35;
         if (hero.Has(Discipline.Torment)) hit *= .95;

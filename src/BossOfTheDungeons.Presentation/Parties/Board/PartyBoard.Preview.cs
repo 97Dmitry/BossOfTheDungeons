@@ -2,9 +2,10 @@ namespace BossOfTheDungeons.Presentation.Parties.Board;
 
 public sealed partial class PartyBoard
 {
-    // A client needs the host's current forecast to name the lost talents and remaining gold.
-    public static bool NeedsPathReview(string action) => action == "reset:path" ||
-        action.StartsWith("path:", StringComparison.Ordinal) || action.StartsWith("train:", StringComparison.Ordinal);
+    // Only the host knows which talents, links or facets the current selection would remove.
+    public static bool NeedsTrainingReview(string action) => action == "reset:path" ||
+        action.StartsWith("path:", StringComparison.Ordinal) || action.StartsWith("train:", StringComparison.Ordinal) ||
+        action.StartsWith("set:", StringComparison.Ordinal) || action.StartsWith("facet:", StringComparison.Ordinal);
 
     private static void Fit(Panel lines, Character hero, Item item, Item? original = null)
     {
@@ -20,7 +21,8 @@ public sealed partial class PartyBoard
         {
             var links = set.Supports(skill);
             var plan = SkillPlan.Preview(hero, stats, skill, links, set.FacetOf(skill));
-            lines.Add($"{Skill.Get(skill).Name} · {SkillScene.Summary(plan)}");
+            lines.Add($"{Skill.Get(skill).Name} · {SkillScene.Summary(plan)} · {plan.TargetDescription}");
+            if (SkillPreview.Spent(plan) is { } spent) lines.Add($"Расход · {spent}");
             if (links.Length > 0) lines.Add(string.Join(" + ", links.Select(s => Skill.Describe(s).Name)));
             if (plan.Facet != Facet.None) lines.Add($"Грань · {Facets.Describe(plan.Facet).Name}");
         }
@@ -132,12 +134,14 @@ public sealed partial class PartyBoard
                 details.Add("После покупки поставьте умение в ячейку.");
                 break;
             case Decision.SetSkill set:
-                if (set.Index < hero.Skills.Count)
-                    details.Add($"Снимется умение «{Skill.Get(hero.Skills[set.Index]).Name}» вместе со связями и гранью.");
-                PreviewSkill(set.Skill, []);
+                if (SkillPreview.ReplacementWarning(hero.ActiveSet, set.Index) is { } warning)
+                    details.Add(warning, Tone.Red);
+                else if (set.Index < hero.Skills.Count)
+                    details.Add($"Заменит «{Skill.Get(hero.Skills[set.Index]).Name}» в этом наборе.");
+                PreviewSkill(set.Skill, [], Facet.None);
                 break;
             case Decision.Shape shape:
-                PreviewSkill(shape.Skill, hero.Supports(shape.Skill), shape.Facet);
+                FacetPreview.Inspect(hero, shape.Skill, shape.Facet).Append(details, hero);
                 break;
             case Decision.Link link:
                 if (hero.Links.TryGetValue(link.Support, out var previous))

@@ -149,7 +149,7 @@ internal static class Growth
             var links = set.Supports(id);
             var plan = SkillPlan.Preview(hero, stats, id, links, set.FacetOf(id));
             string supports = string.Join(", ", links.Select(s => Skill.Describe(s).Name).DefaultIfEmpty("Без связей"));
-            return $"· {aura} · {Skill.Get(id).Name}. {Summary(plan)} {supports}. {Facets.Describe(plan.Facet).Name}.";
+            return $"· {aura} · {Skill.Get(id).Name}. {SkillPreview.Summary(plan)} {supports}. {Facets.Describe(plan.Facet).Name}.";
         }
     }
 
@@ -159,7 +159,7 @@ internal static class Growth
         {
             var plan = SkillPlan.Build(hero, hero.Stats(), id);
             string supports = string.Join(", ", hero.Supports(id).Select(s => Skill.Describe(s).Name).DefaultIfEmpty("Нет связей"));
-            return new Choice(Skill.Get(id).Name, $"{Summary(plan)} {supports}. {Facets.Describe(plan.Facet).Name}.",
+            return new Choice(Skill.Get(id).Name, $"{SkillPreview.Summary(plan)} {supports}. {Facets.Describe(plan.Facet).Name}.",
                 Open: () => Modify(hero, index, id))
             { PageSkill = id };
         }).ToList();
@@ -171,11 +171,6 @@ internal static class Growth
         return new(Screen.Skills, $"Набор {hero.ActiveSet.Number}", rows);
     }
 
-    private static string SkillCost(SkillPlan plan) => plan.LifeCost > 0 ? $"{plan.LifeCost} здоровья" : $"{plan.Cost} маны";
-
-    internal static string Summary(SkillPlan plan) =>
-        $"{SkillCost(plan)} · Удар {plan.Hit} × {plan.Hits} · {(plan.Area ? "Все враги" : "Одна цель")}.";
-
     private static Sheet Modify(Character hero, int index, SkillId id)
     {
         var name = Skill.Get(id).Name;
@@ -185,7 +180,7 @@ internal static class Growth
             new("Грани", Facets.Describe(hero.ActiveSet.FacetOf(id)).Effect,
                 hero.Level < Facets.UnlockLevel ? $"Требуется уровень {Facets.UnlockLevel}." : null,
                 Open: () => Shapes(hero, id)),
-            new("Заменить умение", $"«{name}» останется в книге, но потеряет связи и грань в этом наборе.",
+            new("Заменить умение", SkillPreview.ReplacementWarning(hero.ActiveSet, index) ?? $"«{name}» останется в книге.",
                 Open: () => Replace(hero, index))
         ]);
     }
@@ -193,6 +188,7 @@ internal static class Growth
     private static Sheet Replace(Character hero, int index)
     {
         var stats = hero.Stats();
+        var warning = SkillPreview.ReplacementWarning(hero.ActiveSet, index);
         var choices = Skill.OrdinaryFor(hero).Concat(Grimoire.All)
             .OrderByDescending(id => hero.Knows(id) && !hero.Skills.Contains(id))
             .ThenByDescending(hero.Knows).Select(id =>
@@ -205,8 +201,10 @@ internal static class Growth
                 string? blocked = hero.Skills.Contains(id) ? "Уже в активном наборе." :
                     hero.Knows(id) ? null : trophy ? "Сначала добудьте страницу." : "Сначала купите книгу в лавке.";
                 var plan = SkillPlan.Preview(hero, stats, id, [], Facet.None);
-                return new Choice(skill.Name, $"{skill.Description} {Summary(plan)} {source}", blocked,
-                    new Decision.SetSkill(index, id))
+                string detail = $"{skill.Description} {SkillPreview.Summary(plan)} {source}";
+                if (blocked == null && warning != null) detail = $"{warning} {detail}";
+                return new Choice(skill.Name, detail, blocked, new Decision.SetSkill(index, id),
+                    Confirmation: blocked == null && warning != null ? $"Поставить «{skill.Name}»? {warning}" : null)
                 { PageSkill = id };
             }).ToArray();
         return new(Screen.Skills, "Книга умений", choices);
@@ -220,18 +218,13 @@ internal static class Growth
             hero.ActiveSet.Aura == aura ? "Эта аура уже выбрана." : null, new Decision.Attune(aura));
     }).ToArray());
 
-    private static Sheet Shapes(Character hero, SkillId id)
-    {
-        var (a, b) = Facets.For(id);
-        Facet[] options = [a, b, Facet.None];
-        return new(Screen.Skills, "Грани", options.Distinct().Select(facet =>
+    private static Sheet Shapes(Character hero, SkillId id) =>
+        new(Screen.Skills, $"Грани · {Skill.Get(id).Name}", Facets.Options(id).Select(facet =>
         {
-            var node = Facets.Describe(facet);
-            var plan = SkillPlan.Preview(hero, hero.Stats(), id, hero.Supports(id), facet);
-            return new Choice(node.Name, $"{Summary(plan)} {node.Effect}",
-                hero.ActiveSet.FacetOf(id) == facet ? "Грань уже выбрана." : null, new Decision.Shape(id, facet));
+            var preview = FacetPreview.Inspect(hero, id, facet);
+            return new Choice(preview.Name, preview.Detail, preview.Blocked, new Decision.Shape(id, facet))
+            { Facet = preview };
         }).ToArray());
-    }
 
     private static Sheet Links(Character hero, SkillId id)
     {
@@ -249,7 +242,7 @@ internal static class Growth
             string? block = Skill.LinkBlock(s, id, current, hero);
             if (current.Length >= hero.LinkSlots) block ??= "Свободных связей нет.";
             string note = hero.Links.TryGetValue(s, out var from) ? $"Снимется с «{Skill.Get(from).Name}». " : "";
-            string preview = block == null ? Summary(SkillPlan.Preview(hero, stats, id, [.. current, s])) : "";
+            string preview = block == null ? SkillPreview.Summary(SkillPlan.Preview(hero, stats, id, [.. current, s])) : "";
             return new Choice(node.Name, $"{note}{node.Effect} {preview}", block, new Decision.Link(s, id));
         });
         return new(Screen.Skills, "Связи", links.ToArray());

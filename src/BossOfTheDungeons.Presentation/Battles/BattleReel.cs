@@ -119,7 +119,7 @@ internal sealed class BattleReel
             case EventKind.EnemyStrike when enemy:
                 _scenes.Add(new(Action.Counter, seat, subject, amount, Move: move));
                 break;
-            case EventKind.Ailment or EventKind.Harvest or EventKind.Execution or EventKind.Reflection
+            case EventKind.Ailment or EventKind.Harvest or EventKind.Execution or EventKind.Reflection or EventKind.Discharge
                 or EventKind.Explosion when enemy && amount > 0:
                 // Add secondary damage to the hit that triggered it. Separate
                 // ticks still show a loss, but never invent another attack.

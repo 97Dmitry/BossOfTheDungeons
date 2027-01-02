@@ -39,10 +39,8 @@ public sealed class SkillSet
 
     internal bool Shape(SkillId skill, Facet facet)
     {
-        if (!Skills.Contains(skill) || FacetOf(skill) == facet) return false;
+        if (Facets.Blocked(this, skill, facet) != null) return false;
         if (facet == Facet.None) return _facets.Remove(skill);
-        var (a, b) = Facets.For(skill);
-        if (facet != a && facet != b) return false;
         _facets[skill] = facet;
         return true;
     }

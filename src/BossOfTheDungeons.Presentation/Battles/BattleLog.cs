@@ -65,7 +65,11 @@ internal static class BattleLog
         }), turns.Count - 1);
     }
 
-    public static void Append(Panel panel, Forecast turn) => Append(panel, turn.Next, turn.Events);
+    public static void Append(Panel panel, Forecast turn)
+    {
+        panel.AddRange(HitReport.Solo(turn.Next, turn.Events));
+        Append(panel, turn.Next, turn.Events);
+    }
 
     // A named entry explains the immediately preceding gain. The hit itself still shows the total.
     private static bool ExplainedBy(BattleEvent entry, BattleEvent next)
@@ -110,6 +114,8 @@ internal static class BattleLog
             var (text, color) = e.Kind switch
             {
                 EventKind.Strike => ($"{name}: −{n}{crit}", e.Critical ? Tone.Gold : Tone.Paper),
+                EventKind.Discharge when e.Status is { } spent =>
+                    ($"{name} · {WoundSpending.Describe(spent, n, e.Remaining)}", Tone.Ember),
                 EventKind.Afflicted => ($"{name}: {effect}", Tone.Violet),
                 EventKind.Death => ($"Побеждён враг: {name}", Tone.Green),
                 EventKind.Ailment => ($"{name}: −{n} от ран", Tone.Violet),
@@ -176,6 +182,8 @@ internal static class BattleLog
                 _ => throw new ArgumentOutOfRangeException(nameof(events))
             };
             panel.Add(text, color);
+            if (e is { Kind: EventKind.Discharge, Spent: [var wound], Owner: null })
+                panel.Hint($"Сила раны {wound.Power} · учтено {Math.Min(wound.Turns, 2)} из {wound.Turns} т.");
         }
     }
 

@@ -49,6 +49,23 @@ internal sealed partial class TurnResolver
         WoundBenefits(enemy, damage);
     }
 
+    // Value the wound while it is still active. Remove it before the
+    // lethal damage check so a spent burn cannot also trigger Pyre or spread on death.
+    private void Discharge(SkillId skill, int index, Enemy enemy, Status kind)
+    {
+        var effects = enemy.Effects;
+        var wound = effects.Weakest(kind);
+        if (wound == null) return;
+        int power = WoundPower(enemy, effects.DamagePerTurn(wound, enemy.Defense) * Math.Min(2, wound.Turns));
+        effects.Remove(wound);
+        var burst = new BattleEvent(EventKind.Discharge, index, power, kind, Skill: skill)
+        {
+            Remaining = effects.Active.Count(e => e.Kind == kind)
+        };
+        int damage = HurtEnemy(burst.By(state.Seat, wound));
+        WoundBenefits(enemy, damage);
+    }
+
     private int WoundPower(Enemy enemy, int power)
     {
         if (hero.Has(Talent.Saturation) && enemy.Effects.HasDifferentKinds) power = DamageCalculation.Round(power * 1.16);

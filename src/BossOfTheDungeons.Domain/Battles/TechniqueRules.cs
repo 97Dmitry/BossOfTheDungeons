@@ -32,8 +32,8 @@ internal struct TechniqueRules
         return new(damage, leech, barrier, mana, pierce, ignoreBlock);
     }
 
-    private static bool Matches(Trigger trigger, HeroStats stats, Battle state, SkillPlan skill,
-        Enemy enemy, bool manual, bool critical) => trigger switch
+    internal static bool Matches(Trigger trigger, HeroStats stats, Battle state, SkillPlan skill,
+        Enemy enemy, bool manual, bool critical, bool aimed = false) => trigger switch
         {
             Trigger.Full => enemy.Health == enemy.MaxHealth,
             Trigger.Wounded => enemy.Health < enemy.MaxHealth,
@@ -66,6 +66,23 @@ internal struct TechniqueRules
             Trigger.Repeat => manual && state.LastAttack == skill.Id,
             Trigger.Reaction => !manual,
             Trigger.Critical => critical,
+            Trigger.BloodPrice => skill.LifeCost > 0,
+            Trigger.Empowered => state.BuffTurns > 0,
+            Trigger.Aura => stats.Aura != Aura.None,
+            Trigger.Aimed => manual && aimed,
+            Trigger.NewTarget => manual && !aimed,
+            Trigger.Wounds => enemy.Effects.Active.Count(e => e.Damaging) >= 2,
+            Trigger.Acid => enemy.Effects.Has(Status.Poison) && enemy.Effects.Has(Status.Fracture),
+            Trigger.Charred => enemy.Effects.Has(Status.Burn) && enemy.Effects.Has(Status.Poison),
+            Trigger.Cut => enemy.Effects.Has(Status.Bleed) && enemy.Effects.Has(Status.Fracture),
+            Trigger.Holy => skill.Parts.Holy > 0,
+            Trigger.Chaos => skill.Parts.Chaos > 0,
+            Trigger.Flame => skill.Parts.Fire > 0,
+            Trigger.Empty => state.Mana == 0,
+            Trigger.Shielded => stats.HasShield,
+            Trigger.AfterBasic => manual && state.LastAttack == SkillId.Basic && skill.Id != SkillId.Basic,
+            Trigger.Duel => manual && state.LastAttack is { } previous && previous != skill.Id &&
+                aimed,
             _ => throw new ArgumentOutOfRangeException(nameof(trigger))
         };
 }

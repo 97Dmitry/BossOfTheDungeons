@@ -59,6 +59,7 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
     private void Guard()
     {
         state.InterceptSpent = false;
+        state.AntidoteSpent = false;
         GainMana(hero.GuardManaGain);
         foreach (var enemy in state.Enemies)
         {
@@ -75,9 +76,8 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
         bool fracture = hero.Has(Discipline.Pulse) || stats.HasShield &&
             (hero.Has(Discipline.ShieldBash) || hero.Has(Talent.IronWall));
         bool shock = hero.Has(Discipline.ThunderGuard);
-        bool antidote = hero.Has(Discipline.Antidote) && state.Enemies.Count(e => e.Alive) == 1;
         bool embers = stats.Has(UniqueId.EmberRing);
-        if (!fracture && !shock && !antidote && !embers) return;
+        if (!fracture && !shock && !embers) return;
         for (int i = 0; i < state.Enemies.Count; i++)
         {
             var enemy = state.Enemies[i];
@@ -92,11 +92,6 @@ internal sealed partial class TurnResolver(Character hero, HeroStats stats, Batt
             }
             if (embers && enemy.Effects.ExtendDamage(1, Infusions.ExtensionLimit, Status.Burn) > 0)
                 _events.Add(new(EventKind.Extend, i, 1, Status.Burn));
-            if (antidote && enemy.Effects.TakeDoses(2) is { Length: > 0 } doses)
-            {
-                _events.Add(new BattleEvent(EventKind.Antidote, i, doses.Length).By(state.Seat, doses));
-                GrantBarrier(stats.Life * 8 * doses.Length / 100);
-            }
         }
     }
 

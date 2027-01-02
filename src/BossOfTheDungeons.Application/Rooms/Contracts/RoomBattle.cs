@@ -57,8 +57,10 @@ public sealed record RoomBattle(int Depth, int Round, int Time, int? ActiveSeat,
         if (entry.Kind != EventKind.PathEffect)
             return entry.Source == Discipline.None && entry.ProtectedSeat == null;
         if ((uint)entry.Seat >= Heroes.Length || entry.Owner != entry.Seat ||
-            (uint)entry.Subject >= Enemies.Length || entry.Status != null || entry.ExecutedMove != null ||
+            (uint)entry.Subject >= Enemies.Length || entry.ExecutedMove != null ||
             entry.Skill != SkillId.Basic || entry.Critical) return false;
+        if (entry.Status != null && (entry.Status != Status.Poison || PathTalents.Bonus(entry.Source) != PathBonus.Burn))
+            return false;
         if (entry.ProtectedSeat is { } partner && ((uint)partner >= Heroes.Length || partner == entry.Seat ||
             entry.Source is not (Discipline.Intercept or Discipline.StandFirm))) return false;
         return entry.Source switch
@@ -67,7 +69,7 @@ public sealed record RoomBattle(int Depth, int Round, int Time, int? ActiveSeat,
             Discipline.ShieldRim or Discipline.IronRim or Discipline.Aftershock => entry.Amount > 0,
             Discipline.ShieldHook => entry.Amount == 1,
             Discipline.Relief or Discipline.LightningRod or Discipline.Thunderclap => entry.Amount is 1 or 2,
-            _ => false
+            _ => PathTalents.ValidContribution(entry.Source, entry.Amount)
         };
     }
 

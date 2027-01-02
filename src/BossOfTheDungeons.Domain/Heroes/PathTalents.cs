@@ -2,41 +2,12 @@ using static BossOfTheDungeons.Domain.Heroes.Discipline;
 
 namespace BossOfTheDungeons.Domain.Heroes;
 
-public enum Discipline
+public sealed record DisciplineBranch(string Name, ImmutableArray<Discipline> Nodes, string Advice)
 {
-    None,
-    BloodOath, LastWall, Rend, Feast, Bloodlust, Frenzy,
-    ShieldBash, Counter, Shelter, Mirror, ThunderGuard, Discharge,
-    Stigma, Penance, Judgment, Verdict, Indictment, Condemn,
-    Incision, Bounty, Clarity, Execute, AmbushPoison, Retreat,
-    Weave, Paired, Cycle, Slipstream, LiveWire, Relentless,
-    Lingering, VenomBlade, Erosion, Shroud, FalseTrail, Siphon,
-    Kindle, Prism, Thunder, Wildfire, HeatExchange, Plasma,
-    Infection, SoulDrain, Tithe, Detonation, Pestilence, BoneArmor,
-    Blight, Torment, BlackFlame, Void, Hex, BlackRite,
-    Solvent, Distillation, Concentrate, Panacea, Reagent, Caustic,
-    Starlight, NightSun, AstralBody, Absence, Afterglow, Corona,
-    DuskHarvest, RendVeil, NullBlade, GraveTide, Oblivion, DarkExchange,
-    Battering, Pulse, IronTeeth, Ruins, Quake, Rampart,
-    Plunder, SeaWolf, Bloodguard, Broadside, Boarding, BlackFlag,
-    Razor, Clinch, Backstep, Feint, Lunge, Flourish,
-    Scrape, Fingers, Reserve, Escape, TaintedGold, EasyPrey,
-    SmokeBlast, Gleam, Torch, Oil, Fumes, AshMantle,
-    FanKnives, Dance, Balance, Tumble, Rebound, Grasp,
-    ShieldVow, Reprisal, ArmorOfLight, Providence, SacredSeal, Vigil,
-    Chains, Exalt, Inquest, Sentence, Penalty, Fervor,
-    Choir, Liturgy, Refrain, Harmonize, FireHymn, Chord,
-    EagleEye, Bolt, FirstBlood, Heartshot, WeakSpot, ThroughShot,
-    Crosswind, Swift, Kite, Hunt, Talons, Roundup,
-    Serration, Net, Snare, Toxic, VenomTrail, Antidote,
-    ShieldRim, IronRim, ShieldHook,
-    Intercept, StandFirm, Relief,
-    Aftershock, LightningRod, Thunderclap
+    internal ImmutableArray<PathRule> Rules { get; init; } = [];
 }
 
-public sealed record DisciplineBranch(string Name, ImmutableArray<Discipline> Nodes, string Advice = "", bool HasFork = false);
-
-public static class PathTalents
+public static partial class PathTalents
 {
     public const int PointLimit = 4;
     public const int RefundPrice = 40;
@@ -61,7 +32,7 @@ public static class PathTalents
                 var nodes = branch.Nodes;
                 for (int i = 0; i < nodes.Length; i++)
                 {
-                    bool final = branch.HasFork && i >= nodes.Length - 2;
+                    bool final = i >= nodes.Length - 2;
                     var parent = i == 0 ? None : final ? nodes[^3] : nodes[i - 1];
                     var excluded = !final ? None : i == nodes.Length - 1 ? nodes[^2] : nodes[^1];
                     result.Add(nodes[i], new(path, parent, excluded));
@@ -70,45 +41,20 @@ public static class PathTalents
         return result;
     }
 
-    private static DisciplineBranch Pair(Discipline first, Discipline second) =>
-        new(Describe(first).Name, [first, second]);
+    private static readonly Dictionary<Discipline, PathRule> Rules = Trees.Values
+        .SelectMany(branches => branches).SelectMany(branch => branch.Rules).ToDictionary(rule => rule.Source);
 
-    private static ImmutableArray<DisciplineBranch> Build(Ascendancy path) => path switch
-    {
-        Ascendancy.Berserker => [Pair(BloodOath, LastWall), Pair(Rend, Feast), Pair(Bloodlust, Frenzy)],
-        Ascendancy.Guardian =>
-        [
-            new("Бой щитом", [ShieldBash, Counter, ShieldRim, IronRim, ShieldHook],
-                "«Железная стена» тоже даёт излом. Талант «Вдребезги» усилит «Стальной удар» по цели с изломом. Щит «Гул бастиона» усиливает отражение.", HasFork: true),
-            new("Перехват", [Shelter, Mirror, Intercept, StandFirm, Relief],
-                "В отряде «Окрик» на ход отвлечёт врага без иммунитета к провокации. «Клёпаная сталь» добавит брони, а «Гул бастиона» превратит её в урон.", HasFork: true),
-            new("Ответный удар", [ThunderGuard, Discharge, Aftershock, LightningRod, Thunderclap],
-                "«Отбой» усиливает отражение вместе с «Гулом бастиона». После защиты ударьте «Кандалами».", HasFork: true)
-        ],
-        Ascendancy.Inquisitor => [Pair(Stigma, Penance), Pair(Judgment, Verdict), Pair(Indictment, Condemn)],
-        Ascendancy.Assassin => [Pair(Incision, Bounty), Pair(Clarity, Execute), Pair(AmbushPoison, Retreat)],
-        Ascendancy.Raider => [Pair(Weave, Paired), Pair(Cycle, Slipstream), Pair(LiveWire, Relentless)],
-        Ascendancy.Trickster => [Pair(Lingering, VenomBlade), Pair(Erosion, Shroud), Pair(FalseTrail, Siphon)],
-        Ascendancy.Elementalist => [Pair(Kindle, Prism), Pair(Thunder, Wildfire), Pair(HeatExchange, Plasma)],
-        Ascendancy.Necromancer => [Pair(Infection, SoulDrain), Pair(Tithe, Detonation), Pair(Pestilence, BoneArmor)],
-        Ascendancy.Occultist => [Pair(Blight, Torment), Pair(BlackFlame, Discipline.Void), Pair(Hex, BlackRite)],
-        Ascendancy.Alchemist => [Pair(Solvent, Distillation), Pair(Concentrate, Panacea), Pair(Reagent, Caustic)],
-        Ascendancy.EclipseWeaver => [Pair(Starlight, NightSun), Pair(AstralBody, Absence), Pair(Afterglow, Corona)],
-        Ascendancy.VoidCaller => [Pair(DuskHarvest, RendVeil), Pair(NullBlade, GraveTide), Pair(Oblivion, DarkExchange)],
-        Ascendancy.Breaker => [Pair(Battering, Pulse), Pair(IronTeeth, Ruins), Pair(Quake, Rampart)],
-        Ascendancy.Corsair => [Pair(Plunder, SeaWolf), Pair(Bloodguard, Broadside), Pair(Boarding, BlackFlag)],
-        Ascendancy.Swashbuckler => [Pair(Razor, Clinch), Pair(Backstep, Feint), Pair(Lunge, Flourish)],
-        Ascendancy.Pickpocket => [Pair(Scrape, Fingers), Pair(Reserve, Escape), Pair(TaintedGold, EasyPrey)],
-        Ascendancy.Arsonist => [Pair(SmokeBlast, Gleam), Pair(Torch, Oil), Pair(Fumes, AshMantle)],
-        Ascendancy.Acrobat => [Pair(FanKnives, Dance), Pair(Balance, Tumble), Pair(Rebound, Grasp)],
-        Ascendancy.Templar => [Pair(ShieldVow, Reprisal), Pair(ArmorOfLight, Providence), Pair(SacredSeal, Vigil)],
-        Ascendancy.Justicar => [Pair(Chains, Exalt), Pair(Inquest, Sentence), Pair(Penalty, Fervor)],
-        Ascendancy.Cantor => [Pair(Choir, Liturgy), Pair(Refrain, Harmonize), Pair(FireHymn, Chord)],
-        Ascendancy.Marksman => [Pair(EagleEye, Bolt), Pair(FirstBlood, Heartshot), Pair(WeakSpot, ThroughShot)],
-        Ascendancy.Falconer => [Pair(Crosswind, Swift), Pair(Kite, Discipline.Hunt), Pair(Talons, Roundup)],
-        Ascendancy.Trapper => [Pair(Serration, Net), Pair(Snare, Toxic), Pair(VenomTrail, Antidote)],
-        _ => []
-    };
+    public static PathBonus? Bonus(Discipline id) => Rules.GetValueOrDefault(id)?.Bonus;
+
+    public static bool RequiresReaction(Discipline id) => Rules.GetValueOrDefault(id)?.When == Trigger.Reaction;
+    public static bool RequiresCriticalHit(Discipline id) => Rules.GetValueOrDefault(id)?.When == Trigger.Critical;
+
+    public static bool ValidContribution(Discipline id, int amount) =>
+        Rules.TryGetValue(id, out var rule) && rule.Accepts(amount);
+
+    // In a mixed build the order of purchase must not decide who gets credit for a killing blow.
+    internal static ImmutableArray<PathRule> RulesFor(Character hero) =>
+        [.. For(hero.Path).Where(hero.Has).Select(id => Rules.GetValueOrDefault(id)).OfType<PathRule>()];
 
     public static Node Describe(Discipline choice) => choice switch
     {
@@ -179,7 +125,7 @@ public static class PathTalents
 
         Discipline.Blight => new("Скверна", "Удары, открывающие кровотечение, также отравляют."),
         Discipline.BlackFlame => new("Чёрное пламя", "Удары хаосом поджигают."),
-        Discipline.Torment => new("Долгая мука", "Состояния от ударов длятся на 2 такта дольше. Удары ×0,9."),
+        Discipline.Torment => new("Долгая мука", "Состояния от ударов длятся на 2 такта дольше. Удары ×0,95."),
         Discipline.Void => new("Пустота", "Если на атаку ушла последняя мана, её удары ×1,3."),
         Hex => new("Проклятие яда", "Удары по отравленной цели накладывают шок."),
         BlackRite => new("Чёрный обряд", "Раны врага под шоком лечат вас на 8% нанесённого ими урона."),
@@ -291,8 +237,8 @@ public static class PathTalents
         Discipline.Toxic => new("Жёлчь", "Сила яда ×1,45."),
         Discipline.Net => new("Тенёта", "Урон от ран по кровоточащим целям даёт барьер в 7% здоровья за цель."),
         VenomTrail => new("Ядовитый след", "При гибели цели яд переходит к первому живому врагу. Срок увеличивается на такт, максимум до 5 тактов."),
-        Antidote => new("Противоядие", "Если остался один враг, защита до реакции снимает с него до двух слабейших доз яда. За каждую дозу вы получаете барьер на 8% здоровья."),
-        _ => throw new ArgumentOutOfRangeException(nameof(choice))
+        Antidote => new("Противоядие", "Если удар последнего врага пробьёт барьер, снимите с него одну или две слабейшие дозы яда. Каждая даёт барьер на 8% здоровья. Раз за защиту."),
+        _ => Rules.GetValueOrDefault(choice)?.Describe() ?? throw new ArgumentOutOfRangeException(nameof(choice))
     };
 
     public static Discipline Parent(Ascendancy path, Discipline choice) =>
@@ -305,7 +251,7 @@ public static class PathTalents
         if (!For(hero.Path).Contains(choice)) return "Это талант другого подкласса.";
         if (hero.Has(choice)) return "Уже изучено.";
         var excluded = Excludes(choice);
-        if (excluded != None && hero.Has(excluded)) return $"Уже выбрано «{Describe(excluded).Name}».";
+        if (excluded != None && hero.Has(excluded)) return $"Уже выбран талант «{Describe(excluded).Name}».";
         var parent = Parent(hero.Path, choice);
         if (parent != None && !hero.Has(parent)) return $"Сначала: {Describe(parent).Name}.";
         if (hero.PathPoints > 0) return null;

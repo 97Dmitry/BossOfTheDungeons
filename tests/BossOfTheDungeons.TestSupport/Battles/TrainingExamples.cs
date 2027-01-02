@@ -22,12 +22,20 @@ internal static class TrainingExamples
         // at once would hide effects such as poison -> shock and shock -> burn.
         var statuses = Enum.GetValues<Status>();
         int extra = 6 + statuses.Length;
-        for (int mode = 0; mode < extra + 4; mode++)
+        for (int mode = 0; mode < extra + 5; mode++)
         {
             var first = Foe(mode == extra ? EnemyKind.Keeper : EnemyKind.Guard,
                 life: 3000, blocking: mode == 2 || mode == extra + 1) with
             { Defense = new(85, 32, 28) };
             if (mode == 1) first.Health = 290;
+            // Keep the enemy outside automatic execution range for the Assassin's finishing hit.
+            if (mode == extra + 1) first.Health = 960;
+            // Antidote needs a single poisoned attacker strong enough to break through Guard.
+            if (mode == extra + 4)
+            {
+                first = first with { Strength = 180 };
+                first.Effects.Apply(Status.Poison, 12, 4);
+            }
             if (mode == 3) first.Health = 1;
             if (mode >= 6 && mode < extra)
             {
@@ -45,7 +53,7 @@ internal static class TrainingExamples
             // A lone shield tests bypassing the block on a repeated spell.
             bool repeat = mode == extra + 3;
             if (repeat) first.Blocking = true;
-            var targets = mode == 1 || repeat ? new[] { first } : [first, Foe(life: 3000)];
+            var targets = mode == 1 || repeat || mode == extra + 4 ? new[] { first } : [first, Foe(life: 3000)];
             var state = Fight(before, targets);
             // Exercise a response before the next decision and periodic damage for fast heroes.
             first.Readiness = Initiative.Threshold / 3;

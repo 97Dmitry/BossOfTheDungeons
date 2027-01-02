@@ -37,7 +37,7 @@ public sealed class AdvancedPathTests
                     Assert.True(hero.SetSkill(3, SkillId.Plague));
                 }
                 var blade = new Item(ItemTypeEnum.Weapon, WeaponItemTypeEnum.OneHanded, 1, ItemRate.Common, []);
-                if (path == Ascendancy.Guardian) Arena.Wear(hero, blade with { Weapon = WeaponItemTypeEnum.Shield });
+                if (path is Ascendancy.Guardian or Ascendancy.Templar) Arena.Wear(hero, blade with { Weapon = WeaponItemTypeEnum.Shield });
                 if (path == Ascendancy.Raider)
                 {
                     Arena.Wear(hero, blade);

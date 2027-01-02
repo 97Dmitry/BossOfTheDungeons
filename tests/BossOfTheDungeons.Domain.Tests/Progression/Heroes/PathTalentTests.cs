@@ -19,7 +19,7 @@ public sealed class PathTalentTests
                 var choices = PathTalents.For(path);
                 var branches = PathTalents.Branches(path);
                 Assert.Equal(3, branches.Length);
-                Assert.All(branches, b => Assert.Equal(path == Ascendancy.Guardian ? 5 : 2, b.Nodes.Length));
+                Assert.All(branches, b => Assert.Equal(5, b.Nodes.Length));
                 Assert.Equal(choices, branches.SelectMany(b => b.Nodes));
                 Assert.All(choices, d =>
                 {
@@ -48,13 +48,49 @@ public sealed class PathTalentTests
                     Assert.Equal(32, hero.Gold);
                     builds++;
                 }
-                Assert.Equal(path == Ascendancy.Guardian ? 18 : 6, builds);
+                Assert.Equal(18, builds);
             }
         }
         Assert.Equal(24, paths.Count);
-        Assert.Equal(153, seen.Count);
+        Assert.Equal(360, seen.Count);
         Assert.Equal(Enum.GetValues<Discipline>().Skip(1), seen.Order());
         Assert.Equal(Enum.GetValues<Ascendancy>().Skip(1), paths.Order());
+    }
+
+    [Fact]
+    public void EveryForkCanBeReversedWithoutTouchingTheShieldOrTheGeneralTree()
+    {
+        foreach (var kind in Enum.GetValues<CharacterClassEnum>())
+            foreach (var path in Talents.Paths(kind))
+                foreach (var branch in PathTalents.Branches(path))
+                {
+                    Assert.NotEmpty(branch.Advice);
+                    var hero = Character.Create("Ян", kind);
+                    hero.GuardiansDefeated = 4;
+                    Assert.True(hero.Specialize(path, 16));
+                    Assert.True(hero.Learn(Talent.Vigor));
+                    Battles.Arena.Wear(hero, Uniques.Get(UniqueId.IronEcho));
+                    var equipment = hero.Inventory.Equipped.ToArray();
+                    hero.Gold = PathTalents.RefundPrice;
+                    var nodes = branch.Nodes;
+                    Assert.Equal(nodes[2], PathTalents.Parent(path, nodes[3]));
+                    Assert.Equal(nodes[2], PathTalents.Parent(path, nodes[4]));
+                    Assert.Equal(nodes[4], PathTalents.Excludes(nodes[3]));
+                    Assert.Equal(nodes[3], PathTalents.Excludes(nodes[4]));
+                    foreach (var node in nodes[..4]) Assert.True(hero.Train(node));
+                    Assert.Contains(PathTalents.Describe(nodes[3]).Name, PathTalents.Blocked(hero, nodes[4]));
+                    Assert.True(hero.RefundPath());
+                    Assert.Empty(hero.PathRules);
+                    Assert.Equal(4, hero.PathPoints);
+                    Assert.Equal(0, hero.Gold);
+                    Assert.True(hero.Has(Talent.Vigor));
+                    Assert.Equal(kind, hero.Class);
+                    Assert.Equal(path, hero.Path);
+                    Assert.Equal(equipment, hero.Inventory.Equipped);
+                    foreach (var node in nodes[..3]) Assert.True(hero.Train(node));
+                    Assert.True(hero.Train(nodes[4]));
+                    Assert.Contains(PathTalents.Describe(nodes[4]).Name, PathTalents.Blocked(hero, nodes[3]));
+                }
     }
 
     [Fact]

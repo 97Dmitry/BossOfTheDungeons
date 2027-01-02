@@ -171,7 +171,9 @@ internal sealed partial class TurnResolver
             bulwark: bulwark, manual, ref _techniques);
         bool firstCritical = hit.Critical && !_events.Any(e => e.Critical);
         bool fullHealth = enemy.Health == enemy.MaxHealth;
-        int damage = HurtEnemy(i, hit.Damage, EventKind.Strike, hit.Critical);
+        var rules = MatchDisciplines(skill, enemy, manual, hit.Critical, aimed, secondary);
+        int damage = rules == null ? HurtEnemy(i, hit.Damage, EventKind.Strike, hit.Critical)
+            : HitWithDisciplines(rules, hit, skill, enemy, i);
         if (hit.Barrier > 0) GrantBarrier(hit.Barrier);
         if (hit.Mana > 0) GainMana(hit.Mana, report: true);
         if (firstCritical && hero.Has(Talent.QuickHands)) GainMana(2, report: true);
@@ -185,7 +187,12 @@ internal sealed partial class TurnResolver
         if (hero.Has(Discipline.Providence) && state.Guarded) leech += 20;
         if (!manual && state.Barrier > 0 && hero.Has(Discipline.Grasp)) leech += 18;
         if (leech > 0) Recover(DamageCalculation.Round(damage * leech / 100.0));
-        if (!enemy.Alive) return;
+        if (enemy.Alive) ApplyHitEffects(skill, i, enemy, hit, manual, fullHealth, secondary);
+        if (rules != null) ApplyDisciplines(rules, skill, manual, enemy, i, damage);
+    }
+
+    private void ApplyHitEffects(SkillPlan skill, int i, Enemy enemy, Hit hit, bool manual, bool fullHealth, bool secondary)
+    {
         if (skill.SlowPercent > 0 && enemy.Slows.Apply(skill.SlowPercent, state.Time + skill.SlowDuration))
             _events.Add(new(EventKind.Slowed, i, skill.SlowPercent, Skill: skill.Id));
         // A hit cannot trigger itself: Plague checks fracture before Corrosion can add it.
@@ -209,14 +216,17 @@ internal sealed partial class TurnResolver
         }
         if (hero.Has(Talent.Shatter)) enemy.Effects.Remove(Status.Fracture);
         foreach (var status in triggers)
-        {
-            bool explosive = status == Status.Burn && hero.Has(Talent.Pyre);
-            int power = skill.Power(status);
-            if (!enemy.Effects.Apply(status, power, skill.Duration, explosive, skill.ChaosBurn, owner: state.Seat)) continue;
-            _events.Add(new(EventKind.Afflicted, i, Status: status) { Owner = state.Seat });
-            if (status == Status.Poison && manual && !skill.Area && !_fangsUsed && stats.Has(UniqueId.TwinFangs))
-                CopyDose(i, power, skill.Duration - 1);
-        }
+            ApplyStatus(skill, manual, i, enemy, status, skill.Power(status), skill.Duration);
+    }
+
+    private bool ApplyStatus(SkillPlan skill, bool manual, int index, Enemy enemy, Status status, int power, int turns)
+    {
+        bool explosive = status == Status.Burn && hero.Has(Talent.Pyre);
+        if (!enemy.Effects.Apply(status, power, turns, explosive, skill.ChaosBurn, owner: state.Seat)) return false;
+        _events.Add(new(EventKind.Afflicted, index, Status: status) { Owner = state.Seat });
+        if (status == Status.Poison && manual && !skill.Area && !_fangsUsed && stats.Has(UniqueId.TwinFangs))
+            CopyDose(index, power, turns - 1);
+        return true;
     }
 
     private void CopyDose(int source, int power, int turns)

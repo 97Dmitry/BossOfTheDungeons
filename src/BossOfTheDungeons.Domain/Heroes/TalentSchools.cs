@@ -4,7 +4,9 @@ internal enum Trigger
 {
     Full, Wounded, Dying, Boss, Blocking, Alone, Crowd, Clean, Marked, Mixed,
     Bleed, Fracture, Poison, Burning, Shock, Sepsis, Plasma, Desperate, LowMana,
-    Guarded, Barrier, Single, Area, Series, Basic, Costly, Spell, Change, Repeat, Reaction, Critical
+    Guarded, Barrier, Single, Area, Series, Basic, Costly, Spell, Change, Repeat, Reaction, Critical,
+    BloodPrice, Empowered, Aura, Aimed, NewTarget, Wounds, Acid, Charred, Cut,
+    Holy, Chaos, Flame, Empty, Shielded, AfterBasic, Duel
 }
 
 internal enum Benefit { Damage, Leech, Ward, Mana, Pierce, IgnoreBlock }
@@ -35,43 +37,61 @@ internal static partial class TalentSchools
         return new(id, new(name, effect), second == null ? [first] : [first, second], null);
     }
 
+    internal static string Condition(Trigger trigger) => trigger switch
+    {
+        Trigger.Full => "У цели полное здоровье",
+        Trigger.Wounded => "Цель уже ранена",
+        Trigger.Dying => "У цели не больше трети здоровья",
+        Trigger.Boss => "Цель — хранитель",
+        Trigger.Blocking => "Цель блокирует удар",
+        Trigger.Alone => "Остался один враг",
+        Trigger.Crowd => "В бою хотя бы два врага",
+        Trigger.Clean => "На цели нет состояний",
+        Trigger.Marked => "На цели есть состояние",
+        Trigger.Mixed => "На цели разные состояния",
+        Trigger.Bleed => "Цель истекает кровью",
+        Trigger.Fracture => "На цели есть излом",
+        Trigger.Poison => "Цель отравлена",
+        Trigger.Burning => "Цель горит",
+        Trigger.Shock => "На цели есть шок",
+        Trigger.Sepsis => "Цель отравлена и истекает кровью",
+        Trigger.Plasma => "Цель горит и под шоком",
+        Trigger.Desperate => "У вас не больше половины здоровья",
+        Trigger.LowMana => "У вас не больше половины маны",
+        Trigger.Guarded => "Вы под защитой",
+        Trigger.Barrier => "У вас есть барьер",
+        Trigger.Single => "Атака по одной цели",
+        Trigger.Area => "Атака по площади",
+        Trigger.Series => "В приёме несколько попаданий",
+        Trigger.Basic => "Обычная атака",
+        Trigger.Costly => "Приём стоит от 4 маны",
+        Trigger.Spell => "Приём стоит ману",
+        Trigger.Change => "Вы сменили приём",
+        Trigger.Repeat => "Вы повторили приём",
+        Trigger.Reaction => "Удар в ответ",
+        Trigger.Critical => "Критический удар",
+        Trigger.BloodPrice => "Приём оплачен здоровьем",
+        Trigger.Empowered => "Действует усиление",
+        Trigger.Aura => "Включена аура",
+        Trigger.Aimed => "Вы снова бьёте ту же цель",
+        Trigger.NewTarget => "Вы выбрали новую цель или бьёте впервые",
+        Trigger.Wounds => "На цели хотя бы две раны, включая дозы яда",
+        Trigger.Acid => "На цели яд и излом",
+        Trigger.Charred => "Цель горит и отравлена",
+        Trigger.Cut => "На цели кровотечение и излом",
+        Trigger.Holy => "В ударе есть святой урон",
+        Trigger.Chaos => "В ударе есть урон хаосом",
+        Trigger.Flame => "В ударе есть урон огнём",
+        Trigger.Empty => "У вас не осталось маны",
+        Trigger.Shielded => "Вы бьёте со щитом",
+        Trigger.AfterBasic => "Вы выбрали умение после «Удара»",
+        Trigger.Duel => "Вы сменили приём и бьёте прежнюю цель",
+        _ => throw new ArgumentOutOfRangeException(nameof(trigger))
+    };
+
     private static Lesson OnHit(Talent id, string name, Trigger trigger, Benefit benefit, int value, Modifier? cost = null)
     {
-        string condition = trigger switch
-        {
-            Trigger.Full => "У цели полное здоровье",
-            Trigger.Wounded => "Цель уже ранена",
-            Trigger.Dying => "У цели не больше трети здоровья",
-            Trigger.Boss => "Цель — хранитель",
-            Trigger.Blocking => "Цель блокирует удар",
-            Trigger.Alone => "Остался один враг",
-            Trigger.Crowd => "В бою хотя бы два врага",
-            Trigger.Clean => "На цели нет состояний",
-            Trigger.Marked => "На цели есть состояние",
-            Trigger.Mixed => "На цели разные состояния",
-            Trigger.Bleed => "Цель истекает кровью",
-            Trigger.Fracture => "На цели есть излом",
-            Trigger.Poison => "Цель отравлена",
-            Trigger.Burning => "Цель горит",
-            Trigger.Shock => "На цели есть шок",
-            Trigger.Sepsis => "Цель отравлена и истекает кровью",
-            Trigger.Plasma => "Цель горит и под шоком",
-            Trigger.Desperate => "У вас не больше половины здоровья",
-            Trigger.LowMana => "У вас не больше половины маны",
-            Trigger.Guarded => "Вы под защитой",
-            Trigger.Barrier => "У вас есть барьер",
-            Trigger.Single => "Атака по одной цели",
-            Trigger.Area => "Атака по площади",
-            Trigger.Series => "В приёме несколько попаданий",
-            Trigger.Basic => "Обычная атака",
-            Trigger.Costly => "Приём стоит от 4 маны",
-            Trigger.Spell => "Приём стоит ману",
-            Trigger.Change => "Вы сменили приём",
-            Trigger.Repeat => "Вы повторили приём",
-            Trigger.Reaction => "Удар в ответ",
-            Trigger.Critical => "Критический удар",
-            _ => throw new ArgumentOutOfRangeException(nameof(trigger))
-        };
+        string condition = Condition(trigger);
         string result = benefit switch
         {
             Benefit.Damage => $"+{value}% урона попаданием",

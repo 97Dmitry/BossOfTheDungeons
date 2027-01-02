@@ -33,6 +33,28 @@ public sealed class PartyBoardTests(ITestOutputHelper output)
         Assert.InRange(snapshot.Length, 1, 128 * 1024);
     }
 
+    [Theory]
+    [InlineData("train:ShieldBash", "learn:IronWall", "Удар щитом")]
+    [InlineData("learn:IronWall", "train:ShieldBash", "Железная стена")]
+    public void TheGuardianSeesWhichLearnedTalentAlreadyFracturesArmourWhenGuarding(
+        string learned, string offered, string source)
+    {
+        var run = PartyCampaign.Start([new("Борис", CharacterClassEnum.Warrior), new("Ива", CharacterClassEnum.Warrior)], 29);
+        PartyCampaignTests.Through(run, Dungeon.BossInterval);
+        Play(run, 1, "reset:talents");
+        Play(run, 1, "path:Guardian");
+        Play(run, 1, "learn:IronFrame");
+        Play(run, 1, "learn:Rivets");
+        Play(run, 1, "learn:ShieldLine");
+        Play(run, 1, learned);
+        int history = run.History.Count;
+        var choice = Find(run, 1, offered);
+        var preview = Board.Preview(run, 1, choice);
+        Assert.Contains(preview!, line => line.Contains(source));
+        Assert.Null(Board.Preview(run, 0, choice));
+        Assert.Equal(history, run.History.Count);
+    }
+
     [Fact]
     public void NeitherAnotherSeatsBagNorTheRandomStreamLeaveTheHost()
     {

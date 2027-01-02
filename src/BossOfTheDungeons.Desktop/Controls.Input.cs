@@ -27,6 +27,10 @@ internal sealed partial class Controls
             "F5   Перечитать" => "Y   Перечитать",
             "End   К последней реплике" => "X   К последней реплике",
             "Home   К началу" => "Y   К началу",
+            "Q" => "X",
+            "E" => "Y",
+            "Home   Ветвь класса" => "View   Ветвь класса",
+            "F   Поиск" => "L3   Поиск",
             "−" => "LT",
             "+" => "RT",
             _ => text.Replace("PgUp", "LB").Replace("PgDn", "RB").Replace("+/−", "RT/LT")
@@ -50,8 +54,9 @@ internal sealed partial class Controls
         public bool Confirm => Submit || Key(Keys.Space);
         public bool Left => Key(Keys.Left) || Pad(Buttons.DPadLeft);
         public bool Right => Key(Keys.Right) || Pad(Buttons.DPadRight);
-        public int Move => Key(Keys.Up) || Key(Keys.W) || Pad(Buttons.DPadUp) ? -1 :
-            Key(Keys.Down) || Key(Keys.S) || Pad(Buttons.DPadDown) ? 1 : -Wheel;
+        public int Move => Key(Keys.W) ? -1 : Key(Keys.S) ? 1 : Scroll;
+        public int Scroll => Key(Keys.Up) || Pad(Buttons.DPadUp) ? -1 :
+            Key(Keys.Down) || Pad(Buttons.DPadDown) ? 1 : -Wheel;
         public int Page => Key(Keys.PageUp) || Pad(Buttons.LeftShoulder) ? -1 :
             Key(Keys.PageDown) || Pad(Buttons.RightShoulder) ? 1 : 0;
         public bool Number(int index) => Digit(index + 1);
@@ -60,7 +65,7 @@ internal sealed partial class Controls
 
     private static readonly Buttons[] Digital =
     [
-        Buttons.A, Buttons.B, Buttons.X, Buttons.Y, Buttons.Start, Buttons.Back,
+        Buttons.A, Buttons.B, Buttons.X, Buttons.Y, Buttons.Start, Buttons.Back, Buttons.LeftStick,
         Buttons.LeftShoulder, Buttons.RightShoulder,
         Buttons.DPadUp, Buttons.DPadDown, Buttons.DPadLeft, Buttons.DPadRight
     ];

@@ -92,6 +92,11 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
         if (map && game.AtGate is { } page) StoryPainter.Plaque(c, page, map: true);
         if (game.Choices.Count > 8 && game.Notice == null)
             c.Label(c.Hints("PgUp / PgDn   Листать список"), 78, 745, 21, Muted, 532);
+        if (game.Filter is { } filter)
+        {
+            TalentMap.DrawSearch(c, game, filter);
+            return;
+        }
         if (game.HasLog) c.Button(Stage.Journal, "J   Журнал", false);
         if (watch != null && (chosen.Replay == null || still) && !game.CanPractice && game.Practice == null)
         {
@@ -154,6 +159,11 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
         if (!still && chosen.Replay != null) c.Button(Replay(game), "R   Повторить ход", false);
         else if (still && game.CanReplayTurn) c.Button(Replay(game), "F8   Включить движение", false);
         if (game.AdjustHint.Length > 0) c.Button(Stage.Adjust, $"← →   {game.AdjustHint}", false);
+        else if (game.Screen == Screen.Talents)
+        {
+            c.Button(TalentMap.Home, "Home   Ветвь класса", false);
+            c.Button(TalentMap.Search, "F   Поиск", false);
+        }
         else if (classes) Bottom(game.Rules.Name);
         else if (game.Practice != null) Bottom("Проба хода   ·   Без сохранения");
         else if (run != null) Bottom($"Здоровье {run.Battle?.Life ?? run.Hero.Health}/{run.Hero.Stats().Life}   ·   Сид {run.Seed}");

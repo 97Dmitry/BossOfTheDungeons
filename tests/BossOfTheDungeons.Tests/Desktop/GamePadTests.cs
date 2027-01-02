@@ -33,6 +33,34 @@ public class GamePadTests
         new(new Vector2(x, y), Vector2.Zero, 0, 0, buttons);
 
     [Fact]
+    public void TalentLinksAndSearchReturnToTheMapWithoutSpendingPoints()
+    {
+        using var session = CampaignSession.Open();
+        var game = new Journey(session, 37);
+        game.Confirm();
+        game.Select(game.Choices.ToList().FindIndex(c => c.Name == "Таланты"));
+        game.Confirm();
+        var input = new Controls();
+        void Press(Buttons buttons) => input.Read(game, Size, default, default, true, Pad(buttons));
+        Press(0);
+        Press(Buttons.X);
+        Assert.Equal(new Decision.Learn(Talent.Temper), game.Choices[game.Selected].Order);
+        Press(Buttons.Y);
+        Assert.Equal(new Decision.Learn(Talent.Might), game.Choices[game.Selected].Order);
+        Press(0);
+        Press(Buttons.Y);
+        Assert.Equal(new Decision.Learn(Talent.Haft), game.Choices[game.Selected].Order);
+        Press(Buttons.LeftStick);
+        Assert.NotNull(game.Filter);
+        Press(Buttons.B);
+        Assert.Null(game.Filter);
+        Assert.Equal(Screen.Talents, game.Screen);
+        Press(Buttons.Back);
+        Assert.Equal(new Decision.Learn(Talent.Might), game.Choices[game.Selected].Order);
+        Assert.Empty(game.Run!.History);
+    }
+
+    [Fact]
     public void TheStickAndDPadKeepTheAimedEnemyThroughInspectionResizeAndDisconnection()
     {
         using var session = CampaignSession.Open();

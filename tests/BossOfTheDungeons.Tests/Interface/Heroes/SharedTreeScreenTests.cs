@@ -204,12 +204,12 @@ public sealed class SharedTreeScreenTests
         var blocked = Open(run, 42, 16, "d", "d", "2", "1", "q");
         Assert.Contains("Добавьте поджог", blocked.Frames[3]);
         Assert.True(run.Play(new Decision.Unlink(Support.Brutality)));
-        Assert.Null(TalentScreen.Caution(hero, Talent.Tinder));
+        Assert.Null(TalentPreview.Caution(hero, Talent.Tinder));
         Assert.True(run.Play(new Decision.BuySkill(SkillId.Sunder)));
         Assert.True(run.Play(new Decision.SetSkill(0, SkillId.Sunder)));
-        Assert.NotNull(TalentScreen.Caution(hero, Talent.Tinder));
-        Assert.NotNull(TalentScreen.Caution(hero, Talent.Shieldcraft));
-        Assert.NotNull(TalentScreen.Caution(hero, Talent.Rejoinder));
+        Assert.NotNull(TalentPreview.Caution(hero, Talent.Tinder));
+        Assert.NotNull(TalentPreview.Caution(hero, Talent.Shieldcraft));
+        Assert.NotNull(TalentPreview.Caution(hero, Talent.Rejoinder));
         Assert.Single(hero.Learned);
     }
 

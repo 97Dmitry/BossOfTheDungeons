@@ -13,6 +13,48 @@ internal static class TalentMap
     public static Rectangle Next => new(1348, 71, 48, 42);
     public static Rectangle Shrink => new(708, 329, 48, 36);
     public static Rectangle Expand => new(1348, 329, 48, 36);
+    public static Rectangle LeftLink => new(765, 329, 282, 36);
+    public static Rectangle RightLink => new(1057, 329, 282, 36);
+
+    public static Rectangle Home => new(700, 727, 277, 48);
+    public static Rectangle Search => new(990, 727, 170, 48);
+
+    public static Rectangle Match(int row) => new(729, 258 + row * 60, 646, 54);
+
+    public static void DrawSearch(Canvas c, Journey game, TalentFilter filter)
+    {
+        c.Fill(698, 64, 708, 643, Ink * .95f);
+        c.Frame(new(698, 64, 708, 643), Brass);
+        c.Label("Поиск талантов", 1052, 87, 32, Gold, 650, true, true);
+        c.Label("Введите часть названия таланта или группы.", 1052, 134, 23, Paper, 650, true);
+        c.Fill(730, 169, 645, 54, Ink);
+        c.Frame(new(730, 169, 645, 54), Teal);
+        c.Label(filter.Draft, 745, 181, 26, Paper, 615);
+        c.Label(c.Hints("Ctrl+V   Вставить        Ctrl+A   Заменить всё"), 1052, 227, 20, Muted, 645, true);
+        if (filter.Matches.Length > 0)
+        {
+            for (int i = 0; i < filter.Visible; i++)
+            {
+                int index = filter.First + i;
+                int member = filter.Matches[index];
+                var row = Match(i);
+                bool selected = filter.Position == index;
+                var branch = Talents.Branches[member / Talents.Branches[0].Nodes.Length];
+                if (selected)
+                {
+                    c.Fill(row.X, row.Y, row.Width, row.Height, new Color(60, 42, 32));
+                    c.Frame(row, Brass);
+                }
+                c.Label(game.Choices[member].Name, row.X + 16, row.Y + 12, 25, selected ? Gold : Paper, 296);
+                c.Label(branch.Name, row.X + 329, row.Y + 14, 22, Muted, 307);
+            }
+            c.Label($"{filter.Position + 1} / {filter.Matches.Length}   ↑ ↓   Выбор", 1052, 578, 24, Muted, 645, true);
+            c.Button(Stage.Accept, "Показать на карте", true);
+        }
+        else if (!string.IsNullOrWhiteSpace(filter.Draft.Trim('│')))
+            c.Label("Ничего не найдено.", 1052, 356, 26, Coral, 635, true);
+        c.Button(Stage.Back, "Esc   Назад", false);
+    }
 
     public static Rectangle Tile(int index, int zoom)
     {
@@ -29,7 +71,17 @@ internal static class TalentMap
         var branch = Talents.Branches[game.BranchIndex];
         int zoom = game.TalentZoom;
         int selection = game.Selected % branch.Nodes.Length;
-        var path = Talents.ShortestPath(branch.Nodes[selection], hero.Learned);
+        var routes = Talents.Routes(branch.Nodes[selection], hero.Learned);
+        int Step(Talent id)
+        {
+            foreach (var route in routes)
+            {
+                int index = route.IndexOf(id);
+                if (index >= 0) return index + 1;
+            }
+            return 0;
+        }
+
         var box = Bounds;
         c.Fill(box.X, box.Y, box.Width, box.Height, Ink * .91f);
         c.Frame(box, Brass);
@@ -38,7 +90,28 @@ internal static class TalentMap
         c.Button(Next, "→", false);
         c.Button(Shrink, "−", false);
         c.Button(Expand, "+", false);
-        c.Label(c.Hints("← →  ветвь      +/−  масштаб") + $"  {zoom}%", 1052, 330, 22, Muted, 510, true);
+        c.Label(c.Hints("← →  ветвь   +/−  масштаб") + $" {zoom}%", 874, 124, 19, Muted, 307, true);
+
+        var neighbours = Talents.Neighbours(branch);
+        bool unlocked = hero.Has(branch.Keystone) || hero.Has(branch.OtherKeystone);
+        c.Label(unlocked ? "Можно пропустить первый узел" : "Ключевой талант откроет",
+            874, 270, 20, unlocked ? Teal : Muted, 310, true);
+        c.Label(unlocked ? "в обеих соседних ветвях." : "второй узел у обоих соседей.",
+            874, 292, 20, unlocked ? Teal : Muted, 310, true);
+        Link(LeftLink, "Q", neighbours[0]);
+        Link(RightLink, "E", neighbours[1]);
+
+        void Link(Rectangle rect, string key, TalentBranch next)
+        {
+            bool shortcut = !hero.Has(next.Root) && Talents.CanReach(next.Junction, hero.Learned);
+            bool leadsHere = Step(next.Keystone) > 0 || Step(next.OtherKeystone) > 0;
+            var tone = shortcut ? Teal : leadsHere ? Gold : Paper;
+            c.Fill(rect.X, rect.Y, rect.Width, rect.Height, shortcut ? new Color(14, 53, 56) : Ink);
+            c.Frame(rect, tone * .7f);
+            c.Label(c.Hints(key), rect.X + 20, rect.Y + 6, 21, tone, 27, true, true);
+            c.Fill(rect.X + 39, rect.Y + 6, 1, 24, tone * .5f);
+            c.Label(next.Name, rect.X + 49, rect.Y + 6, 21, tone, rect.Width - 56);
+        }
 
         Point Centre(int i)
         {
@@ -53,17 +126,30 @@ internal static class TalentMap
                 var node = branch.Nodes[i];
                 foreach (var parent in Talents.Rule(node).Parents)
                 {
-                    bool route = (hero.Has(parent) || path.Contains(parent)) && (hero.Has(node) || path.Contains(node));
+                    int from = branch.Nodes.IndexOf(parent);
+                    if (from < 0) continue;
+                    bool route = (hero.Has(parent) || Step(parent) > 0) && (hero.Has(node) || Step(node) > 0);
                     if (route != highlighted) continue;
-                    c.Line(Centre(branch.Nodes.IndexOf(parent)).ToVector2(), Centre(i).ToVector2(),
+                    c.Line(Centre(from).ToVector2(), Centre(i).ToVector2(),
                         route ? 4 : 2, !route ? Brass * .55f : hero.Has(node) ? Teal : Gold);
                 }
+            }
+
+        if (!hero.Has(branch.Root))
+            foreach (var source in Talents.Rule(branch.Junction).Parents)
+            {
+                if (source == branch.Root || !hero.Has(source)) continue;
+                var entry = Centre(1);
+                c.Label($"Переход · {Talents.Describe(source).Name}", (entry.X + 708) / 2, 151, 19, Teal, entry.X - 730, true);
+                c.Line(new(entry.X, 162), entry.ToVector2(), 3, Teal);
+                c.Gem(entry.X, 162, 5, Teal);
+                break;
             }
 
         for (int i = 0; i < branch.Nodes.Length; i++)
         {
             var id = branch.Nodes[i];
-            int step = path.IndexOf(id) + 1;
+            int step = Step(id);
             bool excluded = Talents.Rule(id).Excludes is { } other && hero.Has(other);
             bool active = selection == i;
             var tone = hero.Has(id) ? Teal : excluded ? Coral : step > 0 ? Gold :

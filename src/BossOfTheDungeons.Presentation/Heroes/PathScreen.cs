@@ -78,6 +78,7 @@ internal static class PathScreen
     {
         var node = PathTalents.Describe(id);
         var panel = new Panel { { node.Name, Tone.Gold }, node.Effect };
+        if (TalentPreview.Caution(hero, id) is { } warning) panel.Add(warning, Tone.Red);
         if (hero.PreviewLearning(id) is { } candidate)
         {
             GearInfo.CompareBuild(panel, hero, candidate, hero.Stats(), candidate.Stats(), [.. hero.Inventory.Equipped.Values]);

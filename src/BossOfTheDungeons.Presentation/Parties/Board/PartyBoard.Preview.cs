@@ -22,6 +22,26 @@ public sealed partial class PartyBoard
         }
     }
 
+    private static void TalentInfo(Panel details, Character hero, Talent talent)
+    {
+        var branch = Talents.Branches.First(b => b.Nodes.Contains(talent));
+        var rule = Talents.Rule(talent);
+        details.Add($"{branch.Name} · 1 очко");
+        details.Add(Talents.Describe(talent).Effect);
+        if (TalentPreview.Caution(hero, talent) is { } warning) details.Add(warning);
+        if (branch.Junction == talent && !hero.Has(branch.Root))
+        {
+            var sources = rule.Parents.Where(hero.Has).Select(id => Talents.Describe(id).Name);
+            details.Add($"Переход · {string.Join(" / ", sources)}. «{Talents.Describe(branch.Root).Name}» можно взять позже.");
+        }
+        if (rule.Excludes is { } other)
+            details.Add($"Станет недоступен талант «{Talents.Describe(other).Name}».");
+        if (rule.Keystone)
+            foreach (var next in Talents.Neighbours(branch))
+                if (!hero.Has(next.Junction) && !Talents.CanReach(next.Junction, hero.Learned))
+                    details.Add($"Откроется переход · {next.Name} → {Talents.Describe(next.Junction).Name}");
+    }
+
     private static string[] PersonalPreview(PartyCampaign run, int seat, Decision action, string label)
     {
         var hero = run.Heroes[seat];
@@ -133,7 +153,7 @@ public sealed partial class PartyBoard
                 GearInfo.CompareBuild(details, hero, hero, hero.Stats(), after, [.. items.Equipped.Values]);
                 break;
             case Decision.Learn learn:
-                details.Add(Talents.Describe(learn.Talent).Effect);
+                TalentInfo(details, hero, learn.Talent);
                 Learn(hero.PreviewLearning(learn.Talent)!);
                 break;
             case Decision.Specialize path:
@@ -142,6 +162,7 @@ public sealed partial class PartyBoard
                 break;
             case Decision.Train train:
                 details.Add(PathTalents.Describe(train.Choice).Effect);
+                if (TalentPreview.Caution(hero, train.Choice) is { } warning) details.Add(warning);
                 Learn(hero.PreviewLearning(train.Choice)!);
                 break;
             case Decision.Refund:

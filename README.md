@@ -15,14 +15,16 @@
 
 ## Запуск на Windows и Linux
 
-Скачайте [v25.0.0 «Проба хода»](https://github.com/97Dmitry/BossOfTheDungeons/releases/tag/v25.0.0)
-для Windows или Linux. Откройте [запись боя мага](examples/fireball.botd)
-в любом клиенте, чтобы разобрать урон от «Огненного шара» и поджога.
-В [мастерской](docs/player/workshop.md) используйте наборы схемы 2.
+[Стабильный выпуск v25.0.0](https://github.com/97Dmitry/BossOfTheDungeons/releases/tag/v25.0.0)
+для Windows и Linux открывает [записи из того же выпуска](https://github.com/97Dmitry/BossOfTheDungeons/tree/v25.0.0/examples).
+Выберите действие и нажмите **T**, чтобы переиграть бой с этого места.
 
-Выберите действие в записи и нажмите **T**, чтобы переиграть бой с этого места.
-Попробуйте [защитить напарника или вернуть мага в бой](docs/player/saves.md#проба-отряда)
-за одним экраном или [по сети](docs/player/network.md#переиграть-бой-отряда).
+В исходниках **v26** можно перейти к соседней группе [талантов](docs/player/builds/README.md#переходы-между-группами)
+и пропустить первый узел. Найдите «Метеор» и сравните оба пути к нему.
+Изучив его, перейдите сразу к «Зубчатой кромке». Для этой сборки
+начните новый поход в [отдельном файле](docs/player/saves.md).
+Используйте записи из каталога [examples](examples) этой ветви и одну сборку
+у всех участников [сетевой игры](docs/player/network.md).
 
 Для запуска из исходников
 установите .NET SDK 11 и проверьте [версию SDK](global.json). Для окна
@@ -428,5 +430,5 @@ flowchart LR
 
 ## Проект
 
-[Редакционные правила](docs/development/writing.md) · [План v25](docs/design/roadmap.md) · [Спецификации](docs/design/README.md) ·
+[Редакционные правила](docs/development/writing.md) · [План v26–v31](docs/design/roadmap.md) · [Спецификации](docs/design/README.md) ·
 [Сборка и тесты](docs/development/README.md) · [Баланс](docs/balance/README.md)

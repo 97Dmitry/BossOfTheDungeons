@@ -230,20 +230,51 @@ public sealed class BuildTests
     }
 
     [Fact]
+    public void TheCompactPreviewFitsTheSkillListAndLeavesEverySlotUntouched()
+    {
+        var hero = TrainingExamples.Veteran(CharacterClassEnum.Mage);
+        hero.GuardiansDefeated = 2;
+        hero.Study(SkillId.Sunder);
+        hero.Study(SkillId.SteelStrike);
+        Assert.True(hero.SetSkill(2, SkillId.Sunder));
+        Assert.True(hero.SetSkill(3, SkillId.SteelStrike));
+        var before = hero.Skills.ToArray();
+        var summary = TalentPreview.Describe(hero, Talent.WeaponSparks);
+        Assert.InRange(summary.Length, 1, 210);
+        Assert.Contains("Огненный шар", summary);
+        Assert.Equal(before, hero.Skills);
+        Assert.Empty(hero.Learned);
+    }
+
+    [Theory]
+    [InlineData(Ascendancy.Guardian, Discipline.ShieldBash, "Удар щитом")]
+    [InlineData(Ascendancy.Breaker, Discipline.Pulse, "Сотрясение")]
+    public void IronWallNamesTheExistingSourceOfFracture(Ascendancy path, Discipline talent, string name)
+    {
+        var hero = Arena.Hero(path == Ascendancy.Guardian ? CharacterClassEnum.Warrior : CharacterClassEnum.Rogue);
+        Assert.True(hero.Specialize(path, Dungeon.BossInterval));
+        hero.GuardiansDefeated = 2;
+        var parent = PathTalents.Parent(path, talent);
+        if (parent != Discipline.None) Assert.True(hero.Train(parent));
+        Assert.True(hero.Train(talent));
+        Assert.Contains(name, TalentPreview.Caution(hero, Talent.IronWall));
+    }
+
+    [Fact]
     public void TalentWarningsFollowTheActualLoadout()
     {
         var hero = Arena.Hero();
-        Assert.NotNull(TalentScreen.Caution(hero, Talent.Heavy));
-        Assert.NotNull(TalentScreen.Caution(hero, Talent.Corrosion));
-        Assert.Null(TalentScreen.Caution(hero, Talent.Shatter));
+        Assert.NotNull(TalentPreview.Caution(hero, Talent.Heavy));
+        Assert.NotNull(TalentPreview.Caution(hero, Talent.Corrosion));
+        Assert.Null(TalentPreview.Caution(hero, Talent.Shatter));
         Arena.Wear(hero, Relic.Bell);
         Arena.Wear(hero, Relic.Salt);
-        Assert.Null(TalentScreen.Caution(hero, Talent.Heavy));
-        Assert.Null(TalentScreen.Caution(hero, Talent.Corrosion));
+        Assert.Null(TalentPreview.Caution(hero, Talent.Heavy));
+        Assert.Null(TalentPreview.Caution(hero, Talent.Corrosion));
         Assert.True(hero.Link(Support.Brutality, SkillId.Sunder));
-        Assert.NotNull(TalentScreen.Caution(hero, Talent.Shatter));
+        Assert.NotNull(TalentPreview.Caution(hero, Talent.Shatter));
         Assert.True(hero.Specialize(Ascendancy.Guardian, Dungeon.BossInterval));
-        Assert.Null(TalentScreen.Caution(hero, Talent.Meteor));
+        Assert.Null(TalentPreview.Caution(hero, Talent.Meteor));
     }
 
     [Fact]

@@ -21,6 +21,8 @@ public sealed class GrowthTests
             Assert.False(tile.Intersects(TalentMap.Shrink));
             Assert.False(tile.Intersects(TalentMap.Next));
             Assert.False(tile.Intersects(TalentMap.Previous));
+            Assert.False(tile.Intersects(TalentMap.LeftLink));
+            Assert.False(tile.Intersects(TalentMap.RightLink));
         }
     }
 
@@ -32,6 +34,7 @@ public sealed class GrowthTests
         game.Confirm();
         game.Select(game.Choices.ToList().FindIndex(c => c.Name == "Таланты"));
         game.Confirm();
+        game.Select(game.Choices.ToList().FindIndex(c => c.Order == new Decision.Learn(Talent.Vigor)));
         var input = new Controls();
         var screen = Stage.Fit(1440, 810);
         input.Read(game, screen, new KeyboardState(Keys.OemPlus), default, true);
@@ -53,7 +56,7 @@ public sealed class GrowthTests
         Assert.True(target >= 0);
         game.Select(target);
         var locked = game.Choices[target];
-        Assert.Contains("Выносливость → Клёпаная сталь → Убежище → Ответный выпад", locked.Detail);
+        Assert.Contains("Выносливость → Клёпаная сталь → (Убежище или Щитовик) → Ответный выпад", locked.Detail);
         Assert.Contains("Крепостная стена", locked.Detail);
         Assert.NotNull(locked.Blocked);
         game.Confirm();
@@ -63,6 +66,141 @@ public sealed class GrowthTests
         Assert.Equal(target, game.Selected);
         Assert.Empty(game.Run!.History);
         Assert.Equal(1, game.Run.Hero.Points);
+    }
+
+    [Fact]
+    public void NeighbourKeysFollowTheMapInBothDirectionsWithoutBuyingATalent()
+    {
+        using var session = CampaignSession.Open();
+        var game = new Journey(session, 37);
+        game.Confirm();
+        game.Select(game.Choices.ToList().FindIndex(c => c.Name == "Таланты"));
+        game.Confirm();
+        Assert.Equal(new Decision.Learn(Talent.Might), game.Choices[game.Selected].Order);
+        int start = game.BranchIndex;
+        var input = new Controls();
+        var screen = Stage.Fit(1280, 720);
+        input.Read(game, screen, new KeyboardState(Keys.E), default, true);
+        Assert.NotEqual(start, game.BranchIndex);
+        input.Read(game, screen, new KeyboardState(Keys.Q), default, true);
+        Assert.Equal(start, game.BranchIndex);
+        input.Read(game, screen, new KeyboardState(Keys.Left), default, true);
+        Assert.NotEqual(start, game.BranchIndex);
+        input.Read(game, screen, new KeyboardState(Keys.Home), default, true);
+        Assert.Equal(start, game.BranchIndex);
+        Assert.Empty(game.Run!.History);
+        Assert.Equal(1, game.Run.Hero.Points);
+    }
+
+    [Theory]
+    [InlineData(1280, 720)]
+    [InlineData(1920, 1080)]
+    public void FollowingTheLinkFromMeteorSelectsTheSecondNodeAndOnlyConfirmationSpendsAPoint(int width, int height)
+    {
+        using var session = CampaignSession.Open();
+        var game = new Journey(session, 37);
+        game.Confirm();
+        var run = game.Run!;
+        run.Hero.GainExperience(1000);
+        foreach (var id in new[] { Talent.Might, Talent.Edge, Talent.Crusher, Talent.Meteor })
+            Assert.True(run.Play(new Decision.Learn(id)));
+        int points = run.Hero.Points;
+        game.Select(game.Choices.ToList().FindIndex(c => c.Name == "Таланты"));
+        game.Confirm();
+        game.Select(game.Choices.ToList().FindIndex(c => c.Order == new Decision.Learn(Talent.Meteor)));
+
+        var button = TalentMap.LeftLink.Center;
+        new Controls().Read(game, Stage.Fit(width, height), default, new MouseState(
+            button.X * width / Stage.Width, button.Y * height / Stage.Height, 0, ButtonState.Pressed,
+            ButtonState.Released, ButtonState.Released, ButtonState.Released, ButtonState.Released), true);
+        var selected = game.Choices[game.Selected];
+        Assert.Equal(new Decision.Learn(Talent.SawEdge), selected.Order);
+        Assert.Null(selected.Blocked);
+        Assert.Contains("Метеор", selected.Detail);
+        Assert.Equal(points, run.Hero.Points);
+        Assert.Equal(4, run.History.Count);
+        game.Confirm();
+        Assert.True(run.Hero.Has(Talent.SawEdge));
+        Assert.False(run.Hero.Has(Talent.Temper));
+        Assert.Equal(points - 1, run.Hero.Points);
+        Assert.Equal(5, run.History.Count);
+    }
+
+    [Fact]
+    public void PreviewWarnsThatMeteorWillDisableTheAssassinsAbility()
+    {
+        var run = Campaign.Start("Лис", CharacterClassEnum.Shadow, 37);
+        var hero = run.Hero;
+        hero.GainExperience(1000);
+        Assert.True(hero.Specialize(Ascendancy.Assassin, 4));
+        foreach (var id in new[] { Talent.Might, Talent.Edge, Talent.Crusher }) Assert.True(hero.Learn(id));
+
+        var option = Assert.Single(Growth.TalentsFor(hero).Rows, c => c.Order == new Decision.Learn(Talent.Meteor));
+        Assert.Null(option.Blocked);
+        Assert.Contains("Ассасина", option.Detail);
+        Assert.False(hero.Has(Talent.Meteor));
+        Assert.Empty(run.History);
+    }
+
+    [Fact]
+    public void SearchFindsAGroupsTalentsAndCancellingANewQueryRestoresTheSelection()
+    {
+        using var client = new GameClient(Launch.Parse(["--no-save", "--seed", "37"])!);
+        client.Page.Confirm();
+        client.Page.Confirm();
+        client.Page.Submit("");
+        var game = client.Solo!;
+        game.Confirm();
+        game.Select(game.Choices.ToList().FindIndex(c => c.Name == "Таланты"));
+        game.Confirm();
+        var input = new Controls();
+        void Press(Keys key)
+        {
+            input.Read(client, Stage.Fit(1280, 720), new KeyboardState(key), default, true, default);
+            input.BeginInput(client);
+            input.Read(client, Stage.Fit(1920, 1080), default, default, true, default);
+            input.BeginInput(client);
+        }
+
+        Press(Keys.F);
+        foreach (char ch in "СИЛА И УДАРЫ") input.Type(ch);
+        Press(Keys.S); // The key for Ы must not advance to the second result.
+        Assert.Equal(new Decision.Learn(Talent.Might), game.Choices[game.Selected].Order);
+        Press(Keys.Escape);
+        Press(Keys.F);
+        foreach (char ch in "БОЙ СО ЩИТОМ") input.Type(ch);
+        Press(Keys.Down);
+        Assert.Equal(new Decision.Learn(Talent.Rivets), game.Choices[game.Selected].Order);
+        Press(Keys.Enter);
+        Assert.Equal(Screen.Talents, game.Screen);
+        Press(Keys.F);
+        foreach (char ch in "выносливость") input.Type(ch);
+        Press(Keys.Enter);
+        Assert.Equal(Screen.Talents, game.Screen);
+        Assert.Equal(new Decision.Learn(Talent.Vigor), game.Choices[game.Selected].Order);
+        Press(Keys.F);
+        foreach (char ch in "метеорит") input.Type(ch);
+        Press(Keys.Enter);
+        Press(Keys.Escape);
+        Assert.Equal(Screen.Talents, game.Screen);
+        Assert.Equal(new Decision.Learn(Talent.Vigor), game.Choices[game.Selected].Order);
+        Assert.Empty(game.Run!.History);
+    }
+
+    [Fact]
+    public void GuardiansSeeWhenIronWallAlreadyAppliesTheFractureOfShieldBash()
+    {
+        var hero = Character.Create("Лев", CharacterClassEnum.Warrior);
+        hero.GainExperience(1000);
+        hero.GuardiansDefeated = 1;
+        Assert.True(hero.Specialize(Ascendancy.Guardian, 4));
+        foreach (var id in new[] { Talent.IronFrame, Talent.Rivets, Talent.ShieldLine, Talent.IronWall })
+            Assert.True(hero.Learn(id));
+
+        var option = Assert.Single(Growth.Path(hero).Rows, c => c.Order == new Decision.Train(Discipline.ShieldBash));
+        Assert.Null(option.Blocked);
+        Assert.Contains("Железная стена", option.Detail);
+        Assert.False(hero.Has(Discipline.ShieldBash));
     }
 
     [Fact]

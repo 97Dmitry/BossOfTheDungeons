@@ -149,10 +149,14 @@ public sealed record Skill(string Name, string Description, DamageType Type, int
     public static bool Compatible(Support support, SkillId id, Support[] current, int level) =>
         LinkBlock(support, id, current, level) == null;
 
-    public static string? LinkBlock(Support support, SkillId id, Support[] current, Character hero) =>
-        hero.Rules.SelfReliant && IsReaction(support)
-            ? "Испытание «Своими руками» запрещает реакции."
-            : LinkBlock(support, id, current, hero.Level);
+    public static string? LinkBlock(Support support, SkillId id, Support[] current, Character hero)
+    {
+        if (hero.Rules.SelfReliant && IsReaction(support)) return "Испытание «Своими руками» запрещает реакции.";
+        var facet = hero.ActiveSet.FacetOf(id);
+        if (support == Support.Fan && Facets.Redirects(facet))
+            return $"Снимите грань «{Facets.Describe(facet).Name}». Она уже выбирает вторую цель.";
+        return LinkBlock(support, id, current, hero.Level);
+    }
 
     public static string? LinkBlock(Support support, SkillId id, Support[] current, int level)
     {

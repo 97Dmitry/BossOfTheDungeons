@@ -28,7 +28,7 @@ internal readonly record struct RangedFrame(Canvas C, StrikePath Path, FlightPat
     public int Floor => Route.Floor;
     public float Top => Route.Top;
     public float Scale => Route.Scale;
-    public bool Primary => Slot == Clip.Target;
+    public bool Primary => Route.Lead;
     public RangedArt Art => Clip.Art;
     public int Direction => Clip.Direction;
     public float Fade => 1 - Pose.Ease(.08f, 1, Rest);

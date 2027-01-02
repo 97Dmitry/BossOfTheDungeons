@@ -4,6 +4,7 @@ using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Campaigns;
 using BossOfTheDungeons.Domain.Expeditions;
 using BossOfTheDungeons.Domain.Heroes;
+using BossOfTheDungeons.Presentation.Heroes;
 
 namespace BossOfTheDungeons.Desktop.Play;
 
@@ -27,6 +28,7 @@ internal sealed record Choice(string Name, string Detail, string? Blocked = null
     public PracticePoint? Practice { get; init; }
     public PartyPracticePoint? PartyPoint { get; init; }
     public SkillId? PageSkill { get; init; }
+    public FacetPreview? Facet { get; init; }
     public Fitting? Fitting { get; init; }
     public bool SharedSlot { get; init; }
     public CampSite? Site { get; init; }

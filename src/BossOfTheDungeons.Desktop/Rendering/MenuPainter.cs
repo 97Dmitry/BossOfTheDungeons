@@ -73,7 +73,7 @@ internal sealed class MenuPainter(BattlePainter actors, Canvas c)
         c.Fill(698, top, 708, 707 - top, Ink * .94f);
         c.Frame(new Rectangle(698, top, 708, 707 - top), Brass);
         c.Label(heading, 1052, top + 16, 32, Gold, 650, true, true);
-        c.Paragraph(choice.Detail, 735, top + 62, 632, 25, Paper, maxHeight: (services ? 481 : 560) - top);
+        c.Paragraph(choice.Facet?.Explanation ?? choice.Detail, 735, top + 62, 632, 25, Paper, maxHeight: (services ? 481 : 560) - top);
         if (services)
             foreach (var (site, name, button) in CampLayout.Services)
                 c.Button(button, name, choice.Site == site);

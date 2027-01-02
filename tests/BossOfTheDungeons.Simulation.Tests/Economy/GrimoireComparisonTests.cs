@@ -14,8 +14,7 @@ public sealed class GrimoireComparisonTests(ITestOutputHelper output)
         var results = new HashSet<string>();
         foreach (var id in Skill.Ordinary.Concat(Grimoire.All))
         {
-            var (a, b) = Facets.For(id);
-            foreach (var facet in new[] { Facet.None, a, b })
+            foreach (var facet in Facets.Options(id))
                 foreach (var links in Combinations(id))
                 {
                     var hero = Hero(heroClass);
@@ -23,7 +22,11 @@ public sealed class GrimoireComparisonTests(ITestOutputHelper output)
                     if (!hero.Knows(id)) hero.Study(id);
                     if (!hero.Skills.Contains(id)) Assert.True(hero.SetSkill(0, id));
                     foreach (var link in links) Assert.True(hero.Link(link, id));
-                    if (facet != Facet.None) Assert.True(hero.ActiveSet.Shape(id, facet));
+                    if (facet != Facet.None)
+                    {
+                        if (Facets.Blocked(hero.ActiveSet, id, facet) != null) continue;
+                        Assert.True(hero.ActiveSet.Shape(id, facet));
+                    }
                     legal++;
                     var clean = Fight(hero, Foe(life: 900));
                     if (new Combat(hero, clean, 7).Preview(Command.Attack(id)) == null) continue;

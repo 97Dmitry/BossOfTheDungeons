@@ -239,6 +239,7 @@ internal static class Chronicle
             panel.Add($"Жизнь {before.Life} → {after.Life}  ·  Барьер {before.Barrier} → {after.Barrier}");
             if (recordingTitle != null)
                 foreach (var enemy in after.Enemies) panel.Add($"{enemy.Name} · {enemy.Health} жизни");
+            panel.AddRange(HitReport.Solo(after, turn.Result.Events));
             panel.Add($"Мана {before.Mana} → {after.Mana}  ·  Фляги {before.Flasks} → {after.Flasks}");
             panel.Add($"{Rhythm.For(review.Hero.Class).Resource} {before.Charge} → {after.Charge}  ·  Усиление {after.BuffTurns} х.", Tone.Gold);
             if (review.Returned && i == turns.Count - 1)
@@ -257,7 +258,7 @@ internal static class Chronicle
             panel.Space();
             var own = new Combat(review.Hero, before, review.Seed).Preview(turn.Command)!;
             panel.Title(recordingTitle == null ? "Ваше действие" : "Действие героя");
-            BattleLog.Append(panel, own);
+            BattleLog.Append(panel, own.Next, own.Events);
             if (turn.Result.Events.Count > own.Events.Count)
             {
                 panel.Title("Затем в бою");

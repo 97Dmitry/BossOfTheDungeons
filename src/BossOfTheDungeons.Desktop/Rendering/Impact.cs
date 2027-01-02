@@ -5,6 +5,7 @@ using BossOfTheDungeons.Domain.Abilities;
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Enemies;
 using BossOfTheDungeons.Domain.Heroes;
+using BossOfTheDungeons.Presentation.Battles;
 using Microsoft.Xna.Framework;
 using static BossOfTheDungeons.Desktop.Rendering.Canvas;
 
@@ -76,6 +77,14 @@ internal static class Impact
                 RangedFrame.Draw(c, film, art, mark, seconds);
             else if (mark.Origin.Melee && mark.Event.Kind == EventKind.EnemyStrike)
                 EnemyFrame.Draw(c, film, art, mark, seconds);
+            else if (mark.Event.Status == Status.Burn && film.Time - mark.At is >= 0 and < .35f)
+            {
+                var at = Centre(mark.Target);
+                float t = (film.Time - mark.At) / .35f;
+                float scale = party ? .69f : 1;
+                if (mark.Event.Kind == EventKind.Afflicted) Inferno.Ignite(c, at, scale, t);
+                if (mark.Event.Kind == EventKind.Discharge) Inferno.Detonate(c, at, scale, t);
+            }
 
         // A single hit can inflict several conditions. Give each actor one readable line.
         var conditions = new string?[count - film.First];
@@ -96,13 +105,14 @@ internal static class Impact
             if (hit.Kind == EventKind.Strike && mark.Origin.Melee)
             {
                 var clip = mark.Origin;
-                if (mark.Target == clip.Target)
+                bool direct = mark.Target == clip.Target || clip.ChangesTarget;
+                if (direct)
                     target.X -= clip.Direction * film.Actor(mark.Target).Home.Size * .16f;
                 if (age >= -clip.Flight && age <= .43f && clip.Flight > 0)
                 {
                     var path = new StrikePath(art, film, clip, seconds);
                     var hand = path.Source(mark.At);
-                    if (path.TraceBlade && mark.Target == clip.Target)
+                    if (path.TraceBlade && direct)
                     {
                         path.Trace(c, mark.At, tint);
                         if (age >= 0) After(c, clip, hand, target, tint, age, mark.Hit, traced: true);
@@ -120,15 +130,19 @@ internal static class Impact
                 {
                     EventKind.Ailment or EventKind.Harvest or EventKind.WoundDamage => Color.Orange,
                     EventKind.Explosion => Color.OrangeRed,
+                    EventKind.Discharge => hit.Status == Status.Poison ? Color.YellowGreen : Color.Crimson,
                     EventKind.Reflection => Teal,
                     EventKind.Wave or EventKind.Collapse => Color.Crimson,
                     _ => tint
                 };
-                if (!enemyContact && (!attack || mark.Origin.Melee || hit.Critical)) Burst(c, target, tint, amount, hit.Critical);
+                if (!enemyContact && (!attack || mark.Origin.Melee || hit.Critical && mark.Origin.Art != RangedArt.Fireball) &&
+                    !(hit.Kind == EventKind.Discharge && hit.Status == Status.Burn))
+                    Burst(c, target, tint, amount, hit.Critical);
                 string value = hit.Kind switch
                 {
                     EventKind.Ailment or EventKind.WoundDamage => $"Раны −{hit.Amount}",
                     EventKind.Reflection => $"Ответ −{hit.Amount}",
+                    EventKind.Discharge when hit.Status is { } spent => $"{WoundSpending.Name(spent)} −{hit.Amount}",
                     EventKind.Collapse => "Обвал",
                     _ => $"−{hit.Amount}{(hit.Critical ? "!" : "")}"
                 };
@@ -142,7 +156,8 @@ internal static class Impact
             switch (hit.Kind)
             {
                 case EventKind.Wound or EventKind.Afflicted when hit.Status is { } status && amount < 1:
-                    if (!c.ReduceFlashes) Affliction(c, target, status, amount);
+                    if (!c.ReduceFlashes && (status != Status.Burn || hit.Kind == EventKind.Wound))
+                        Affliction(c, target, status, amount);
                     ref string? caption = ref conditions[mark.Target - film.First];
                     string name = BattleOrders.EffectName(status);
                     if (caption == null) caption = name;

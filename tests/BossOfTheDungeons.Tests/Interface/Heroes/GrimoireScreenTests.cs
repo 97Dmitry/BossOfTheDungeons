@@ -14,7 +14,7 @@ public sealed class GrimoireScreenTests
         var run = EchoCheckpoint.Before(17);
         var hero = run.Hero;
         var id = hero.Trophies.Order().First();
-        var (first, second) = Facets.For(id);
+        var facets = Facets.For(id);
         int saved = 0;
         var term = new ScriptedTerminal("4", "1", "у", "1", "f", "1", "e", "2", "f", "0", "0")
         { Width = width, Height = height };
@@ -22,14 +22,14 @@ public sealed class GrimoireScreenTests
         Assert.Equal(0, term.Remaining);
         Assert.Equal(4, saved);
         Assert.Equal(id, hero.Skills[3]);
-        Assert.Equal(second, hero.ActiveSet.FacetOf(id));
-        Assert.Equal(first, hero.ReserveSet!.FacetOf(id));
+        Assert.Equal(facets[1], hero.ActiveSet.FacetOf(id));
+        Assert.Equal(facets[0], hero.ReserveSet!.FacetOf(id));
         Assert.Contains("трофей", term.Frames[1]);
         Assert.Contains("E грань", term.Frames[2]);
-        Assert.Contains(Facets.Describe(first).Name, term.Frames[3]);
-        Assert.Contains(Facets.Describe(second).Name, term.Frames[3]);
+        Assert.Contains(Facets.Describe(facets[0]).Name, term.Frames[3]);
+        Assert.Contains(Facets.Describe(facets[1]).Name, term.Frames[3]);
         Assert.Contains("смена: 4", term.Frames[9]);
-        Assert.Contains(Facets.Describe(second).Name, term.Frames[9]);
+        Assert.Contains(Facets.Describe(facets[1]).Name, term.Frames[9]);
     }
 
     [Fact]
@@ -69,14 +69,15 @@ public sealed class GrimoireScreenTests
     }
 
     [Fact]
-    public void EverySoloSkillHasAnEmblemAndTwoDifferentPassives()
+    public void EverySoloSkillHasAnEmblemAndDistinctFacetsWithAnOptionToRemoveThem()
     {
         foreach (var id in Skill.Ordinary.Concat(Grimoire.All))
         {
-            var (a, b) = Facets.For(id);
-            Assert.NotEqual(Facet.None, a);
-            Assert.NotEqual(Facet.None, b);
-            Assert.NotEqual(a, b);
+            var facets = Facets.For(id);
+            Assert.InRange(facets.Length, 2, 4);
+            Assert.DoesNotContain(Facet.None, facets);
+            Assert.Distinct(facets);
+            Assert.Equal(facets.Add(Facet.None).AsEnumerable(), Facets.Options(id));
             Assert.True(SkillScene.Portrait(id).Image.Width > 0);
         }
     }

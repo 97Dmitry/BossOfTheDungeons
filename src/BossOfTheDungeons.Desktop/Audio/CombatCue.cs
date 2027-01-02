@@ -11,12 +11,13 @@ internal readonly record struct CombatCue(Cue Sound, string Text, float At = 0, 
 {
     public bool CaptionOnly { get; private init; }
     private bool ProtectsAlly { get; init; }
+    private bool SpendsWound { get; init; }
 
     public int Priority => Sound switch
     {
         Cue.Bell => 5,
         Cue.Phase => 4,
-        Cue.Block when ProtectsAlly => 3,
+        _ when ProtectsAlly || SpendsWound => 3,
         Cue.Revive or Cue.Death or Cue.Interrupt => 3,
         Cue.Burn or Cue.Shock or Cue.Block => 2,
         _ => 1
@@ -37,6 +38,8 @@ internal readonly record struct CombatCue(Cue Sound, string Text, float At = 0, 
             EventKind.Flask => new(Cue.Heal, $"{hero} · фляга"),
             EventKind.EnemyHeal when enemy != null => new(Cue.Heal, $"{enemy} · исцеление"),
             EventKind.Prayer => new(Cue.Heal, $"{hero} · молитва"),
+            EventKind.Discharge when enemy != null && status is Status.Burn or Status.Bleed or Status.Poison =>
+                new(Cue.Hit, $"{enemy} · {WoundSpending.Name(status.Value)} −{amount}", Heavy: true) { SpendsWound = true },
             EventKind.Afflicted or EventKind.Wound when status == Status.Burn =>
                 new(Cue.Burn, $"{(kind == EventKind.Wound ? hero : enemy)} · поджог"),
             EventKind.Afflicted or EventKind.Wound when status == Status.Shock =>

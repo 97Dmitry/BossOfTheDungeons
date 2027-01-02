@@ -120,10 +120,13 @@ internal sealed partial class BattlePainter
         c.Label($"Такт {before.Round} / {Battle.RoundLimit}", 1192, 20, 26, Gold, 183);
         c.Fill(0, 610, Stage.Width, 200, Ink);
         c.Fill(0, 610, Stage.Width, 2, Brass);
-        string label = action.MultipleTargets ? $"{actorName}    →    Все враги" :
-            action.Actor == action.Target ? actorName :
+        var targets = action.Actor < 0
+            ? BattleOrders.Targets(film.Marks.Where(m => m.Origin == action).Select(m => m.Event),
+                index => film.Actor(index).Name)
+            : "";
+        string label = targets.Length > 0 ? $"{actorName}    →    {targets}" : action.Actor == action.Target ? actorName :
             $"{actorName}    →    {film.Actor(action.Target).Name}";
-        c.Label(label, 55, 636, 28, Teal, 880);
+        c.Label(label, 55, 632, 28, Teal, 1320);
         c.Label(title, 55, 666, 44, Gold, 760, title: true);
         c.Label("Нажмите, чтобы пропустить", 1145, 676, 26, Muted, 488, true);
         int progress = (int)(1330 * film.Time / film.Duration);

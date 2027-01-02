@@ -131,7 +131,9 @@ internal sealed partial class Journey
         }
         string path = PathChanges(after.Events.Select(e => e.Event));
         if (path.Length > 0) changes += $" · {path}";
-        return act.Action.TargetsEnemy() ? $"{before.Enemies[target].Name} · {changes}." : changes;
+        if (!act.Action.TargetsEnemy()) return changes;
+        string targets = Targets(after.Events.Select(e => e.Event), i => before.Enemies[i].Name);
+        return $"{(targets.Length > 0 ? targets : before.Enemies[target].Name)} · {changes}.";
     }
 
     private static string OrderName(PartyDecision decision, bool echo) => decision switch

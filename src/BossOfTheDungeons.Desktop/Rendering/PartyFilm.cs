@@ -35,15 +35,26 @@ internal sealed class PartyFilm(RoomBattle? before, RoomBattle battle)
         foreach (var e in battle.Events)
         {
             if ((uint)e.Seat >= battle.Heroes.Length) continue;
+            if (e.Kind == EventKind.Discharge && e.Status is not (Status.Burn or Status.Bleed or Status.Poison)) continue;
+            if (e.Kind == EventKind.Strike && (e.HitIndex is < 0 or >= 48 ||
+                e.PrimaryTarget is int slot && (uint)slot >= battle.Enemies.Length)) continue;
             if (e.Kind == EventKind.Braced && ((uint)e.Subject >= battle.Heroes.Length || e.Subject == e.Seat)) continue;
             if (e.Kind == EventKind.Provoked && e.Skill != SkillId.Shout) continue;
             if ((uint)e.Subject >= battle.Enemies.Length && e.Kind is EventKind.Strike or EventKind.EnemyStrike or
                 EventKind.EnemyMove or EventKind.Interrupted or EventKind.EnemyBlocked or EventKind.Reaction or
                 EventKind.Death or EventKind.Afflicted or EventKind.Ailment or EventKind.Harvest or
-                EventKind.Reflection or EventKind.Execution or EventKind.Explosion or EventKind.PathEffect) continue;
+                EventKind.Reflection or EventKind.Execution or EventKind.Explosion or EventKind.PathEffect or
+                EventKind.Discharge) continue;
             var entry = new BattleEvent(e.Kind, e.Subject, e.Amount, e.Status, e.Critical, e.Skill,
                 ExecutedMove: e.ExecutedMove)
-            { Owner = e.Owner, Source = e.Source, ProtectedSeat = e.ProtectedSeat };
+            {
+                Owner = e.Owner,
+                Source = e.Source,
+                ProtectedSeat = e.ProtectedSeat,
+                PrimaryTarget = e.PrimaryTarget,
+                HitIndex = e.HitIndex,
+                Remaining = e.Remaining
+            };
             list.Add(new(entry, ~e.Seat));
         }
         return [.. list];

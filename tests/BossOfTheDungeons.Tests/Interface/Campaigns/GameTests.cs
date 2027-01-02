@@ -654,11 +654,12 @@ public sealed class GameTests
     [Fact]
     public void ABlockedSupportDoesNotPreventSkillReplacement()
     {
-        var frames = Play("1", "1", "Грач", "6", "7", "2", "2", "0", "0", "2", "1", "", "1", "s", "к", "2", "q");
+        var frames = Play("1", "1", "Грач", "6", "7", "2", "2", "0", "0", "2", "1", "", "1", "s", "к", "2", "2", "q");
         Assert.Contains("После снятия", frames[11]);
         Assert.Contains("Нет поддержек", frames[12]);
         Assert.Contains("Сначала снимите поддержку", frames[14]);
         Assert.Contains("Выберите умение", frames[15]);
+        Assert.Contains("Веер", frames[16]);
         var run = Store.Read()!;
         Assert.Collection(run.History,
             d => Assert.Equal(new Decision.BuySkill(SkillId.DoubleStrike), d),

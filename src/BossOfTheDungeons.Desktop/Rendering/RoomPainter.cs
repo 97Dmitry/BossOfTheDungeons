@@ -7,6 +7,7 @@ using BossOfTheDungeons.Domain.Enemies;
 using BossOfTheDungeons.Domain.Expeditions;
 using BossOfTheDungeons.Domain.Heroes;
 using BossOfTheDungeons.Domain.Parties;
+using BossOfTheDungeons.Presentation.Battles;
 using Microsoft.Xna.Framework;
 using static BossOfTheDungeons.Desktop.Rendering.Canvas;
 
@@ -135,9 +136,15 @@ internal sealed partial class RoomPainter(BattlePainter actors, Canvas c)
         foreach (var e in battle.Enemies)
         {
             string targets = string.Join(" ", battle.Signals.Where(s => s.Enemy == e.Index).Select(s => $"Г{s.Seat + 1}"));
-            Panel(Card(e.Index, foes), $"В{e.Index + 1}  {e.Name}", e.Health, e.MaxHealth, e.Initiative,
+            var card = Card(e.Index, foes);
+            Panel(card, $"В{e.Index + 1}  {e.Name}", e.Health, e.MaxHealth, e.Initiative,
                 e.Readiness, e.Blocking ? "Блок" : e.Health <= 0 ? "Пал" : $"Фаза {e.Phase}", e.Effects,
                 targets.Length > 0, targets.Length > 0 ? $"Цель · {targets}" : "");
+            if (LastAttack(battle, e) is { } outcome)
+            {
+                c.Fill(card.Left, 432, card.Width, 22, Ink * .95f);
+                c.Label(outcome, card.Center.X, 433, 19, Gold, card.Width - 6, true);
+            }
         }
         c.Fill(0, Height, Stage.Width, Stage.Height - Height, Ink);
         c.Fill(0, Height, Stage.Width, 2, Brass);
@@ -189,6 +196,26 @@ internal sealed partial class RoomPainter(BattlePainter actors, Canvas c)
         c.Button(Back, "Esc   Назад", false);
     }
 
+    internal static string? LastAttack(RoomBattle battle, RoomEnemy enemy)
+    {
+        int hits = 0;
+        Status? wound = null;
+        foreach (var e in battle.Events)
+        {
+            if (e.Kind is EventKind.EnemyMove or EventKind.Reaction or EventKind.Interrupted) break;
+            if (e.Subject != enemy.Index) continue;
+            if (e.Kind == EventKind.Strike)
+            {
+                hits++;
+                wound ??= BattleOrders.StrikeWound(e.Skill);
+            }
+            if (e.Kind == EventKind.Discharge && e.Status is Status.Burn or Status.Bleed or Status.Poison)
+                return $"×{hits} · {WoundSpending.Brief(e.Status.Value, e.Amount, e.Remaining)}";
+        }
+        return wound is { } status
+            ? $"Удары {hits} · {BattleOrders.WoundsAfterHit(status, kind => WoundSpending.Remaining(enemy, kind))}" : null;
+    }
+
     private void Panel(Rectangle card, string name, int hp, int max, float speed, int ready,
         string state, RoomEffect[] effects, bool active, string badge, bool portrait = false)
     {
@@ -208,8 +235,8 @@ internal sealed partial class RoomPainter(BattlePainter actors, Canvas c)
             c.Label(badge, x, 166, 22, active ? Gold : Teal, w - 12, true);
         }
         if (effects.Length == 0) return;
-        c.Fill(left, 445, w, 30, Ink * .93f);
+        c.Fill(left, 456, w, 30, Ink * .93f);
         c.Label(string.Join(" · ", effects.Select(s => $"{BattleOrders.EffectName(s.Kind)} {s.Turns}")),
-            x, 448, 20, Coral, w - 12, true);
+            x, 459, 20, Coral, w - 12, true);
     }
 }

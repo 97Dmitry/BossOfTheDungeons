@@ -107,7 +107,7 @@ internal sealed partial class NetworkSession
             }
             catch (CancelPage) { continue; }
             if (state.Changed.IsCompleted) continue;
-            if (!preview && PartyBoard.NeedsPathReview(action))
+            if (!preview && PartyBoard.NeedsTrainingReview(action))
             {
                 var check = view.Request(action, preview: true);
                 var result = await send(check);
@@ -118,7 +118,7 @@ internal sealed partial class NetworkSession
                     notice = result.Message;
                     continue;
                 }
-                if (!await ConfirmPath(view, index, lines, state.Changed)) continue;
+                if (!await ConfirmTraining(view, index, lines, state.Changed)) continue;
             }
             var request = view.Request(action, preview);
             if (!preview && !action.StartsWith("request:", StringComparison.Ordinal)) _unconfirmedRequestId = request.Id;
@@ -136,7 +136,7 @@ internal sealed partial class NetworkSession
         }
     }
 
-    private async Task<bool> ConfirmPath(RoomView view, int index, string[] lines, Task changed)
+    private async Task<bool> ConfirmTraining(RoomView view, int index, string[] lines, Task changed)
     {
         if (changed.IsCompleted) return false;
         // A path description includes all fifteen talents. The full list is available via Preview.

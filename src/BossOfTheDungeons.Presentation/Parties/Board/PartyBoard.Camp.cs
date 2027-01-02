@@ -166,8 +166,7 @@ public sealed partial class PartyBoard
             foreach (var support in links)
                 yield return Personal($"unlink:{support}", $"Снять поддержку · {Skill.Describe(support).Name}", new Decision.Unlink(support));
             if (hero.Level < Facets.UnlockLevel) continue;
-            var (first, second) = Facets.For(skill);
-            foreach (var facet in new[] { first, second, Facet.None }.Where(f => f != hero.ActiveSet.FacetOf(skill)))
+            foreach (var facet in Facets.Options(skill).Where(f => Facets.Blocked(hero.ActiveSet, skill, f) == null))
                 yield return Personal($"facet:{skill}:{facet}", $"{Skill.Get(skill).Name} · {Facets.Describe(facet).Name}",
                     new Decision.Shape(skill, facet));
         }

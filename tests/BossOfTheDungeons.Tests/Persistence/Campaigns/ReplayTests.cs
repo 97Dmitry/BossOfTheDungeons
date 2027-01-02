@@ -472,7 +472,8 @@ public sealed class ReplayTests
         Assert.True(run.Hero.Trophies.SetEquals(SaveFile.Reload(run).Hero.Trophies));
         var id = run.Hero.Trophies.First();
         Assert.True(run.Play(new Decision.SetSkill(3, id)));
-        var (first, second) = Facets.For(id);
+        var facets = Facets.For(id);
+        var (first, second) = (facets[0], facets[1]);
         Assert.True(run.Play(new Decision.Shape(id, first)));
         Assert.True(run.Play(new Decision.SwitchSkills()));
         Assert.True(run.Play(new Decision.Shape(id, second)));

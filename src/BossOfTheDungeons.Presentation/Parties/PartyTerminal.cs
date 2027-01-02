@@ -216,7 +216,7 @@ public sealed partial class PartyTerminal(bool ascii, bool plain = false, Cancel
                     confirm = request;
                     continue;
                 }
-                inspect = !request.Preview && PartyBoard.NeedsPathReview(request.Action);
+                inspect = !request.Preview && PartyBoard.NeedsTrainingReview(request.Action);
                 if (inspect) request = request with { Preview = true };
             }
             if (!request.Preview) _unanswered = request;

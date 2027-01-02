@@ -21,7 +21,7 @@
 | Порядок боя | [Инициатива и время](specs/combat/initiative.md) · [Выбор действия противником](specs/combat/enemy-ai.md) · [Взаимодействия врагов и фазы хранителей](specs/combat/coordinated-enemies.md) |
 | Расчёт боя | [Мана и ауры](specs/combat/mana-and-auras.md) · [Урон и состояния](specs/combat/mixed-damage.md) · [Влияние сборки и способы противодействия](specs/combat/build-counters.md) |
 | Развитие героя | [Общее дерево и подклассы](specs/progression/free-builds.md) · [Огонь и яд](specs/combat/keystones.md) · [Таланты подкласса и руны](specs/progression/schools-and-runes.md) |
-| Приёмы и добыча | [Лавка и страницы](specs/progression/skill-drops.md) · [Редкая добыча](specs/progression/monster-loot.md) · [Именные охотники](specs/progression/unique-hunts.md) |
+| Приёмы и добыча | [Лавка и страницы](specs/progression/skill-drops.md) · [Грани приёмов](specs/progression/skill-facets.md) · [Редкая добыча](specs/progression/monster-loot.md) · [Именные охотники](specs/progression/unique-hunts.md) |
 | Снаряжение | [Находки, меняющие сборку](specs/progression/build-defining-drops.md) · [Эссенции, перековка и закалка](specs/progression/advanced-crafting.md) |
 | После Эха | [Атлас Изнанки](specs/endgame/atlas.md) · [Дерево, карты и маршруты](specs/endgame/atlas-routes.md) · [Испытание правителей](specs/endgame/atlas-trials.md) |
 | Отряд | [Общий бой](specs/coop/party-combat.md) · [Поход и добыча](specs/coop/expedition.md) · [Гибель и воскрешение](specs/coop/revival.md) · [Молитвы](specs/progression/prayers.md) |

@@ -37,14 +37,20 @@ internal sealed record BattleOrders(Character Hero, Battle Battle, Combat Combat
             if (command.TargetsEnemy())
             {
                 var plan = SkillPlan.Build(hero, combat.Stats, command.Skill);
-                string target = plan.Area ? "Все враги" : "Одна цель";
                 string price = $"Мана {command.ManaCost(plan)}";
                 if (plan.LifeCost > 0) price += $"   ·   Здоровье {plan.LifeCost}";
                 var effects = forecast?.Events.Where(e => e.Kind == EventKind.Afflicted)
                     .Select(e => e.Status).OfType<Status>().Distinct().Select(EffectName) ?? [];
                 string effect = string.Join(", ", effects);
                 string bonuses = forecast == null ? "" : PathChanges(forecast.Events);
+                string target = battle.Enemies.Count(e => e.Alive) == 1 ? "Одна цель" : plan.TargetDescription;
                 hint = $"{price} · {target}";
+                if (plan.Spends is { } wound && forecast != null)
+                {
+                    var spent = forecast.Events.FirstOrDefault(e => e.Kind == EventKind.Discharge);
+                    hint += spent.Status == wound ? $" · {WoundSpending.Brief(wound, spent.Amount, spent.Remaining)}"
+                        : $" · {WoundSpending.Name(wound)} не сработает";
+                }
                 if (bonuses.Length > 0) hint += $" · {bonuses}";
                 if (effect.Length > 0) hint += $" · {effect}";
             }
@@ -61,6 +67,63 @@ internal sealed record BattleOrders(Character Hero, Battle Battle, Combat Combat
     internal static string PathChanges(IEnumerable<BattleEvent> events) =>
         string.Join(" / ", events.Where(e => e.Kind == EventKind.PathEffect)
             .Select(e => PathEffectText.Describe(e.Source, e.Amount, e.Status)).Distinct());
+
+    internal static string Targets(IEnumerable<BattleEvent> events, Func<int, string> name)
+    {
+        var attacks = events.TakeWhile(e => e.Kind is not (EventKind.EnemyMove or EventKind.Reaction or EventKind.Interrupted))
+            .Where(e => e.Kind is EventKind.Strike or EventKind.Discharge).ToArray();
+        return string.Join(" / ", attacks.GroupBy(e => e.Subject)
+            .OrderByDescending(g => g.Any(e => e.PrimaryTarget == g.Key)).Select(group =>
+            {
+                int hits = group.Count(e => e.Kind == EventKind.Strike);
+                string text = $"{group.Key + 1} · {name(group.Key)}";
+                if (hits > 1) text += $" ×{hits}";
+                var spent = group.FirstOrDefault(e => e.Kind == EventKind.Discharge);
+                if (spent.Status is { } status)
+                    text += $" · {WoundSpending.Brief(status, spent.Amount, spent.Remaining)}";
+                return text;
+            }));
+    }
+
+    internal static string? ImpactAt(Forecast? forecast, int index)
+    {
+        if (forecast == null) return null;
+        int hits = 0, damage = 0;
+        Status? wound = null;
+        foreach (var e in forecast.Events)
+        {
+            if (e.Kind is EventKind.EnemyMove or EventKind.Reaction or EventKind.Interrupted) break;
+            if (e.Subject != index) continue;
+            if (e.Kind == EventKind.Strike)
+            {
+                hits++;
+                damage += e.Amount;
+                wound ??= StrikeWound(e.Skill);
+            }
+            if (e.Kind == EventKind.Discharge && e.Status is { } spent)
+                return $"Удары {hits} · {WoundSpending.Name(spent)} −{e.Amount}";
+        }
+        if (hits == 0) return null;
+        string amount = wound is { } effect
+            ? WoundsAfterHit(effect, status => WoundSpending.Remaining(forecast.Next.Enemies[index], status))
+            : $"урон {damage}";
+        return $"Удары {hits} · {amount}";
+    }
+
+    internal static Status? StrikeWound(SkillId skill) => skill is SkillId.FireBall or SkillId.SteelStrike or SkillId.DoubleStrike
+        ? Skill.Get(skill).Effect : null;
+
+    internal static string WoundsAfterHit(Status original, Func<Status, int> remaining)
+    {
+        int left = remaining(original);
+        string text = WoundSpending.Balance(original, left);
+        if (left > 0) return text;
+        if (original != Status.Burn && remaining(Status.Burn) is int burn and > 0)
+            text += $" · {WoundSpending.Balance(Status.Burn, burn)}";
+        if (original != Status.Poison && remaining(Status.Poison) is int poison and > 0)
+            text += $" · {WoundSpending.Balance(Status.Poison, poison)}";
+        return text;
+    }
 
     internal static string GuardHint(Character hero, HeroStats stats, IReadOnlyList<Enemy> enemies,
         IEnumerable<BattleEvent> events, bool party)

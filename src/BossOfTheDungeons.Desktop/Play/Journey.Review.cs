@@ -97,6 +97,8 @@ internal sealed partial class Journey
                 string hint = command.Kind == ActionKind.Guard
                     ? GuardHint(review.Hero, combat.Stats, before.Enemies, predicted.Events, party: false)
                     : PathChanges(predicted.Events);
+                string targets = Targets(predicted.Events, i => before.Enemies[i].Name);
+                if (targets.Length > 0) hint = hint.Length > 0 ? $"{targets} · {hint}" : targets;
                 return $"Прогноз · {Changes(before, predicted.Next)}." + (hint.Length == 0 ? "" : $" {hint}.");
             }
             if (forecast != null) detail += " " + Prediction(turn.Command, forecast);

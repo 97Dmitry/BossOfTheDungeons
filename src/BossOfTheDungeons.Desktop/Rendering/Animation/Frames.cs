@@ -59,6 +59,7 @@ internal static class Frames
         bool hero = clip.Actor < 0;
         float t = clip.Progress(time);
         if (t is <= 0 or >= 1) return hero ? Ready : Wait;
+        if (clip.Crossing(time, out float distance)) return 5 + (int)((distance * .5f - MathF.Floor(distance * .5f)) * 5);
         if (clip.Melee && (time < clip.Arrival || time > clip.Departure))
         {
             // A stride covers two foot plants. Reversing the same distance

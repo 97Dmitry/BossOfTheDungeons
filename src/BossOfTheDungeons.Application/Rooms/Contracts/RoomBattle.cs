@@ -19,10 +19,15 @@ public sealed record RoomEvent(int Time, int Seat, EventKind Kind, int Subject, 
 {
     public Discipline Source { get; init; }
     public int? ProtectedSeat { get; init; }
+    public int? PrimaryTarget { get; init; }
+    public int HitIndex { get; init; }
+    public int Remaining { get; init; }
 }
 public sealed record RoomBattle(int Depth, int Round, int Time, int? ActiveSeat, RoomHero[] Heroes,
     RoomEnemy[] Enemies, RoomEvent[] Events, bool Atlas, bool Trial, District? District)
 {
+    private const int EventLimit = 48;
+
     public RoomSignal[] Signals { get; init; } = [];
     public RoomBrace? Brace { get; init; }
     public int? DeclinedBy { get; init; }
@@ -45,7 +50,7 @@ public sealed record RoomBattle(int Depth, int Round, int Time, int? ActiveSeat,
                 Enum.IsDefined(e.Kind) && e.Name == Bestiary.Get(e.Kind).Name && e.Phase is >= 1 and <= 3 &&
                 e.MaxHealth > 0 && e.Health >= 0 && e.Health <= e.MaxHealth && ValidEffects(e.Effects)).All(ok => ok) &&
             ValidCoordination() &&
-            Events is { Length: <= 48 } && Events.All(e => e != null && Enum.IsDefined(e.Kind) && ValidEffect(e) &&
+            Events is { Length: <= EventLimit } && Events.All(e => e != null && Enum.IsDefined(e.Kind) && ValidEffect(e) &&
                 (e.Kind != EventKind.Braced || (uint)e.Seat < Heroes.Length &&
                     (uint)e.Subject < Heroes.Length && e.Seat != e.Subject && e.Amount == BracePlan.ManaCost) &&
                 Enum.IsDefined(e.Skill) && (e.ExecutedMove == null || Enum.IsDefined(e.ExecutedMove.Value)) &&
@@ -54,6 +59,24 @@ public sealed record RoomBattle(int Depth, int Round, int Time, int? ActiveSeat,
 
     private bool ValidEffect(RoomEvent entry)
     {
+        if (entry.PrimaryTarget is int target &&
+            (entry.Kind != EventKind.Strike || (uint)target >= Enemies.Length || (uint)entry.Subject >= Enemies.Length))
+            return false;
+        // Cleave can repeat a four-hit series on the second target.
+        if (entry.HitIndex is < 0 or > 7 || entry.HitIndex != 0 && entry.PrimaryTarget == null) return false;
+        if (entry.Kind == EventKind.Discharge)
+        {
+            if ((uint)entry.Seat >= Heroes.Length || entry.Owner != entry.Seat ||
+                (uint)entry.Subject >= Enemies.Length || entry.Critical || entry.ExecutedMove != null ||
+                entry.Amount <= 0 || entry.Source != Discipline.None || entry.ProtectedSeat != null) return false;
+            return (entry.Skill, entry.Status) switch
+            {
+                (SkillId.FireBall, Status.Burn) or (SkillId.SteelStrike, Status.Bleed) => entry.Remaining == 0,
+                (SkillId.DoubleStrike, Status.Poison) => entry.Remaining is >= 0 and < Effects.PoisonCap,
+                _ => false
+            };
+        }
+        if (entry.Remaining != 0) return false;
         if (entry.Kind != EventKind.PathEffect)
             return entry.Source == Discipline.None && entry.ProtectedSeat == null;
         if ((uint)entry.Seat >= Heroes.Length || entry.Owner != entry.Seat ||
@@ -108,31 +131,51 @@ public sealed record RoomBattle(int Depth, int Round, int Time, int? ActiveSeat,
         });
         var enemies = battle.Enemies.Select((e, index) => new RoomEnemy(index, e.Name, e.Kind, e.Health,
             e.MaxHealth, e.Phase, e.Initiative, e.Readiness, e.Blocking, Effects(e.Effects)));
-        // Project before truncating so a reaction or move just outside the
-        // visible tail still identifies its hit.
-        var events = includeEvents ? ProjectEvents(battle).TakeLast(48) : [];
+        var events = includeEvents ? VisibleEvents(ProjectEvents(battle).ToArray()) : [];
         var visit = battle.Room.Visit;
         return new(battle.Room.Depth, battle.Round, battle.Time, battle.ActiveSeat, [.. heroes],
-            [.. enemies], [.. events], visit != null, visit?.Trial == true, visit?.District);
+            [.. enemies], events, visit != null, visit?.Trial == true, visit?.District);
+    }
+
+    // A long reaction can fill the tail with wounds and enemy responses. Preserve every
+    // impact of the two casts, then use the remaining slots for the latest events.
+    internal static RoomEvent[] VisibleEvents(RoomEvent[] events)
+    {
+        if (events.Length <= EventLimit) return events;
+        static bool Impact(RoomEvent e) => e.Kind is EventKind.Strike or EventKind.Reaction or EventKind.Discharge;
+        int skip = events.Length - EventLimit;
+        var visible = new RoomEvent[EventLimit];
+        int position = 0;
+        foreach (var entry in events)
+        {
+            if (skip > 0 && !Impact(entry))
+            {
+                skip--;
+                continue;
+            }
+            visible[position++] = entry;
+            if (position == EventLimit) break;
+        }
+        return visible;
     }
 
     private static IEnumerable<RoomEvent> ProjectEvents(PartyBattle battle)
     {
-        // Each list describes one manual action and all automatic responses.
-        // Reactions do not replace the actor's LastAttack.
-        SkillId? reaction = null;
         BattleEvent? enemyMove = null;
         foreach (var (time, seat, entry) in battle.Events)
         {
-            if (entry.Kind == EventKind.Reaction) reaction = entry.Skill;
             if (entry.Kind == EventKind.EnemyMove) enemyMove = entry;
-            var skill = entry.Kind == EventKind.Strike
-                ? reaction ?? battle.Members[seat].LastAttack ?? entry.Skill : entry.Skill;
             var move = entry.Kind == EventKind.EnemyStrike && enemyMove is { } source && source.Subject == entry.Subject
                 ? source.ExecutedMove : entry.ExecutedMove;
             yield return new(time, seat, entry.Kind, entry.Subject, entry.Amount, entry.Status,
-                skill, entry.Critical, entry.Owner, move)
-            { Source = entry.Source, ProtectedSeat = entry.ProtectedSeat };
+                entry.Skill, entry.Critical, entry.Owner, move)
+            {
+                Source = entry.Source,
+                ProtectedSeat = entry.ProtectedSeat,
+                PrimaryTarget = entry.PrimaryTarget,
+                HitIndex = entry.HitIndex,
+                Remaining = entry.Remaining
+            };
         }
     }
 }

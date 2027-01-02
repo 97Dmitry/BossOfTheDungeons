@@ -40,6 +40,10 @@ public sealed class Effects
     internal void ConsumeDamage() => _active.RemoveAll(e => e.Damaging);
     internal void Remove(Status kind) => _active.RemoveAll(e => e.Kind == kind);
 
+    internal Effect? Weakest(Status kind) =>
+        _active.Where(e => e.Kind == kind).MinBy(e => e.Power * e.Turns);
+    internal void Remove(Effect wound) => _active.Remove(wound);
+
     internal Effect? ConsumeBurnTurn()
     {
         int index = _active.FindIndex(e => e.Kind == Status.Burn);

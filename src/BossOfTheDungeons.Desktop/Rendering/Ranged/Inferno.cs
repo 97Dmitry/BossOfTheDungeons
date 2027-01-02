@@ -30,10 +30,45 @@ internal static class Inferno
             case RangedArt.Forge: Eruption(f); break;
             case RangedArt.EmberWard: Mantle(f); break;
         }
-        if (f.Age >= 0) Scatter(f);
+        if (f.Age >= 0 && f.Art != RangedArt.Fireball) Scatter(f);
     }
 
     private static Vector2 Ray(float a) => new(Cos(a), Sin(a));
+
+    internal static void Ignite(Canvas c, Vector2 centre, float scale, float t)
+    {
+        float rise = Ease(0, .35f, t);
+        float fade = 1 - Ease(.45f, 1, t);
+        for (int i = -3; i <= 3; i++)
+        {
+            var foot = centre + new Vector2(i * 19, 84 - 6 * Abs(i)) * scale;
+            var tip = foot + new Vector2(22 * Sin(i + t * 9), -rise * (145 + 41 * Cos(i * 7 - t * 5))) * scale;
+            c.Fire(tip, foot, (65 - 6 * Abs(i)) * scale, t * .43f + (i + 3) * .17f, fade);
+            c.Brush(Shard, tip, tip + new Vector2(6, -29 * t), 6 * scale, Core * fade);
+        }
+    }
+
+    internal static void Detonate(Canvas c, Vector2 centre, float scale, float t)
+    {
+        float spread = (1 - Pow(1 - t, 3)) * scale;
+        float fade = 1 - Ease(.35f, 1, t);
+        var rim = new Vector2(150, 100) * spread;
+        var core = centre - Vector2.UnitY * (51 * scale * t * t);
+        Glow(c, core, (int)(206 * spread), Flame * fade);
+        for (int i = 0; i < 28; i++)
+        {
+            var outward = Ray(i * 2.4f) * rim * (.91f + .28f * Sin(i * 17));
+            var tip = core + outward;
+            c.Brush(Mist, core + outward * .54f, core + outward * 1.08f, 109 * spread, Soot * (.52f * fade));
+            c.Brush(Shard, tip, tip + outward * (.18f + .14f * (i % 3)), 7, Core * fade);
+        }
+        for (int i = 0; i < 14; i++)
+        {
+            var plume = Ray(i * 2.4f) * rim * (1.1f + .34f * Sin(i * 17));
+            c.Fire(core + plume, core - plume * (.26f * fade), (54 + 13 * (i % 4)) * scale,
+                t * .63f + i * .13f, fade, jet: i % 3 == 0);
+        }
+    }
 
     private static void Torch(Canvas c, Vector2 root, Vector2 tip, float width, float alpha)
     {
@@ -68,20 +103,46 @@ internal static class Inferno
     private static void Comet(RangedFrame f)
     {
         float age = Max(0, f.Age);
-        if (age >= .22f) return;
-        var arc = f.Route.Comet;
+        if (age >= .22f || !f.Route.Visible(f.T)) return;
         float s = f.Scale * (1 - Ease(0, .17f, age));
+        if (f.Route.Fork is { } fork && f.T >= FlightPath.Split)
+        {
+            float split = Ease(FlightPath.Split, FlightPath.Split + .26f, f.T);
+            s *= 1 - .34f * split;
+            if (f.Primary)
+            {
+                for (int i = 0; i < 10; i++)
+                {
+                    var ray = Ray(i * PI / 5 + f.Hit) * (73 * f.Scale);
+                    f.C.Brush(Shard, fork + ray * split * .41f, fork + ray * split, 8, Core * (1 - split));
+                }
+            }
+        }
         float distance = f.T + age / f.Clip.Flight;
-        var front = arc.At(f.T);
-        var dir = arc.Tangent(f.T);
+        var front = f.Route.Fireball(f.T);
+        var dir = Vector2.Normalize(f.Route.Fireball(Min(1, f.T + .01f)) - f.Route.Fireball(Max(0, f.T - .01f)));
         var cross = new Vector2(dir.Y, -dir.X);
+        if (f.Route.Fork != null && f.T > FlightPath.Split)
+        {
+            var previous = front;
+            for (int i = 1; i <= 12; i++)
+            {
+                float t = Max(FlightPath.Split, f.T - i * .036f);
+                var point = f.Route.Fireball(t);
+                float gain = (1 - i / 13f) * (1 - Ease(0, .14f, age));
+                Stroke(f.C, previous, point, (int)(16 * s), Flame * (.78f * gain));
+                Stroke(f.C, previous, point, (int)(6 * s), Core * gain);
+                if (t <= FlightPath.Split) break;
+                previous = point;
+            }
+        }
         for (int i = 0; i < 26; i++)
         {
             float seed = i * .618034f;
             float drift = (seed + f.Time * 1.54f) % 1;
             float t = distance - .55f * drift;
-            if (t <= 0 || t >= 1) continue;
-            var root = arc.At(t);
+            if (t <= 0 || t >= 1 || !f.Route.Visible(t)) continue;
+            var root = f.Route.Fireball(t);
             float amp = Sin(i * 7.8f) * drift;
             var point = root + cross * (amp * 74 * f.Scale) - Vector2.UnitY * (drift * drift * 61 * f.Scale);
             float opacity = (1 - drift) * Ease(0, .11f, t);
@@ -91,7 +152,8 @@ internal static class Inferno
         }
         Glow(f.C, front, (int)(157 * s), Flame * .79f);
         var head = front + dir * (32 * s);
-        float length = Min(266 * s, Vector2.Distance(f.Hand, front));
+        var tail = f.Route.Fork is { } origin && f.T > FlightPath.Split ? origin : f.Hand;
+        float length = Min(266 * s, Vector2.Distance(tail, front));
         float width = s * (.42f + .58f * Ease(0, .28f, f.T));
         f.C.Fire(front - dir * length, head, 147 * width, f.Time + f.Slot * .09f, 1);
         f.C.Fire(front - dir * (.70f * length) + cross * (14 * width), head, 96 * width, f.Time + .17f, .6f);

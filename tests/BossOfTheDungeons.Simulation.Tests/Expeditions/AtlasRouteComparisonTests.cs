@@ -81,7 +81,7 @@ public sealed class AtlasRouteComparisonTests(ITestOutputHelper output)
     {
         Assert.True(run.Play(new Decision.OpenAtlas()));
         foreach (var skill in run.Hero.Skills)
-            Assert.True(run.Play(new Decision.Shape(skill, Facets.For(skill).First)));
+            Assert.True(run.Play(new Decision.Shape(skill, Facets.For(skill)[0])));
     }
 
     private static string Label(bool peril, AtlasRoute route) =>

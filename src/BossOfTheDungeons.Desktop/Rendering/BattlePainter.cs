@@ -115,8 +115,8 @@ internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art
             int x = Stage.EnemyX(i, battle.Enemies.Count);
             int? projected = next?.Enemies[i].Health;
             bool primary = board.Target == i && board.Action(selection).TargetsEnemy();
-            bool affected = projected < enemy.Health;
-            bool selected = primary || affected;
+            string? impact = BattleOrders.ImpactAt(board.Choices[selection].Forecast, i);
+            bool selected = primary || impact != null;
             int size = Size(enemy, battle.Enemies.Count);
             if (enemy.Enraged && !still && !c.ReduceFlashes)
                 c.Light(x, Floor - size / 2, size * 2 / 3, Color.OrangeRed * (.6f + .2f * MathF.Sin(seconds * 4)));
@@ -124,14 +124,19 @@ internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art
             int top = enemy.Boss ? 100 : 112;
             Panel(x, top, panelWidth, 100, selected);
             string phase = enemy.Phase switch { 3 => "III", 2 => "II", _ => "I" };
-            string name = enemy.Boss ? $"{enemy.Name}   ·   {phase}" : enemy.Name;
+            string name = $"{i + 1} · {enemy.Name}" + (enemy.Boss ? $"   ·   {phase}" : "");
             c.Label(name, x, top + 5, 28, selected ? Gold : Paper, panelWidth - 16, true, true);
             Meter(x, top + 40, panelWidth - 28, enemy.Health, enemy.MaxHealth, projected);
             int ready = Math.Min(100, enemy.Readiness * 100 / Initiative.Threshold);
             string detail = $"Инициатива {enemy.Initiative:0.##}   ·   Готовность {ready}%";
             if (enemy.Blocking) detail += "   ·   Блок";
             c.Label(detail, x, top + 72, 21, Muted, panelWidth - 18, true);
-            if (selected)
+            if (impact != null)
+            {
+                Panel(x, 546, 276, 29, primary);
+                c.Label(impact, x, 548, 22, primary ? Gold : Paper, 264, true);
+            }
+            else if (selected)
             {
                 c.Gem(x, 567, 13, Ink);
                 c.Gem(x, 567, 11, Gold);

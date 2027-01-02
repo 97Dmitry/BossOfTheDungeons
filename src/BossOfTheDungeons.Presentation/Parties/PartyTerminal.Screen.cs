@@ -193,7 +193,7 @@ public sealed partial class PartyTerminal
                             continue;
                         }
                         var choice = view.Choices[index];
-                        bool inspect = PartyBoard.NeedsPathReview(choice.Id) && confirmation != choice.Id;
+                        bool inspect = PartyBoard.NeedsTrainingReview(choice.Id) && confirmation != choice.Id;
                         if (fresh && input.Key == Key.Pick && !inspect)
                         {
                             fresh = false;
@@ -225,7 +225,7 @@ public sealed partial class PartyTerminal
                         }
                         preview = request.Preview && Current.Sequence == view.Sequence && !reader.TryPeek(out _)
                             ? reply.Preview : null;
-                        if (request.Preview && reply.Accepted && preview is { Length: > 0 } && PartyBoard.NeedsPathReview(choice.Id))
+                        if (request.Preview && reply.Accepted && preview is { Length: > 0 } && PartyBoard.NeedsTrainingReview(choice.Id))
                             confirmation = choice.Id;
                         continue;
                     default: continue;

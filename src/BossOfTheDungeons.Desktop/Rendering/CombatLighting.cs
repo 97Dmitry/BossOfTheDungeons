@@ -60,13 +60,15 @@ internal sealed partial class CombatLighting
                 var spot = film.Position(mark.Target);
                 var color = mark.Event.Kind switch
                 {
-                    EventKind.Explosion or EventKind.WoundDamage or EventKind.Ailment => Color.OrangeRed,
+                    EventKind.Discharge when mark.Event.Status == Status.Poison => Color.YellowGreen,
+                    EventKind.Discharge when mark.Event.Status == Status.Bleed => Color.Crimson,
+                    EventKind.Discharge or EventKind.Explosion or EventKind.WoundDamage or EventKind.Ailment => Color.OrangeRed,
                     EventKind.Reflection => Canvas.Teal,
                     _ => Impact.Tint(mark.Origin, film.Actor(mark.Origin.Actor).Class)
                 };
                 var at = spot.Centre;
                 if (mark.Origin.Melee) at.X -= mark.Origin.Direction * spot.Size * .16f;
-                float gain = mark.Event.Critical ? 1 : .62f;
+                float gain = mark.Event.Critical || mark.Event.Kind == EventKind.Discharge ? 1 : .62f;
                 Emit(at, color, gain * Pulse(-.07f, 0, .26f, age), spot.Size * 1.18f);
             }
         }
@@ -130,9 +132,9 @@ internal sealed partial class CombatLighting
         var color = Spectrum(clip);
         float radius = (345 + 246 * gain) * path.Scale;
         // A volley has many victims but a single hand and windup.
-        if (path.Slot == clip.Target)
+        if (path.Lead)
             Emit(path.Hand, color, gain * .84f * Ease(0, 1, charge) * (1 - Ease(0, .24f, t)), radius);
-        if (t <= 0) return;
+        if (t <= 0 || !path.Visible(t)) return;
 
         float contact = Ease(.86f, 1, t) * (1 - Ease(0, .6f, rest));
         float power = gain * Ease(0, .17f, t) * (.8f + .47f * contact) * (1 - Ease(0, 1, rest));

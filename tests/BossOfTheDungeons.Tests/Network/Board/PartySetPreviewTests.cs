@@ -5,6 +5,34 @@ namespace BossOfTheDungeons.Tests.Network;
 public sealed class PartySetPreviewTests
 {
     [Fact]
+    public void TheHostShowsFireballCostsBeforeChangingTheFacetAndListsTheExactLossesBeforeReplacement()
+    {
+        var run = PartyCampaign.Start(
+            [new("Лев", CharacterClassEnum.Warrior), new("Ива", CharacterClassEnum.Mage)], 37);
+        var mage = run.Heroes[1];
+        mage.GainExperience(10000);
+        mage.Study(SkillId.Web);
+        var board = new PartyBoard();
+        BoardChoice Find(string id) => Assert.Single(board.Choices(run, 1, section: "skills"), c => c.Id == id);
+        var burst = Find("facet:FireBall:Detonation");
+        Assert.True(PartyBoard.NeedsTrainingReview(burst.Id));
+        var preview = board.Preview(run, 1, burst, section: "skills")!;
+        Assert.Contains(preview, line => line.Contains("Сейчас") && line.Contains("−3 м."));
+        Assert.Contains(preview, line => line.Contains("Выбор") && line.Contains("−4 м."));
+        Assert.Contains("Расход · нет → поджог", preview);
+        Assert.Null(board.Preview(run, 0, burst, section: "skills"));
+        Assert.Empty(run.History);
+        Assert.True(run.Play(1, burst.Decision));
+        var replace = Find("set:0:Web");
+        Assert.True(PartyBoard.NeedsTrainingReview(replace.Id));
+        var warning = board.Preview(run, 1, replace, section: "skills")!;
+        Assert.Contains(warning, line => line.Contains("Взрыв") && line.Contains("Бережливость"));
+        Assert.Contains("Расход · поджог", board.Describe(run, 1, section: "skills"));
+        Assert.Equal(Facet.Detonation, mage.ActiveSet.FacetOf(SkillId.FireBall));
+        Assert.Single(run.History);
+    }
+
+    [Fact]
     public void SwitchingPreviewComparesEachSetsDamageAndCostWithoutChangingTheActiveSet()
     {
         var run = PartyCampaign.Start(

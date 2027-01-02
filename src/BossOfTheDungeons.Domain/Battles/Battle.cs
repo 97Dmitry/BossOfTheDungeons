@@ -22,7 +22,7 @@ public enum EventKind
     Reaction, ReactionMissed, Inherit, Cleanse, Mana, Extinguish, Extend, Interrupted, Empowered, Forget, DrainMana,
     Wave, WaveStopped, Purge, Antidote, WoundSpent, CopiedPoison,
     EnemyMove, Provoked, Marked, MissedInterrupt, ThirdPhase, Boost, Slowed, AidDrain, AidPower, AllyCleanse,
-    TrialBarrier, TrialFlask, TrialPower, Prayer, Revived, Braced, PathEffect
+    TrialBarrier, TrialFlask, TrialPower, Prayer, Revived, Braced, PathEffect, Discharge
 }
 
 // The subject is the index in the encounter roster. Defeated enemies keep their indices.
@@ -34,12 +34,15 @@ public readonly record struct BattleEvent(EventKind Kind, int Subject = -1, int 
     public int? Owner { get; init; }
     public Discipline Source { get; init; }
     public int? ProtectedSeat { get; init; }
+    public int? PrimaryTarget { get; init; }
+    public int HitIndex { get; init; }
+    public int Remaining { get; init; }
     public IReadOnlyList<Effect> Spent { get; init; } = [];
 
     internal BattleEvent By(int? owner, params ReadOnlySpan<Effect> spent) => this with
     {
         Owner = owner,
-        Spent = owner == null || spent.IsEmpty ? [] : new SpentEffects(spent.ToArray())
+        Spent = spent.IsEmpty || owner == null && Kind != EventKind.Discharge ? [] : new SpentEffects(spent.ToArray())
     };
 
     // Replayed and previewed turns build separate snapshots of the same doses.
@@ -59,7 +62,7 @@ public sealed record Forecast(Battle Next, IReadOnlyList<BattleEvent> Events)
 {
     public int DamageTo(int index) => Events.Where(e => e.Subject == index && e.Kind is
         EventKind.Strike or EventKind.Ailment or EventKind.Explosion or EventKind.Execution or
-        EventKind.Harvest or EventKind.Reflection).Sum(e => e.Amount);
+        EventKind.Harvest or EventKind.Discharge or EventKind.Reflection).Sum(e => e.Amount);
 }
 
 public sealed record Battle

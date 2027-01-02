@@ -51,13 +51,15 @@ internal sealed partial class Controls
         else if (input.Hit(Reload) || input.Key(Keys.F5)) desk.Reload();
         else if (input.Hit(Undo) || ctrl && input.Key(Keys.Z) && !shift) desk.History(false);
         else if (input.Hit(Redo) || ctrl && (input.Key(Keys.Y) || shift && input.Key(Keys.Z))) desk.History(true);
-        else if (input.Hit(NewHall) || input.Key(Keys.Insert)) desk.AddHall();
-        else if (input.Hit(NewExit)) desk.AddExit();
-        else if (input.Hit(Map) || input.Key(Keys.G)) desk.OpenGraph(false);
-        else if (input.Page != 0 || input.Hit(Prev) || input.Hit(Next))
+        else if (input.Key(Keys.T)) desk.Inspect(Inspector.Talents);
+        else if (desk.Tab != Inspector.Talents && (input.Hit(NewHall) || input.Key(Keys.Insert))) desk.AddHall();
+        else if (desk.Tab != Inspector.Talents && input.Hit(NewExit)) desk.AddExit();
+        else if (desk.Tab != Inspector.Talents && (input.Hit(Map) || input.Key(Keys.G))) desk.OpenGraph(false);
+        else if (desk.Tab == Inspector.Talents && input.Page != 0) desk.ShiftTalent(input.Page);
+        else if (desk.Tab != Inspector.Talents && (input.Page != 0 || input.Hit(Prev) || input.Hit(Next)))
             desk.SelectHall(desk.HallIndex + (input.Page != 0 ? input.Page : input.Hit(Prev) ? -1 : 1));
         else if (input.Key(Keys.Tab) || input.Pad(Buttons.X))
-            desk.Inspect((Inspector)(((int)desk.Tab + (shift ? 4 : 1)) % 5));
+            desk.Inspect((Inspector)(((int)desk.Tab + (shift ? TabCount - 1 : 1)) % TabCount));
         else if (input.Move != 0) desk.Focus(desk.Cursor + input.Move);
         else if (input.Confirm) desk.Rows[desk.Cursor].Open();
         else if (input.Left || input.Right) desk.Rows[desk.Cursor].Adjust?.Invoke(input.Left ? -1 : 1);
@@ -66,7 +68,7 @@ internal sealed partial class Controls
 
     private void InspectAt(HallDesigner desk, Input input)
     {
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < TabCount; i++)
             if (input.Hit(Tab(i))) { desk.Inspect((Inspector)i); return; }
         for (int i = 0; i < desk.Rows.Length; i++)
         {
@@ -77,6 +79,12 @@ internal sealed partial class Controls
             if (row.Adjust != null && input.Hit(Arrow(box, -1))) row.Adjust(-1);
             else if (row.Adjust != null && input.Hit(Arrow(box, 1))) row.Adjust(1);
             else row.Open();
+            return;
+        }
+        if (desk.Tab == Inspector.Talents)
+        {
+            foreach (var (node, box) in TalentCards(desk))
+                if (input.Hit(box)) { desk.SelectTalent(node); return; }
             return;
         }
         int count = desk.Encounter.Enemies.Length;

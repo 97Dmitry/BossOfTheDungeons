@@ -3,7 +3,7 @@ using BossOfTheDungeons.Domain.Enemies;
 
 namespace BossOfTheDungeons.Desktop.Play;
 
-internal enum Inspector { Hall, Enemies, Exit, Reward, Pack }
+internal enum Inspector { Hall, Enemies, Exit, Reward, Pack, Talents }
 
 internal sealed record InspectorRow(string Label, string Value, Action Open, Action<int>? Adjust = null, string? Help = null);
 internal sealed record DraftPrompt(string Label, string Initial, string Hint, Func<string, string?> Submit);
@@ -84,6 +84,7 @@ internal sealed partial class HallDesigner
     public void Inspect(Inspector tab)
     {
         Tab = tab;
+        EditingGroups = false;
         Cursor = 0;
         Refresh();
     }
@@ -101,6 +102,10 @@ internal sealed partial class HallDesigner
         if (Graph) Highlight = Math.Min(Highlight, Source.Halls.Length - 1);
         ExitIndex = Math.Min(ExitIndex, Hall.Exits.Length - 1);
         EnemyIndex = Math.Min(EnemyIndex, Encounter.Enemies.Length - 1);
+        _talent = Math.Clamp(_talent, 0, Math.Max(0, Tree.Nodes.Length - 1));
+        _group = Math.Clamp(_group, 0, Math.Max(0, Tree.Groups.Length - 1));
+        if (!EditingGroups && SelectedTalent is { } node)
+            _group = Array.FindIndex(Tree.Groups, g => g.Id == node.Group);
         Rows = Fields();
         Cursor = Math.Min(Cursor, Rows.Length - 1);
     }

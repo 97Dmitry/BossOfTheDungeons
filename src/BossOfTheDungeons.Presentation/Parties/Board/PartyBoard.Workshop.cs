@@ -19,6 +19,7 @@ public sealed partial class PartyBoard
             lines.Add($"Последняя награда · {WorkshopText.Title(info)} · {WorkshopText.Prize(reward)}");
             lines.Add($"Награда · {info.Description}");
         }
+        if (hall.Budget > 0) lines.Add($"Таланты отряда · осталось {run.WorkshopProgress.Remaining} из {hall.Budget} очк.");
         if (run.Battle != null) return;
 
         if (run.State == CampaignState.Victory)
@@ -30,6 +31,11 @@ public sealed partial class PartyBoard
             {
                 lines.Add($"[{exit.Symbol}] {exit.Name} → {Destination(exit)}");
                 lines.Add($"{WorkshopText.Title(exit.RewardInfo)} · {WorkshopText.Prize(exit.Reward)}");
+                if (exit.Talent is { } talent)
+                {
+                    lines.Add($"Талант · {WorkshopText.Offer(talent)}");
+                    if (run.WorkshopProgress.Blocked(talent) is { } reason) lines.Add($"Закрыто · {reason}");
+                }
             }
         }
         var hero = run.Heroes[seat];
@@ -38,16 +44,23 @@ public sealed partial class PartyBoard
 
     private static string Destination(WorkshopExit exit) => exit.Next?.Name ?? "Конец пути";
 
-    private static Panel WorkshopTerms(WorkshopExit exit)
+    private static Panel WorkshopTerms(PartyCampaign run, WorkshopExit exit)
     {
         var lines = new Panel
         {
             $"[{exit.Symbol}] {exit.Name} → {Destination(exit)}",
             WorkshopText.Title(exit.RewardInfo),
-            $"Каждому живому герою · {WorkshopText.Prize(exit.Reward)}",
-            $"Выход · {exit.Description}",
-            $"Награда · {exit.RewardInfo.Description}"
+            $"Каждому живому герою · {WorkshopText.Prize(exit.Reward)}"
         };
+        if (exit.Talent is { } talent)
+        {
+            lines.Add($"Талант · {WorkshopText.Offer(talent)}");
+            lines.Add($"Очки отряда · {run.WorkshopProgress.Remaining} → {run.WorkshopProgress.Remaining - talent.Cost}");
+            lines.Add(WorkshopText.Effect(talent));
+            lines.Add(WorkshopText.Requirements(talent));
+        }
+        lines.Add($"Выход · {exit.Description}");
+        lines.Add($"Награда · {exit.RewardInfo.Description}");
         if (exit.Next is { } next)
         {
             lines.Add(WorkshopText.Title(next.EncounterInfo));

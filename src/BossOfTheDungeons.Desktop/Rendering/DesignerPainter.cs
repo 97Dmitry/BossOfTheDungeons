@@ -11,7 +11,7 @@ namespace BossOfTheDungeons.Desktop.Rendering;
 internal sealed partial class DesignerPainter(BattlePainter actors, Canvas c, Controls input)
 {
     private static readonly Color Slate = new(18, 30, 44), Pine = new(18, 54, 57), Umber = new(58, 42, 30);
-    private static readonly string[] Titles = ["Зал", "Враги", "Выход", "Награда", "Набор"];
+    private static readonly string[] Titles = ["Зал", "Враги", "Выход", "Награда", "Набор", "Таланты"];
 
     private bool Over(Rectangle box) => input.Pointer is { } p && box.Contains(p);
 
@@ -32,8 +32,12 @@ internal sealed partial class DesignerPainter(BattlePainter actors, Canvas c, Co
     public void Draw(HallDesigner desk, float time, bool still)
     {
         Header(desk);
-        Scene(desk, time, still);
-        Branch(desk);
+        if (desk.Tab == Inspector.Talents) TalentBranch(desk);
+        else
+        {
+            Scene(desk, time, still);
+            Branch(desk);
+        }
         InspectorPanel(desk);
         Status(desk);
         if (!desk.Modal) return;
@@ -125,7 +129,10 @@ internal sealed partial class DesignerPainter(BattlePainter actors, Canvas c, Co
             c.Label(edge.Symbol, door.Left + 22, y - 16, 29, tint, 27, true, true);
             c.ShortLabel(edge.Name, door.Left + 41, y - 27, 22, selected ? Gold : Paper, door.Width - 49, title: true);
             var prize = desk.PrizeAt(edge);
-            c.ShortLabel(WorkshopText.Title(prize.Name, prize.Symbol), door.Left + 41, y + 2, 20, Teal, door.Width - 49);
+            string caption = edge.Talent is { } id && desk.Tab != Inspector.Reward
+                ? $"{desk.Tree.Find(id).Cost} очк. · {desk.Tree.Find(id).Name}"
+                : WorkshopText.Title(prize.Name, prize.Symbol);
+            c.ShortLabel(caption, door.Left + 41, y + 2, 20, Teal, door.Width - 49);
             var to = desk.Destination(edge);
             Panel(target, Over(target) ? Pine : Slate, Over(target) ? Teal : Muted * .3f);
             c.Label(to == null ? "ФИНАЛ" : "ПЕРЕЙТИ   →", target.Center.X, y - 26, 17,
@@ -182,16 +189,20 @@ internal sealed partial class DesignerPainter(BattlePainter actors, Canvas c, Co
             Over(NewHall) ? $"Вставить зал за выходом «{desk.Exit.Name}»" :
             "Чтобы связать залы, нажмите на ромб выхода или перетащите его к другому залу.";
         int n = desk.Hall.Exits.Length;
-        for (int i = 0; i < n; i++)
+        if (desk.Tab == Inspector.Talents)
+            hint = desk.EditingGroups ? "Выберите группу или добавьте в неё талант." :
+                "Выберите соседний талант на схеме. В разделе «Входы» можно добавить или убрать связь.";
+        for (int i = 0; desk.Tab != Inspector.Talents && i < n; i++)
         {
             if (!Over(Door(i, n))) continue;
             var prize = desk.PrizeAt(desk.Hall.Exits[i]);
             hint = $"{WorkshopText.Title(prize.Name, prize.Symbol)}   ·   {HallDesigner.PrizeText(prize)}";
         }
         c.Label(issue ?? desk.Message ?? hint, 31, 742, 23, issue == null ? Teal : Coral, 1374);
+        var pages = desk.Tab != Inspector.Talents ? "Залы" : desk.EditingGroups ? "Группы" : "Таланты";
         string shortcuts = desk.Conflict
             ? "Файл изменён извне     ·     Ctrl+Shift+S   Записать копию     ·     F5   Перечитать файл"
-            : "Tab   Вкладки     ·     ↑ ↓   Свойства     ·     ← →   Значение     ·     Enter   Изменить     ·     PgUp / PgDn   Залы     ·     Ctrl+Z / Y   История";
+            : $"Tab   Вкладки     ·     ↑ ↓   Свойства     ·     ← →   Значение     ·     Enter   Изменить     ·     PgUp / PgDn   {pages}     ·     Ctrl+Z / Y   История";
         c.Label(shortcuts, 31, 775, 21, desk.Conflict ? Coral : Muted, 1381);
     }
 }

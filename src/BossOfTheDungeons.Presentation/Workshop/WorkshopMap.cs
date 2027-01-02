@@ -1,4 +1,5 @@
 using BossOfTheDungeons.Application.Workshop;
+using BossOfTheDungeons.Domain.Workshop;
 
 namespace BossOfTheDungeons.Presentation.Workshop;
 
@@ -30,7 +31,7 @@ internal static class WorkshopMap
             3 when session.Editor != null => new Panel
             {
                 { "Редактор маршрута", Tone.Gold },
-                "Измените залы, выходы, противников и награды. Черновик можно испытать в бою до сохранения."
+                "Измените залы, выходы, противников, награды и таланты. Черновик можно испытать в бою до сохранения."
             },
             >= 3 => new Panel { "Закрыть мастерскую." },
             _ => brief
@@ -146,12 +147,13 @@ internal static class WorkshopMap
             bool last = i == hall.Exits.Length - 1;
             string branch = last ? "└─" : "├─";
             panel.Add($"{branch} {exit.Symbol} {exit.Name} → {WorkshopText.Destination(pack, exit)}", Tone.Teal);
+            if (exit.Talent is { } talent) panel.Add($"   {WorkshopText.Offer(talent)}", Tone.Teal);
             if (prizes)
                 panel.Add($"{(last ? " " : "│")}  {WorkshopText.Title(exit.RewardInfo)} · {WorkshopText.Prize(exit.Reward)}", Tone.Gold);
         }
     }
 
-    public static Page Exits(WorkshopRun run) => Doors(run.Pack, run.Current) with
+    public static Page Exits(WorkshopRun run) => Doors(run.Pack, run.Current, run.Progress) with
     {
         Title = $"Победа · {run.Current.Name}",
         Header = new Panel { { $"Жизнь {run.Hero.Health}/{run.Hero.Stats().Life} · Выберите выход", Tone.Green } },
@@ -159,9 +161,10 @@ internal static class WorkshopMap
         Aside = _ => Illustrations.Hero(run.Hero.Class)
     };
 
-    private static Page Doors(HallPack pack, Hall hall)
+    private static Page Doors(HallPack pack, Hall hall, WorkshopProgress? progress = null)
     {
-        var options = hall.Exits.Select(e => new Option(e.Name, Color: Tone.Teal, Marker: e.Symbol)).ToArray();
+        var options = hall.Exits.Select(e => new Option(e.Name, Color: Tone.Teal, Marker: e.Symbol,
+            Blocked: progress?.Blocked(e.Talent))).ToArray();
         Panel Details(int i)
         {
             var exit = hall.Exits[i];
@@ -173,6 +176,18 @@ internal static class WorkshopMap
                 exit.RewardInfo.Description,
                 exit.Description
             };
+            if (exit.Talent is { } talent)
+            {
+                var offer = new Panel { { WorkshopText.Offer(talent), Tone.Gold } };
+                if (progress is { } path)
+                {
+                    if (path.Blocked(talent) is { } reason) offer.Add(reason, Tone.Red);
+                    else offer.Add($"Очки · {path.Remaining} → {path.Remaining - talent.Cost}", Tone.Teal);
+                }
+                offer.Add(WorkshopText.Effect(talent));
+                offer.Hint(WorkshopText.Requirements(talent));
+                panel.InsertRange(1, offer);
+            }
             if (exit.Target is { } next)
             {
                 panel.Space();

@@ -374,4 +374,54 @@ public sealed class DesignerTests : IDisposable
         Assert.Contains("Цикл", Designer.Invalid);
         Assert.Equal(nodes.Length, Nodes(Designer.Source).Length);
     }
+
+    [Fact]
+    public void TheTalentTabLinksALessonToAnExitAndFollowsItsParentOnTheMap()
+    {
+        _bounds = Stage.Fit(1280, 720);
+        Press(Keys.T);
+        Click(Field("Новая группа"));
+        Fill("Название", "Доспехи");
+        Click(Field("Новый талант"));
+        Fill("Название", "Шлем");
+        Fill("Код таланта", "helm");
+        Fill("Очки на пробу", "3");
+        Fill("Цена", "2");
+        Click(Field("Эффект"));
+        Press(Keys.Enter);
+        var effect = Designer.Picker!.Items[1].Detail;
+        Click(Option(1, Designer.Picker.Items.Length));
+        Click(Field("Выходы"));
+        Click(Option(0, 2));
+        Click(Save);
+
+        var pack = ModFile.Read(FileName);
+        var lesson = pack.Start.Exits[0].Talent!;
+        Assert.Equal(3, pack.Budget);
+        Assert.Equal(("helm", "Шлем", "Доспехи", 2), (lesson.Id, lesson.Name, lesson.Group, lesson.Cost));
+        Assert.Equal(WorkshopCatalog.Effects[effect!], lesson.Effect);
+        Assert.Null(pack.Start.Exits[1].Talent);
+
+        Click(Field("Новый талант"));
+        var child = Designer.SelectedTalent!.Id;
+        Click(Field("Входы"));
+        Press(Keys.Enter);
+        Click(TalentCard(0, 0, 1));
+        Assert.Equal("helm", Designer.SelectedTalent!.Id);
+        Click(TalentCard(2, 0, 1));
+        Assert.Equal(child, Designer.SelectedTalent!.Id);
+        Press(Keys.LeftControl, Keys.Z);
+        Assert.Empty(Designer.SelectedTalent!.Parents);
+        Press(Keys.LeftControl, Keys.Y);
+        Assert.Equal("helm", Assert.Single(Designer.SelectedTalent!.Parents));
+
+        Click(Field("Правка групп"));
+        Click(Field("Новая группа"));
+        Assert.Empty(TalentCards(Designer));
+        Press(Keys.PageUp);
+        Assert.Equal(2, TalentCards(Designer).Count());
+        Click(TalentCards(Designer).First().Box);
+        Assert.False(Designer.EditingGroups);
+        Assert.Equal("helm", Designer.SelectedTalent!.Id);
+    }
 }

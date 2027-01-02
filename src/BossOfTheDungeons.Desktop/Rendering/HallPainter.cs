@@ -115,19 +115,32 @@ internal sealed class HallPainter(BattlePainter actors, Canvas c)
             var edge = hall.Exits[i];
             var box = Exit(i);
             bool active = i == editor.Selected;
-            var tint = active ? Gold : Brass;
+            bool closed = editor.Run?.Progress.Blocked(edge.Talent) != null;
+            var tint = closed ? Coral : active ? Gold : Brass;
             c.Fill(49, box.Center.Y, box.Left - 49, 2, tint);
             c.Gem(49, box.Center.Y, active ? 7 : 4, tint);
             if (active) c.Fill(box.X, box.Y, box.Width, box.Height, new Color(65, 42, 27));
             c.Frame(box, tint);
             c.Label(edge.Symbol, box.X + 31, box.Y + 7, 28, tint, 38, true, true);
             c.Label(edge.Name, box.X + 62, box.Y + 8, 26, active ? Gold : Paper, 522, title: active);
-            c.Label("›", box.Right - 18, box.Y + 4, 30, tint, 21, true);
+            c.Label(closed ? "×" : "›", box.Right - 18, box.Y + 4, 30, tint, 21, true);
         }
 
         var path = hall.Exits[editor.Selected];
+        var blocked = editor.Run?.Progress.Blocked(path.Talent);
         if (editor.Message is { } message && editor.LoadFailed)
             c.Paragraph(message, 757, 518, 632, 26, Coral, 183);
+        else if (path.Talent is { } talent)
+        {
+            int budget = editor.Run?.Progress.Remaining ?? editor.Pack.Budget;
+            c.Label($"→   {WorkshopText.Destination(editor.Pack, path)}   ·   {editor.RewardTitle}", 757, 499, 23, Teal, 633);
+            c.Label(WorkshopText.Prize(path.Reward), 757, 528, 21, Gold, 633);
+            c.Label(WorkshopText.Offer(talent), 757, 556, 24, Gold, 633, title: true);
+            c.Paragraph(WorkshopText.Effect(talent), 757, 587, 633, 21, Paper, 65);
+            string price = preview ? $"Всего очков — {budget}" : $"Очки   {budget} → {budget - talent.Cost}";
+            c.Label(blocked ?? price, 757, 654, 21, blocked == null ? Teal : Coral, 633);
+            c.Label(WorkshopText.Requirements(talent), 757, 680, 19, Muted, 633);
+        }
         else
         {
             string destination = "→   " + WorkshopText.Destination(editor.Pack, path);
@@ -139,7 +152,7 @@ internal sealed class HallPainter(BattlePainter actors, Canvas c)
         }
         string label = !preview ? "Enter   Пройти" : hall.Id == editor.Pack.Start.Id
             ? "Enter   Начать бой" : $"Enter   С начала · {editor.Pack.Start.Name}";
-        c.Button(Accept, label, true);
+        c.Button(Accept, blocked == null ? label : "Выход закрыт", blocked == null);
         if (!editor.LoadFailed && editor.Message != null)
             c.Label(editor.Message, 1123, 780, 20, Teal, 524, true);
     }

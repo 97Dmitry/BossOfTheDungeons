@@ -246,4 +246,36 @@ public sealed class WorkshopRoomTests
         Take(1, "yes-");
         Assert.Contains(View(1).Lines, l => l.Contains("Маршрут пройден · залов 2"));
     }
+
+    [Fact]
+    public void ChangingAPricePreventsAdmissionAndOnlyAUnanimousVoteSpendsPoints()
+    {
+        var pack = ModFile.Read(WorkshopTalentTests.Example);
+        var draft = ModFile.Open(WorkshopTalentTests.Example, 37).Editor!;
+        var lesson = draft.Source.Tree.Nodes[0];
+        Assert.Null(draft.SetTalent(0, lesson with { Cost = 1 }));
+        var cheaper = ModStamp.From(ModFile.Compile(draft.Source));
+        Open(pack: pack);
+        Assert.False(_room.Join(Connection(1), Guest(1) with { Mod = cheaper }).Accepted);
+        Admit(1, ModStamp.From(pack));
+        Take(0, "ready-");
+        Take(1, "ready-");
+        Win();
+        Take(0, "exit:oil");
+        Assert.Contains("Очки отряда · 3 → 1", View(1).Lines);
+        var stale = Pick(1, "yes-");
+        Take(0, "yes-");
+        Take(1, "no-");
+        Assert.Contains("Таланты отряда · осталось 3 из 3 очк.", View(0).Lines);
+
+        Take(0, "exit:oil");
+        Assert.False(_room.Send(Connection(1), stale).Accepted);
+        Take(0, "yes-");
+        var final = Take(1, "yes-");
+        Assert.Equal(View(0).Revision, _room.Send(Connection(1), final).AppliedAt);
+        Win();
+        Assert.Contains("Таланты отряда · осталось 1 из 3 очк.", View(1).Lines);
+        Assert.Equal("exit:teeth", Assert.Single(View(0).Choices).Id);
+        Assert.False(_room.Send(PartyRoom.Local, Request(0, "exit:quilt")).Accepted);
+    }
 }

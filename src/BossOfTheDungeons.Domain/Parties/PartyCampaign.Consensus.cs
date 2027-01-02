@@ -5,7 +5,8 @@ public sealed partial class PartyCampaign
     private bool CanPropose(PartyDecision decision) => Alive(decision.Seat) && decision switch
     {
         PartyDecision.Passage passage => passage.Seat == Leader && State == CampaignState.Crossroads &&
-            CurrentHall is { } hall && hall.Id == passage.HallId && hall.Exits.Any(e => e.Id == passage.ExitId),
+            CurrentHall is { } hall && hall.Id == passage.HallId &&
+            hall.Exits.Any(e => e.Id == passage.ExitId && WorkshopProgress.Blocked(e.Talent) == null),
         PartyDecision.Propose { Action: Decision.RefundAtlas, Payer: int payer } refund =>
             refund.Seat == Leader && State == CampaignState.Camp && Atlas is { Talents.Count: > 0 } &&
             Alive(payer) && Heroes[payer].Gold >= Atlas.RefundPrice,

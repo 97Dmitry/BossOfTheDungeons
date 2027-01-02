@@ -11,10 +11,14 @@ public sealed class WorkshopTrial
     public Rewards? LastReward { get; private set; }
     public bool Finished { get; private set; }
 
-    public WorkshopTrial(int seed, WorkshopEncounter opening)
+    public WorkshopProgress Progress { get; private set; }
+
+    public WorkshopTrial(int seed, WorkshopEncounter opening, int budget = 0)
     {
         _seed = seed;
         Hero = Campaign.Start("Воин", CharacterClassEnum.Warrior, seed).Hero;
+        Progress = new WorkshopProgress(budget);
+        Hero.BeginWorkshop(budget);
         Battle = Enter(opening);
     }
 
@@ -43,9 +47,11 @@ public sealed class WorkshopTrial
         return state;
     }
 
-    public bool Take(Rewards reward, WorkshopEncounter? next)
+    public bool Take(Rewards reward, WorkshopEncounter? next, WorkshopTalent? talent = null)
     {
-        if (Finished || !Battle.Won) return false;
+        if (Finished || !Battle.Won || Progress.After(talent) is not { } after) return false;
+        if (talent != null) Hero.LearnWorkshop(talent.Effect, after.Remaining);
+        Progress = after;
         reward.Grant(Hero);
         LastReward = reward;
         if (next == null) Finished = true;

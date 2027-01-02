@@ -1,0 +1,51 @@
+{
+  "schema": 3,
+  "id": "apprentice",
+  "name": "Плата за ученье",
+  "start": "forge",
+  "tree": {
+    "budget": 3,
+    "groups": [
+      { "id": "blade", "name": "Клинки" },
+      { "id": "mail", "name": "Доспехи" }
+    ],
+    "nodes": [
+      { "id": "quench", "name": "Закалка", "group": "blade", "effect": "temper", "cost": 2, "parents": [], "excludes": "patch" },
+      { "id": "patch", "name": "Заплата", "group": "mail", "effect": "plates", "cost": 1, "parents": [], "excludes": "quench" },
+      { "id": "file", "name": "Насечка", "group": "blade", "effect": "saw-edge", "cost": 1, "parents": ["quench", "patch"] },
+      { "id": "lining", "name": "Подкладка", "group": "mail", "effect": "vigor", "cost": 2, "parents": ["quench", "patch"] }
+    ]
+  },
+  "halls": [
+    {
+      "id": "forge", "name": "Кузница", "symbol": "F", "region": "gates", "hazards": [], "encounter": "guard",
+      "description": "У мастера осталось три угля. Два пойдут на закалку клинка, на заплату хватит одного.",
+      "exits": [
+        { "id": "oil", "name": "К маслу", "description": "Закалить клинок.", "symbol": "/", "target": "bench", "reward": "coin", "talent": "quench" },
+        { "id": "rivet", "name": "К наковальне", "description": "Приклепать пластину к нагруднику.", "symbol": "#", "target": "bench", "reward": "coin", "talent": "patch" }
+      ]
+    },
+    {
+      "id": "bench", "name": "Верстак", "symbol": "T", "region": "gates", "hazards": [], "encounter": "guard",
+      "description": "Мастер снимает со стены напильник. На верстаке лежит стёганая подкладка.",
+      "exits": [
+        { "id": "teeth", "name": "Взять напильник", "description": "Пройти напильником по кромке.", "symbol": "W", "target": "kennel", "reward": "coin", "talent": "file" },
+        { "id": "quilt", "name": "Подшить подкладку", "description": "Проверить, не трёт ли ворот.", "symbol": "H", "target": "kennel", "reward": "coin", "talent": "lining" }
+      ]
+    },
+    {
+      "id": "kennel", "name": "Псарня", "symbol": "K", "region": "gates", "hazards": [], "encounter": "hound",
+      "description": "Цепь натянулась. Собака уже у дверей.",
+      "exits": [
+        { "id": "yard", "name": "Во двор", "description": "Отворить калитку.", "symbol": ">", "target": null, "reward": "coin" }
+      ]
+    }
+  ],
+  "encounters": [
+    { "id": "guard", "name": "Страж", "description": "Под забралом слышно дыхание.", "symbol": "!", "enemies": [{ "kind": "guard", "life": 4, "strength": 1 }] },
+    { "id": "hound", "name": "С цепи", "description": "На ошейнике болтается обрывок цепи.", "symbol": "!", "enemies": [{ "kind": "hound", "life": 52, "strength": 8 }] }
+  ],
+  "rewards": [
+    { "id": "coin", "name": "Медяк", "description": "На монете отчеканен молот.", "symbol": "$", "gold": 1, "experience": 0, "shards": 0, "healPercent": 0 }
+  ]
+}

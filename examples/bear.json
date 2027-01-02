@@ -1,5 +1,6 @@
 {
-  "schema": 2,
+  "schema": 3,
+  "tree": { "budget": 0, "groups": [], "nodes": [] },
   "id": "two-doors",
   "name": "У заставы",
   "start": "fork",

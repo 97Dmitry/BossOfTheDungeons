@@ -13,13 +13,13 @@ public sealed class WorkshopPartyTests
             new(9, [Hazard.Vitality], [new(EnemyKind.Bear, 1, 1)]),
             [new("end", "Мост", "К свету.", "M", new(4, 0, 3, 0, []), null,
                 new("Обломки", "В камне застряли монеты.", "*"))],
-            new("Медведь", "На крепях следы когтей.", "M"));
+            new("Медведь", "На крепях следы когтей.", "M"), 0);
         return new("fork", "Вход", "Один ключ.", new(1, [], [new(EnemyKind.Guard, 1, 1)]),
             [new("down", "Лестница", "Вниз.", ">", new(7, 48, 0, 100, []), cellar,
                 new("Привал", "В нише есть вода.", "+")),
                 new("leave", "Дверь", "Наверх.", "^", new(8, 0, 0, 0, []), null,
                     new("Кошель", "У двери рассыпаны медяки.", "$"))],
-            new("Караул", "Страж не пускает в шахту.", "!"));
+            new("Караул", "Страж не пускает в шахту.", "!"), 0);
     }
 
     private static void Win(PartyCampaign run)
@@ -79,6 +79,35 @@ public sealed class WorkshopPartyTests
             replay.Heroes.Select(h => (h.Health, h.Gold, h.Shards)));
         Assert.Equal(run.LastBattle!.Events, replay.LastBattle!.Events);
         Assert.NotSame(run.LastBattle.Enemies[0], replay.LastBattle.Enemies[0]);
+    }
+
+    [Fact]
+    public void ThePartyPaysOnceAndEverySurvivorKeepsTheEffectAfterReplay()
+    {
+        var start = Entrance();
+        var lesson = new WorkshopTalent("mail", 63, "Броня", "Заплата", Talent.Plates, 2, [], []);
+        var passage = start.Exits[0] with { Talent = lesson };
+        start = start with { Budget = 3, Exits = [passage] };
+        var run = PartyCampaign.Start(Members, 37, entry: start);
+        Win(run);
+        Assert.True(run.Play(0, new PartyDecision.Passage(0, "fork", "down")));
+        int vote = run.Pending!.Number;
+        Assert.True(run.Play(0, new PartyDecision.Confirm(0, vote)));
+        Assert.All(run.Heroes, h => Assert.False(h.Has(Talent.Plates)));
+        Assert.Equal(3, run.WorkshopProgress.Remaining);
+        Assert.True(run.Play(1, new PartyDecision.Confirm(1, vote)));
+
+        var replay = PartyCampaign.Start(run.Roster, run.Seed, run.AttemptId, start);
+        foreach (var decision in run.History) Assert.True(replay.Play(decision.Seat, decision));
+        Assert.Equal(run.WorkshopProgress, replay.WorkshopProgress);
+        Assert.Equal(1, replay.WorkshopProgress.Remaining);
+        Assert.NotNull(replay.WorkshopProgress.Blocked(lesson));
+        Assert.All(run.Heroes.Concat(replay.Heroes), h =>
+        {
+            Assert.True(h.Has(Talent.Plates));
+            Assert.Equal(1, h.Points);
+            Assert.Equal(2, h.Level);
+        });
     }
 
     [Fact]

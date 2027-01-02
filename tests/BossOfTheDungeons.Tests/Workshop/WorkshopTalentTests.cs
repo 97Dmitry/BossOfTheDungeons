@@ -9,6 +9,24 @@ public sealed class WorkshopTalentTests
     internal static string Example => Path.Combine(Path.GetDirectoryName(ModFileTests.Example)!, "apprentice.json");
 
     [Fact]
+    public void OpeningAnEarlierTurnStillRejectsALaterDoorTheHeroCannotPayFor()
+    {
+        var pack = ModFile.Read(Example);
+        var run = new WorkshopRun(pack, 37);
+        Assert.True(run.Play(Command.Attack(SkillId.Basic)));
+        Assert.True(run.Take("oil"));
+        Assert.True(run.Play(Command.Attack(SkillId.Basic)));
+        Assert.True(run.Take("teeth"));
+
+        var journal = run.Journal;
+        Assert.Equal(1, journal.Restore(pack, 2).Hero.Points);
+        var steps = journal.Steps;
+        var edited = journal with { Steps = steps.SetItem(3, steps[3] with { ExitId = "quilt" }) };
+        var error = Assert.Throws<InvalidDataException>(() => edited.Restore(pack, 2));
+        Assert.Contains("№4", error.Message);
+    }
+
+    [Fact]
     public void TemperingTheBladeLeavesOnePointAndClosesTheTwoPointLiningUntilRestart()
     {
         var pack = ModFile.Read(Example);

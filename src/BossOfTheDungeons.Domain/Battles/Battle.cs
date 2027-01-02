@@ -22,7 +22,7 @@ public enum EventKind
     Reaction, ReactionMissed, Inherit, Cleanse, Mana, Extinguish, Extend, Interrupted, Empowered, Forget, DrainMana,
     Wave, WaveStopped, Purge, Antidote, WoundSpent, CopiedPoison,
     EnemyMove, Provoked, Marked, MissedInterrupt, ThirdPhase, Boost, Slowed, AidDrain, AidPower, AllyCleanse,
-    TrialBarrier, TrialFlask, TrialPower, Prayer, Revived, Braced
+    TrialBarrier, TrialFlask, TrialPower, Prayer, Revived, Braced, PathEffect
 }
 
 // The subject is the index in the encounter roster. Defeated enemies keep their indices.
@@ -32,6 +32,8 @@ public readonly record struct BattleEvent(EventKind Kind, int Subject = -1, int 
 {
     public Prayer Prayer { get; init; }
     public int? Owner { get; init; }
+    public Discipline Source { get; init; }
+    public int? ProtectedSeat { get; init; }
     public IReadOnlyList<Effect> Spent { get; init; } = [];
 
     internal BattleEvent By(int? owner, params ReadOnlySpan<Effect> spent) => this with
@@ -108,6 +110,8 @@ public sealed record Battle
     public int? NextWave => Room.Visit?.NextWave(Round);
     public bool Raised { get; internal set; }
     public bool Guarded { get; internal set; }
+    internal bool InterceptSpent { get; set; }
+    internal bool CanIntercept(Character hero) => Life > 0 && Guarded && !InterceptSpent && hero.Has(Discipline.Intercept);
     public bool Drank { get; internal set; }
     public bool InterruptSpent { get; internal set; }
     public bool InterruptedThisTick { get; internal set; }

@@ -137,7 +137,7 @@ internal sealed partial class TurnResolver
             multiplier *= 1.25;
             _events.Add(new(EventKind.AidPower, index));
         }
-        EnemyAttack(index, actor, Intent.Read(actor, state.Wounds, action.Kind, multiplier));
+        EnemyAttack(index, actor, Intent.Read(actor, state.Wounds, action.Kind, multiplier), action.ProtectedSeat);
         if (!actor.ThirdPhase || !actor.Alive) return;
         if (action.Kind == Move.Burn && !state.Guarded || action.Kind == Move.Siphon && actor.Resonated)
         {

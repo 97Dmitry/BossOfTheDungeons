@@ -2,9 +2,24 @@ namespace BossOfTheDungeons.Domain.Battles.Resolution;
 
 internal sealed partial class TurnResolver
 {
-    private void EnemyAttack(int index, Enemy enemy, Intent intent)
+    private void EnemyAttack(int index, Enemy enemy, Intent intent, int? protectedSeat)
     {
         int power = intent.Damage(stats.Defense, state.Wounds, state.Guarded);
+        bool intercepted = state.CanIntercept(hero);
+        if (intercepted)
+        {
+            state.InterceptSpent = true;
+            bool steady = hero.Has(Discipline.StandFirm);
+            int prevented = power / (steady ? 2 : 4);
+            power -= prevented;
+            PathEffect(steady ? Discipline.StandFirm : Discipline.Intercept, index, prevented, protectedSeat);
+        }
+        if (state.Guarded && stats.HasShield && hero.Has(Discipline.ShieldRim))
+        {
+            int prevented = power / 5;
+            power -= prevented;
+            if (prevented > 0) PathEffect(Discipline.ShieldRim, index, prevented);
+        }
         int lost = HurtHero(power, EventKind.EnemyStrike, index);
         DrainAid(index, enemy, lost);
         if (state.Life <= 0) return;
@@ -23,16 +38,8 @@ internal sealed partial class TurnResolver
                 _events.Add(new(EventKind.Afflicted, index, Status: Status.Fracture) { Owner = state.Seat });
             if (intent.Kind == Move.Cast && enemy.Effects.Apply(Status.Burn, enemy.Strength / 2, 3, owner: state.Seat))
                 _events.Add(new(EventKind.Afflicted, index, Status: Status.Burn) { Owner = state.Seat });
-            double ratio = hero.Path == Ascendancy.Guardian ? .7 : hero.Has(Discipline.Reprisal) ? .55 : 0;
-            if (hero.Has(Discipline.Discharge) && enemy.Effects.Has(Status.Shock)) ratio += .25;
-            if (hero.Has(Talent.Retribution)) ratio += .45;
-            if (ratio > 0)
-            {
-                int bonus = stats.Has(UniqueId.IronEcho) ? stats.Defense.Armor * 35 / 100 : 0;
-                int reflected = HurtEnemy(index, DamageCalculation.Round(intent.Power * ratio) + bonus, EventKind.Reflection);
-                if (hero.Has(Discipline.Mirror)) GrantBarrier(reflected * 30 / 100);
-                ResolveDeaths();
-            }
+            if (intercepted) RestoreGuardMana(Discipline.Relief, index);
+            Reflect(index, enemy, intent);
             return;
         }
         if (intent.Kind == Move.Oblivion)

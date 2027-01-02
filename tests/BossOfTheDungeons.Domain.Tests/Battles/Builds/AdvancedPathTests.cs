@@ -52,11 +52,13 @@ public sealed class AdvancedPathTests
             {
                 var before = Build();
                 var after = Build();
-                var parent = PathTalents.Parent(path, discipline);
+                var required = new Stack<Discipline>();
+                for (var parent = PathTalents.Parent(path, discipline); parent != Discipline.None; parent = PathTalents.Parent(path, parent))
+                    required.Push(parent);
                 foreach (var hero in new[] { before, after })
                 {
                     Assert.True(hero.Specialize(path, 4));
-                    if (parent != Discipline.None) Assert.True(hero.Train(parent));
+                    foreach (var parent in required) Assert.True(hero.Train(parent));
                 }
                 Assert.True(after.Train(discipline));
                 var preview = before.PreviewLearning(discipline)!;

@@ -28,41 +28,85 @@ public enum Discipline
     Choir, Liturgy, Refrain, Harmonize, FireHymn, Chord,
     EagleEye, Bolt, FirstBlood, Heartshot, WeakSpot, ThroughShot,
     Crosswind, Swift, Kite, Hunt, Talons, Roundup,
-    Serration, Net, Snare, Toxic, VenomTrail, Antidote
+    Serration, Net, Snare, Toxic, VenomTrail, Antidote,
+    ShieldRim, IronRim, ShieldHook,
+    Intercept, StandFirm, Relief,
+    Aftershock, LightningRod, Thunderclap
 }
+
+public sealed record DisciplineBranch(string Name, ImmutableArray<Discipline> Nodes, string Advice = "", bool HasFork = false);
 
 public static class PathTalents
 {
     public const int PointLimit = 4;
     public const int RefundPrice = 40;
 
-    // Each adjacent pair is an independent branch: learn the root before its upgrade.
-    public static ImmutableArray<Discipline> For(Ascendancy path) => path switch
+    private sealed record Requirement(Ascendancy Path, Discipline Parent, Discipline Excludes);
+
+    private static readonly Dictionary<Ascendancy, ImmutableArray<DisciplineBranch>> Trees =
+        Enum.GetValues<Ascendancy>().ToDictionary(path => path, Build);
+    private static readonly Dictionary<Ascendancy, ImmutableArray<Discipline>> Choices =
+        Trees.ToDictionary(pair => pair.Key, pair => pair.Value.SelectMany(branch => branch.Nodes).ToImmutableArray());
+    private static readonly Dictionary<Discipline, Requirement> Requirements = Index();
+
+    public static ImmutableArray<DisciplineBranch> Branches(Ascendancy path) => Trees.GetValueOrDefault(path, []);
+    public static ImmutableArray<Discipline> For(Ascendancy path) => Choices.GetValueOrDefault(path, []);
+
+    private static Dictionary<Discipline, Requirement> Index()
     {
-        Ascendancy.Berserker => [BloodOath, LastWall, Rend, Feast, Bloodlust, Frenzy],
-        Ascendancy.Guardian => [ShieldBash, Counter, Shelter, Mirror, ThunderGuard, Discharge],
-        Ascendancy.Inquisitor => [Stigma, Penance, Judgment, Verdict, Indictment, Condemn],
-        Ascendancy.Assassin => [Incision, Bounty, Clarity, Execute, AmbushPoison, Retreat],
-        Ascendancy.Raider => [Weave, Paired, Cycle, Slipstream, LiveWire, Relentless],
-        Ascendancy.Trickster => [Lingering, VenomBlade, Erosion, Shroud, FalseTrail, Siphon],
-        Ascendancy.Elementalist => [Kindle, Prism, Thunder, Wildfire, HeatExchange, Plasma],
-        Ascendancy.Necromancer => [Infection, SoulDrain, Tithe, Detonation, Pestilence, BoneArmor],
-        Ascendancy.Occultist => [Blight, Torment, BlackFlame, Discipline.Void, Hex, BlackRite],
-        Ascendancy.Alchemist => [Solvent, Distillation, Concentrate, Panacea, Reagent, Caustic],
-        Ascendancy.EclipseWeaver => [Starlight, NightSun, AstralBody, Absence, Afterglow, Corona],
-        Ascendancy.VoidCaller => [DuskHarvest, RendVeil, NullBlade, GraveTide, Oblivion, DarkExchange],
-        Ascendancy.Breaker => [Battering, Pulse, IronTeeth, Ruins, Quake, Rampart],
-        Ascendancy.Corsair => [Plunder, SeaWolf, Bloodguard, Broadside, Boarding, BlackFlag],
-        Ascendancy.Swashbuckler => [Razor, Clinch, Backstep, Feint, Lunge, Flourish],
-        Ascendancy.Pickpocket => [Scrape, Fingers, Reserve, Escape, TaintedGold, EasyPrey],
-        Ascendancy.Arsonist => [SmokeBlast, Gleam, Torch, Oil, Fumes, AshMantle],
-        Ascendancy.Acrobat => [FanKnives, Dance, Balance, Tumble, Rebound, Grasp],
-        Ascendancy.Templar => [ShieldVow, Reprisal, ArmorOfLight, Providence, SacredSeal, Vigil],
-        Ascendancy.Justicar => [Chains, Exalt, Inquest, Sentence, Penalty, Fervor],
-        Ascendancy.Cantor => [Choir, Liturgy, Refrain, Harmonize, FireHymn, Chord],
-        Ascendancy.Marksman => [EagleEye, Bolt, FirstBlood, Heartshot, WeakSpot, ThroughShot],
-        Ascendancy.Falconer => [Crosswind, Swift, Kite, Discipline.Hunt, Talons, Roundup],
-        Ascendancy.Trapper => [Serration, Net, Snare, Toxic, VenomTrail, Antidote],
+        var result = new Dictionary<Discipline, Requirement>();
+        foreach (var (path, branches) in Trees)
+            foreach (var branch in branches)
+            {
+                var nodes = branch.Nodes;
+                for (int i = 0; i < nodes.Length; i++)
+                {
+                    bool final = branch.HasFork && i >= nodes.Length - 2;
+                    var parent = i == 0 ? None : final ? nodes[^3] : nodes[i - 1];
+                    var excluded = !final ? None : i == nodes.Length - 1 ? nodes[^2] : nodes[^1];
+                    result.Add(nodes[i], new(path, parent, excluded));
+                }
+            }
+        return result;
+    }
+
+    private static DisciplineBranch Pair(Discipline first, Discipline second) =>
+        new(Describe(first).Name, [first, second]);
+
+    private static ImmutableArray<DisciplineBranch> Build(Ascendancy path) => path switch
+    {
+        Ascendancy.Berserker => [Pair(BloodOath, LastWall), Pair(Rend, Feast), Pair(Bloodlust, Frenzy)],
+        Ascendancy.Guardian =>
+        [
+            new("Бой щитом", [ShieldBash, Counter, ShieldRim, IronRim, ShieldHook],
+                "«Железная стена» тоже даёт излом. Талант «Вдребезги» усилит «Стальной удар» по цели с изломом. Щит «Гул бастиона» усиливает отражение.", HasFork: true),
+            new("Перехват", [Shelter, Mirror, Intercept, StandFirm, Relief],
+                "«Окрик» направит удар на вас. «Клёпаная сталь» добавит брони, а «Гул бастиона» превратит её в урон.", HasFork: true),
+            new("Ответный удар", [ThunderGuard, Discharge, Aftershock, LightningRod, Thunderclap],
+                "«Отбой» усиливает отражение вместе с «Гулом бастиона». После защиты ударьте «Кандалами».", HasFork: true)
+        ],
+        Ascendancy.Inquisitor => [Pair(Stigma, Penance), Pair(Judgment, Verdict), Pair(Indictment, Condemn)],
+        Ascendancy.Assassin => [Pair(Incision, Bounty), Pair(Clarity, Execute), Pair(AmbushPoison, Retreat)],
+        Ascendancy.Raider => [Pair(Weave, Paired), Pair(Cycle, Slipstream), Pair(LiveWire, Relentless)],
+        Ascendancy.Trickster => [Pair(Lingering, VenomBlade), Pair(Erosion, Shroud), Pair(FalseTrail, Siphon)],
+        Ascendancy.Elementalist => [Pair(Kindle, Prism), Pair(Thunder, Wildfire), Pair(HeatExchange, Plasma)],
+        Ascendancy.Necromancer => [Pair(Infection, SoulDrain), Pair(Tithe, Detonation), Pair(Pestilence, BoneArmor)],
+        Ascendancy.Occultist => [Pair(Blight, Torment), Pair(BlackFlame, Discipline.Void), Pair(Hex, BlackRite)],
+        Ascendancy.Alchemist => [Pair(Solvent, Distillation), Pair(Concentrate, Panacea), Pair(Reagent, Caustic)],
+        Ascendancy.EclipseWeaver => [Pair(Starlight, NightSun), Pair(AstralBody, Absence), Pair(Afterglow, Corona)],
+        Ascendancy.VoidCaller => [Pair(DuskHarvest, RendVeil), Pair(NullBlade, GraveTide), Pair(Oblivion, DarkExchange)],
+        Ascendancy.Breaker => [Pair(Battering, Pulse), Pair(IronTeeth, Ruins), Pair(Quake, Rampart)],
+        Ascendancy.Corsair => [Pair(Plunder, SeaWolf), Pair(Bloodguard, Broadside), Pair(Boarding, BlackFlag)],
+        Ascendancy.Swashbuckler => [Pair(Razor, Clinch), Pair(Backstep, Feint), Pair(Lunge, Flourish)],
+        Ascendancy.Pickpocket => [Pair(Scrape, Fingers), Pair(Reserve, Escape), Pair(TaintedGold, EasyPrey)],
+        Ascendancy.Arsonist => [Pair(SmokeBlast, Gleam), Pair(Torch, Oil), Pair(Fumes, AshMantle)],
+        Ascendancy.Acrobat => [Pair(FanKnives, Dance), Pair(Balance, Tumble), Pair(Rebound, Grasp)],
+        Ascendancy.Templar => [Pair(ShieldVow, Reprisal), Pair(ArmorOfLight, Providence), Pair(SacredSeal, Vigil)],
+        Ascendancy.Justicar => [Pair(Chains, Exalt), Pair(Inquest, Sentence), Pair(Penalty, Fervor)],
+        Ascendancy.Cantor => [Pair(Choir, Liturgy), Pair(Refrain, Harmonize), Pair(FireHymn, Chord)],
+        Ascendancy.Marksman => [Pair(EagleEye, Bolt), Pair(FirstBlood, Heartshot), Pair(WeakSpot, ThroughShot)],
+        Ascendancy.Falconer => [Pair(Crosswind, Swift), Pair(Kite, Discipline.Hunt), Pair(Talons, Roundup)],
+        Ascendancy.Trapper => [Pair(Serration, Net), Pair(Snare, Toxic), Pair(VenomTrail, Antidote)],
         _ => []
     };
 
@@ -79,6 +123,15 @@ public static class PathTalents
         Discipline.Shelter => new("Часовой", "Защита даёт барьер в 10% здоровья до ответа врагов."),
         Discipline.Counter => new("Расплата", "Сразу после защиты удары ручной атаки ×1,45."),
         Discipline.Mirror => new("Зеркальный щит", "30% отражённого урона переходит в барьер."),
+        ShieldRim => new("Под ободом", "При защите со щитом урон каждого вражеского удара снижается ещё на 20%."),
+        IronRim => new("Стальная оковка", "При защите со щитом к отражению прибавляется 25% брони."),
+        ShieldHook => new("Зацеп", "При защите со щитом вы снимаете блок со всех врагов до ответного удара."),
+        Intercept => new("Подставить плечо", "При защите первый удар по вам или незащищённому союзнику принимаете вы. Урон снижен ещё на 25%."),
+        StandFirm => new("Устоять", "Перехват снижает урон первого удара на 50% вместо 25%."),
+        Relief => new("Передышка", "Перехват возвращает вам 2 маны, если вы пережили удар."),
+        Aftershock => new("Раскат", "При защите от врага под шоком к отражению прибавляется ещё 20% силы его удара."),
+        LightningRod => new("Громоотвод", "Каждый отражённый удар врага под шоком возвращает вам 2 маны."),
+        Thunderclap => new("Долгий гром", "«Громовой щит» накладывает шок на 4 такта вместо 2."),
         ThunderGuard => new("Громовой щит", "При защите все враги получают шок на 2 такта. Срабатывает до реакции."),
         Discharge => new("Ответный разряд", "Если враг под шоком, вы отражаете дополнительно 25% исходной силы его атаки."),
 
@@ -242,17 +295,17 @@ public static class PathTalents
         _ => throw new ArgumentOutOfRangeException(nameof(choice))
     };
 
-    public static Discipline Parent(Ascendancy path, Discipline choice)
-    {
-        var choices = For(path);
-        int index = choices.IndexOf(choice);
-        return index % 2 == 1 ? choices[index - 1] : None;
-    }
+    public static Discipline Parent(Ascendancy path, Discipline choice) =>
+        Requirements.TryGetValue(choice, out var rule) && rule.Path == path ? rule.Parent : None;
+
+    public static Discipline Excludes(Discipline choice) => Requirements.GetValueOrDefault(choice)?.Excludes ?? None;
 
     public static string? Blocked(Character hero, Discipline choice)
     {
         if (!For(hero.Path).Contains(choice)) return "Это талант другого подкласса.";
         if (hero.Has(choice)) return "Уже изучено.";
+        var excluded = Excludes(choice);
+        if (excluded != None && hero.Has(excluded)) return $"Уже выбрано «{Describe(excluded).Name}».";
         var parent = Parent(hero.Path, choice);
         if (parent != None && !hero.Has(parent)) return $"Сначала: {Describe(parent).Name}.";
         if (hero.PathPoints > 0) return null;

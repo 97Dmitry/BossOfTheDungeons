@@ -46,8 +46,14 @@ public static class TalentPreview
     {
         Discipline.ShieldBash or Discipline.Pulse when hero.Has(Talent.IronWall) =>
             "Со щитом «Железная стена» уже даёт излом на 3 такта. Срок не увеличится.",
-        Discipline.ShieldBash or Discipline.ShieldRim or Discipline.IronRim or Discipline.ShieldHook
+        Discipline.ShieldBash or Discipline.ShieldRim or Discipline.IronRim or Discipline.ShieldHook or Discipline.RingOut
             when !hero.Stats().HasShield => "Сейчас щит не надет.",
+        Discipline.BloodOath or Discipline.BloodWedge or Discipline.PayInKind when !hero.Links.ContainsKey(Support.BloodPrice) =>
+            "В этом наборе нет приёма с «Кровной ценой».",
+        _ when PathTalents.RequiresReaction(id) && !hero.Links.Keys.Any(Skill.IsReaction) =>
+            "В этом наборе нет реакций. Свяжите приём с «Дозором», «Искрой» или «Погоней».",
+        _ when PathTalents.RequiresCriticalHit(id) && hero.Has(Talent.Meteor) =>
+            "«Метеор» исключает критические удары. Талант не сработает.",
         _ => null
     };
 

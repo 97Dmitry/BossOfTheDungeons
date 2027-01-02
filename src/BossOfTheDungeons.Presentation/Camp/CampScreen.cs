@@ -239,7 +239,7 @@ internal sealed class CampScreen(Session session)
             var node = Talents.Describe(id);
             panel.Add($"{node.Name} · {node.Effect}");
         }
-        panel.Hint("Изучите все три ветви. Сменить подкласс после выбора нельзя.");
+        panel.Hint("Сравните три ветви. Сменить подкласс после выбора нельзя.");
         return panel;
     }
 

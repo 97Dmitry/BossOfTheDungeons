@@ -1,5 +1,6 @@
 using BossOfTheDungeons.Domain.Battles;
 using BossOfTheDungeons.Domain.Enemies;
+using BossOfTheDungeons.Domain.Heroes;
 using BossOfTheDungeons.Presentation.Battles;
 
 namespace BossOfTheDungeons.Desktop.Audio;
@@ -8,6 +9,7 @@ namespace BossOfTheDungeons.Desktop.Audio;
 // A caption always names the actor or target, even on a silent client.
 internal readonly record struct CombatCue(Cue Sound, string Text, float At = 0, bool Heavy = false)
 {
+    public bool CaptionOnly { get; private init; }
     private bool ProtectsAlly { get; init; }
 
     public int Priority => Sound switch
@@ -28,6 +30,7 @@ internal readonly record struct CombatCue(Cue Sound, string Text, float At = 0, 
             EventKind.Interrupted when enemy != null => new(Cue.Interrupt, $"{enemy} · приём сорван"),
             EventKind.Death when enemy != null => new(Cue.Death, $"{enemy} · гибель"),
             EventKind.Revived => new(Cue.Revive, $"{hero} · возвращение в бой"),
+            EventKind.Antidote => new(Cue.Block, $"{hero} · Противоядие · снято доз яда — {amount}"),
             EventKind.Guard => new(Cue.Block, $"{hero} · защита"),
             EventKind.Braced => new(Cue.Block, $"Щит к щиту · {hero}"),
             EventKind.EnemyBlocked when enemy != null => new(Cue.Block, $"{enemy} · блок"),
@@ -49,8 +52,8 @@ internal readonly record struct CombatCue(Cue Sound, string Text, float At = 0, 
     internal static CombatCue PathEffect(BattleEvent entry, string guardian, string? ally)
     {
         string action = ally == null ? guardian : $"{guardian} → {ally}";
-        return new(Cue.Block, $"{action} · {PathEffectText.Describe(entry.Source, entry.Amount)}")
-        { ProtectsAlly = ally != null };
+        return new(Cue.Block, $"{action} · {PathEffectText.Describe(entry.Source, entry.Amount, entry.Status)}")
+        { ProtectsAlly = ally != null, CaptionOnly = PathTalents.Bonus(entry.Source) != null };
     }
 
     internal static CombatCue Fallen(string hero) => new(Cue.Bell, $"{hero} · звон по павшему", Heavy: true);
@@ -72,7 +75,7 @@ internal readonly record struct CombatCue(Cue Sound, string Text, float At = 0, 
             }
             var cue = Describe(entry.Kind, entry.Status,
                 (uint)entry.Subject < enemies.Count ? enemies[entry.Subject].Name : null,
-                entry.Kind == EventKind.Braced ? $"{hero(seat)} и {hero(entry.Subject)}" : hero(seat));
+                entry.Kind == EventKind.Braced ? $"{hero(seat)} и {hero(entry.Subject)}" : hero(seat), entry.Amount);
             if (cue is { Priority: >= 2 } hit) highlights.Add(hit);
         }
         var lines = effects.Distinct().Concat(highlights.DistinctBy(c => c.Text)

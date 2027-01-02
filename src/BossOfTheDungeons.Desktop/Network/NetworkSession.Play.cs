@@ -107,6 +107,19 @@ internal sealed partial class NetworkSession
             }
             catch (CancelPage) { continue; }
             if (state.Changed.IsCompleted) continue;
+            if (!preview && PartyBoard.NeedsPathReview(action))
+            {
+                var check = view.Request(action, preview: true);
+                var result = await send(check);
+                if (result.State != null) feed.Publish(result.State);
+                if (result.Id != check.Id && result.Accepted) return true;
+                if (!result.Accepted || result.Preview is not { Length: > 0 } lines || lines.Any(line => line == null))
+                {
+                    notice = result.Message;
+                    continue;
+                }
+                if (!await ConfirmPath(view, index, lines, state.Changed)) continue;
+            }
             var request = view.Request(action, preview);
             if (!preview && !action.StartsWith("request:", StringComparison.Ordinal)) _unconfirmedRequestId = request.Id;
 
@@ -121,6 +134,18 @@ internal sealed partial class NetworkSession
                 await Details(view, reply.Message, forecast, state.Changed);
             }
         }
+    }
+
+    private async Task<bool> ConfirmPath(RoomView view, int index, string[] lines, Task changed)
+    {
+        if (changed.IsCompleted) return false;
+        // A path description includes all fifteen talents. The full list is available via Preview.
+        var choice = view.Choices[index];
+        string detail = string.Join(" ", choice.Id.StartsWith("path:", StringComparison.Ordinal) ? lines.Take(3) : lines);
+        var page = new Page("Подтвердить выбор?", [new("Отмена", detail), new(choice.Label, detail)], Background: view);
+        _latest = page;
+        await Task.WhenAny(changed, page.Answer.Task).WaitAsync(Token);
+        return !changed.IsCompleted && (await page.Answer.Task).Index == 1;
     }
 
     private static Page RoomMenu(RoomView view, PartyHost? server, string? notice, int selection)

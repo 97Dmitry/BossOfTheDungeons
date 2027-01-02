@@ -1,3 +1,5 @@
+using BossOfTheDungeons.Presentation.Parties.Board;
+
 namespace BossOfTheDungeons.Presentation.Parties;
 
 public sealed partial class PartyTerminal
@@ -190,14 +192,15 @@ public sealed partial class PartyTerminal
                             _notice = "Для этого действия нет прогноза.";
                             continue;
                         }
-                        if (fresh && input.Key == Key.Pick)
+                        var choice = view.Choices[index];
+                        bool inspect = PartyBoard.NeedsPathReview(choice.Id) && confirmation != choice.Id;
+                        if (fresh && input.Key == Key.Pick && !inspect)
                         {
                             fresh = false;
                             _notice = "Проверьте выбор · Enter подтвердить";
                             continue;
                         }
-                        var choice = view.Choices[index];
-                        var request = view.Request(choice.Id, input.Key == Key.Help || choice.PreviewOnly());
+                        var request = view.Request(choice.Id, inspect || input.Key == Key.Help || choice.PreviewOnly());
                         if (TakeOver(request)) return true;
                         if (!request.Preview && request.Action.StartsWith("handoff:", StringComparison.Ordinal)
                             && confirmation != request.Action)
@@ -222,6 +225,8 @@ public sealed partial class PartyTerminal
                         }
                         preview = request.Preview && Current.Sequence == view.Sequence && !reader.TryPeek(out _)
                             ? reply.Preview : null;
+                        if (request.Preview && reply.Accepted && preview is { Length: > 0 } && PartyBoard.NeedsPathReview(choice.Id))
+                            confirmation = choice.Id;
                         continue;
                     default: continue;
                 }

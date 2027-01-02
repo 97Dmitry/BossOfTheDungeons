@@ -95,8 +95,11 @@ internal sealed class FeedbackTrack(Action<Cue> emit)
             var cue = _marks[_next++];
             if (skipping && cue.Priority < 3) continue;
             int bit = 1 << (int)cue.Sound;
-            if ((heard & bit) == 0 || cue.Priority >= 3) emit(cue.Sound);
-            heard |= bit;
+            if (!cue.CaptionOnly)
+            {
+                if ((heard & bit) == 0 || cue.Priority >= 3) emit(cue.Sound);
+                heard |= bit;
+            }
             if (cue.Sound == Cue.Step) continue;
             if (cue.Heavy && !immediate) _impact = 1;
             if (Caption is { } current && current.Priority > cue.Priority && _remaining > .45f) continue;

@@ -37,21 +37,6 @@ public sealed class GuardianMenuTests
         Assert.Empty(run.History);
     }
 
-    [Fact]
-    public void TheGalleryShowsEveryTalentBeforeCommittingToThePath()
-    {
-        var hero = Character.Create("Игнат", CharacterClassEnum.Warrior);
-        var page = Growth.Path(hero).Rows.Single(c => c.Order == new Decision.Specialize(Ascendancy.Guardian));
-        foreach (var id in PathTalents.For(Ascendancy.Guardian))
-        {
-            page = page.Adjust!(1);
-            Assert.Contains(PathTalents.Describe(id).Name, page.Detail);
-            Assert.Contains(PathTalents.Describe(id).Effect, page.Detail);
-            Assert.NotNull(page.Confirmation);
-        }
-        Assert.Equal(Ascendancy.None, hero.Path);
-    }
-
     [Theory]
     [InlineData(1280, 720)]
     [InlineData(1920, 1080)]

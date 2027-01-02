@@ -15,25 +15,28 @@ public sealed class PathScreenTests
         var hero = run.Hero;
         hero.Gold = 80;
         var general = hero.Learned.ToArray();
-        var term = new ScriptedTerminal("9", "1", "2", "1", "0", "3", "2", "4", "2", "5", "2",
-            "1", "r", "1", "к", "2", "1", "2", "2", "2", "3", "2", "0", "0", "q")
+        var term = new ScriptedTerminal("9", "1", "2", "1", "0",
+            "right", "1", "2", "2", "2", "right", "1", "2", "left", "left",
+            "1", "r", "1", "к", "2", "1", "2", "2", "2", "right", "1", "2", "0", "0", "q")
         { Width = width, Height = height };
         int saves = 0;
         new CampScreen(new Session(run, new Menu(term), () => saves++)).Open();
         var tree = term.Frames[2];
-        Assert.Contains("1→2  ·  3→4  ·  5→6", tree);
+        Assert.Contains("1→2→3→[4 или 5]", tree);
         Assert.Contains("Очки: 3", tree);
         Assert.Contains("R сброс", tree);
-        foreach (var choice in PathTalents.For(hero.Path))
-            Assert.Contains(PathTalents.Describe(choice).Name, tree);
+        Assert.Contains("Зарок крови", tree);
+        Assert.Contains("Кровавая стена", tree);
+        Assert.Contains("Рваная рана", term.Frames[6]);
+        Assert.Contains("Жажда битвы", term.Frames[11]);
         Assert.Contains("Сначала: Зарок крови", term.Frames[3]);
         Assert.Contains("Изучить за 1 очко", term.Frames[4]);
         Assert.Contains("Очки: 3", term.Frames[5]);
-        Assert.Contains("Следующее очко: этаж 16", term.Frames[12]);
-        Assert.Contains("Утрата: Рваная рана", term.Frames[13]);
-        Assert.Contains("40 золота", term.Frames[13]);
-        Assert.Equal(term.Frames[13], term.Frames[15]);
-        Assert.Contains("Очки: 3", term.Frames[16]);
+        Assert.Contains("Следующее очко: этаж 16", term.Frames[16]);
+        Assert.Contains("Утрата: Рваная рана", term.Frames[17]);
+        Assert.Contains("40 золота", term.Frames[17]);
+        Assert.Equal(term.Frames[17], term.Frames[19]);
+        Assert.Contains("Очки: 3", term.Frames[20]);
         Assert.True(hero.Disciplines.SetEquals([Discipline.Rend, Discipline.LastWall, Discipline.BloodOath]));
         Assert.True(hero.Learned.SetEquals(general));
         Assert.Equal(40, hero.Gold);
@@ -45,6 +48,31 @@ public sealed class PathScreenTests
     }
 
     [Fact]
+    public void TheSmallestThreeBranchViewFitsEveryTalentName()
+    {
+        foreach (var kind in Enum.GetValues<CharacterClassEnum>())
+            foreach (var path in Talents.Paths(kind))
+            {
+                var run = Campaign.Start("Лев", kind, 74000);
+                run.Hero.GuardiansDefeated = 4;
+                Assert.True(run.Hero.Specialize(path, Dungeon.CampaignDepth));
+                var terminal = new ScriptedTerminal("right", "right", "0") { Width = 76, Height = 24 };
+                PathScreen.Open(new Session(run, new Menu(terminal), () => Assert.Fail("Просмотр не меняет поход.")));
+                foreach (string frame in terminal.Frames)
+                {
+                    Assert.Contains(Talents.Describe(path).Name, frame);
+                    Assert.Contains("1→2→3→[4 или 5]", frame);
+                    foreach (var branch in PathTalents.Branches(path))
+                    {
+                        Assert.Contains(branch.Name, frame);
+                        foreach (var id in branch.Nodes) Assert.Contains(PathTalents.Describe(id).Name, frame);
+                    }
+                }
+                Assert.Equal(4, run.Hero.PathPoints);
+            }
+    }
+
+    [Fact]
     public void AllPathsCanBeInspectedBeforeTheIrreversibleChoice()
     {
         foreach (var kind in Enum.GetValues<CharacterClassEnum>())
@@ -52,6 +80,11 @@ public sealed class PathScreenTests
             {
                 var panel = new Panel();
                 PathScreen.Branches(panel, path);
+                foreach (var branch in PathTalents.Branches(path))
+                {
+                    Assert.Contains(panel, line => line.Text.Contains(branch.Name));
+                    Assert.Contains(panel, line => line.Text == branch.Advice);
+                }
                 foreach (var choice in PathTalents.For(path))
                 {
                     var node = PathTalents.Describe(choice);

@@ -230,7 +230,7 @@ internal sealed partial class BattlePainter(SpriteBatch batch, Illustrations art
         }
         c.Label(choice.Name, 583, 628, 35, Gold, 575, title: true);
         c.Label(choice.Blocked ?? choice.Detail, 584, 675, 25, choice.Blocked == null ? Paper : Coral, 574);
-        c.Label(choice.Hint, 584, 710, 22, Muted, 574);
+        c.Paragraph(choice.Hint, 584, 704, 574, 20, Muted, 44);
         c.Button(Stage.Apply, "Применить", choice.Blocked == null);
         c.Fill(40, 751, 1356, 1, Brass * .7f);
         string target = battle.Provoker is { } id ? $"Провокация · {battle.Enemies[id].Name}" : "← →   Цель";

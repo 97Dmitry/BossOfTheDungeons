@@ -129,6 +129,8 @@ internal sealed partial class Journey
                 : $"Здоровье {ally.Life} → {result.Life}";
             return $"{before.Heroes[act.Seat].Name} · {changes}. {before.Heroes[target].Name} · {aid}.";
         }
+        string path = PathChanges(after.Events.Select(e => e.Event));
+        if (path.Length > 0) changes += $" · {path}";
         return act.Action.TargetsEnemy() ? $"{before.Enemies[target].Name} · {changes}." : changes;
     }
 

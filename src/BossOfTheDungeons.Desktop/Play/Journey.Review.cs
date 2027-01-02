@@ -94,9 +94,10 @@ internal sealed partial class Journey
             if (periodic > 0) detail += $" Урон от состояний {periodic}.";
             string Prediction(Command command, Forecast predicted)
             {
-                string guard = command.Kind == ActionKind.Guard
-                    ? $" {GuardHint(review.Hero, combat.Stats, before.Enemies, predicted.Events, party: false)}." : "";
-                return $"Прогноз · {Changes(before, predicted.Next)}.{guard}";
+                string hint = command.Kind == ActionKind.Guard
+                    ? GuardHint(review.Hero, combat.Stats, before.Enemies, predicted.Events, party: false)
+                    : PathChanges(predicted.Events);
+                return $"Прогноз · {Changes(before, predicted.Next)}." + (hint.Length == 0 ? "" : $" {hint}.");
             }
             if (forecast != null) detail += " " + Prediction(turn.Command, forecast);
             if (review.Defeat is { } defeat && defeat.Fatal == turn)

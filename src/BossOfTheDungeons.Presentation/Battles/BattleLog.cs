@@ -67,7 +67,24 @@ internal static class BattleLog
 
     public static void Append(Panel panel, Forecast turn) => Append(panel, turn.Next, turn.Events);
 
-    // A mana refund and its explanation refer to the same gain. Show the named entry once.
+    // A named entry explains the immediately preceding gain. The hit itself still shows the total.
+    private static bool ExplainedBy(BattleEvent entry, BattleEvent next)
+    {
+        if (next.Kind != EventKind.PathEffect || entry.Owner != next.Owner) return false;
+        var bonus = PathTalents.Bonus(next.Source);
+        return entry.Kind switch
+        {
+            EventKind.Mana when entry.Amount == next.Amount =>
+                next.Source is Discipline.Relief or Discipline.LightningRod || bonus == PathBonus.Mana,
+            EventKind.Barrier => bonus == PathBonus.Ward && entry.Amount == next.Amount,
+            EventKind.Leech => bonus is PathBonus.Heal or PathBonus.Leech && entry.Amount == next.Amount,
+            EventKind.Slowed => bonus == PathBonus.Slow && entry.Subject == next.Subject,
+            EventKind.Afflicted => entry.Subject == next.Subject &&
+                bonus is PathBonus.Bleed or PathBonus.Burn or PathBonus.Poison or PathBonus.Shock or PathBonus.Fracture,
+            _ => false
+        };
+    }
+
     internal static IEnumerable<T> Entries<T>(IEnumerable<T> events, Func<T, BattleEvent> read)
     {
         using var cursor = events.GetEnumerator();
@@ -76,10 +93,7 @@ internal static class BattleLog
         while (cursor.MoveNext())
         {
             var e = read(current);
-            if (e.Kind != EventKind.Mana ||
-                read(cursor.Current) is not { Kind: EventKind.PathEffect, Source: Discipline.Relief or Discipline.LightningRod } next ||
-                e.Owner != next.Owner || e.Amount != next.Amount)
-                yield return current;
+            if (!ExplainedBy(e, read(cursor.Current))) yield return current;
             current = cursor.Current;
         }
         yield return current;
@@ -103,7 +117,7 @@ internal static class BattleLog
                 EventKind.Explosion => ($"{name}: −{n} от взрыва", Tone.Gold),
                 EventKind.Execution => ($"{name}: казнь (−{n})", Tone.Gold),
                 EventKind.Leech => ($"Лечение +{n}", Tone.Green),
-                EventKind.PathEffect => ($"{name} · {PathEffectText.Describe(e.Source, n)}", Tone.Teal),
+                EventKind.PathEffect => ($"{name} · {PathEffectText.Describe(e.Source, n, e.Status)}", Tone.Teal),
                 EventKind.Reflection => ($"{name}: −{n} от отражения", Tone.Teal),
                 EventKind.EnemyMove when e.ExecutedMove == Move.Siphon => ($"{name} · Сглаз", Tone.Copper),
                 EventKind.EnemyMove when e.ExecutedMove is { } executed =>

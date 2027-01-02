@@ -26,6 +26,37 @@ public sealed class ClassTreeTests
         Assert.Equal(20, hero.Points);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void TwentyPointsBuySixConsecutiveKeystonesAndOneMoreJunction(int direction)
+    {
+        foreach (var kind in Enum.GetValues<CharacterClassEnum>())
+        {
+            var hero = Veteran(kind);
+            var branch = Talents.Start(kind);
+            for (int step = 0; step < 6; step++)
+            {
+                var route = Talents.ShortestPath(branch.Keystone, hero.Learned);
+                Assert.Equal(step == 0 ? 4 : 3, route.Length);
+                foreach (var id in route) Assert.True(hero.Learn(id));
+                Assert.Equal(step == 0, hero.Has(branch.Root));
+                Assert.True(hero.Has(branch.Keystone));
+                branch = Talents.Neighbours(branch)[direction];
+            }
+
+            Assert.Equal(1, hero.Points);
+            Assert.True(hero.Learn(branch.Junction));
+            Assert.False(hero.Has(branch.Root));
+            Assert.False(hero.Learn(branch.Focus));
+            Assert.Equal(20, hero.Learned.Count);
+            hero.Gold = hero.RefundCost;
+            Assert.True(hero.Refund());
+            Assert.False(hero.Learn(branch.Junction));
+            Assert.Equal(20, hero.Points);
+        }
+    }
+
     [Fact]
     public void FollowingTheMapOnceVisitsEveryGroupAndEachLinkWorksInBothDirections()
     {

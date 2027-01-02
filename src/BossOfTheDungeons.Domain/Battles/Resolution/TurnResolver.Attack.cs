@@ -2,6 +2,8 @@ namespace BossOfTheDungeons.Domain.Battles.Resolution;
 
 internal sealed partial class TurnResolver
 {
+    private TechniqueRules _techniques;
+
     private void Attack(SkillPlan skill, Command command, double multiplier, bool manual)
     {
         // Capture conditions once before spending mana, including for echoes and area hits.
@@ -166,10 +168,12 @@ internal sealed partial class TurnResolver
                 aimed && hero.Has(Discipline.ThroughShot) && enemy.Effects.Has(Status.Fracture) ||
                 aimed && hero.Has(Discipline.Lunge) && state.LastAttack is { } last && last != skill.Id,
             pierce: aimed && (hero.Path == Ascendancy.Marksman || hero.Has(Talent.Sniper)),
-            bulwark: bulwark);
+            bulwark: bulwark, manual, ref _techniques);
         bool firstCritical = hit.Critical && !_events.Any(e => e.Critical);
         bool fullHealth = enemy.Health == enemy.MaxHealth;
         int damage = HurtEnemy(i, hit.Damage, EventKind.Strike, hit.Critical);
+        if (hit.Barrier > 0) GrantBarrier(hit.Barrier);
+        if (hit.Mana > 0) GainMana(hit.Mana, report: true);
         if (firstCritical && hero.Has(Talent.QuickHands)) GainMana(2, report: true);
         if (firstCritical && hero.Has(Discipline.Clarity)) GainMana(1, report: true);
         if (firstCritical && hero.Has(Discipline.Scrape)) GainMana(2, report: true);

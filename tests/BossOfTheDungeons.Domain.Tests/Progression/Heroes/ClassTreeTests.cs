@@ -4,6 +4,52 @@ namespace BossOfTheDungeons.Tests.Progression;
 
 public sealed class ClassTreeTests
 {
+    [Fact]
+    public void EachClassOpensANineGroupAreaWithReciprocalCrossings()
+    {
+        Assert.Equal(Enum.GetValues<CharacterClassEnum>(), Talents.Areas.Select(area => area.Class));
+        var all = Talents.Areas.SelectMany(area => area.Branches).ToArray();
+        Assert.Equal(72, all.Distinct().Count());
+        Assert.Equal(38 * 2, all.Sum(branch => Talents.Neighbours(branch).Length - 2));
+        foreach (var area in Talents.Areas)
+        {
+            Assert.Equal(9, area.Branches.Length);
+            Assert.Contains(Talents.Start(area.Class), area.Branches);
+            foreach (var branch in area.Branches)
+            {
+                Assert.Same(area, Talents.AreaOf(branch));
+                var links = Talents.Neighbours(branch);
+                Assert.InRange(links.Length, 3, 4);
+                Assert.Equal(links.Length, links.Distinct().Count());
+                Assert.DoesNotContain(branch, links);
+                Assert.All(links.Skip(2), other => Assert.NotSame(area, Talents.AreaOf(other)));
+                foreach (var link in links)
+                {
+                    Assert.Contains(branch, Talents.Neighbours(link));
+                    foreach (var key in new[] { branch.Keystone, branch.OtherKeystone })
+                    {
+                        var bought = Talents.ShortestPath(key, new HashSet<Talent>()).ToHashSet();
+                        Assert.Equal([link.Junction], Talents.ShortestPath(link.Junction, bought));
+                    }
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void AWarriorCanCarryBleedingThroughThePoisonAndHealingCrossing()
+    {
+        var hero = Veteran(CharacterClassEnum.Warrior);
+        foreach (var id in new[] { Talent.Barb, Talent.SaltWound, Talent.RedFangs, Talent.BloodTrail })
+            Assert.True(hero.Learn(id));
+        Assert.True(hero.Learn(Talent.Spores));
+        Assert.True(hero.Learn(Talent.Alchemy));
+        Assert.False(hero.Has(Talent.VenomSac));
+        Assert.False(hero.Has(Talent.Blood));
+        Assert.True(hero.Has(Talent.Barb));
+        Assert.Equal(14, hero.Points);
+    }
+
     [Theory]
     [InlineData(Talent.Meteor)]
     [InlineData(Talent.Shatter)]
@@ -106,7 +152,7 @@ public sealed class ClassTreeTests
     [Fact]
     public void AllHeroesCanStartInAnyGroupWithUniqueTalentNames()
     {
-        const int count = 32;
+        const int count = 72;
         var branches = Talents.Branches;
         Assert.Equal(count, branches.Length);
         var nodes = branches.SelectMany(branch => branch.Nodes).ToArray();

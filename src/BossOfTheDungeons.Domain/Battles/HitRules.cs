@@ -1,11 +1,12 @@
 namespace BossOfTheDungeons.Domain.Battles;
 
-internal readonly record struct Hit(int Damage, bool Critical, int Leech);
+internal readonly record struct Hit(int Damage, bool Critical, int Leech, int Barrier, int Mana);
 
 internal static class HitRules
 {
     public static Hit Calculate(Character hero, HeroStats stats, SkillPlan skill, Enemy enemy, Battle state,
-        double actionMultiplier, Dice dice, bool forceCritical, bool bypassBlock, bool pierce, bool bulwark)
+        double actionMultiplier, Dice dice, bool forceCritical, bool bypassBlock, bool pierce, bool bulwark,
+        bool manual, ref TechniqueRules techniques)
     {
         bool blocking = enemy.Blocking;
         bool afflicted = enemy.Effects.Active.Count > 0;
@@ -24,7 +25,10 @@ internal static class HitRules
         if (hero.Has(Discipline.FanKnives) && skill.Area) critChance += 20;
         bool crit = stats.CriticalChance > 0 && (forceCritical || ambush || dice.Next(100) < critChance);
 
-        double damage = actionMultiplier * skill.HitMultiplier(burning);
+        var bonus = techniques.Evaluate(hero.Training.Techniques, stats, state, skill, enemy, manual, crit);
+        pierce |= bonus.Pierce;
+        bypassBlock |= bonus.IgnoreBlock;
+        double damage = actionMultiplier * skill.HitMultiplier(burning) * (1 + bonus.DamagePercent / 100.0);
         damage *= skill.Facet switch
         {
             Facet.Ambush when enemy.Health == enemy.MaxHealth => 1.35,
@@ -132,6 +136,6 @@ internal static class HitRules
         }
         if (hero.Has(Discipline.SoulDrain) && enemy.Effects.Active.Count(e => e.Damaging) >= 2)
             leech += 14;
-        return new Hit(dealt, crit, leech);
+        return new Hit(dealt, crit, leech + bonus.Leech, bonus.Barrier, bonus.Mana);
     }
 }

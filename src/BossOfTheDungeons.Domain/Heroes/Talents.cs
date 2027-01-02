@@ -42,7 +42,48 @@ public enum Talent
     Pockets, Frugality, Bread, Scoundrel, Smokescreen, EmptyWell,
 
     WeaponSparks, PotentWounds, FractureIgnition, VenomFocus, MagicToFire, BurnToPoison,
-    Fleet, SteadyStride, LightStep, BarrierStride, Haste, LingeringChill
+    Fleet, SteadyStride, LightStep, BarrierStride, Haste, LingeringChill,
+
+    Spearhead, LongShaft, PlantSpear, PenetratingThrust, HaltCharge, KeepDistance,
+    RamHead, OakBeam, GateHook, ShoulderPad, DriveWedge, OpenGates,
+    Lint, Tourniquet, HotIron, Suture, FieldSurgeon, BloodForBlood,
+    Drill, ElbowRoom, Advance, RearRank, HoldLine, WheelRank,
+    Headsman, HoneAxe, KneelingBlow, LeatherApron, LastStroke, CollectDue,
+    MilkFang, HollowFang, BindingVenom, Serum, ViperGrip, SpitVenom,
+    Lancet, Basin, MedicinalLeech, VeinNeedle, TaintedBlood, Antivenom,
+    Alembic, Condenser, Distillate, Residue, DoubleBoil, CausticVapour,
+    SoftSoles, BlindSpot, SilenceVictim, FollowScent, CatchAlone, CutPurse,
+    Mortar, FineGrind, Sulphur, Lime, FlashPowder, StingingDust,
+    CopperRod, WindCoil, EarthWire, ChargeCoil, StolenCharge, ArcingBolt,
+    Firebox, Draught, AshBed, KilnMouth, TemperInFire, BellowsBlast,
+    SandGlass, Blowpipe, MirrorShard, Lenses, GlassDagger, MirrorCoat,
+    CopperPlate, Engrave, Mnemonic, RunePair, RunicSeal, SpellWeave,
+    PageMark, BookIndex, Margin, Gloss, ExpensiveInk, ReadAloud,
+    CurseSeal, IllOmen, WasteAway, WitchMark, Condemnation, FinalClause,
+    Parchment, Debt, Lender, Collateral, Usury, PoundOfFlesh,
+    LampWick, OilJar, BlueFlame, BlackSmoke, WatchLight, BeaconFire,
+    CipherInk, ReedPen, Palimpsest, FinePrint, EraseName, ReadBetween,
+    Wax, Votive, WindingSheet, Procession, WidowsMite, Extinguish,
+    PickHead, StoneGrip, RockSeam, RockDust, RockFall, Undermine,
+    SmithArm, SmithTongs, Overhand, ShortGrip, ColdHammer, DropHammer,
+    FlankStep, ShortSword, ClimbWall, TripWire, RearAttack, TurnFlank,
+    Cleaver, BrokenRanks, WideSwing, Pursue, Reap, Scatter,
+    Wrestler, Clincher, FeintStep, BodyLock, PinDown, HipThrow,
+    BootKnife, FalseHeel, SpringBlade, UnderRibs, CheapShot, CutThroat,
+    Wire, WardedLock, SkeletonKey, FileTeeth, BypassLock, SilentHinge,
+    Knucklebones, HouseStake, SideBet, PalmDice, Jackpot, BuyBack,
+    BrassKnuckles, RolledSleeves, Shove, Jab, OpenBrawl, StrikeAgain,
+    Lining, Stash, SpareBlade, SpareFlask, HiddenPocket, DebtCollector,
+    Bandage, HerbPouch, Poultice, Compress, NightShift, MercifulHand,
+    Mail, Quilt, Collar, Gauntlet, CloseVisor, BraceMail,
+    ChoirBoy, TuningFork, Bass, Treble, Soloist, ChoirAnswer,
+    Watchman, WatchBell, Sentinel, Pavise, TrialByCombat, NightWatch,
+    Witness, Reliquary, Penance, Absolution, Oathkeeper, Oathbreaker,
+    BowStave, BowString, FullDraw, SnapShot, TakeAim, SecondArrow,
+    Quiver, Fletching, Broadhead, FireArrow, Hail, FindArrow,
+    Snare, Bait, WolfPit, PoisonBait, BarbedWire, Deadfall,
+    Scout, Spyglass, Lookout, Footprint, FirstShot, HuntLeader,
+    HuntingBlind, CamouflageNet, HoldBreath, FiringSlit, Crossfire, PickOff
 }
 
 public enum Ascendancy
@@ -111,9 +152,13 @@ public static partial class Talents
         new("Два клинка", Balance, PairedFangs, Parry, OpenVeins, TwinFocus, TwinDrain),
         new("Барьер", Resolve, Halo, GlassShell, WardFocus, Beacon, LastBastion),
         new("Усиление класса", DeepWell, WarCry, Ionize, Meditation, HighTide, SecondWind),
-        new("Расход маны", Pockets, Frugality, Bread, Scoundrel, Smokescreen, EmptyWell)
+        new("Расход маны", Pockets, Frugality, Bread, Scoundrel, Smokescreen, EmptyWell),
+        .. TalentSchools.Branches
     ];
 
+    public static ImmutableArray<TalentArea> Areas { get; } = BuildAreas();
+    private static readonly Dictionary<Talent, TalentArea> AreaByRoot =
+        Areas.SelectMany(area => area.Branches.Select(b => (b.Root, area))).ToDictionary(t => t.Root, t => t.area);
     private static readonly Dictionary<Talent, ImmutableArray<TalentBranch>> Links = BuildLinks();
     private static readonly Dictionary<Talent, TalentRule> Rules = BuildGraph();
 
@@ -123,9 +168,8 @@ public static partial class Talents
         foreach (var b in Branches)
         {
             rules.Add(b.Root, new([]));
-            var adjacent = Neighbours(b);
-            rules.Add(b.Junction, new([b.Root, adjacent[0].Keystone, adjacent[0].OtherKeystone,
-                adjacent[1].Keystone, adjacent[1].OtherKeystone]));
+            var entries = Neighbours(b).SelectMany(link => new[] { link.Keystone, link.OtherKeystone });
+            rules.Add(b.Junction, new([b.Root, .. entries]));
             rules.Add(b.Focus, new([b.Junction], b.OtherFocus));
             rules.Add(b.OtherFocus, new([b.Junction], b.Focus));
             rules.Add(b.Keystone, new([b.Focus, b.OtherFocus], b.OtherKeystone, true));
@@ -359,7 +403,7 @@ public static partial class Talents
         BarrierStride => new("Скольжение", "+0,50 к инициативе, пока у вас есть барьер."),
         Haste => new("Спешка", "+1,00 к инициативе. Сила ударов ×0,85."),
         LingeringChill => new("Вечная стужа", "Наложенные вами замедления длятся на 25% дольше."),
-        _ => throw new ArgumentOutOfRangeException(nameof(talent))
+        _ => TalentSchools.Describe(talent)
     };
 
     public static Ascendancy[] Paths(CharacterClassEnum heroClass) => heroClass switch

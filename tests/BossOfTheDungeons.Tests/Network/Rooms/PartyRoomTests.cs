@@ -153,6 +153,43 @@ public sealed class PartyRoomTests
         Assert.Contains(_guest.Choices, choice => choice.Id == "learn:Temper");
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void ThePickaxeCrossingIsPersonalAndSurvivesReopeningTheRoom(int seat)
+    {
+        var run = PartyCampaign.Start([new("Лис", CharacterClassEnum.Warrior), new("Ива", CharacterClassEnum.Warrior)], 348);
+        PartyCampaignTests.Through(run, 5);
+        for (int i = 0; i < 2; i++)
+            Assert.True(run.Play(i, new PartyDecision.Personal(i, new Decision.Refund())));
+        foreach (var id in new[] { Talent.Might, Talent.Edge, Talent.Crusher, Talent.Meteor })
+            Assert.True(run.Play(seat, new PartyDecision.Personal(seat, new Decision.Learn(id))));
+        _disk = PartyHistory.Journal(run);
+        _room = Create(resume: true);
+        Assert.True(_room.Join(Guest, new("Ива", CharacterClassEnum.Warrior)).Accepted);
+        Take(Owner, "allow-");
+        Take(Guest, "resume-");
+        Take(Owner, "resume-");
+        Take(Owner, "section-hero");
+        OpenGuestHero();
+
+        const string crossing = "learn:StoneGrip";
+        string buyer = seat == 0 ? Owner : Guest;
+        string partner = seat == 0 ? Guest : Owner;
+        var before = _disk;
+        Assert.False(_room.Send(partner, Request(partner, crossing)).Accepted);
+        var preview = _room.Send(buyer, Request(buyer, crossing, preview: true));
+        Assert.True(preview.Accepted, preview.Message);
+        Assert.Contains(preview.Preview!, line => line.Contains("Метеор") && line.Contains("Обух кирки"));
+        Assert.Same(before, _disk);
+        Take(buyer, crossing);
+        var restored = _disk.Restore();
+        Assert.True(restored.Heroes[seat].Has(Talent.StoneGrip));
+        Assert.False(restored.Heroes[seat].Has(Talent.PickHead));
+        Assert.Empty(restored.Heroes[1 - seat].Learned);
+        Assert.Equal(run.Heroes[seat].Stats().Defense.Armor + 12, restored.Heroes[seat].Stats().Defense.Armor);
+    }
+
     [Fact]
     public void PurchaseRetriesReuseTheBuyersReceiptWithoutChargingTwice()
     {

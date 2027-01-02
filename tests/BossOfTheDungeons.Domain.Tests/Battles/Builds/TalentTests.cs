@@ -17,7 +17,7 @@ public sealed class TalentTests
     [Fact]
     public void EveryBranchHasFourDistinctPathsWithSymmetricExclusions()
     {
-        const int count = 192;
+        const int count = 432;
         var branches = Talents.Branches;
         var nodes = branches.SelectMany(b => b.Nodes).Order().ToArray();
         Assert.Equal(count, nodes.Length);

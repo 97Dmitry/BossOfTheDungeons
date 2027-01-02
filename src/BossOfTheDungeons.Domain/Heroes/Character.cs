@@ -10,6 +10,7 @@ public sealed partial class Character
     public CharacterClassEnum Class { get; }
     public Archetype Profile { get; private set; }
     private HashSet<Talent> _learned = [];
+    internal SchoolTraining Training { get; private set; } = SchoolTraining.Empty;
     private HashSet<Discipline> _disciplines = [];
     private readonly HashSet<SkillId> _trophies = [];
     private readonly HashSet<SkillId> _purchased = [];
@@ -49,7 +50,8 @@ public sealed partial class Character
     public int Health => LifeAt(Stats().Life);
     public bool Alive => LifeFraction > 0;
     public int NextLevel => 40 + 8 * Level;
-    public int Points => Level - Learned.Count;
+    private int? _workshopPoints;
+    public int Points => _workshopPoints ?? Level - Learned.Count;
     public int RefundCost => Level * 3 + 5;
     public int GuardiansDefeated { get; internal set; }
     public int SkillSlots => GuardiansDefeated >= 2 ? 4 : Level >= 5 ? 3 : 2;
@@ -124,9 +126,26 @@ public sealed partial class Character
         if (Level == LevelCap) Experience = 0;
     }
 
-    private bool CanLearn(Talent talent) => Talents.CanReach(talent, Learned);
+    private bool CanLearn(Talent talent) => !_workshopPoints.HasValue && Talents.CanReach(talent, Learned);
 
-    internal bool Learn(Talent talent) => Points > 0 && CanLearn(talent) && _learned.Add(talent);
+    // In a trial the exit, not the hero's level, pays for each effect.
+    internal void BeginWorkshop(int budget) => _workshopPoints = budget;
+
+    internal void LearnWorkshop(Talent effect, int remaining)
+    {
+        if (!_workshopPoints.HasValue || remaining < 0 || remaining >= _workshopPoints.Value || !Acquire(effect))
+            throw new InvalidOperationException("Проверьте цену и доступность таланта на выходе из зала.");
+        _workshopPoints = remaining;
+    }
+
+    internal bool Learn(Talent talent) => Points > 0 && CanLearn(talent) && Acquire(talent);
+
+    private bool Acquire(Talent talent)
+    {
+        if (!_learned.Add(talent)) return false;
+        Training = TalentSchools.For(_learned);
+        return true;
+    }
 
     // A read-only view for stat and skill calculations. Only the talent set differs;
     // the current loadout (including the active set's links and aura) stays in place.
@@ -146,14 +165,16 @@ public sealed partial class Character
         var preview = (Character)MemberwiseClone();
         preview._learned = [.. talents];
         preview.Learned = new ReadOnlySet<Talent>(preview._learned);
+        preview.Training = TalentSchools.For(preview._learned);
         return preview;
     }
 
     internal bool Refund()
     {
-        if (Learned.Count == 0 || Gold < RefundCost) return false;
+        if (_workshopPoints.HasValue || Learned.Count == 0 || Gold < RefundCost) return false;
         Gold -= RefundCost;
         _learned.Clear();
+        Training = SchoolTraining.Empty;
         return true;
     }
 

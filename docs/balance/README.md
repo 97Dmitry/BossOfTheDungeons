@@ -19,6 +19,8 @@ dotnet test --project tests/BossOfTheDungeons.Simulation.Tests -c Release --filt
 
 | Вопрос | Класс симуляции |
 | --- | --- |
+| Как прошли Эхо [72 сборки](paths.md) и когда пригодился четвёртый талант? | [SpecializationTests](../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/SpecializationTests.cs) |
+| Сколько здоровья спасает [«Противоядие»](antidote.md) и что теряет Зверолов? | [AntidoteTests](../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/AntidoteTests.cs) |
 | Как Страж [встречает «Набат»](guardian.md) и что даст второе очко за хранителя? | [GuardianTests](../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/GuardianTests.cs) |
 | [Стоит ли отдать броню за яд](crossings.md) и как меняется выбор хода в 40 новых группах? | [CrossingTests](../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/CrossingTests.cs) |
 | [Успеет ли воин взять броню](talent-routes.md) до «Рассечения»? | [TalentRouteTests](../../tests/BossOfTheDungeons.Simulation.Tests/Heroes/TalentRouteTests.cs) |

@@ -11,55 +11,80 @@ public sealed class PathComparisonTests(ITestOutputHelper output)
     [InlineData(CharacterClassEnum.Thief)]
     [InlineData(CharacterClassEnum.Paladin)]
     [InlineData(CharacterClassEnum.Ranger)]
-    public void ChangingTheDisciplineSplitAffectsLateGuardianFightsOnEveryPath(CharacterClassEnum heroClass)
+    public void BothChoicesOnEveryBranchCanTriggerAgainstLateGuardians(CharacterClassEnum heroClass)
     {
         foreach (var path in Talents.Paths(heroClass))
         {
-            var build = ClassBuilds.For(heroClass, path);
+            var build = PathLoadout.For(heroClass, path);
             var openings = Enumerable.Range(800, 12)
                 .Select(seed => new Expedition(heroClass, seed, Strategy.Tactical, build).Play(training: Training.Path))
                 .SelectMany(run => new[] { 16, 20, 24 }.Where(depth => run.Depth >= depth)
                     .Select(depth => new BattleReview(run, depth))).ToArray();
             Assert.NotEmpty(openings);
-            int changed = 0;
+            var observed = new HashSet<Discipline>();
+            var changed = new HashSet<Discipline>();
             foreach (var group in openings.GroupBy(o => o.Hero.GuardiansDefeated))
             {
                 var reached = group.ToArray();
                 foreach (var opening in reached) Reset(opening.Hero);
-                var controls = reached.Select(Fight).ToArray();
+                var controls = reached.Select(o => Fight(o, o.Hero)).ToArray();
                 int combinations = 0;
                 foreach (var split in PathPlans.Allocate(path, group.Key))
                 {
                     combinations++;
                     int saved = 0, lost = 0, rounds = 0, wins = 0;
+                    bool oneBranch = PathTalents.Branches(path).Any(b => split.All(b.Nodes.Contains));
+                    int used = 0, added = 0, dropped = 0, different = 0;
                     for (int i = 0; i < reached.Length; i++)
                     {
                         var opening = reached[i];
                         var hero = opening.Hero;
                         foreach (var choice in split) Assert.True(hero.Train(choice));
                         Assert.Equal(0, hero.PathPoints);
-                        var result = Fight(opening);
+                        bool triggered = false;
+                        var result = Fight(opening, hero, oneBranch ? Observe : null);
+                        if (oneBranch)
+                        {
+                            var previous = Fight(opening, hero.PreviewDisciplines(split[..^1]));
+                            if (triggered) used++;
+                            if (result != previous) different++;
+                            if (result.Won && !previous.Won) added++;
+                            if (!result.Won && previous.Won) dropped++;
+                        }
                         Reset(hero);
                         if (result.Won) wins++;
                         if (result.Won && !controls[i].Won) saved++;
                         if (!result.Won && controls[i].Won) lost++;
-                        if (result != controls[i]) changed++;
-                        rounds += result.Round;
+                        rounds += result.Rounds;
+
+                        void Observe(Battle before, Command command, Forecast turn) =>
+                            triggered |= turn.Events.Any(e => e.Kind == EventKind.PathEffect && e.Source == split[^1]);
+                    }
+                    if (oneBranch)
+                    {
+                        if (used > 0) observed.Add(split[^1]);
+                        if (different > 0) changed.Add(split[^1]);
+                        output.WriteLine($"{path} step {split[^1]} games {reached.Length} triggered {used} " +
+                            $"changed {different} gained {added} lost {dropped}");
                     }
                     output.WriteLine($"{path} {string.Join('/', split)}: {controls.Count(c => c.Won)} → {wins}/{reached.Length}" +
                         $" (+{saved} -{lost}), {rounds} rounds");
                 }
-                int expected = (path, group.Key) switch
+                int expected = group.Key switch
                 {
-                    (Ascendancy.Guardian, 3) => 10,
-                    (Ascendancy.Guardian, 4) => 18,
-                    (_, 3) => 7,
-                    (_, 4) => 6,
+                    3 => 10,
+                    4 => 18,
                     _ => throw new InvalidOperationException($"Unexpected gate after {group.Key} guardians.")
                 };
                 Assert.Equal(expected, combinations);
             }
-            Assert.True(changed > 0, path.ToString());
+            foreach (var branch in PathTalents.Branches(path))
+            {
+                // The full runs cover the third talent. Only these trials take both sides of every fork.
+                Assert.Contains(branch.Nodes[3], observed);
+                Assert.Contains(branch.Nodes[4], observed);
+                Assert.Contains(branch.Nodes, changed.Contains);
+            }
         }
     }
 
@@ -70,15 +95,7 @@ public sealed class PathComparisonTests(ITestOutputHelper output)
         Assert.True(hero.RefundPath());
     }
 
-    private static (bool Won, int Round, int Life, int Mana, int Barrier) Fight(BattleReview opening)
-    {
-        var hero = opening.Hero;
-        var battle = Combat.Open(hero, Battle.Begin(hero, opening.Opening.Room), opening.Seed);
-        while (!battle.Over)
-        {
-            var move = Expedition.Move(hero, battle, opening.Seed, Strategy.Tactical, interrupt: true, empower: true);
-            battle = new Combat(hero, battle, opening.Seed).Commit(move)!.Next;
-        }
-        return (battle.Won, battle.Round, battle.Life, battle.Mana, battle.Barrier);
-    }
+    private static EncounterTrial Fight(BattleReview opening, Character hero,
+        Action<Battle, Command, Forecast>? observe = null) =>
+        EncounterTrial.Play(hero, opening.Opening.Room, opening.Seed, observe: observe);
 }

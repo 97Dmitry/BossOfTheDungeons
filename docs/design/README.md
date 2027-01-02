@@ -2,7 +2,7 @@
 
 [Документация](../README.md) · [Игровой цикл и экономика](game-loop.md) · [Работа по спецификации](../development/workflow.md)
 
-[План v25 · Проба хода](roadmap.md) · [Бой в MonoGame и терминале](specs/interface/desktop.md)
+[План v26–v31 · Развитие героя и отряда](roadmap.md) · [Бой в MonoGame и терминале](specs/interface/desktop.md)
 
 [Как назвать место, написать реплику и объяснить выбор](../development/writing.md)
 
